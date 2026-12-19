@@ -1,0 +1,25 @@
+namespace HollowCrown.Sim.Stats
+{
+    /// <summary>Every numeric stat a unit can have. Adding one here makes it work everywhere automatically.</summary>
+    public enum StatId : byte
+    {
+        MaxHealth,
+        HealthRegen,
+        /// <summary>Mana, energy or whatever the Claimant spends on abilities.</summary>
+        MaxResource,
+        ResourceRegen,
+        AttackDamage,
+        AbilityPower,
+        Armor,
+        /// <summary>Magic resist.</summary>
+        Resist,
+        /// <summary>Attacks per second.</summary>
+        AttackSpeed,
+        /// <summary>Metres, measured edge to edge.</summary>
+        AttackRange,
+        /// <summary>Metres per second.</summary>
+        MoveSpeed,
+        /// <summary>Cooldown reduction as "haste": cooldown × 100 / (100 + haste).</summary>
+        AbilityHaste,
+    }
+}

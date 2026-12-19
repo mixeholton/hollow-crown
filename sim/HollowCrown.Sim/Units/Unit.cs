@@ -1,4 +1,5 @@
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Stats;
 
 namespace HollowCrown.Sim.Units
 {
@@ -10,6 +11,9 @@ namespace HollowCrown.Sim.Units
     public sealed class Unit
     {
         private static readonly Vec2 DefaultFacing = new Vec2(0f, 1f);
+
+        /// <summary>Items, buffs and auras on one unit at once; generous for 6 items plus team-fight auras.</summary>
+        public const int MaxModifiers = 64;
 
         public UnitId Id { get; private set; }
         public TeamId Team { get; private set; }
@@ -24,8 +28,8 @@ namespace HollowCrown.Sim.Units
         /// <summary>Direction the unit faces, length 1. Starts facing +Y.</summary>
         public Vec2 Facing { get; set; }
 
-        /// <summary>Walking speed in metres per second; 0 for things that never move. Moves to Stats in M2.</summary>
-        public float MoveSpeed { get; set; }
+        /// <summary>Health, damage, speed and every other number; see <see cref="UnitStats"/>.</summary>
+        public UnitStats Stats { get; } = new UnitStats(MaxModifiers);
 
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
@@ -39,7 +43,7 @@ namespace HollowCrown.Sim.Units
             Position = position;
             Radius = radius;
             Facing = DefaultFacing;
-            MoveSpeed = 0f;
+            Stats.Reset();
             Order = UnitOrder.None;
             IsAlive = true;
         }
@@ -51,7 +55,7 @@ namespace HollowCrown.Sim.Units
             Position = Vec2.Zero;
             Radius = 0f;
             Facing = DefaultFacing;
-            MoveSpeed = 0f;
+            Stats.Reset();
             Order = UnitOrder.None;
         }
 

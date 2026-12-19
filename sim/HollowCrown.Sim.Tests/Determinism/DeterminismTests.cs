@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Movement;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Tests.Determinism;
@@ -34,7 +35,7 @@ public class DeterminismTests
                 {
                     Unit spawned = world.Units.Spawn(
                         (TeamId)(1 + rng.NextInt(2)), new Vec2(rng.Range(0, 150), rng.Range(0, 150)), 0.5f);
-                    spawned.MoveSpeed = rng.Range(2.5f, 4.5f);
+                    spawned.Stats.SetBase(StatId.MoveSpeed, rng.Range(2.5f, 4.5f));
                     handles[slot] = spawned.Id;
                 }
                 break;

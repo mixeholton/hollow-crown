@@ -1,10 +1,11 @@
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Movement
 {
     /// <summary>
-    /// Carries out move orders: each tick a unit walks MoveSpeed × tick length straight toward its target and
+    /// Carries out move orders: each tick a unit walks its MoveSpeed stat × tick length straight toward its target and
     /// stops exactly on it. Pathing around walls and unit avoidance come in milestone M3.
     /// </summary>
     public sealed class MovementSystem : ISimSystem
@@ -18,12 +19,16 @@ namespace HollowCrown.Sim.Movement
         {
             foreach (Unit unit in world.Units)
             {
-                if (unit.Order.Type != OrderType.Move || unit.MoveSpeed <= 0f)
+                if (unit.Order.Type != OrderType.Move)
+                    continue;
+
+                float speed = unit.Stats.Get(StatId.MoveSpeed);
+                if (speed <= 0f)
                     continue;
 
                 Vec2 toTarget = unit.Order.Point - unit.Position;
                 float distance = toTarget.Length;
-                float step = unit.MoveSpeed * StepSeconds;
+                float step = speed * StepSeconds;
 
                 if (distance <= step)
                 {

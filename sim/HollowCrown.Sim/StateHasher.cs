@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim
@@ -38,9 +39,28 @@ namespace HollowCrown.Sim
                 WriteVec2(unit.Position);
                 WriteVec2(unit.Facing);
                 WriteFloat(unit.Radius);
-                WriteFloat(unit.MoveSpeed);
                 WriteInt((int)unit.Order.Type);
                 WriteVec2(unit.Order.Point);
+                WriteStats(unit.Stats);
+            }
+        }
+
+        private void WriteStats(UnitStats stats)
+        {
+            WriteInt(stats.Level);
+            for (int s = 0; s < UnitStats.StatCount; s++)
+            {
+                WriteFloat(stats.GetBase((StatId)s));
+                WriteFloat(stats.GetPerLevel((StatId)s));
+            }
+            WriteInt(stats.ModifierCount);
+            for (int i = 0; i < stats.ModifierCount; i++)
+            {
+                StatModifier m = stats.GetModifier(i);
+                WriteInt((int)m.Stat);
+                WriteInt((int)m.Kind);
+                WriteFloat(m.Value);
+                WriteInt(m.Source.Value);
             }
         }
 

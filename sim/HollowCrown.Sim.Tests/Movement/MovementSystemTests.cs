@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Movement;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Tests.Movement;
@@ -21,7 +22,7 @@ public class MovementSystemTests
     private Unit SpawnWalker(Vec2 at, float speed)
     {
         Unit unit = _world.Units.Spawn(TeamId.Team1, at, 0.5f);
-        unit.MoveSpeed = speed;
+        unit.Stats.SetBase(StatId.MoveSpeed, speed);
         return unit;
     }
 
