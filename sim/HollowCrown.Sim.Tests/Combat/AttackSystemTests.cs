@@ -144,7 +144,7 @@ public class AttackSystemTests
         _world.Commands.Enqueue(Command.Attack(_attacker.Id, _target.Id));
         _match.Step();
         ulong windingUp = hasher.Hash(_world);
-        _attacker.AttackTimer.CancelWindup();
+        _attacker.AutoAttack.CancelWindup();
         Assert.That(hasher.Hash(_world), Is.Not.EqualTo(windingUp));
     }
 

@@ -14,14 +14,22 @@ namespace HollowCrown.Sim
         /// <summary>Default per-tick command buffer: ten players plus bots, with generous headroom.</summary>
         public const int DefaultCommandCapacity = 1024;
 
-        public World(int unitCapacity, ulong seed, int commandCapacity = DefaultCommandCapacity)
+        /// <summary>Default number of projectiles in flight at once; a 5v5 team fight uses well under 100.</summary>
+        public const int DefaultProjectileCapacity = 512;
+
+        public World(int unitCapacity, ulong seed, int commandCapacity = DefaultCommandCapacity,
+            int projectileCapacity = DefaultProjectileCapacity)
         {
+            Projectiles = new ProjectilePool(projectileCapacity);
             Units = new UnitPool(unitCapacity);
             Rng = new Pcg32(seed, RngStream);
             Commands = new CommandQueue(commandCapacity);
         }
 
         public UnitPool Units { get; }
+
+        /// <summary>Everything in flight.</summary>
+        public ProjectilePool Projectiles { get; }
 
         /// <summary>The single path for damage; see <see cref="CombatService"/>.</summary>
         public CombatService Combat { get; } = new CombatService();

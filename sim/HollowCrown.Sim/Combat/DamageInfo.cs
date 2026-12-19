@@ -5,7 +5,8 @@ namespace HollowCrown.Sim.Combat
     /// <summary>A hit on its way through the damage pipeline. Hooks may change Type and Amount.</summary>
     public struct DamageInfo
     {
-        public Unit Source;
+        /// <summary>Null when the attacker died before its projectile landed.</summary>
+        public Unit? Source;
         public Unit Target;
         public DamageType Type;
         public float Amount;

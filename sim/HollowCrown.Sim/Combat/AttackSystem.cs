@@ -6,9 +6,9 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Combat
 {
     /// <summary>
-    /// Melee auto-attacks: when a unit with an attack order is in range and off cooldown it winds up, and the hit
-    /// lands when the wind-up ends. Walking into range is done by the movement system.
-    /// Ranged attacks (projectiles) come next.
+    /// Auto-attacks: when a unit with an attack order is in range and off cooldown it winds up; when the wind-up
+    /// ends a melee unit hits and a ranged unit launches a projectile. Walking into range is done by the movement
+    /// system; flight is done by <see cref="ProjectileSystem"/>.
     /// </summary>
     public sealed class AttackSystem : ISimSystem
     {
@@ -23,7 +23,7 @@ namespace HollowCrown.Sim.Combat
         {
             foreach (Unit unit in world.Units)
             {
-                AttackTimer timer = unit.AttackTimer;
+                AutoAttack timer = unit.AutoAttack;
                 timer.CooldownLeft = Math.Max(0f, timer.CooldownLeft - StepSeconds);
 
                 if (unit.Order.Type != OrderType.Attack)
@@ -55,9 +55,20 @@ namespace HollowCrown.Sim.Combat
                 if (timer.WindupLeft <= Epsilon)
                 {
                     timer.WindupLeft = 0f;
-                    world.Combat.Deal(unit, target, DamageType.Physical, unit.Stats.Get(StatId.AttackDamage));
+                    LandAttack(world, unit, target);
                 }
             }
+        }
+
+        /// <summary>Melee hits instantly; ranged launches a homing projectile with damage fixed now.</summary>
+        private static void LandAttack(World world, Unit unit, Unit target)
+        {
+            float damage = unit.Stats.Get(StatId.AttackDamage);
+            float projectileSpeed = unit.AutoAttack.ProjectileSpeed;
+            if (projectileSpeed > 0f)
+                world.Projectiles.SpawnHoming(unit, target, projectileSpeed, DamageType.Physical, damage);
+            else
+                world.Combat.Deal(unit, target, DamageType.Physical, damage);
         }
 
         /// <summary>Edge-to-edge distance is within the attacker's AttackRange stat.</summary>
@@ -70,8 +81,8 @@ namespace HollowCrown.Sim.Combat
             float period = attackSpeed > 0f ? 1f / attackSpeed : float.PositiveInfinity;
             if (float.IsInfinity(period)) return;
 
-            unit.AttackTimer.CooldownLeft = period;
-            unit.AttackTimer.WindupLeft = Math.Max(StepSeconds, period * unit.AttackTimer.WindupFraction);
+            unit.AutoAttack.CooldownLeft = period;
+            unit.AutoAttack.WindupLeft = Math.Max(StepSeconds, period * unit.AutoAttack.WindupFraction);
 
             Vec2 toTarget = target.Position - unit.Position;
             if (toTarget.LengthSquared > 0f) unit.Facing = toTarget.Normalized;

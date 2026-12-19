@@ -17,7 +17,8 @@ namespace HollowCrown.Sim.Combat
         /// <summary>Adds a hook for the rest of the match. Call during setup, not every tick.</summary>
         public void AddHook(IDamageHook hook) => _hooks.Add(hook ?? throw new ArgumentNullException(nameof(hook)));
 
-        public DamageResult Deal(Unit source, Unit target, DamageType type, float amount)
+        /// <summary>Deals damage. <paramref name="source"/> is null when the attacker has died since launching it.</summary>
+        public DamageResult Deal(Unit? source, Unit target, DamageType type, float amount)
         {
             if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount))
                 return DamageResult.None;

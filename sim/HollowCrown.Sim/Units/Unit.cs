@@ -38,7 +38,7 @@ namespace HollowCrown.Sim.Units
         public ShieldList Shields { get; } = new ShieldList();
 
         /// <summary>Auto-attack wind-up and cooldown.</summary>
-        public AttackTimer AttackTimer { get; } = new AttackTimer();
+        public AutoAttack AutoAttack { get; } = new AutoAttack();
 
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
@@ -55,7 +55,7 @@ namespace HollowCrown.Sim.Units
             Stats.Reset();
             Health = 0f;
             Shields.Clear();
-            AttackTimer.Reset();
+            AutoAttack.Reset();
             Order = UnitOrder.None;
             IsAlive = true;
         }
@@ -70,7 +70,7 @@ namespace HollowCrown.Sim.Units
             Stats.Reset();
             Health = 0f;
             Shields.Clear();
-            AttackTimer.Reset();
+            AutoAttack.Reset();
             Order = UnitOrder.None;
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
@@ -43,9 +44,10 @@ namespace HollowCrown.Sim
                 WriteVec2(unit.Order.Point);
                 WriteInt(unit.Order.Target.Index);
                 WriteInt(unit.Order.Target.Generation);
-                WriteFloat(unit.AttackTimer.WindupFraction);
-                WriteFloat(unit.AttackTimer.WindupLeft);
-                WriteFloat(unit.AttackTimer.CooldownLeft);
+                WriteFloat(unit.AutoAttack.WindupFraction);
+                WriteFloat(unit.AutoAttack.ProjectileSpeed);
+                WriteFloat(unit.AutoAttack.WindupLeft);
+                WriteFloat(unit.AutoAttack.CooldownLeft);
                 WriteStats(unit.Stats);
                 WriteFloat(unit.Health);
                 WriteInt(unit.Shields.Count);
@@ -54,6 +56,26 @@ namespace HollowCrown.Sim
                     WriteInt(unit.Shields.SourceAt(i).Value);
                     WriteFloat(unit.Shields.AmountAt(i));
                 }
+            }
+
+            WriteProjectiles(world.Projectiles);
+        }
+
+        private void WriteProjectiles(ProjectilePool projectiles)
+        {
+            WriteInt(projectiles.Count);
+            foreach (Projectile p in projectiles)
+            {
+                WriteInt(p.JustSpawned ? 1 : 0);
+                WriteInt(p.Source.Index);
+                WriteInt(p.Source.Generation);
+                WriteInt(p.Target.Index);
+                WriteInt(p.Target.Generation);
+                WriteInt((int)p.Team);
+                WriteVec2(p.Position);
+                WriteFloat(p.Speed);
+                WriteInt((int)p.DamageType);
+                WriteFloat(p.Amount);
             }
         }
 
