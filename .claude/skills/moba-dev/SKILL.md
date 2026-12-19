@@ -49,7 +49,7 @@ your final message: `/goal` is judged by a model that only sees the conversation
 
 - Check the task's box in `PROGRESS.md`.
 - Add one line to `## Log`: date, task, evidence (for example `48 tests passed, determinism 10k ticks OK`).
-- Commit with a message naming the milestone and task, and push to the working branch.
+- Commit with a message naming the milestone and task, and push to `main` (the owner approved direct pushes to `main` on 2026-12-19).
 
 ## 7. Report
 
