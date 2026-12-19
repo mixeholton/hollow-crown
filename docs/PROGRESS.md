@@ -20,7 +20,7 @@ Current milestone: M1
 
 - [x] .NET solution: HollowCrown.Sim (netstandard2.1 + net10.0), HollowCrown.Sim.Tests (NUnit)
 - [x] PCG32 random generator + tests (known sequence for a known seed)
-- [ ] Unit pool: UnitId with generation, pooled Unit objects per BLUEPRINT §2.4, zero per-tick allocation test
+- [x] Unit pool: UnitId with generation, pooled Unit objects per BLUEPRINT §2.4, zero per-tick allocation test
 - [ ] Fixed 30 Hz tick loop with the system order from BLUEPRINT §2.1
 - [ ] Command queue: Move, Stop (others stubbed)
 - [ ] Straight-line movement with radius + speed; arrival test
@@ -125,3 +125,4 @@ Current milestone: M1
 - 2026-12-19 Moved from the GitHub Pages repository into mixeholton/hollow-crown (docs/, tools/, .claude/). M0 complete; next: M1.
 - 2026-12-19 M1 .NET solution: sim/HollowCrown.slnx, Sim (netstandard2.1 + net10.0, C# 9 for Unity), NUnit tests; 2 tests passed (no Unity reference, 30 Hz). Installed dotnet-sdk-10.0 (10.0.116) from Ubuntu apt.
 - 2026-12-19 M1 PCG32: HollowCrown.Sim.Core.Pcg32 (reference seeding, unbiased NextInt, 24-bit NextFloat, save/restore state); matches pcg32-demo sequence for seed 42/stream 54; 15 tests passed. Lint hook now ignores comment lines (false positive on a doc comment).
+- 2026-12-19 M1 Unit pool: Vec2, TeamId, UnitId (slot + generation), Unit (one class for all kinds), UnitPool (preallocated, slot-order struct enumerator); 300 simulated ticks of 200 spawn/iterate/despawn allocate 0 bytes; 27 tests passed.
