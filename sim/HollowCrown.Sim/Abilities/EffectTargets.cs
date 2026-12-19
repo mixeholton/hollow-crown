@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Data;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Abilities
+{
+    public enum AreaShape : byte { None, Circle, Line }
+
+    /// <summary>Which units an effect touches, relative to the caster's team. Neutral units are enemies of both teams.</summary>
+    public enum Affects : byte { Enemies, Allies, All }
+
+    /// <summary>
+    /// Where an effect lands. No area: the aimed unit, or the caster for self-cast. Circle: around the aimed point
+    /// (the caster for self-cast). Line: from the caster toward the aimed point. A unit counts if any part of it
+    /// is inside.
+    /// </summary>
+    public readonly struct Area
+    {
+        public readonly AreaShape Shape;
+        public readonly float Radius;
+        public readonly float Length;
+        public readonly float Width;
+
+        public Area(AreaShape shape, float radius, float length, float width)
+        {
+            Shape = shape;
+            Radius = radius;
+            Length = length;
+            Width = width;
+        }
+
+        public static Area Read(ObjectReader owner)
+        {
+            ObjectReader? r = owner.OptionalObject("area");
+            if (r == null || !r.IsObject) return default;
+
+            AreaShape shape = r.RequireEnum<AreaShape>("shape");
+            var area = default(Area);
+            switch (shape)
+            {
+                case AreaShape.Circle:
+                    area = new Area(shape, r.RequireFloat("radius"), 0f, 0f);
+                    if (area.Radius <= 0f) r.Error("radius must be positive");
+                    break;
+                case AreaShape.Line:
+                    area = new Area(shape, 0f, r.RequireFloat("length"), r.RequireFloat("width"));
+                    if (area.Length <= 0f || area.Width <= 0f) r.Error("length and width must be positive");
+                    break;
+                case AreaShape.None:
+                    r.Error("shape must be Circle or Line");
+                    break;
+            }
+            r.ReportUnknownProperties();
+            return area;
+        }
+    }
+
+    /// <summary>Finds the units an effect applies to. Allocation-free: fills a caller-owned list.</summary>
+    public static class EffectTargets
+    {
+        public static void Collect(in EffectContext ctx, in Area area, Affects affects, List<Unit> results)
+        {
+            results.Clear();
+            Unit caster = ctx.Caster;
+
+            if (area.Shape == AreaShape.None)
+            {
+                Unit single = ctx.Target ?? caster;
+                if (IsAffected(caster, single, affects)) results.Add(single);
+                return;
+            }
+
+            Vec2 origin = caster.Position;
+            Vec2 direction = (ctx.Point - origin).Normalized;
+            if (direction == Vec2.Zero) direction = caster.Facing;
+
+            foreach (Unit unit in ctx.World.Units)
+            {
+                if (!IsAffected(caster, unit, affects)) continue;
+                bool inside = area.Shape == AreaShape.Circle
+                    ? Vec2.Distance(ctx.Point, unit.Position) <= area.Radius + unit.Radius
+                    : InLine(origin, direction, area, unit);
+                if (inside) results.Add(unit);
+            }
+        }
+
+        private static bool InLine(Vec2 origin, Vec2 direction, in Area area, Unit unit)
+        {
+            Vec2 offset = unit.Position - origin;
+            float along = offset.X * direction.X + offset.Y * direction.Y;
+            if (along < -unit.Radius || along > area.Length + unit.Radius) return false;
+            float across = offset.X * direction.Y - offset.Y * direction.X;
+            return (across < 0 ? -across : across) <= area.Width * 0.5f + unit.Radius;
+        }
+
+        private static bool IsAffected(Unit caster, Unit unit, Affects affects)
+        {
+            if (!unit.IsAlive || unit.Health <= 0f) return false;
+            switch (affects)
+            {
+                case Affects.Enemies: return unit.Team != caster.Team;
+                case Affects.Allies: return unit.Team == caster.Team;
+                default: return true;
+            }
+        }
+    }
+}

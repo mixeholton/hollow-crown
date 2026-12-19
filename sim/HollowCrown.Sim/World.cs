@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim
@@ -22,6 +24,7 @@ namespace HollowCrown.Sim
         {
             Projectiles = new ProjectilePool(projectileCapacity);
             Units = new UnitPool(unitCapacity);
+            TargetBuffer = new List<Unit>(unitCapacity);
             Rng = new Pcg32(seed, RngStream);
             Commands = new CommandQueue(commandCapacity);
         }
@@ -37,6 +40,18 @@ namespace HollowCrown.Sim
         /// <summary>Commands waiting to be applied at the start of the next tick.</summary>
         public CommandQueue Commands { get; }
         public Pcg32 Rng { get; }
+
+        /// <summary>
+        /// Scratch list for effects to collect their targets without allocating. Filled and used within one effect;
+        /// never keep it or use it across calls.
+        /// </summary>
+        public List<Unit> TargetBuffer { get; }
+
+        /// <summary>Last modifier source handed out; part of the state so ids repeat exactly in replays.</summary>
+        public int LastModifierSource { get; private set; }
+
+        /// <summary>A fresh id for a shield, buff or aura instance.</summary>
+        public ModifierSource NewModifierSource() => new ModifierSource(++LastModifierSource);
 
         /// <summary>Number of ticks simulated so far. Tick 1 is the first one.</summary>
         public long Tick { get; private set; }

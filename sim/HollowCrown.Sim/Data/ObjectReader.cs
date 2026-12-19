@@ -66,6 +66,20 @@ namespace HollowCrown.Sim.Data
 
         public RankedValue OptionalRanked(string name, float fallback) => ReadRanked(name, required: false, fallback);
 
+        /// <summary>Exact, case-sensitive enum name (e.g. "Magic"); reports the allowed names if wrong.</summary>
+        public T RequireEnum<T>(string name) where T : struct, Enum => ReadEnum<T>(name, required: true, default);
+
+        public T OptionalEnum<T>(string name, T fallback) where T : struct, Enum => ReadEnum<T>(name, required: false, fallback);
+
+        public ObjectReader? OptionalObject(string name)
+        {
+            JsonValue? v = Get(name, required: false, JsonKind.Object);
+            return v == null ? null : new ObjectReader(v, $"{Path}.{name}", _errors, _rankedLog);
+        }
+
+        /// <summary>Property names of this object in file order.</summary>
+        public IReadOnlyList<string> PropertyNames => IsObject ? _object.PropertyNames : Array.Empty<string>();
+
         public ObjectReader? RequireObject(string name)
         {
             JsonValue? v = Get(name, required: true, JsonKind.Object);
@@ -84,6 +98,17 @@ namespace HollowCrown.Sim.Data
             if (!IsObject) return;
             foreach (string name in _object.PropertyNames)
                 if (!_used.Contains(name)) Error($"unknown property \"{name}\"");
+        }
+
+        private T ReadEnum<T>(string name, bool required, T fallback) where T : struct, Enum
+        {
+            JsonValue? v = Get(name, required, JsonKind.String);
+            if (v == null) return fallback;
+            string text = v.AsString();
+            foreach (string candidate in Enum.GetNames(typeof(T)))
+                if (candidate == text) return (T)Enum.Parse(typeof(T), text);
+            Error($"\"{name}\" has unknown value \"{text}\" (use {string.Join(", ", Enum.GetNames(typeof(T)))})");
+            return fallback;
         }
 
         private RankedValue ReadRanked(string name, bool required, float fallback)

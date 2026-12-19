@@ -4,7 +4,7 @@ namespace HollowCrown.Sim.Units
 {
     /// <summary>
     /// Temporary extra health on a unit. Damage uses up the oldest shield first. Fixed capacity, no allocation.
-    /// Expiry over time is handled by the status system.
+    /// Shields with a duration are removed by the status system.
     /// </summary>
     public sealed class ShieldList
     {
@@ -12,6 +12,7 @@ namespace HollowCrown.Sim.Units
 
         private readonly ModifierSource[] _sources = new ModifierSource[Capacity];
         private readonly float[] _amounts = new float[Capacity];
+        private readonly long[] _expiresAt = new long[Capacity];
 
         public int Count { get; private set; }
 
@@ -29,25 +30,41 @@ namespace HollowCrown.Sim.Units
         public ModifierSource SourceAt(int index) => _sources[index];
         public float AmountAt(int index) => _amounts[index];
 
-        /// <summary>Adds a shield. Returns false if the unit already has the maximum number or the amount is not positive.</summary>
-        public bool Add(ModifierSource source, float amount)
+        /// <summary>Tick on which the shield ends; 0 means it lasts until used up.</summary>
+        public long ExpiresAt(int index) => _expiresAt[index];
+
+        /// <summary>
+        /// Adds a shield that lasts until <paramref name="expiresAtTick"/> (0 = until used up). Returns false if the
+        /// unit already has the maximum number or the amount is not positive.
+        /// </summary>
+        public bool Add(ModifierSource source, float amount, long expiresAtTick = 0)
         {
             if (Count == Capacity || !(amount > 0f)) return false;
             _sources[Count] = source;
             _amounts[Count] = amount;
+            _expiresAt[Count] = expiresAtTick;
             Count++;
             return true;
         }
 
         /// <summary>Removes every shield from a source. Returns how many went.</summary>
-        public int Remove(ModifierSource source)
+        public int Remove(ModifierSource source) => RemoveWhere(source, tick: -1);
+
+        /// <summary>Removes shields whose time is up on or before <paramref name="tick"/>.</summary>
+        public int RemoveExpired(long tick) => RemoveWhere(default, tick);
+
+        private int RemoveWhere(ModifierSource source, long tick)
         {
             int kept = 0;
             for (int i = 0; i < Count; i++)
             {
-                if (_sources[i] == source) continue;
+                bool remove = tick < 0
+                    ? _sources[i] == source
+                    : _expiresAt[i] != 0 && tick >= _expiresAt[i];
+                if (remove) continue;
                 _sources[kept] = _sources[i];
                 _amounts[kept] = _amounts[i];
+                _expiresAt[kept] = _expiresAt[i];
                 kept++;
             }
             int removed = Count - kept;
@@ -76,6 +93,7 @@ namespace HollowCrown.Sim.Units
                 {
                     _sources[i - used] = _sources[i];
                     _amounts[i - used] = _amounts[i];
+                    _expiresAt[i - used] = _expiresAt[i];
                 }
                 Count -= used;
             }

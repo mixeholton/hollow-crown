@@ -37,6 +37,15 @@ namespace HollowCrown.Sim.Combat
             return new DamageResult(mitigated, absorbed, healthLost, killed: healthLost > 0f && target.Health <= 0f);
         }
 
+        /// <summary>Restores health up to the MaxHealth stat. Dead units cannot be healed. Returns the amount restored.</summary>
+        public float Heal(Unit? source, Unit target, float amount)
+        {
+            if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount)) return 0f;
+            float healed = Math.Min(amount, Math.Max(0f, target.Stats.Get(StatId.MaxHealth) - target.Health));
+            target.Health += healed;
+            return healed;
+        }
+
         /// <summary>
         /// 100 / (100 + defence) for positive defence (100 armor halves damage);
         /// 2 − 100 / (100 − defence) for negative defence, so shredding armor raises damage smoothly.

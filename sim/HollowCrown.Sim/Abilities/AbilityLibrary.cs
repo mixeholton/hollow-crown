@@ -114,35 +114,13 @@ namespace HollowCrown.Sim.Abilities
         {
             if (r == null || !r.IsObject) return default;
 
-            string typeName = r.RequireString("type");
-            TargetingType type = TargetingType.Self;
-            if (typeName.Length > 0 && !TryParseEnum(typeName, out type))
-                r.Error($"unknown targeting type \"{typeName}\" (use {string.Join(", ", Enum.GetNames(typeof(TargetingType)))})");
-
+            TargetingType type = r.RequireEnum<TargetingType>("type");
             float range = type == TargetingType.Self ? r.OptionalFloat("range", 0f) : r.RequireFloat("range");
             if (range < 0f) r.Error("range cannot be negative");
-
-            string filterName = r.OptionalString("filter", nameof(TargetFilter.Enemy));
-            if (!TryParseEnum(filterName, out TargetFilter filter))
-                r.Error($"unknown filter \"{filterName}\" (use {string.Join(", ", Enum.GetNames(typeof(TargetFilter)))})");
+            TargetFilter filter = r.OptionalEnum("filter", TargetFilter.Enemy);
 
             r.ReportUnknownProperties();
             return new Targeting(type, range, filter);
-        }
-
-        /// <summary>Exact, case-sensitive enum name match (no numbers, no lowercase surprises).</summary>
-        private static bool TryParseEnum<T>(string name, out T value) where T : struct, Enum
-        {
-            foreach (string candidate in Enum.GetNames(typeof(T)))
-            {
-                if (candidate == name)
-                {
-                    value = (T)Enum.Parse(typeof(T), name);
-                    return true;
-                }
-            }
-            value = default;
-            return false;
         }
     }
 }

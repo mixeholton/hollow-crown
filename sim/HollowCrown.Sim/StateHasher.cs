@@ -30,6 +30,7 @@ namespace HollowCrown.Sim
             WriteLong(world.Tick);
             WriteULong(world.Rng.State);
             WriteULong(world.Rng.Increment);
+            WriteInt(world.LastModifierSource);
             WriteInt(world.Units.Count);
 
             foreach (Unit unit in world.Units)
@@ -55,6 +56,7 @@ namespace HollowCrown.Sim
                 {
                     WriteInt(unit.Shields.SourceAt(i).Value);
                     WriteFloat(unit.Shields.AmountAt(i));
+                    WriteLong(unit.Shields.ExpiresAt(i));
                 }
             }
 

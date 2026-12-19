@@ -35,8 +35,11 @@ Current milestone: M2
 - [x] Auto-attack (b): ranged attacks with homing projectiles (ProjectileSystem)
 - [x] Ability data (a): dependency-free strict JSON reader for content (works in Unity and on the server)
 - [x] Ability data (b): ability model (targeting, cast time, cooldown, cost, effect list) loaded and validated from JSON
-- [ ] Effects: Damage, Heal, Shield, ApplyStatus, Dash, Knockback, SpawnProjectile, SpawnArea, ModifyStat
+- [x] Effects (a): scaling, target selection (single, circle, line), Damage, Heal, Shield (with duration)
+- [ ] Effects (b): Dash, Knockback
+- [ ] Effects (c): SpawnProjectile (line skillshots), SpawnArea (lingering ground areas)
 - [ ] Status effects: stun, root, slow (strongest wins), silence, knock-up, DoT
+- [ ] Effects (d): ApplyStatus, ModifyStat (timed stat modifiers)
 - [ ] Death, respawn timer, gold and XP on kill, levelling
 - [ ] Property tests for health bounds and cooldowns
 
@@ -139,3 +142,4 @@ Current milestone: M2
 - 2026-12-19 M2 Auto-attack (b): Projectile, ProjectilePool (512, drops and counts when full), ProjectileSystem (homing, starts moving the tick after launch, fizzles if the target is gone, lands if the shooter died, damage fixed at launch); AttackTimer renamed AutoAttack and gained ProjectileSpeed (0 = melee); damage source may be null; projectiles in the state hash; 112 tests passed, 1,000 ticks of a ranged duel allocate 0 bytes.
 - 2026-12-19 M2 Ability data (a): HollowCrown.Sim.Data JsonReader + JsonValue (strict RFC 8259: no trailing commas, duplicate keys, NaN, leading zeros, raw control chars; depth limit 64; culture-independent numbers; line/column errors); agrees with System.Text.Json on 300 random documents; test project runs with real cultures to catch comma-decimal bugs; 136 tests passed.
 - 2026-12-19 M2 Ability data (b): AbilityDefinition, Targeting (Self/Point/Unit/Direction + Enemy/Ally/Any), RankedValue (constant or per rank), IEffect + EffectContext, EffectRegistry, ObjectReader (collects all errors, flags unknown properties), AbilityLibrary (schema 1, id format, duplicate ids, rank-length checks across effects, non-negative timings); blueprint example loads; 154 tests passed.
+- 2026-12-19 M2 Effects (a): Scaling (stat ratios from JSON), Area (Circle/Line, edge-inclusive) + Affects (Enemies/Allies/All, neutral = enemy), EffectTargets (allocation-free via World.TargetBuffer), DamageEffect, HealEffect (CombatService.Heal, no healing the dead), ShieldEffect (per-cast source from World.NewModifierSource, duration → expiry tick), StatusSystem removes expired shields, StandardEffects registry; ObjectReader gained enum/optional-object helpers; 171 tests passed, 1,000 area casts allocate 0 bytes. Effects task split into (a)–(d); (d) ApplyStatus/ModifyStat moved after the status-effects task it depends on.

@@ -8,5 +8,8 @@ namespace HollowCrown.Sim
 
         /// <summary>Length of one tick in seconds.</summary>
         public const double SecondsPerTick = 1.0 / TicksPerSecond;
+
+        /// <summary>Whole ticks for a duration, rounded to the nearest tick (2 s → 60 ticks).</summary>
+        public static long SecondsToTicks(float seconds) => (long)System.Math.Round(seconds * (double)TicksPerSecond);
     }
 }
