@@ -18,7 +18,7 @@ Current milestone: M1
 
 ## M1: Sim core skeleton (no Unity)
 
-- [ ] .NET solution: HollowCrown.Sim (netstandard2.1 + net10.0), HollowCrown.Sim.Tests (NUnit)
+- [x] .NET solution: HollowCrown.Sim (netstandard2.1 + net10.0), HollowCrown.Sim.Tests (NUnit)
 - [ ] PCG32 random generator + tests (known sequence for a known seed)
 - [ ] Unit pool: UnitId with generation, pooled Unit objects per BLUEPRINT §2.4, zero per-tick allocation test
 - [ ] Fixed 30 Hz tick loop with the system order from BLUEPRINT §2.1
@@ -123,3 +123,4 @@ Current milestone: M1
 - 2026-12-15 Blueprint, progress file, moba-dev skill and hooks created. No game code yet.
 - 2026-12-16 Object model added (BLUEPRINT §2.4). Decisions: name Hollow Crown, 5v5 MVP, Unity via attached computer, own repo. Repository creation refused by GitHub for this session; owner to create it.
 - 2026-12-19 Moved from the GitHub Pages repository into mixeholton/hollow-crown (docs/, tools/, .claude/). M0 complete; next: M1.
+- 2026-12-19 M1 .NET solution: sim/HollowCrown.slnx, Sim (netstandard2.1 + net10.0, C# 9 for Unity), NUnit tests; 2 tests passed (no Unity reference, 30 Hz). Installed dotnet-sdk-10.0 (10.0.116) from Ubuntu apt.

@@ -1,0 +1,12 @@
+<Project>
+  <!-- Shared settings for every project under sim/. -->
+  <PropertyGroup>
+    <!-- C# 9 is the newest language version Unity's compiler accepts; the sim must compile in Unity too. -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

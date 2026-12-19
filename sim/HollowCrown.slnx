@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="HollowCrown.Sim.Tests/HollowCrown.Sim.Tests.csproj" />
+  <Project Path="HollowCrown.Sim/HollowCrown.Sim.csproj" />
+</Solution>

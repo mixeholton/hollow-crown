@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The game rules. Must never reference UnityEngine (docs/BLUEPRINT.md §2). -->
+  <PropertyGroup>
+    <!-- netstandard2.1 for Unity, net10.0 for the server, bots and tests. -->
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <RootNamespace>HollowCrown.Sim</RootNamespace>
+  </PropertyGroup>
+
+</Project>
