@@ -9,6 +9,8 @@ namespace HollowCrown.Sim.Units
     /// </summary>
     public sealed class Unit
     {
+        private static readonly Vec2 DefaultFacing = new Vec2(0f, 1f);
+
         public UnitId Id { get; private set; }
         public TeamId Team { get; private set; }
         public bool IsAlive { get; private set; }
@@ -18,6 +20,12 @@ namespace HollowCrown.Sim.Units
 
         /// <summary>Collision and selection radius, in metres.</summary>
         public float Radius { get; private set; }
+
+        /// <summary>Direction the unit faces, length 1. Starts facing +Y.</summary>
+        public Vec2 Facing { get; set; }
+
+        /// <summary>Walking speed in metres per second; 0 for things that never move. Moves to Stats in M2.</summary>
+        public float MoveSpeed { get; set; }
 
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
@@ -30,6 +38,8 @@ namespace HollowCrown.Sim.Units
             Team = team;
             Position = position;
             Radius = radius;
+            Facing = DefaultFacing;
+            MoveSpeed = 0f;
             Order = UnitOrder.None;
             IsAlive = true;
         }
@@ -40,6 +50,8 @@ namespace HollowCrown.Sim.Units
             Team = TeamId.Neutral;
             Position = Vec2.Zero;
             Radius = 0f;
+            Facing = DefaultFacing;
+            MoveSpeed = 0f;
             Order = UnitOrder.None;
         }
 

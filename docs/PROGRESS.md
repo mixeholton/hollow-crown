@@ -23,7 +23,7 @@ Current milestone: M1
 - [x] Unit pool: UnitId with generation, pooled Unit objects per BLUEPRINT §2.4, zero per-tick allocation test
 - [x] Fixed 30 Hz tick loop with the system order from BLUEPRINT §2.1
 - [x] Command queue: Move, Stop (others stubbed)
-- [ ] Straight-line movement with radius + speed; arrival test
+- [x] Straight-line movement with radius + speed; arrival test
 - [ ] State hash (xxHash64) + determinism test (same seed and commands → same hash each tick)
 - [ ] tools/verify.sh runs the build and tests and prints the test count
 
@@ -128,3 +128,4 @@ Current milestone: M1
 - 2026-12-19 M1 Unit pool: Vec2, TeamId, UnitId (slot + generation), Unit (one class for all kinds), UnitPool (preallocated, slot-order struct enumerator); 300 simulated ticks of 200 spawn/iterate/despawn allocate 0 bytes; 27 tests passed.
 - 2026-12-19 M1 Tick loop: SimPhase (11 phases, order locked by test), ISimSystem, World (units, rng, tick, time), Match (stable phase sort, Step), TickAccumulator (hitch cap 8, drops the rest); 1,000 steps allocate 0 bytes; 39 tests passed.
 - 2026-12-19 M1 Commands: Command struct (all types listed, Move/Stop handled), fixed-capacity CommandQueue (drops and counts overflow), CommandSystem (rejects dead/stale units and NaN/infinite points), UnitOrder on Unit; 50 tests passed, enqueue+apply allocate 0 bytes.
+- 2026-12-19 M1 Movement: MovementSystem (straight line, exact arrival, no overshoot, clears order), Unit.Facing and Unit.MoveSpeed (moves to Stats in M2); radius is stored but collision waits for M3 avoidance; 57 tests passed, 1,000 ticks of 8 walkers allocate 0 bytes.
