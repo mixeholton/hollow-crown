@@ -7,7 +7,9 @@ namespace HollowCrown.Sim.Movement
 {
     /// <summary>
     /// Carries out move orders (walk straight to a point and stop exactly on it) and attack orders (walk toward the
-    /// target until it is in attack range). Speed is the MoveSpeed stat. Pathing and avoidance come in M3.
+    /// target until it is in attack range). Speed is the MoveSpeed stat. A dash or knockback in progress replaces
+    /// the unit's own movement for that tick; its order is kept and resumes afterwards. Pathing, walls and
+    /// avoidance come in M3.
     /// </summary>
     public sealed class MovementSystem : ISimSystem
     {
@@ -20,6 +22,12 @@ namespace HollowCrown.Sim.Movement
         {
             foreach (Unit unit in world.Units)
             {
+                if (unit.Displacement.IsActive)
+                {
+                    unit.Position += unit.Displacement.Step(StepSeconds);
+                    continue;
+                }
+
                 switch (unit.Order.Type)
                 {
                     case OrderType.Move:

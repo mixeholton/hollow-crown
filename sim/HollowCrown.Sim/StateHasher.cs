@@ -49,6 +49,10 @@ namespace HollowCrown.Sim
                 WriteFloat(unit.AutoAttack.ProjectileSpeed);
                 WriteFloat(unit.AutoAttack.WindupLeft);
                 WriteFloat(unit.AutoAttack.CooldownLeft);
+                WriteInt((int)unit.Displacement.Kind);
+                WriteVec2(unit.Displacement.Direction);
+                WriteFloat(unit.Displacement.Speed);
+                WriteFloat(unit.Displacement.Remaining);
                 WriteStats(unit.Stats);
                 WriteFloat(unit.Health);
                 WriteInt(unit.Shields.Count);

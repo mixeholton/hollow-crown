@@ -7,7 +7,8 @@ namespace HollowCrown.Sim.Combat
 {
     /// <summary>
     /// Auto-attacks: when a unit with an attack order is in range and off cooldown it winds up; when the wind-up
-    /// ends a melee unit hits and a ranged unit launches a projectile. Walking into range is done by the movement
+    /// ends a melee unit hits and a ranged unit launches a projectile. A dashing or knocked-back unit cannot attack
+    /// and loses its wind-up. Walking into range is done by the movement
     /// system; flight is done by <see cref="ProjectileSystem"/>.
     /// </summary>
     public sealed class AttackSystem : ISimSystem
@@ -26,7 +27,7 @@ namespace HollowCrown.Sim.Combat
                 AutoAttack timer = unit.AutoAttack;
                 timer.CooldownLeft = Math.Max(0f, timer.CooldownLeft - StepSeconds);
 
-                if (unit.Order.Type != OrderType.Attack)
+                if (unit.Order.Type != OrderType.Attack || unit.Displacement.IsActive)
                 {
                     timer.CancelWindup();
                     continue;

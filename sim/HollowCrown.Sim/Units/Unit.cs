@@ -40,6 +40,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Auto-attack wind-up and cooldown.</summary>
         public AutoAttack AutoAttack { get; } = new AutoAttack();
 
+        /// <summary>Dash or knockback in progress, if any.</summary>
+        public Displacement Displacement { get; } = new Displacement();
+
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
 
@@ -56,6 +59,7 @@ namespace HollowCrown.Sim.Units
             Health = 0f;
             Shields.Clear();
             AutoAttack.Reset();
+            Displacement.Clear();
             Order = UnitOrder.None;
             IsAlive = true;
         }
@@ -71,6 +75,7 @@ namespace HollowCrown.Sim.Units
             Health = 0f;
             Shields.Clear();
             AutoAttack.Reset();
+            Displacement.Clear();
             Order = UnitOrder.None;
         }
 
