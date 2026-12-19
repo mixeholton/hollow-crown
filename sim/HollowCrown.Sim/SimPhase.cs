@@ -6,6 +6,12 @@ namespace HollowCrown.Sim
     /// </summary>
     public enum SimPhase
     {
+        /// <summary>
+        /// Timed things first: damage over time pulses, then statuses, timed stat changes and shields that end on this
+        /// tick are removed. Running first makes every duration exact: something applied on tick T lasting N ticks
+        /// affects ticks T to T+N−1 in every phase.
+        /// </summary>
+        Statuses,
         /// <summary>Apply player, bot and replay commands.</summary>
         Commands,
         /// <summary>Levy, Bulwark and monster brains decide what to do.</summary>
@@ -20,8 +26,6 @@ namespace HollowCrown.Sim
         Projectiles,
         /// <summary>Ground areas tick and expire.</summary>
         Areas,
-        /// <summary>Crowd control and buffs tick and expire.</summary>
-        Statuses,
         /// <summary>Gold, experience and levels.</summary>
         Economy,
         /// <summary>Fog of war per team.</summary>

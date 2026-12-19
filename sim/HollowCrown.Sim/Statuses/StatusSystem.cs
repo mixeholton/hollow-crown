@@ -3,8 +3,8 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Statuses
 {
     /// <summary>
-    /// Runs timed things on units: pulses damage over time (a dead unit stops taking it), then removes statuses
-    /// and shields that have ended. Blocking (stun, root, …) needs no work here: other systems ask the unit.
+    /// Runs timed things on units at the start of each tick: pulses damage over time (a dead unit stops taking it),
+    /// then removes statuses and shields that end on this tick, with the stat modifiers of timed stat changes. Blocking (stun, root, …) needs no work here: other systems ask the unit.
     /// </summary>
     public sealed class StatusSystem : ISimSystem
     {
@@ -28,6 +28,12 @@ namespace HollowCrown.Sim.Statuses
                     world.Combat.Deal(caster, unit, s.DamageType, s.Magnitude);
                 }
 
+                for (int i = 0; i < statuses.Count; i++)
+                {
+                    StatusInstance s = statuses.At(i);
+                    if (s.Kind == StatusKind.StatModifier && s.ExpiresAt <= tick && unit.Stats.RemoveSource(s.Source) > 0)
+                        unit.ClampHealth();
+                }
                 statuses.RemoveExpired(tick);
                 unit.Shields.RemoveExpired(tick);
             }

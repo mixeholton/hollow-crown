@@ -88,8 +88,8 @@ public class MatchTests
         var phases = (SimPhase[])Enum.GetValues(typeof(SimPhase));
         Assert.That(phases, Is.EqualTo(new[]
         {
-            SimPhase.Commands, SimPhase.Ai, SimPhase.Casting, SimPhase.Movement, SimPhase.Combat,
-            SimPhase.Projectiles, SimPhase.Areas, SimPhase.Statuses, SimPhase.Economy, SimPhase.Vision,
+            SimPhase.Statuses, SimPhase.Commands, SimPhase.Ai, SimPhase.Casting, SimPhase.Movement, SimPhase.Combat,
+            SimPhase.Projectiles, SimPhase.Areas, SimPhase.Economy, SimPhase.Vision,
             SimPhase.Cleanup,
         }));
     }

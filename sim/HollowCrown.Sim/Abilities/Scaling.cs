@@ -51,7 +51,7 @@ namespace HollowCrown.Sim.Abilities
             return new Scaling(stats.ToArray(), ratios.ToArray());
         }
 
-        private static bool TryStatFromKey(string key, out StatId stat)
+        internal static bool TryStatFromKey(string key, out StatId stat)
         {
             foreach (StatId candidate in (StatId[])System.Enum.GetValues(typeof(StatId)))
             {

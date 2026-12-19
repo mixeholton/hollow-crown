@@ -221,7 +221,7 @@ public class StatusEffectsTests
         _hero.ApplyStatus(StatusKind.Silence, source, UnitId.None, _world.Tick, 300);
         Run(30);
         Assert.That(_hero.Statuses.Count, Is.EqualTo(1));
-        Assert.That(_hero.Statuses.RemoveSource(source), Is.EqualTo(1));
+        Assert.That(_hero.RemoveStatuses(source), Is.EqualTo(1));
         Assert.That(_hero.CanCast(_world.Tick), Is.True);
     }
 

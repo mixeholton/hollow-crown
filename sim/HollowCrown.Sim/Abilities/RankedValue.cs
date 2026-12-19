@@ -42,6 +42,18 @@ namespace HollowCrown.Sim.Abilities
             }
         }
 
+        /// <summary>Largest value across all ranks (for validation).</summary>
+        public float Max
+        {
+            get
+            {
+                if (_values == null) return 0f;
+                float max = _values[0];
+                for (int i = 1; i < _values.Length; i++) max = Math.Max(max, _values[i]);
+                return max;
+            }
+        }
+
         public override string ToString() => _values == null ? "0" : string.Join("/", _values);
     }
 }

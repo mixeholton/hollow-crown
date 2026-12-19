@@ -76,8 +76,9 @@ hollow-crown/
 
 ### 2.1 Simulation core
 
-- **Fixed tick:** 30 Hz (33.3 ms). Each tick runs the `SimPhase` order: `Commands → Ai → Casting → Movement →
-  Combat → Projectiles → Areas → Statuses → Economy → Vision → Cleanup`; events are collected during the tick
+- **Fixed tick:** 30 Hz (33.3 ms). Each tick runs the `SimPhase` order: `Statuses → Commands → Ai → Casting →
+  Movement → Combat → Projectiles → Areas → Economy → Vision → Cleanup` (statuses first so every duration is
+  exact: applied on tick T for N ticks means ticks T…T+N−1 in every phase); events are collected during the tick
   and handed out after it. The order is fixed and locked by a test. Real time becomes ticks through
   `TickAccumulator`, which caps catch-up at 8 ticks after a hitch and drops the rest.
 - **Entity storage:** pooled plain C# `Unit` objects held in one list, addressed by `UnitId` (index + generation,

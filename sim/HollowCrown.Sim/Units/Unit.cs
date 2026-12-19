@@ -86,6 +86,13 @@ namespace HollowCrown.Sim.Units
             Order = UnitOrder.None;
         }
 
+        /// <summary>Lowers health to the MaxHealth stat if a lost buff left it above. Gaining max health adds none.</summary>
+        internal void ClampHealth()
+        {
+            float max = Stats.Get(StatId.MaxHealth);
+            if (Health > max) Health = max;
+        }
+
         /// <summary>Sets health to the MaxHealth stat (spawn, respawn, fountain).</summary>
         public void RestoreFullHealth() => Health = Stats.Get(StatId.MaxHealth);
 
@@ -113,6 +120,29 @@ namespace HollowCrown.Sim.Units
             if (!Statuses.Add(kind, source, caster, nowTick, durationTicks, magnitude, damageType, intervalTicks)) return false;
             bool stopsDash = kind == StatusKind.Stun || kind == StatusKind.Root || kind == StatusKind.KnockUp;
             if (stopsDash && Displacement.Kind == DisplacementKind.Dash) Displacement.Clear();
+            return true;
+        }
+
+        /// <summary>
+        /// Removes every status from one application (a cleanse), with the stat modifiers it added. Returns how many
+        /// statuses went.
+        /// </summary>
+        public int RemoveStatuses(ModifierSource source)
+        {
+            int removed = Statuses.RemoveSource(source);
+            if (removed > 0 && Stats.RemoveSource(source) > 0) ClampHealth();
+            return removed;
+        }
+
+        /// <summary>
+        /// Adds timed stat modifiers: <paramref name="modifier"/> (its source names the application) until
+        /// <paramref name="durationTicks"/> from now. Returns false if either list is full; then nothing is added.
+        /// </summary>
+        public bool AddTimedModifier(in StatModifier modifier, UnitId caster, long nowTick, long durationTicks)
+        {
+            if (durationTicks <= 0 || Statuses.Count == StatusList.Capacity) return false;
+            if (!Stats.AddModifier(modifier)) return false;
+            Statuses.Add(StatusKind.StatModifier, modifier.Source, caster, nowTick, durationTicks);
             return true;
         }
 

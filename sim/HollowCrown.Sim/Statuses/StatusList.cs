@@ -99,8 +99,11 @@ namespace HollowCrown.Sim.Statuses
             return strongest;
         }
 
-        /// <summary>Removes every status from one application. Returns how many went.</summary>
-        public int RemoveSource(ModifierSource source)
+        /// <summary>
+        /// Removes every status from one application. Returns how many went. Use <see cref="Unit.RemoveStatuses"/>
+        /// instead, which also removes the stat modifiers of a timed stat change.
+        /// </summary>
+        internal int RemoveSource(ModifierSource source)
         {
             int removed = 0;
             for (int i = 0; i < Count;)
