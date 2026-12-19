@@ -1,3 +1,4 @@
+using System;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
@@ -5,8 +6,8 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Movement
 {
     /// <summary>
-    /// Carries out move orders: each tick a unit walks its MoveSpeed stat × tick length straight toward its target and
-    /// stops exactly on it. Pathing around walls and unit avoidance come in milestone M3.
+    /// Carries out move orders (walk straight to a point and stop exactly on it) and attack orders (walk toward the
+    /// target until it is in attack range). Speed is the MoveSpeed stat. Pathing and avoidance come in M3.
     /// </summary>
     public sealed class MovementSystem : ISimSystem
     {
@@ -19,29 +20,52 @@ namespace HollowCrown.Sim.Movement
         {
             foreach (Unit unit in world.Units)
             {
-                if (unit.Order.Type != OrderType.Move)
-                    continue;
-
-                float speed = unit.Stats.Get(StatId.MoveSpeed);
-                if (speed <= 0f)
-                    continue;
-
-                Vec2 toTarget = unit.Order.Point - unit.Position;
-                float distance = toTarget.Length;
-                float step = speed * StepSeconds;
-
-                if (distance <= step)
+                switch (unit.Order.Type)
                 {
-                    unit.Position = unit.Order.Point;
-                    unit.Order = UnitOrder.None;
-                    if (distance > 0f) unit.Facing = toTarget * (1f / distance);
-                    continue;
+                    case OrderType.Move:
+                        MoveToPoint(unit);
+                        break;
+                    case OrderType.Attack:
+                        ChaseIntoRange(world, unit);
+                        break;
                 }
-
-                Vec2 direction = toTarget * (1f / distance);
-                unit.Position += direction * step;
-                unit.Facing = direction;
             }
+        }
+
+        private static void MoveToPoint(Unit unit)
+        {
+            float step = unit.Stats.Get(StatId.MoveSpeed) * StepSeconds;
+            if (step <= 0f) return;
+
+            Vec2 toTarget = unit.Order.Point - unit.Position;
+            float distance = toTarget.Length;
+            if (distance <= step)
+            {
+                unit.Position = unit.Order.Point;
+                unit.Order = UnitOrder.None;
+                if (distance > 0f) unit.Facing = toTarget * (1f / distance);
+                return;
+            }
+
+            Vec2 direction = toTarget * (1f / distance);
+            unit.Position += direction * step;
+            unit.Facing = direction;
+        }
+
+        /// <summary>Walks toward an attack target until its edge is within attack range, never further.</summary>
+        private static void ChaseIntoRange(World world, Unit unit)
+        {
+            if (!world.Units.TryGet(unit.Order.Target, out Unit? target)) return;
+
+            float gap = unit.EdgeDistanceTo(target) - unit.Stats.Get(StatId.AttackRange);
+            if (gap <= 0f) return;
+
+            float step = Math.Min(unit.Stats.Get(StatId.MoveSpeed) * StepSeconds, gap);
+            if (step <= 0f) return;
+
+            Vec2 direction = (target.Position - unit.Position).Normalized;
+            unit.Position += direction * step;
+            unit.Facing = direction;
         }
     }
 }

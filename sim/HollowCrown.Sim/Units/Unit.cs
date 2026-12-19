@@ -37,6 +37,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Temporary extra health that damage uses up first.</summary>
         public ShieldList Shields { get; } = new ShieldList();
 
+        /// <summary>Auto-attack wind-up and cooldown.</summary>
+        public AttackTimer AttackTimer { get; } = new AttackTimer();
+
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
 
@@ -52,6 +55,7 @@ namespace HollowCrown.Sim.Units
             Stats.Reset();
             Health = 0f;
             Shields.Clear();
+            AttackTimer.Reset();
             Order = UnitOrder.None;
             IsAlive = true;
         }
@@ -66,11 +70,15 @@ namespace HollowCrown.Sim.Units
             Stats.Reset();
             Health = 0f;
             Shields.Clear();
+            AttackTimer.Reset();
             Order = UnitOrder.None;
         }
 
         /// <summary>Sets health to the MaxHealth stat (spawn, respawn, fountain).</summary>
         public void RestoreFullHealth() => Health = Stats.Get(StatId.MaxHealth);
+
+        /// <summary>Distance between the two units' edges (0 or less when they overlap).</summary>
+        public float EdgeDistanceTo(Unit other) => Vec2.Distance(Position, other.Position) - Radius - other.Radius;
 
         public override string ToString() => $"{Id} {Team} at {Position}";
     }

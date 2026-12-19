@@ -41,6 +41,11 @@ namespace HollowCrown.Sim
                 WriteFloat(unit.Radius);
                 WriteInt((int)unit.Order.Type);
                 WriteVec2(unit.Order.Point);
+                WriteInt(unit.Order.Target.Index);
+                WriteInt(unit.Order.Target.Generation);
+                WriteFloat(unit.AttackTimer.WindupFraction);
+                WriteFloat(unit.AttackTimer.WindupLeft);
+                WriteFloat(unit.AttackTimer.CooldownLeft);
                 WriteStats(unit.Stats);
                 WriteFloat(unit.Health);
                 WriteInt(unit.Shields.Count);

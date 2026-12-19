@@ -34,6 +34,12 @@ namespace HollowCrown.Sim.Commands
                     unit.Order = UnitOrder.MoveTo(command.Point);
                     return true;
 
+                case CommandType.Attack:
+                    if (!world.Units.TryGet(command.Target, out Unit? target)) return false;
+                    if (target == unit || target.Team == unit.Team) return false;
+                    unit.Order = UnitOrder.AttackUnit(target.Id);
+                    return true;
+
                 case CommandType.Stop:
                     unit.Order = UnitOrder.None;
                     return true;
