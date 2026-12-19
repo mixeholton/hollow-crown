@@ -1,7 +1,7 @@
 # HOLLOW CROWN: progress
 
 Stop gate: ON
-Current milestone: M1
+Current milestone: M2
 
 <!-- The moba-dev skill and the hooks read this file. Keep the headings and the checkbox format. -->
 
@@ -24,8 +24,8 @@ Current milestone: M1
 - [x] Fixed 30 Hz tick loop with the system order from BLUEPRINT §2.1
 - [x] Command queue: Move, Stop (others stubbed)
 - [x] Straight-line movement with radius + speed; arrival test
-- [ ] State hash (xxHash64) + determinism test (same seed and commands → same hash each tick)
-- [ ] tools/verify.sh runs the build and tests and prints the test count
+- [x] State hash (xxHash64) + determinism test (same seed and commands → same hash each tick)
+- [x] tools/verify.sh runs the build and tests and prints the test count
 
 ## M2: Combat
 
@@ -129,3 +129,5 @@ Current milestone: M1
 - 2026-12-19 M1 Tick loop: SimPhase (11 phases, order locked by test), ISimSystem, World (units, rng, tick, time), Match (stable phase sort, Step), TickAccumulator (hitch cap 8, drops the rest); 1,000 steps allocate 0 bytes; 39 tests passed.
 - 2026-12-19 M1 Commands: Command struct (all types listed, Move/Stop handled), fixed-capacity CommandQueue (drops and counts overflow), CommandSystem (rejects dead/stale units and NaN/infinite points), UnitOrder on Unit; 50 tests passed, enqueue+apply allocate 0 bytes.
 - 2026-12-19 M1 Movement: MovementSystem (straight line, exact arrival, no overshoot, clears order), Unit.Facing and Unit.MoveSpeed (moves to Stats in M2); radius is stored but collision waits for M3 avoidance; 57 tests passed, 1,000 ticks of 8 walkers allocate 0 bytes.
+- 2026-12-19 M1 State hash: own XxHash64 (matches System.IO.Hashing for lengths 0-300 and with a seed), StateHasher (tick, rng, every unit field, float bits); determinism: 10,000 ticks of random spawn/move/stop/despawn on two worlds, identical hash every tick; one extra order and a 1 mm move both change the hash; hashing 400 units allocates 0 bytes. 65 tests passed.
+- 2026-12-19 M1 verify.sh prints the test summary (`Passed! - Failed: 0, Passed: 65`). **M1 complete**; next: M2 combat.

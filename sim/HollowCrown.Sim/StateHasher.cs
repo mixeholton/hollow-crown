@@ -1,0 +1,78 @@
+using System;
+using System.Buffers.Binary;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim
+{
+    /// <summary>
+    /// Fingerprints all gameplay state of a <see cref="World"/> as one 64-bit number. Two worlds with the same
+    /// hash are, for every practical purpose, identical. Used by determinism tests, golden replays and desync
+    /// reports. Every new piece of gameplay state must be added to <see cref="Write(World)"/>.
+    /// Keep one hasher per thread and reuse it: its buffer grows once and is then reused.
+    /// </summary>
+    public sealed class StateHasher
+    {
+        private byte[] _buffer = new byte[4096];
+        private int _length;
+
+        public ulong Hash(World world)
+        {
+            _length = 0;
+            Write(world);
+            return XxHash64.Hash(new ReadOnlySpan<byte>(_buffer, 0, _length));
+        }
+
+        private void Write(World world)
+        {
+            WriteLong(world.Tick);
+            WriteULong(world.Rng.State);
+            WriteULong(world.Rng.Increment);
+            WriteInt(world.Units.Count);
+
+            foreach (Unit unit in world.Units)
+            {
+                WriteInt(unit.Id.Index);
+                WriteInt(unit.Id.Generation);
+                WriteInt((int)unit.Team);
+                WriteVec2(unit.Position);
+                WriteVec2(unit.Facing);
+                WriteFloat(unit.Radius);
+                WriteFloat(unit.MoveSpeed);
+                WriteInt((int)unit.Order.Type);
+                WriteVec2(unit.Order.Point);
+            }
+        }
+
+        private void WriteVec2(Vec2 v)
+        {
+            WriteFloat(v.X);
+            WriteFloat(v.Y);
+        }
+
+        // Floats are hashed by their exact bits, so even the smallest drift is caught.
+        private void WriteFloat(float value) => WriteInt(BitConverter.SingleToInt32Bits(value));
+
+        private void WriteInt(int value)
+        {
+            Ensure(4);
+            BinaryPrimitives.WriteInt32LittleEndian(new Span<byte>(_buffer, _length, 4), value);
+            _length += 4;
+        }
+
+        private void WriteLong(long value) => WriteULong(unchecked((ulong)value));
+
+        private void WriteULong(ulong value)
+        {
+            Ensure(8);
+            BinaryPrimitives.WriteUInt64LittleEndian(new Span<byte>(_buffer, _length, 8), value);
+            _length += 8;
+        }
+
+        private void Ensure(int bytes)
+        {
+            if (_length + bytes <= _buffer.Length) return;
+            Array.Resize(ref _buffer, Math.Max(_buffer.Length * 2, _length + bytes));
+        }
+    }
+}
