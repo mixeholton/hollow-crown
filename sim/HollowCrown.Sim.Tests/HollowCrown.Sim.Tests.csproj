@@ -5,6 +5,8 @@
     <IsPackable>false</IsPackable>
     <!-- Tests may use newer C# than the Unity-bound sim. -->
     <LangVersion>latest</LangVersion>
+    <!-- Players' machines run with their own culture (e.g. "1,5" in Danish); tests must be able to simulate that. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>

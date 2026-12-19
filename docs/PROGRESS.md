@@ -33,7 +33,8 @@ Current milestone: M2
 - [x] Damage pipeline: mitigation, shields, damage types, pre/post hooks
 - [x] Auto-attack (a): attack order, wind-up, attack timer, melee hit, chase into range
 - [x] Auto-attack (b): ranged attacks with homing projectiles (ProjectileSystem)
-- [ ] Ability data model (targeting, cast time, cooldown, cost, effect list) loaded from JSON
+- [x] Ability data (a): dependency-free strict JSON reader for content (works in Unity and on the server)
+- [ ] Ability data (b): ability model (targeting, cast time, cooldown, cost, effect list) loaded and validated from JSON
 - [ ] Effects: Damage, Heal, Shield, ApplyStatus, Dash, Knockback, SpawnProjectile, SpawnArea, ModifyStat
 - [ ] Status effects: stun, root, slow (strongest wins), silence, knock-up, DoT
 - [ ] Death, respawn timer, gold and XP on kill, levelling
@@ -136,3 +137,4 @@ Current milestone: M2
 - 2026-12-19 M2 Damage: CombatService.Deal (hooks → armor/resist 100/(100+x), negative defence amplifies → hooks → shields oldest-first → health), DamageType, DamageResult (one kill per death), ShieldList (8 per unit), Unit.Health; hooks cannot heal; invalid amounts ignored; health and shields in the state hash; 92 tests passed, 10,000 hits allocate 0 bytes.
 - 2026-12-19 M2 Auto-attack (a): Command.Attack (no allies, self or dead targets), OrderType.Attack, AttackTimer (wind-up 25% of 1/AttackSpeed, cycle cooldown), AttackSystem (Combat phase, physical damage through CombatService, wind-up cancelled by moving away or leaving range), MovementSystem chases to exactly attack range; attack timer in state hash; 103 tests passed, 1,000 ticks of a duel allocate 0 bytes. Task split: ranged projectiles are (b).
 - 2026-12-19 M2 Auto-attack (b): Projectile, ProjectilePool (512, drops and counts when full), ProjectileSystem (homing, starts moving the tick after launch, fizzles if the target is gone, lands if the shooter died, damage fixed at launch); AttackTimer renamed AutoAttack and gained ProjectileSpeed (0 = melee); damage source may be null; projectiles in the state hash; 112 tests passed, 1,000 ticks of a ranged duel allocate 0 bytes.
+- 2026-12-19 M2 Ability data (a): HollowCrown.Sim.Data JsonReader + JsonValue (strict RFC 8259: no trailing commas, duplicate keys, NaN, leading zeros, raw control chars; depth limit 64; culture-independent numbers; line/column errors); agrees with System.Text.Json on 300 random documents; test project runs with real cultures to catch comma-decimal bugs; 136 tests passed.
