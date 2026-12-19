@@ -339,6 +339,10 @@ Reaction time is an **artificial delay on perception**, not on execution, so bot
   **Gameplay is finished on greyboxes before art is spent.**
 - Abilities authored in ScriptableObjects, exported to JSON by a menu command and by CI; JSON is the source the
   sim and server load. A schema version number in every file.
+- The sim reads JSON with its own strict, dependency-free reader (`HollowCrown.Sim.Data`), so Unity and the
+  server load content identically. Loading reports **every** problem at once, each with the content id and field
+  (missing fields, misspelled properties, unknown effect types, rank arrays of the wrong length, duplicate ids),
+  and a library that loaded is safe to use.
 - Localisation keys from day one (Unity Localization package).
 - Audio: FMOD or Unity audio with mixer groups for ally, enemy, UI and ambience.
 

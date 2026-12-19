@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+
+namespace HollowCrown.Sim.Abilities
+{
+    /// <summary>
+    /// Immutable description of one ability, loaded from JSON and shared by every unit that has it
+    /// (docs/BLUEPRINT.md §2.4). A unit's own rank and cooldown live in its ability slots, not here.
+    /// </summary>
+    public sealed class AbilityDefinition
+    {
+        public AbilityDefinition(string id, Targeting targeting, float castTime, int maxRank,
+            RankedValue cooldown, RankedValue cost, IReadOnlyList<IEffect> effects)
+        {
+            Id = id;
+            Targeting = targeting;
+            CastTime = castTime;
+            MaxRank = maxRank;
+            Cooldown = cooldown;
+            Cost = cost;
+            Effects = effects;
+        }
+
+        /// <summary>Lowercase dotted name, e.g. "mason.raise_wall". Also the localisation key.</summary>
+        public string Id { get; }
+        public Targeting Targeting { get; }
+        /// <summary>Seconds of wind-up before the effects happen.</summary>
+        public float CastTime { get; }
+        public int MaxRank { get; }
+        /// <summary>Seconds, before ability haste.</summary>
+        public RankedValue Cooldown { get; }
+        public RankedValue Cost { get; }
+        /// <summary>Applied in order when the cast completes.</summary>
+        public IReadOnlyList<IEffect> Effects { get; }
+
+        public override string ToString() => Id;
+    }
+}
