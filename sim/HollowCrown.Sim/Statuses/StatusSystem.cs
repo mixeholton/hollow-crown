@@ -3,8 +3,8 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Statuses
 {
     /// <summary>
-    /// Ends timed things on units. Today: shields with a duration. Crowd control and buffs arrive with the
-    /// status-effects task.
+    /// Runs timed things on units: pulses damage over time (a dead unit stops taking it), then removes statuses
+    /// and shields that have ended. Blocking (stun, root, …) needs no work here: other systems ask the unit.
     /// </summary>
     public sealed class StatusSystem : ISimSystem
     {
@@ -13,8 +13,24 @@ namespace HollowCrown.Sim.Statuses
 
         public void Tick(World world)
         {
+            long tick = world.Tick;
             foreach (Unit unit in world.Units)
-                unit.Shields.RemoveExpired(world.Tick);
+            {
+                StatusList statuses = unit.Statuses;
+                for (int i = 0; i < statuses.Count; i++)
+                {
+                    StatusInstance s = statuses.At(i);
+                    if (s.Kind != StatusKind.DamageOverTime) continue;
+                    if (s.NextPulseTick > tick || s.NextPulseTick > s.ExpiresAt || unit.Health <= 0f) continue;
+
+                    statuses.SetNextPulse(i, s.NextPulseTick + s.IntervalTicks);
+                    world.Units.TryGet(s.Caster, out Unit? caster);
+                    world.Combat.Deal(caster, unit, s.DamageType, s.Magnitude);
+                }
+
+                statuses.RemoveExpired(tick);
+                unit.Shields.RemoveExpired(tick);
+            }
         }
     }
 }

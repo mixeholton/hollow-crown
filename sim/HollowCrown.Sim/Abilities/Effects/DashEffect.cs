@@ -15,7 +15,7 @@ namespace HollowCrown.Sim.Abilities
 
     /// <summary>
     /// <c>{ "type": "Dash", "distance": 4, "speed": 20, "mode": "UpToPoint" }</c>. Moves the caster toward the aimed
-    /// point or unit over time. Refused while the caster is being knocked back.
+    /// point or unit over time. Refused while the caster is knocked back, rooted, stunned or knocked up.
     /// </summary>
     public sealed class DashEffect : IEffect
     {
@@ -26,6 +26,7 @@ namespace HollowCrown.Sim.Abilities
         public void Apply(in EffectContext ctx)
         {
             Unit caster = ctx.Caster;
+            if (!caster.CanMove(ctx.World.Tick)) return; // rooted, stunned or knocked up
             Vec2 aim = ctx.Target != null ? ctx.Target.Position : ctx.Point;
             Vec2 toAim = aim - caster.Position;
             float aimDistance = toAim.Length;

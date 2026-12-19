@@ -7,7 +7,8 @@ namespace HollowCrown.Sim.Movement
 {
     /// <summary>
     /// Carries out move orders (walk straight to a point and stop exactly on it) and attack orders (walk toward the
-    /// target until it is in attack range). Speed is the MoveSpeed stat. A dash or knockback in progress replaces
+    /// target until it is in attack range). Speed is the MoveSpeed stat less the strongest slow; stunned, rooted and
+    /// knocked-up units keep their order but do not walk. A dash or knockback in progress replaces
     /// the unit's own movement for that tick; its order is kept and resumes afterwards. Pathing, walls and
     /// avoidance come in M3.
     /// </summary>
@@ -28,10 +29,12 @@ namespace HollowCrown.Sim.Movement
                     continue;
                 }
 
+                if (!unit.CanMove(world.Tick)) continue; // order kept; resumes when free
+
                 switch (unit.Order.Type)
                 {
                     case OrderType.Move:
-                        MoveToPoint(unit);
+                        MoveToPoint(world, unit);
                         break;
                     case OrderType.Attack:
                         ChaseIntoRange(world, unit);
@@ -40,9 +43,9 @@ namespace HollowCrown.Sim.Movement
             }
         }
 
-        private static void MoveToPoint(Unit unit)
+        private static void MoveToPoint(World world, Unit unit)
         {
-            float step = unit.Stats.Get(StatId.MoveSpeed) * StepSeconds;
+            float step = unit.MoveSpeed(world.Tick) * StepSeconds;
             if (step <= 0f) return;
 
             Vec2 toTarget = unit.Order.Point - unit.Position;
@@ -68,7 +71,7 @@ namespace HollowCrown.Sim.Movement
             float gap = unit.EdgeDistanceTo(target) - unit.Stats.Get(StatId.AttackRange);
             if (gap <= 0f) return;
 
-            float step = Math.Min(unit.Stats.Get(StatId.MoveSpeed) * StepSeconds, gap);
+            float step = Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap);
             if (step <= 0f) return;
 
             Vec2 direction = (target.Position - unit.Position).Normalized;

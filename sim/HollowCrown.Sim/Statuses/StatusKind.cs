@@ -1,0 +1,17 @@
+namespace HollowCrown.Sim.Statuses
+{
+    /// <summary>
+    /// Crowd control and timed conditions. What each one blocks (docs/BLUEPRINT.md §2.2):
+    /// Stun and KnockUp block moving, attacking and casting; Root blocks moving (and dashing); Silence blocks
+    /// casting; Slow lowers move speed (only the strongest slow counts); DamageOverTime deals damage on a beat.
+    /// </summary>
+    public enum StatusKind : byte
+    {
+        Stun,
+        Root,
+        Slow,
+        Silence,
+        KnockUp,
+        DamageOverTime,
+    }
+}

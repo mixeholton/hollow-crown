@@ -4,6 +4,7 @@ using HollowCrown.Sim.Areas;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim
@@ -54,6 +55,7 @@ namespace HollowCrown.Sim
                 WriteVec2(unit.Displacement.Direction);
                 WriteFloat(unit.Displacement.Speed);
                 WriteFloat(unit.Displacement.Remaining);
+                WriteStatuses(unit.Statuses);
                 WriteStats(unit.Stats);
                 WriteFloat(unit.Health);
                 WriteInt(unit.Shields.Count);
@@ -118,6 +120,24 @@ namespace HollowCrown.Sim
                 WriteLong(a.IntervalTicks);
                 WriteLong(a.EndTick);
                 WriteInt(a.OnPulse.Length);
+            }
+        }
+
+        private void WriteStatuses(StatusList statuses)
+        {
+            WriteInt(statuses.Count);
+            for (int i = 0; i < statuses.Count; i++)
+            {
+                StatusInstance s = statuses.At(i);
+                WriteInt((int)s.Kind);
+                WriteInt(s.Source.Value);
+                WriteInt(s.Caster.Index);
+                WriteInt(s.Caster.Generation);
+                WriteLong(s.ExpiresAt);
+                WriteFloat(s.Magnitude);
+                WriteInt((int)s.DamageType);
+                WriteLong(s.IntervalTicks);
+                WriteLong(s.NextPulseTick);
             }
         }
 

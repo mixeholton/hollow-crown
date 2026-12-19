@@ -1,5 +1,7 @@
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Statuses;
 
 namespace HollowCrown.Sim.Units
 {
@@ -40,6 +42,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Auto-attack wind-up and cooldown.</summary>
         public AutoAttack AutoAttack { get; } = new AutoAttack();
 
+        /// <summary>Crowd control and timed conditions; see <see cref="StatusKind"/>.</summary>
+        public StatusList Statuses { get; } = new StatusList();
+
         /// <summary>Dash or knockback in progress, if any.</summary>
         public Displacement Displacement { get; } = new Displacement();
 
@@ -60,6 +65,7 @@ namespace HollowCrown.Sim.Units
             Shields.Clear();
             AutoAttack.Reset();
             Displacement.Clear();
+            Statuses.Clear();
             Order = UnitOrder.None;
             IsAlive = true;
         }
@@ -76,11 +82,39 @@ namespace HollowCrown.Sim.Units
             Shields.Clear();
             AutoAttack.Reset();
             Displacement.Clear();
+            Statuses.Clear();
             Order = UnitOrder.None;
         }
 
         /// <summary>Sets health to the MaxHealth stat (spawn, respawn, fountain).</summary>
         public void RestoreFullHealth() => Health = Stats.Get(StatId.MaxHealth);
+
+        /// <summary>Not stunned, rooted or knocked up on <paramref name="tick"/>: may walk and dash.</summary>
+        public bool CanMove(long tick) =>
+            !Statuses.Has(StatusKind.Stun, tick) && !Statuses.Has(StatusKind.Root, tick) && !Statuses.Has(StatusKind.KnockUp, tick);
+
+        /// <summary>Not stunned or knocked up on <paramref name="tick"/>: may auto-attack.</summary>
+        public bool CanAttack(long tick) => !Statuses.Has(StatusKind.Stun, tick) && !Statuses.Has(StatusKind.KnockUp, tick);
+
+        /// <summary>Not stunned, silenced or knocked up on <paramref name="tick"/>: may cast abilities.</summary>
+        public bool CanCast(long tick) =>
+            !Statuses.Has(StatusKind.Stun, tick) && !Statuses.Has(StatusKind.Silence, tick) && !Statuses.Has(StatusKind.KnockUp, tick);
+
+        /// <summary>The MoveSpeed stat reduced by the strongest active slow.</summary>
+        public float MoveSpeed(long tick) => Stats.Get(StatId.MoveSpeed) * (1f - Statuses.StrongestSlow(tick));
+
+        /// <summary>
+        /// Applies a status (see <see cref="StatusList.Add"/>). Stun, root and knock-up also end a dash in progress;
+        /// a knockback carries on.
+        /// </summary>
+        public bool ApplyStatus(StatusKind kind, ModifierSource source, UnitId caster, long nowTick, long durationTicks,
+            float magnitude = 0f, DamageType damageType = DamageType.True, long intervalTicks = 0)
+        {
+            if (!Statuses.Add(kind, source, caster, nowTick, durationTicks, magnitude, damageType, intervalTicks)) return false;
+            bool stopsDash = kind == StatusKind.Stun || kind == StatusKind.Root || kind == StatusKind.KnockUp;
+            if (stopsDash && Displacement.Kind == DisplacementKind.Dash) Displacement.Clear();
+            return true;
+        }
 
         /// <summary>Distance between the two units' edges (0 or less when they overlap).</summary>
         public float EdgeDistanceTo(Unit other) => Vec2.Distance(Position, other.Position) - Radius - other.Radius;
