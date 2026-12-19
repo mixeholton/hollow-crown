@@ -76,8 +76,10 @@ hollow-crown/
 
 ### 2.1 Simulation core
 
-- **Fixed tick:** 30 Hz (33.3 ms). Each tick: `ApplyCommands → Ai(minions, monsters) → Movement → Combat →
-  Projectiles → StatusEffects → Economy → Vision → Cleanup → Events`. The order is fixed and tested.
+- **Fixed tick:** 30 Hz (33.3 ms). Each tick runs the `SimPhase` order: `Commands → Ai → Casting → Movement →
+  Combat → Projectiles → Areas → Statuses → Economy → Vision → Cleanup`; events are collected during the tick
+  and handed out after it. The order is fixed and locked by a test. Real time becomes ticks through
+  `TickAccumulator`, which caps catch-up at 8 ticks after a hitch and drops the rest.
 - **Entity storage:** pooled plain C# `Unit` objects held in one list, addressed by `UnitId` (index + generation,
   so a stale ID to a dead, recycled unit never hits the wrong unit). No per-tick allocation. **[Likely]** A MOBA
   has only ~200 to 400 live units, so struct-of-arrays or a full ECS buys little speed and costs a lot of
