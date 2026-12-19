@@ -42,6 +42,13 @@ namespace HollowCrown.Sim
                 WriteInt((int)unit.Order.Type);
                 WriteVec2(unit.Order.Point);
                 WriteStats(unit.Stats);
+                WriteFloat(unit.Health);
+                WriteInt(unit.Shields.Count);
+                for (int i = 0; i < unit.Shields.Count; i++)
+                {
+                    WriteInt(unit.Shields.SourceAt(i).Value);
+                    WriteFloat(unit.Shields.AmountAt(i));
+                }
             }
         }
 

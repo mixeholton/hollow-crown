@@ -1,3 +1,4 @@
+using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Units;
@@ -21,6 +22,9 @@ namespace HollowCrown.Sim
         }
 
         public UnitPool Units { get; }
+
+        /// <summary>The single path for damage; see <see cref="CombatService"/>.</summary>
+        public CombatService Combat { get; } = new CombatService();
 
         /// <summary>Commands waiting to be applied at the start of the next tick.</summary>
         public CommandQueue Commands { get; }

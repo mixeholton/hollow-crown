@@ -30,7 +30,7 @@ Current milestone: M2
 ## M2: Combat
 
 - [x] Stats with flat / percent-add / percent-mult modifiers and source IDs
-- [ ] Damage pipeline: mitigation, shields, damage types, pre/post hooks
+- [x] Damage pipeline: mitigation, shields, damage types, pre/post hooks
 - [ ] Auto-attack with wind-up, projectile or melee, attack timer
 - [ ] Ability data model (targeting, cast time, cooldown, cost, effect list) loaded from JSON
 - [ ] Effects: Damage, Heal, Shield, ApplyStatus, Dash, Knockback, SpawnProjectile, SpawnArea, ModifyStat
@@ -132,3 +132,4 @@ Current milestone: M2
 - 2026-12-19 M1 State hash: own XxHash64 (matches System.IO.Hashing for lengths 0-300 and with a seed), StateHasher (tick, rng, every unit field, float bits); determinism: 10,000 ticks of random spawn/move/stop/despawn on two worlds, identical hash every tick; one extra order and a 1 mm move both change the hash; hashing 400 units allocates 0 bytes. 65 tests passed.
 - 2026-12-19 M1 verify.sh prints the test summary (`Passed! - Failed: 0, Passed: 65`). **M1 complete**; next: M2 combat.
 - 2026-12-19 M2 Stats: StatId (12 stats), StatModifier + ModifierSource, UnitStats (base + per-level growth, flat → percent-add → percent-mult, floor 0 except armor/resist, stable source removal, 64 modifiers per unit); MoveSpeed moved from Unit into stats; state hash covers stats; 76 tests passed, modifier churn allocates 0 bytes.
+- 2026-12-19 M2 Damage: CombatService.Deal (hooks → armor/resist 100/(100+x), negative defence amplifies → hooks → shields oldest-first → health), DamageType, DamageResult (one kill per death), ShieldList (8 per unit), Unit.Health; hooks cannot heal; invalid amounts ignored; health and shields in the state hash; 92 tests passed, 10,000 hits allocate 0 bytes.

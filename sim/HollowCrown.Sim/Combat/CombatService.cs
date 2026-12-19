@@ -1,0 +1,51 @@
+using System;
+using System.Collections.Generic;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Combat
+{
+    /// <summary>
+    /// The one path all damage takes (docs/BLUEPRINT.md §2.2):
+    /// raw amount → before-mitigation hooks → armor/resist → after-mitigation hooks → shields → health.
+    /// </summary>
+    public sealed class CombatService
+    {
+        private readonly List<IDamageHook> _hooks = new List<IDamageHook>();
+
+        /// <summary>Adds a hook for the rest of the match. Call during setup, not every tick.</summary>
+        public void AddHook(IDamageHook hook) => _hooks.Add(hook ?? throw new ArgumentNullException(nameof(hook)));
+
+        public DamageResult Deal(Unit source, Unit target, DamageType type, float amount)
+        {
+            if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount))
+                return DamageResult.None;
+
+            var damage = new DamageInfo { Source = source, Target = target, Type = type, Amount = amount };
+
+            for (int i = 0; i < _hooks.Count; i++) _hooks[i].BeforeMitigation(ref damage);
+            damage.Amount *= MitigationMultiplier(target, damage.Type);
+            for (int i = 0; i < _hooks.Count; i++) _hooks[i].AfterMitigation(ref damage);
+
+            float mitigated = float.IsNaN(damage.Amount) ? 0f : Math.Max(0f, damage.Amount);
+            float absorbed = target.Shields.Absorb(mitigated);
+            float healthLost = Math.Min(target.Health, mitigated - absorbed);
+            target.Health -= healthLost;
+
+            return new DamageResult(mitigated, absorbed, healthLost, killed: healthLost > 0f && target.Health <= 0f);
+        }
+
+        /// <summary>
+        /// 100 / (100 + defence) for positive defence (100 armor halves damage);
+        /// 2 − 100 / (100 − defence) for negative defence, so shredding armor raises damage smoothly.
+        /// </summary>
+        public static float MitigationMultiplier(Unit target, DamageType type)
+        {
+            if (type == DamageType.True) return 1f;
+
+            float defence = target.Stats.Get(type == DamageType.Physical ? StatId.Armor : StatId.Resist);
+            return defence >= 0f ? 100f / (100f + defence) : 2f - 100f / (100f - defence);
+        }
+    }
+}

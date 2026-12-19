@@ -31,6 +31,12 @@ namespace HollowCrown.Sim.Units
         /// <summary>Health, damage, speed and every other number; see <see cref="UnitStats"/>.</summary>
         public UnitStats Stats { get; } = new UnitStats(MaxModifiers);
 
+        /// <summary>Current health; between 0 and the MaxHealth stat. Changed only by the combat service and healing.</summary>
+        public float Health { get; internal set; }
+
+        /// <summary>Temporary extra health that damage uses up first.</summary>
+        public ShieldList Shields { get; } = new ShieldList();
+
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
 
@@ -44,6 +50,8 @@ namespace HollowCrown.Sim.Units
             Radius = radius;
             Facing = DefaultFacing;
             Stats.Reset();
+            Health = 0f;
+            Shields.Clear();
             Order = UnitOrder.None;
             IsAlive = true;
         }
@@ -56,8 +64,13 @@ namespace HollowCrown.Sim.Units
             Radius = 0f;
             Facing = DefaultFacing;
             Stats.Reset();
+            Health = 0f;
+            Shields.Clear();
             Order = UnitOrder.None;
         }
+
+        /// <summary>Sets health to the MaxHealth stat (spawn, respawn, fountain).</summary>
+        public void RestoreFullHealth() => Health = Stats.Get(StatId.MaxHealth);
 
         public override string ToString() => $"{Id} {Team} at {Position}";
     }
