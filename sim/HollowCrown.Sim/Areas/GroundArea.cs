@@ -1,0 +1,31 @@
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Areas
+{
+    /// <summary>
+    /// A circle on the ground that pulses its effects on the units inside at a fixed interval until it expires
+    /// (burning ground, a healing grove, a slowing bog). Owned and recycled by <see cref="AreaPool"/>.
+    /// </summary>
+    public sealed class GroundArea
+    {
+        public bool IsAlive { get; internal set; }
+        public UnitId Source { get; internal set; }
+        public TeamId Team { get; internal set; }
+        public Vec2 Center { get; internal set; }
+        public float Radius { get; internal set; }
+        public Affects Affects { get; internal set; }
+        public int Rank { get; internal set; }
+        /// <summary>Tick of the next pulse.</summary>
+        public long NextPulseTick { get; internal set; }
+        /// <summary>Ticks between pulses, at least 1.</summary>
+        public long IntervalTicks { get; internal set; }
+        /// <summary>First tick on which the area no longer exists.</summary>
+        public long EndTick { get; internal set; }
+        /// <summary>Effects run on each unit inside at every pulse (shared, immutable ability data).</summary>
+        public IEffect[] OnPulse { get; internal set; } = System.Array.Empty<IEffect>();
+
+        internal GroundArea() { }
+    }
+}

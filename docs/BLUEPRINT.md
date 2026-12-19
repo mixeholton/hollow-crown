@@ -101,7 +101,8 @@ hollow-crown/
   pre- and post-mitigation hooks for passives. True, physical and magic damage types.
 - **Abilities as data:** an ability = targeting (point, unit, direction, self, area) + cast time + cooldown +
   cost + a list of **effects** (Damage, Heal, Shield, ApplyStatus, Dash, Knockback, SpawnProjectile, SpawnArea,
-  SpawnUnit, ModifyStat). Ninety percent of kits are compositions of these effects; the rest get a small
+  SpawnUnit, ModifyStat). SpawnProjectile and SpawnArea carry their own nested effect lists (`onHit`,
+  `onPulse`), so a skillshot that damages and knocks back is pure data. Ninety percent of kits are compositions of these effects; the rest get a small
   scripted hook. **[Likely]** This is what makes adding character #7 a data task instead of an engineering task.
 - **Status effects:** stun, root, slow (strongest applies; no stacking), silence, knock-up, stealth, haste,
   damage over time. Crowd-control rules are written once and tested once.

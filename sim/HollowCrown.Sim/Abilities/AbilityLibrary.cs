@@ -89,13 +89,7 @@ namespace HollowCrown.Sim.Abilities
             RankedValue cost = r.OptionalRanked("cost", 0f);
             if (cost.Min < 0f) r.Error("cost cannot be negative");
 
-            var effects = new List<IEffect>();
-            IReadOnlyList<JsonValue> effectList = r.RequireArray("effects");
-            for (int i = 0; i < effectList.Count; i++)
-            {
-                IEffect? effect = registry.Parse(r.Child(effectList[i], $"{r.Path}.effects[{i}]"));
-                if (effect != null) effects.Add(effect);
-            }
+            IEffect[] effects = registry.ParseList(r, "effects");
 
             r.ReportUnknownProperties();
 

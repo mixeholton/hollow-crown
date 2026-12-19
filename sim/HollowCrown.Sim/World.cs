@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HollowCrown.Sim.Areas;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
@@ -19,10 +20,14 @@ namespace HollowCrown.Sim
         /// <summary>Default number of projectiles in flight at once; a 5v5 team fight uses well under 100.</summary>
         public const int DefaultProjectileCapacity = 512;
 
+        /// <summary>Default number of ground areas at once; ten Claimants rarely keep more than a dozen.</summary>
+        public const int DefaultAreaCapacity = 128;
+
         public World(int unitCapacity, ulong seed, int commandCapacity = DefaultCommandCapacity,
-            int projectileCapacity = DefaultProjectileCapacity)
+            int projectileCapacity = DefaultProjectileCapacity, int areaCapacity = DefaultAreaCapacity)
         {
             Projectiles = new ProjectilePool(projectileCapacity);
+            Areas = new AreaPool(areaCapacity);
             Units = new UnitPool(unitCapacity);
             TargetBuffer = new List<Unit>(unitCapacity);
             Rng = new Pcg32(seed, RngStream);
@@ -33,6 +38,9 @@ namespace HollowCrown.Sim
 
         /// <summary>Everything in flight.</summary>
         public ProjectilePool Projectiles { get; }
+
+        /// <summary>Lingering ground areas.</summary>
+        public AreaPool Areas { get; }
 
         /// <summary>The single path for damage; see <see cref="CombatService"/>.</summary>
         public CombatService Combat { get; } = new CombatService();

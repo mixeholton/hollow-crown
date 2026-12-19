@@ -16,6 +16,22 @@ namespace HollowCrown.Sim.Abilities
             _parsers.Add(type, parser ?? throw new ArgumentNullException(nameof(parser)));
         }
 
+        /// <summary>
+        /// Reads the effect array <paramref name="name"/> of <paramref name="owner"/> (an ability's "effects", or a
+        /// nested list such as a projectile's "onHit"). Problems are reported to the owner's error list.
+        /// </summary>
+        public IEffect[] ParseList(ObjectReader owner, string name)
+        {
+            IReadOnlyList<JsonValue> items = owner.RequireArray(name);
+            var effects = new List<IEffect>(items.Count);
+            for (int i = 0; i < items.Count; i++)
+            {
+                IEffect? effect = Parse(owner.Child(items[i], $"{owner.Path}.{name}[{i}]"));
+                if (effect != null) effects.Add(effect);
+            }
+            return effects.ToArray();
+        }
+
         /// <summary>Reads one effect object; reports problems to the reader and returns null if it cannot.</summary>
         internal IEffect? Parse(ObjectReader reader)
         {

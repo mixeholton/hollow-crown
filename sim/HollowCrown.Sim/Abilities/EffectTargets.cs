@@ -94,13 +94,16 @@ namespace HollowCrown.Sim.Abilities
             return (across < 0 ? -across : across) <= area.Width * 0.5f + unit.Radius;
         }
 
-        private static bool IsAffected(Unit caster, Unit unit, Affects affects)
+        private static bool IsAffected(Unit caster, Unit unit, Affects affects) => Matches(caster.Team, unit, affects);
+
+        /// <summary>True if <paramref name="unit"/> is alive and on the side <paramref name="affects"/> picks for <paramref name="team"/>.</summary>
+        public static bool Matches(TeamId team, Unit unit, Affects affects)
         {
             if (!unit.IsAlive || unit.Health <= 0f) return false;
             switch (affects)
             {
-                case Affects.Enemies: return unit.Team != caster.Team;
-                case Affects.Allies: return unit.Team == caster.Team;
+                case Affects.Enemies: return unit.Team != team;
+                case Affects.Allies: return unit.Team == team;
                 default: return true;
             }
         }

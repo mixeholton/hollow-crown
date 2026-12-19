@@ -10,6 +10,9 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("Shield", ShieldEffect.Read);
             registry.Register("Dash", DashEffect.Read);
             registry.Register("Knockback", KnockbackEffect.Read);
+            // These two carry nested effect lists, so they read with the registry itself.
+            registry.Register("SpawnProjectile", r => SpawnProjectileEffect.Read(r, registry));
+            registry.Register("SpawnArea", r => SpawnAreaEffect.Read(r, registry));
         }
     }
 }

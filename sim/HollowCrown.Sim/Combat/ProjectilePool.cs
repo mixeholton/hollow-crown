@@ -1,3 +1,5 @@
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Combat
@@ -28,24 +30,55 @@ namespace HollowCrown.Sim.Combat
         /// <summary>Launches a shot that chases <paramref name="target"/>. Returns false if the pool is full.</summary>
         public bool SpawnHoming(Unit source, Unit target, float speed, DamageType type, float amount)
         {
+            Projectile? p = Launch(source, speed);
+            if (p == null) return false;
+            p.Kind = ProjectileKind.Homing;
+            p.Target = target.Id;
+            p.DamageType = type;
+            p.Amount = amount;
+            return true;
+        }
+
+        /// <summary>
+        /// Launches a skillshot from <paramref name="source"/> along <paramref name="direction"/>. It runs
+        /// <paramref name="onHit"/> on up to <paramref name="maxHits"/> units it touches. Returns false if the pool is
+        /// full or the values cannot fly.
+        /// </summary>
+        public bool SpawnLine(Unit source, Vec2 direction, float speed, float range, float width, int maxHits,
+            Affects affects, int rank, IEffect[] onHit)
+        {
+            if (!(speed > 0f) || !(range > 0f) || width < 0f || maxHits < 1 || direction.LengthSquared <= 0f) return false;
+            Projectile? p = Launch(source, speed);
+            if (p == null) return false;
+            p.Kind = ProjectileKind.Line;
+            p.Direction = direction.Normalized;
+            p.RangeLeft = range;
+            p.Width = width;
+            p.HitsLeft = maxHits < Projectile.MaxHits ? maxHits : Projectile.MaxHits;
+            p.Affects = affects;
+            p.Rank = rank;
+            p.OnHit = onHit;
+            return true;
+        }
+
+        private Projectile? Launch(Unit source, float speed)
+        {
             if (Count == _slots.Length)
             {
                 Dropped++;
-                return false;
+                return null;
             }
 
             Projectile p = TakeFreeSlot();
+            p.Reset();
             p.IsAlive = true;
             p.JustSpawned = true;
             p.Source = source.Id;
-            p.Target = target.Id;
             p.Team = source.Team;
             p.Position = source.Position;
             p.Speed = speed;
-            p.DamageType = type;
-            p.Amount = amount;
             Count++;
-            return true;
+            return p;
         }
 
         internal void Despawn(Projectile projectile)

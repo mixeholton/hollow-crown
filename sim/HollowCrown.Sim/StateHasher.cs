@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using HollowCrown.Sim.Areas;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Stats;
@@ -65,23 +66,58 @@ namespace HollowCrown.Sim
             }
 
             WriteProjectiles(world.Projectiles);
+            WriteAreas(world.Areas);
         }
 
+        // Effect lists are immutable ability data and cannot be hashed by content; their length stands in for them.
         private void WriteProjectiles(ProjectilePool projectiles)
         {
             WriteInt(projectiles.Count);
             foreach (Projectile p in projectiles)
             {
                 WriteInt(p.JustSpawned ? 1 : 0);
+                WriteInt((int)p.Kind);
                 WriteInt(p.Source.Index);
                 WriteInt(p.Source.Generation);
-                WriteInt(p.Target.Index);
-                WriteInt(p.Target.Generation);
                 WriteInt((int)p.Team);
                 WriteVec2(p.Position);
                 WriteFloat(p.Speed);
+                WriteInt(p.Target.Index);
+                WriteInt(p.Target.Generation);
                 WriteInt((int)p.DamageType);
                 WriteFloat(p.Amount);
+                WriteVec2(p.Direction);
+                WriteFloat(p.RangeLeft);
+                WriteFloat(p.Width);
+                WriteInt(p.HitsLeft);
+                WriteInt((int)p.Affects);
+                WriteInt(p.Rank);
+                WriteInt(p.OnHit.Length);
+                WriteInt(p.HitCount);
+                for (int i = 0; i < p.HitCount; i++)
+                {
+                    WriteInt(p.HitAt(i).Index);
+                    WriteInt(p.HitAt(i).Generation);
+                }
+            }
+        }
+
+        private void WriteAreas(AreaPool areas)
+        {
+            WriteInt(areas.Count);
+            foreach (GroundArea a in areas)
+            {
+                WriteInt(a.Source.Index);
+                WriteInt(a.Source.Generation);
+                WriteInt((int)a.Team);
+                WriteVec2(a.Center);
+                WriteFloat(a.Radius);
+                WriteInt((int)a.Affects);
+                WriteInt(a.Rank);
+                WriteLong(a.NextPulseTick);
+                WriteLong(a.IntervalTicks);
+                WriteLong(a.EndTick);
+                WriteInt(a.OnPulse.Length);
             }
         }
 
