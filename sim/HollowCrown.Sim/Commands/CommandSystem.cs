@@ -40,6 +40,12 @@ namespace HollowCrown.Sim.Commands
                     unit.Order = UnitOrder.AttackUnit(target.Id);
                     return true;
 
+                case CommandType.Cast:
+                    // Only the shape is checked here; whether the cast can happen is the casting system's call.
+                    if (!AbilitySlots.IsValidSlot(command.Slot) || !command.Point.IsFinite) return false;
+                    if (unit.Abilities[command.Slot].Definition == null) return false;
+                    unit.Order = UnitOrder.CastAbility(command.Slot, command.Point, command.Target);
+                    return true;
                 case CommandType.Stop:
                     unit.Order = UnitOrder.None;
                     return true;

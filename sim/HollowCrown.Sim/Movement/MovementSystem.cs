@@ -1,4 +1,5 @@
 using System;
+using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
@@ -39,6 +40,9 @@ namespace HollowCrown.Sim.Movement
                     case OrderType.Attack:
                         ChaseIntoRange(world, unit);
                         break;
+                    case OrderType.Cast:
+                        WalkIntoCastRange(world, unit);
+                        break;
                 }
             }
         }
@@ -59,6 +63,25 @@ namespace HollowCrown.Sim.Movement
             }
 
             Vec2 direction = toTarget * (1f / distance);
+            unit.Position += direction * step;
+            unit.Facing = direction;
+        }
+
+        /// <summary>Walks toward a cast's aim until it is in the ability's range. Stands still during a wind-up.</summary>
+        private static void WalkIntoCastRange(World world, Unit unit)
+        {
+            if (unit.Casting.IsActive) return;
+            UnitOrder order = unit.Order;
+            AbilityDefinition? ability = unit.Abilities[order.Slot].Definition;
+            if (ability == null) return;
+            if (!CastRules.TryResolveAim(world, unit, ability, order.Point, order.Target, out Vec2 point, out Unit? target)) return;
+
+            float gap = CastRules.RangeGap(unit, ability, point, target);
+            if (gap <= 0f) return;
+
+            float step = Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap);
+            if (step <= 0f) return;
+            Vec2 direction = (point - unit.Position).Normalized;
             unit.Position += direction * step;
             unit.Facing = direction;
         }

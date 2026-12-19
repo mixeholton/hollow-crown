@@ -42,6 +42,15 @@ namespace HollowCrown.Sim.Units
         /// <summary>Auto-attack wind-up and cooldown.</summary>
         public AutoAttack AutoAttack { get; } = new AutoAttack();
 
+        /// <summary>Mana or energy for ability costs; between 0 and the MaxResource stat.</summary>
+        public float Resource { get; internal set; }
+
+        /// <summary>The unit's abilities, ranks and cooldowns.</summary>
+        public AbilitySlots Abilities { get; } = new AbilitySlots();
+
+        /// <summary>Ability wind-up in progress, if any.</summary>
+        public CastState Casting { get; } = new CastState();
+
         /// <summary>Crowd control and timed conditions; see <see cref="StatusKind"/>.</summary>
         public StatusList Statuses { get; } = new StatusList();
 
@@ -66,6 +75,9 @@ namespace HollowCrown.Sim.Units
             AutoAttack.Reset();
             Displacement.Clear();
             Statuses.Clear();
+            Resource = 0f;
+            Abilities.Clear();
+            Casting.Clear();
             Order = UnitOrder.None;
             IsAlive = true;
         }
@@ -83,6 +95,9 @@ namespace HollowCrown.Sim.Units
             AutoAttack.Reset();
             Displacement.Clear();
             Statuses.Clear();
+            Resource = 0f;
+            Abilities.Clear();
+            Casting.Clear();
             Order = UnitOrder.None;
         }
 
@@ -92,6 +107,18 @@ namespace HollowCrown.Sim.Units
             float max = Stats.Get(StatId.MaxHealth);
             if (Health > max) Health = max;
         }
+
+        /// <summary>Adds (or with a negative amount, drains) resource, kept between 0 and the MaxResource stat.</summary>
+        public void AddResource(float amount)
+        {
+            if (float.IsNaN(amount)) return;
+            float max = Stats.Get(StatId.MaxResource);
+            float value = Resource + amount;
+            Resource = value < 0f ? 0f : (value > max ? max : value);
+        }
+
+        /// <summary>Sets the resource to the MaxResource stat (spawn, respawn, fountain).</summary>
+        public void RestoreFullResource() => Resource = Stats.Get(StatId.MaxResource);
 
         /// <summary>Sets health to the MaxHealth stat (spawn, respawn, fountain).</summary>
         public void RestoreFullHealth() => Health = Stats.Get(StatId.MaxHealth);

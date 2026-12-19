@@ -47,6 +47,21 @@ namespace HollowCrown.Sim
                 WriteVec2(unit.Order.Point);
                 WriteInt(unit.Order.Target.Index);
                 WriteInt(unit.Order.Target.Generation);
+                WriteInt(unit.Order.Slot);
+                WriteFloat(unit.Resource);
+                for (int a = 0; a < AbilitySlots.Count; a++)
+                {
+                    AbilitySlot slot = unit.Abilities[a];
+                    WriteInt(slot.IdHash);
+                    WriteInt(slot.Rank);
+                    WriteLong(slot.ReadyAtTick);
+                }
+                WriteInt(unit.Casting.IsActive ? 1 : 0);
+                WriteInt(unit.Casting.Slot);
+                WriteVec2(unit.Casting.Point);
+                WriteInt(unit.Casting.Target.Index);
+                WriteInt(unit.Casting.Target.Generation);
+                WriteLong(unit.Casting.TicksLeft);
                 WriteFloat(unit.AutoAttack.WindupFraction);
                 WriteFloat(unit.AutoAttack.ProjectileSpeed);
                 WriteFloat(unit.AutoAttack.WindupLeft);

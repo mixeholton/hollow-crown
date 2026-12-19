@@ -8,6 +8,8 @@ namespace HollowCrown.Sim.Units
         None = 0,
         Move,
         Attack,
+        /// <summary>Cast the ability in <see cref="UnitOrder.Slot"/>, walking into range first.</summary>
+        Cast,
     }
 
     /// <summary>A unit's current intent, set by commands or AI and carried out by later systems.</summary>
@@ -18,21 +20,26 @@ namespace HollowCrown.Sim.Units
         public readonly OrderType Type;
         public readonly Vec2 Point;
         public readonly UnitId Target;
+        /// <summary>Ability slot of a cast order.</summary>
+        public readonly int Slot;
 
-        private UnitOrder(OrderType type, Vec2 point, UnitId target)
+        private UnitOrder(OrderType type, Vec2 point, UnitId target, int slot = 0)
         {
             Type = type;
             Point = point;
             Target = target;
+            Slot = slot;
         }
 
         public static UnitOrder MoveTo(Vec2 point) => new UnitOrder(OrderType.Move, point, UnitId.None);
         public static UnitOrder AttackUnit(UnitId target) => new UnitOrder(OrderType.Attack, Vec2.Zero, target);
+        public static UnitOrder CastAbility(int slot, Vec2 point, UnitId target) => new UnitOrder(OrderType.Cast, point, target, slot);
 
         public override string ToString() => Type switch
         {
             OrderType.Move => $"Move {Point}",
             OrderType.Attack => $"Attack {Target}",
+            OrderType.Cast => $"Cast {Slot} at {Point} / {Target}",
             _ => "None",
         };
     }

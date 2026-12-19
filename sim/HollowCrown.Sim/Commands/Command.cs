@@ -31,6 +31,13 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Auto-attack a unit, walking into range first.</summary>
         public static Command Attack(UnitId unit, UnitId target) => new Command(CommandType.Attack, unit, Vec2.Zero, target, 0);
 
+        /// <summary>
+        /// Cast the ability in <paramref name="slot"/>, aimed at <paramref name="point"/> (Point and Direction abilities)
+        /// or <paramref name="target"/> (Unit abilities), walking into range first.
+        /// </summary>
+        public static Command Cast(UnitId unit, int slot, Vec2 point, UnitId target = default) =>
+            new Command(CommandType.Cast, unit, point, target, slot);
+
         /// <summary>Drop the current order and stand still.</summary>
         public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
 
