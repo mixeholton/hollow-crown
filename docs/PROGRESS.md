@@ -22,7 +22,7 @@ Current milestone: M1
 - [x] PCG32 random generator + tests (known sequence for a known seed)
 - [x] Unit pool: UnitId with generation, pooled Unit objects per BLUEPRINT §2.4, zero per-tick allocation test
 - [x] Fixed 30 Hz tick loop with the system order from BLUEPRINT §2.1
-- [ ] Command queue: Move, Stop (others stubbed)
+- [x] Command queue: Move, Stop (others stubbed)
 - [ ] Straight-line movement with radius + speed; arrival test
 - [ ] State hash (xxHash64) + determinism test (same seed and commands → same hash each tick)
 - [ ] tools/verify.sh runs the build and tests and prints the test count
@@ -127,3 +127,4 @@ Current milestone: M1
 - 2026-12-19 M1 PCG32: HollowCrown.Sim.Core.Pcg32 (reference seeding, unbiased NextInt, 24-bit NextFloat, save/restore state); matches pcg32-demo sequence for seed 42/stream 54; 15 tests passed. Lint hook now ignores comment lines (false positive on a doc comment).
 - 2026-12-19 M1 Unit pool: Vec2, TeamId, UnitId (slot + generation), Unit (one class for all kinds), UnitPool (preallocated, slot-order struct enumerator); 300 simulated ticks of 200 spawn/iterate/despawn allocate 0 bytes; 27 tests passed.
 - 2026-12-19 M1 Tick loop: SimPhase (11 phases, order locked by test), ISimSystem, World (units, rng, tick, time), Match (stable phase sort, Step), TickAccumulator (hitch cap 8, drops the rest); 1,000 steps allocate 0 bytes; 39 tests passed.
+- 2026-12-19 M1 Commands: Command struct (all types listed, Move/Stop handled), fixed-capacity CommandQueue (drops and counts overflow), CommandSystem (rejects dead/stale units and NaN/infinite points), UnitOrder on Unit; 50 tests passed, enqueue+apply allocate 0 bytes.

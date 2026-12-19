@@ -1,0 +1,36 @@
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Commands
+{
+    /// <summary>
+    /// One request from a player, bot or replay: the only way to change the world from outside
+    /// (docs/BLUEPRINT.md §2.4). A small struct so queues and network buffers never allocate.
+    /// Create commands with the factory methods; unused fields stay default.
+    /// </summary>
+    public readonly struct Command
+    {
+        public readonly CommandType Type;
+        public readonly UnitId Unit;
+        public readonly Vec2 Point;
+        public readonly UnitId Target;
+        public readonly int Slot;
+
+        private Command(CommandType type, UnitId unit, Vec2 point, UnitId target, int slot)
+        {
+            Type = type;
+            Unit = unit;
+            Point = point;
+            Target = target;
+            Slot = slot;
+        }
+
+        /// <summary>Walk to a point on the map.</summary>
+        public static Command Move(UnitId unit, Vec2 point) => new Command(CommandType.Move, unit, point, UnitId.None, 0);
+
+        /// <summary>Drop the current order and stand still.</summary>
+        public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
+
+        public override string ToString() => $"{Type} {Unit} {Point}";
+    }
+}

@@ -16,6 +16,9 @@ namespace HollowCrown.Sim.Core
             Y = y;
         }
 
+        /// <summary>False if either coordinate is NaN or infinite (for example from a malicious client).</summary>
+        public bool IsFinite => !float.IsNaN(X) && !float.IsInfinity(X) && !float.IsNaN(Y) && !float.IsInfinity(Y);
+
         public float LengthSquared => X * X + Y * Y;
         public float Length => MathF.Sqrt(LengthSquared);
 

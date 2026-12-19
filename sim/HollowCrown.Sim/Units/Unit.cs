@@ -19,6 +19,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Collision and selection radius, in metres.</summary>
         public float Radius { get; private set; }
 
+        /// <summary>What the unit is currently trying to do.</summary>
+        public UnitOrder Order { get; set; }
+
         internal Unit() { }
 
         internal void Activate(UnitId id, TeamId team, Vec2 position, float radius)
@@ -27,6 +30,7 @@ namespace HollowCrown.Sim.Units
             Team = team;
             Position = position;
             Radius = radius;
+            Order = UnitOrder.None;
             IsAlive = true;
         }
 
@@ -36,6 +40,7 @@ namespace HollowCrown.Sim.Units
             Team = TeamId.Neutral;
             Position = Vec2.Zero;
             Radius = 0f;
+            Order = UnitOrder.None;
         }
 
         public override string ToString() => $"{Id} {Team} at {Position}";
