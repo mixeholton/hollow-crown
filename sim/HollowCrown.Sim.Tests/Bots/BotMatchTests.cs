@@ -131,6 +131,32 @@ public class BotMatchTests
         new[] { new[] { "grael", "mordaunt", "vesper", "ilse", "wren" }, new[] { "brakka", "kesh", "quill", "rook", "sorrel" } },
     };
 
+    /// <summary>
+    /// All sixteen ways to split the ten Claimants into two line-ups of one per role: 64 matches a pairing. At twelve
+    /// matches a ladder cannot tell 7 from 9 (one standard deviation is about 1.7 wins); at 64 it is about 4 in 64.
+    /// </summary>
+    private static readonly string[][][] AllSplits = AllWaysToSplit();
+
+    private static string[][][] AllWaysToSplit()
+    {
+        string[][] roles = { new[] { "brakka", "grael" }, new[] { "mordaunt", "kesh" }, new[] { "vesper", "quill" },
+                             new[] { "ilse", "rook" }, new[] { "sorrel", "wren" } };
+        var splits = new string[16][][];
+        for (int mask = 0; mask < 16; mask++) // the first role's pair is fixed: the other half is the swap
+        {
+            var one = new string[5];
+            var two = new string[5];
+            for (int r = 0; r < 5; r++)
+            {
+                int pick = r == 0 ? 0 : (mask >> (r - 1)) & 1;
+                one[r] = roles[r][pick];
+                two[r] = roles[r][1 - pick];
+            }
+            splits[mask] = new[] { one, two };
+        }
+        return splits;
+    }
+
     /// <summary>A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard").</summary>
     internal static BotMatch.Factory Brain(string name)
     {
@@ -176,7 +202,8 @@ public class BotMatchTests
     /// <summary>
     /// Twelve full 5v5 matches per pairing (about 90 s in Release; run by name, not by verify.sh): the yardstick
     /// for tuning bots. Each asserts only that the first is no worse than the second. On 2026-12-20: Medium beat
-    /// the Dummy 8 of 12, Hard beat Easy 9, Medium beat Easy 10, Hard beat Medium 6 (not yet apart).
+    /// the Dummy 8 of 12, Hard beat Easy 9, Medium beat Easy 10, Hard beat Medium 6 (not yet apart); after two sim
+    /// fixes Hard beat Easy 5 and Medium beat Easy 6, inside the noise of twelve. Use the wide ladder for close calls.
     /// </summary>
     [Category(BotLadder)]
     [Explicit("twelve full matches; run by name when tuning bots")]
@@ -187,6 +214,18 @@ public class BotMatchTests
     public void Ladder_over_twelve_matches(string first, string second)
     {
         var (wins, games) = Ladder(first, second, Splits);
+        Assert.That(wins * 2, Is.GreaterThanOrEqualTo(games), $"{first} is no worse than {second}");
+    }
+
+    /// <summary>The same over every split: 64 matches a pairing (about 8 minutes in Release). For close calls.</summary>
+    [Category(BotLadder)]
+    [Explicit("64 full matches; run by name when a twelve-match ladder is too close to call")]
+    [TestCase("hard", "medium", TestName = "Wide_ladder_hard_v_medium")]
+    [TestCase("hard", "easy", TestName = "Wide_ladder_hard_v_easy")]
+    [TestCase("medium", "easy", TestName = "Wide_ladder_medium_v_easy")]
+    public void Wide_ladder_over_every_split(string first, string second)
+    {
+        var (wins, games) = Ladder(first, second, AllSplits);
         Assert.That(wins * 2, Is.GreaterThanOrEqualTo(games), $"{first} is no worse than {second}");
     }
 

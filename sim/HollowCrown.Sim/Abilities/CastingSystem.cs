@@ -45,7 +45,7 @@ namespace HollowCrown.Sim.Abilities
                 return;
             }
 
-            if (CastRules.RangeGap(unit, ability, point, target) > 0f) return; // walking into range
+            if (!CastRules.InRange(unit, ability, point, target)) return; // walking into range
 
             Vec2 toAim = point - unit.Position;
             if (toAim.LengthSquared > 0f) unit.Facing = toAim.Normalized;

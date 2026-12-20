@@ -21,6 +21,8 @@ namespace HollowCrown.Sim.Bots
         /// <summary>How far around a fight it counts Claimants for the odds.</summary>
         public const float SkirmishRadius = 10f;
         public const float CommitmentBonus = 0.25f;
+        /// <summary>How recent a hit makes a recall pointless.</summary>
+        public const long RecentlyHitTicks = 2 * SimInfo.TicksPerSecond;
 
         private readonly LaneSeat _seat;
         private readonly int _phase;
@@ -42,7 +44,7 @@ namespace HollowCrown.Sim.Bots
             Profile = profile ?? BotProfile.Medium;
             _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
-                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(Profile), new Claim(Profile), new Hold(seat));
+                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(Profile), new Claim(Profile), new TakeGaoler(Profile), new Hold(seat));
         }
 
         public void Think(BotContext context)
@@ -56,9 +58,8 @@ namespace HollowCrown.Sim.Bots
                 _reasoner.Reset();
                 return;
             }
-            // Channelling a recall: leave it alone unless an enemy Claimant is close enough to break it anyway.
-            if (me.Order.Type == OrderType.Recall &&
-                BotSkills.NearestEnemyClaimant(context.Perception, me.Team, me.Position, AggroRange) < 0) return;
+            // Channelling a recall: leave it alone unless something is about to break it anyway.
+            if (me.Order.Type == OrderType.Recall && !UnderThreat(context)) return;
             _reasoner.Think(context);
         }
 
@@ -110,7 +111,18 @@ namespace HollowCrown.Sim.Bots
             }
         }
 
-        /// <summary>Goes home when low: recalls, or walks if an enemy Claimant is close enough to break the channel.</summary>
+        /// <summary>
+        /// True if a recall would be broken: an enemy Claimant is close, or something (a monster, a tower) hit it
+        /// within the last <see cref="RecentlyHitTicks"/>. Its own Claimant it knows in full, so this is no cheat.
+        /// </summary>
+        private static bool UnderThreat(BotContext context)
+        {
+            Unit me = context.Me;
+            if (me.LastAttackedAtTick > 0 && context.Tick - me.LastAttackedAtTick <= RecentlyHitTicks) return true;
+            return BotSkills.NearestEnemyClaimant(context.Perception, me.Team, me.Position, AggroRange) >= 0;
+        }
+
+        /// <summary>Goes home when low: recalls, or walks while under threat (anything that would break the channel).</summary>
         private sealed class Retreat : UtilityAction
         {
             private readonly LaneSeat _seat;
@@ -125,8 +137,7 @@ namespace HollowCrown.Sim.Bots
             public override void Execute(BotContext context, int target)
             {
                 Unit me = context.Me;
-                if (BotSkills.NearestEnemyClaimant(context.Perception, me.Team, me.Position, AggroRange) >= 0)
-                    BotSkills.MoveTo(context.Commands, me, _seat.Fountain);
+                if (UnderThreat(context)) BotSkills.MoveTo(context.Commands, me, _seat.Fountain);
                 else context.Commands.Enqueue(Command.Recall(me.Id));
             }
         }
@@ -215,6 +226,56 @@ namespace HollowCrown.Sim.Bots
             public override void Execute(BotContext context, int target)
             {
                 if (context.Me.Order.Type != OrderType.Claim) context.Commands.Enqueue(Command.Claim(context.Me.Id));
+            }
+        }
+
+        /// <summary>
+        /// Goes to the team's Gaoler pit and fights the Gaoler when the team brain says so (0.5: enemy Claimants it
+        /// meets still come first). The Gaoler is a neutral monster, so the ordinary fight never picks it.
+        /// </summary>
+        private sealed class TakeGaoler : UtilityAction
+        {
+            public TakeGaoler(BotProfile profile) : base("take the Gaoler", 0.5f,
+                new Consideration("told to", (c, t) => profile.TakesGaoler && c.Team.GaolerPit >= 0 ? Has(c, profile, Duty.Gaoler) : 0f, ResponseCurve.Linear()))
+            {
+            }
+
+            /// <summary>Allied Claimants (itself included) it needs at the pit before it starts on an unhurt Gaoler.</summary>
+            public const int StartWith = 3;
+            /// <summary>How far from the pit an ally counts as there, and where it waits (monsters wait to be hit).</summary>
+            public const float PitRadius = 10f;
+
+            public override void Execute(BotContext context, int target)
+            {
+                GaolerPit pit = context.News.Pit(context.Team.GaolerPit);
+                TeamPerception seen = context.Perception;
+                int gaoler = -1;
+                for (int i = 0; i < seen.Count; i++)
+                    if (!pit.Gaoler.IsNone && seen[i].Id == pit.Gaoler && seen[i].Visible) gaoler = i;
+                if (gaoler >= 0)
+                {
+                    bool started = seen[gaoler].Health < seen[gaoler].MaxHealth;
+                    if (started || AlliesAt(context, pit.Position) >= StartWith)
+                    {
+                        BotSkills.Engage(context, context.Me, seen[gaoler]);
+                        return;
+                    }
+                }
+                // Not yet: wait beside the pit, on the near side, for the others.
+                Vec2 away = context.Me.Position - pit.Position;
+                Vec2 wait = away.LengthSquared > 0f ? pit.Position + away.Normalized * (PitRadius * 0.6f) : pit.Position;
+                BotSkills.MoveTo(context.Commands, context.Me, wait);
+            }
+
+            private static int AlliesAt(BotContext c, Vec2 at)
+            {
+                int n = 0;
+                for (int i = 0; i < c.Perception.Count; i++)
+                {
+                    Sighting u = c.Perception[i];
+                    if (u.Team == c.Me.Team && u.Role == UnitRole.Claimant && Vec2.DistanceSquared(u.Position, at) <= PitRadius * PitRadius) n++;
+                }
+                return n;
             }
         }
 

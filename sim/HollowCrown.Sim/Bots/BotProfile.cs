@@ -17,7 +17,7 @@ namespace HollowCrown.Sim.Bots
     {
         // Measured, not assumed (docs/BLUEPRINT.md §6.2): the blueprint's human reaction times (400/250/150 ms) made
         // no difference, because these bots react to nothing (no dodging, no kiting). Easy and Medium are as slow
-        // as they must be to lose the ladder; Hard is not yet measurably stronger than Medium.
+        // as they must be to lose the ladder. Hard is not stronger than Medium: it won 25 of 64 (wide ladder).
 
         /// <summary>800 ms; does not last-hit, four seconds between casts. Loses 3 in 4 to Medium and to Hard.</summary>
         public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 24, 4f, 0.3f, 0f, followsPlan: false);
@@ -43,8 +43,14 @@ namespace HollowCrown.Sim.Bots
         public float Focus { get; }
         /// <summary>Whether it takes its team brain's duties (objectives, docs/BLUEPRINT.md §6.2: Hard's).</summary>
         public bool FollowsPlan { get; }
+        /// <summary>
+        /// Whether, following the plan, it also goes for the Gaoler. No tier does yet: measured over 64 matches, Hard
+        /// taking it when ahead beat Medium 18 times and Hard leaving it 25 (docs/BLUEPRINT.md §6.1).
+        /// </summary>
+        public bool TakesGaoler { get; }
 
-        public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus, bool followsPlan = false)
+        public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus, bool followsPlan = false,
+                          bool takesGaoler = false)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -57,7 +63,12 @@ namespace HollowCrown.Sim.Bots
             RetreatAt = retreatAt;
             Focus = focus;
             FollowsPlan = followsPlan;
+            TakesGaoler = takesGaoler;
         }
+
+        /// <summary>This profile, also taking the Gaoler when its team brain calls for it.</summary>
+        public BotProfile TakingTheGaoler() =>
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, takesGaoler: true);
 
         public override string ToString() => Tier.ToString();
     }

@@ -154,6 +154,24 @@ public class UtilityBotTests
     }
 
     [Test]
+    public void Low_and_hit_by_a_monster_it_walks_home_rather_than_start_a_recall_the_next_hit_breaks()
+    {
+        Play(0.1f); // past tick 0, which reads as "never hit"
+        Hurt(_me, 0.85f);
+        Unit wolf = _world.Units.Spawn(TeamId.Neutral, _me.Position + new Vec2(1f, 0), 0.5f);
+        _world.Combat.Deal(wolf, _me, DamageType.Physical, 1f); // a hit just now
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("retreat"));
+        Assert.That(_me.Order.Type, Is.EqualTo(OrderType.Move));
+        for (int i = 0; i < 3 * 30; i++)
+        {
+            _driver.Think();
+            _s.Match.Step();
+        }
+        Assert.That(_me.Order.Type, Is.EqualTo(OrderType.Recall), "two seconds after the last hit it recalls");
+    }
+
+    [Test]
     public void It_heals_in_the_fountain_until_nearly_whole_then_heads_out()
     {
         _me.Position = _me.RespawnPoint;

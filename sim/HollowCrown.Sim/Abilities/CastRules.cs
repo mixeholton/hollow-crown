@@ -35,6 +35,16 @@ namespace HollowCrown.Sim.Abilities
         }
 
         /// <summary>
+        /// How far short of range still counts as in range. Without it a caster a few micrometres short, far from the
+        /// origin, could never close the gap: a step that small is lost to float precision and the cast hangs.
+        /// </summary>
+        public const float RangeTolerance = 1e-4f;
+
+        /// <summary>True when the caster may cast from where it stands (within <see cref="RangeTolerance"/>).</summary>
+        public static bool InRange(Unit caster, AbilityDefinition ability, Vec2 point, Unit? target) =>
+            RangeGap(caster, ability, point, target) <= RangeTolerance;
+
+        /// <summary>
         /// Metres the caster still has to walk before it may cast (0 or less: in range). Range is measured from the
         /// caster's centre to the point, or to the target's edge. Self and Direction abilities are always in range.
         /// </summary>

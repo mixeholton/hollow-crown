@@ -13,6 +13,8 @@ namespace HollowCrown.Sim.Bots
         Contest,
         /// <summary>Channel on the Hollow Crown.</summary>
         Claim,
+        /// <summary>Go to the team's Gaoler pit and kill the Gaoler.</summary>
+        Gaoler,
     }
 
     /// <summary>
@@ -21,7 +23,11 @@ namespace HollowCrown.Sim.Bots
     /// <see cref="BotProfile.FollowsPlan"/> do. The plan so far: from half a minute before the crown appears, every
     /// Claimant at half health or more gathers at the dais; once it lies there, the healthy one nearest it claims
     /// and keeps the job until it drops below 35% health or dies; once anyone wears it, everyone holds the lanes.
-    /// Fixed arrays; allocates nothing.
+    /// When the crown is not in play: from 15 s before the Gaoler in the pit nearest its people appears, while it is
+    /// up and the team is not sieging, every Claimant at half health or more goes for it, if the team is ahead (more
+    /// living Claimants than the enemy) with four healthy ones averaging level 6 (once committed, it stays while it
+    /// is at most one down and has three healthy). Bots act on that only if their profile
+    /// <see cref="BotProfile.TakesGaoler"/>. Fixed arrays; allocates nothing.
     /// </summary>
     public sealed class TeamBrain
     {
@@ -30,6 +36,12 @@ namespace HollowCrown.Sim.Bots
         public const float GatherAbove = 0.5f;
         /// <summary>The claimer keeps the job above this share.</summary>
         public const float KeepClaimAbove = 0.35f;
+        public const long GaolerLeadTicks = 15 * SimInfo.TicksPerSecond;
+        /// <summary>
+        /// The mean level its healthy Claimants need before it tries the Gaoler. Measured: five level-4 Claimants
+        /// never killed it in two minutes; level 6 took 34 s with no deaths, level 8 30 s.
+        /// </summary>
+        public const float GaolerReadyLevel = 6f;
 
         private readonly Duty[] _duty;
         private readonly int[] _generation;
@@ -38,6 +50,8 @@ namespace HollowCrown.Sim.Bots
 
         public TeamId Team { get; }
         public UnitId Claimer { get; private set; } = UnitId.None;
+        /// <summary>The news' index of the pit it is taking, or −1.</summary>
+        public int GaolerPit { get; private set; } = -1;
 
         public TeamBrain(TeamId team, int unitCapacity)
         {
@@ -66,8 +80,10 @@ namespace HollowCrown.Sim.Bots
             if (!gathering)
             {
                 Claimer = UnitId.None;
+                PlanGaoler(tick, own, news);
                 return;
             }
+            GaolerPit = -1;
 
             bool claimerFit = false;
             int nearest = -1;
@@ -95,6 +111,72 @@ namespace HollowCrown.Sim.Bots
             }
             if (!claimerFit) Claimer = nearest >= 0 ? own[nearest].Id : UnitId.None;
             if (!Claimer.IsNone) Set(Claimer, Duty.Claim);
+        }
+
+        private void PlanGaoler(long tick, TeamPerception own, MatchNews news)
+        {
+            int previous = GaolerPit;
+            bool committed = previous >= 0;
+            GaolerPit = -1;
+            if (news.SiegeUntilTick(Team) >= tick) return; // push with the siege instead
+            int pit = ChoosePit(own, news, previous);
+            if (pit < 0) return;
+            GaolerPit pitNews = news.Pit(pit);
+            bool soon = pitNews.Up || (pitNews.NextSpawnTick > 0 && pitNews.NextSpawnTick - tick <= GaolerLeadTicks);
+            if (!soon) return;
+
+            int healthy = 0, levels = 0;
+            for (int i = 0; i < own.Count; i++)
+            {
+                Sighting u = own[i];
+                if (u.Team != Team || u.Role != UnitRole.Claimant || BotSkills.HealthShare(u) < GatherAbove) continue;
+                healthy++;
+                levels += u.Level;
+            }
+            if (healthy == 0 || (float)levels / healthy < GaolerReadyLevel) return;
+            TeamId enemy = Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
+            int margin = news.Alive(Team) - news.Alive(enemy);
+            bool go = committed ? margin >= -1 && healthy >= 3 : margin >= 1 && healthy >= 4;
+            if (!go) return;
+
+            GaolerPit = pit;
+            for (int i = 0; i < own.Count; i++)
+            {
+                Sighting u = own[i];
+                if (u.Team == Team && u.Role == UnitRole.Claimant && BotSkills.HealthShare(u) >= GatherAbove) Set(u.Id, Duty.Gaoler);
+            }
+        }
+
+        /// <summary>
+        /// The pit to take: while committed, the one it chose; otherwise the pit nearest the mean position of its
+        /// living Claimants (the map's pits are equally far from both Thrones), ties to the lower index. −1 if none.
+        /// </summary>
+        private int ChoosePit(TeamPerception own, MatchNews news, int previous)
+        {
+            if (previous >= 0 && previous < news.PitCount) return previous;
+            float x = 0f, y = 0f;
+            int n = 0;
+            for (int i = 0; i < own.Count; i++)
+            {
+                if (own[i].Team != Team || own[i].Role != UnitRole.Claimant) continue;
+                x += own[i].Position.X;
+                y += own[i].Position.Y;
+                n++;
+            }
+            if (n == 0) return -1;
+            var centre = new Vec2(x / n, y / n);
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int p = 0; p < news.PitCount; p++)
+            {
+                float d = Vec2.DistanceSquared(news.Pit(p).Position, centre);
+                if (d < bestDistance)
+                {
+                    bestDistance = d;
+                    best = p;
+                }
+            }
+            return best;
         }
 
         private void Set(UnitId unit, Duty duty)

@@ -181,6 +181,20 @@ public class CastingTests
     }
 
     [Test]
+    public void A_caster_micrometres_short_of_range_far_from_the_origin_still_casts()
+    {
+        // Found by a bot at the Gaoler pit: 2.4 µm short at x = 75, a step that small is lost to float precision,
+        // so the caster neither moved nor cast, and the order hung for good.
+        _hero.Position = new Vec2(75.251f, 27.86f);
+        Unit enemy = Spawn(TeamId.Team2, new Vec2(81.25f, 27.75f));
+        float gap = Vec2.Distance(_hero.Position, enemy.Position) - 6f;
+        Assert.That(gap, Is.GreaterThan(0f).And.LessThan(1e-5f), "the case as found");
+        Cast(Boulder, enemy.Position); // range 6
+        Run(3);
+        Assert.That(Lost(enemy), Is.EqualTo(50f));
+    }
+
+    [Test]
     public void Unit_targets_must_match_the_filter()
     {
         Unit enemy = Spawn(TeamId.Team2, new Vec2(2, 0));

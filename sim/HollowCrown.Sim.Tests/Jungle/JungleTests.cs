@@ -214,6 +214,69 @@ public class JungleTests
     }
 
     [Test]
+    public void A_target_walking_out_of_the_leash_hands_the_monster_to_whoever_else_is_hitting_it()
+    {
+        // Found by bots at the Gaoler: the one it was hitting walked off to heal, and the whole group lost the fight
+        // to a reset while four of them still stood in the pit hitting it.
+        RunTo(Ticks(90));
+        CampState boarCamp = Camp("west_boars");
+        Unit boar = Member(boarCamp, 0);
+        Unit first = Hero(boarCamp.Position + V(-2f, 0));
+        Unit second = Hero(boarCamp.Position + V(2f, 0));
+        _world.Commands.Enqueue(Command.Attack(first.Id, boar.Id));
+        Run(40);
+        _world.Commands.Enqueue(Command.Attack(second.Id, boar.Id));
+        Run(40);
+        Assert.That(boar.Order.Target, Is.EqualTo(first.Id));
+
+        _world.Commands.Enqueue(Command.Move(first.Id, boarCamp.Position + V(-30f, 0)));
+        for (int i = 0; i < 120; i++)
+        {
+            _match.Step();
+            Assert.That(boar.Brain.Mode, Is.EqualTo(BrainMode.Fighting), $"tick {i}: no reset while someone in reach hits it");
+        }
+        Assert.That(boar.Order.Target, Is.EqualTo(second.Id));
+        Assert.That(boar.Health, Is.LessThan(boar.Stats.Get(StatId.MaxHealth)));
+
+        _world.Commands.Enqueue(Command.Move(second.Id, boarCamp.Position + V(30f, 0)));
+        Run(150);
+        Assert.That(boar.Brain.Mode, Is.Not.EqualTo(BrainMode.Fighting), "both gone: it resets");
+    }
+
+    [Test]
+    public void A_monster_never_follows_past_its_own_leash_and_never_turns_on_someone_out_of_reach()
+    {
+        RunTo(Ticks(90));
+        CampState boarCamp = Camp("west_boars");
+        Unit boar = Member(boarCamp, 0);
+        Vec2 home = boar.Brain.Home;
+        Unit near = Hero(home + V(-2f, 0));
+        _world.Commands.Enqueue(Command.Attack(near.Id, boar.Id));
+        Run(40);
+        // Within the target's reach (12 m) but past the monster's own (8 m): it gives up rather than follow.
+        _world.Commands.Enqueue(Command.Move(near.Id, home + V(-11f, 0)));
+        Run(150);
+        Assert.That(Vec2.Distance(boar.Position, home), Is.LessThanOrEqualTo(MonsterSystem.LeashRange + 0.5f));
+        Assert.That(boar.Brain.Mode, Is.Not.EqualTo(BrainMode.Fighting));
+
+        RunTo(_world.Tick + Ticks(5));
+        Unit far = Hero(home + V(14f, 0)); // hits from out of reach
+        far.Stats.SetBase(StatId.AttackRange, 40f); // never needs to step closer
+        near.Position = home + V(-2f, 0);
+        _world.Commands.Enqueue(Command.Attack(near.Id, boar.Id));
+        Run(40);
+        _world.Commands.Enqueue(Command.Attack(far.Id, boar.Id));
+        _world.Commands.Enqueue(Command.Move(near.Id, home + V(-30f, 0)));
+        for (int i = 0; i < 120; i++)
+        {
+            _match.Step();
+            Assert.That(boar.Position.X, Is.LessThan(home.X + 2f), $"tick {i}: it does not go after the one out of reach (it would follow it 8 m)");
+        }
+        Assert.That(Vec2.Distance(far.Position, home), Is.GreaterThan(MonsterSystem.LeashRange + 4f), "it stayed out of reach");
+        Assert.That(boar.Brain.Mode, Is.Not.EqualTo(BrainMode.Fighting));
+    }
+
+    [Test]
     public void A_monster_sticks_to_its_target_then_turns_on_the_next_attacker_or_goes_home()
     {
         RunTo(Ticks(90));

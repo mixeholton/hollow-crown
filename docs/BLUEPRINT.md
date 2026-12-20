@@ -354,6 +354,28 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   structures, Medium 8), and bot matches end at 17 to 34 minutes, so a crown at 20:00 mostly arrives after the
   game is decided. Whether it should come earlier is a design call for playtests (owner), not a bot fix; the
   Gaoler (8:00) and the jungle are the bots' next levers.
+  *The Gaoler (coordinator b):* `MatchNews` adds both pits (up or not, next spawn tick: **[Guessing]** public, as
+  timers are in the genre), each team's siege end, and how many Claimants each team has alive (the scoreboard).
+  With no crown plan, the brain picks a pit (the one nearest its living Claimants' mean position, since both pits
+  are as far from either Throne; kept once chosen), and only when it is up or due within 15 s, the team is not
+  sieging, its Claimants at half health or more average level 6, and it is ahead (more Claimants alive than the
+  enemy) with four healthy (once committed: one down and three healthy still hold). Then every healthy Claimant
+  gets the Gaoler duty, which a bot acts on only if its profile `TakesGaoler`: **no tier does today** (below). A bot on it
+  waits 6 m from the pit on its own side until three allies are within 10 m, or the Gaoler is already hurt, then
+  fights it. A bot hit in the last 2 s, or with an enemy Claimant within 8 m, walks home instead of recalling (a
+  monster's next hit would break the channel anyway).
+  **[Certain] Measured, five Hard bots at full health with no enemies:** level 4 never killed it in two minutes,
+  level 6 in 34 s, level 8 in 30 s, nobody dying. In a real Hard v Medium match the Hard team averaged level 4 at
+  8:00 and 6 at 15:39, when it first went. **Pacing finding:** with today's experience the Gaoler waits half the
+  game for bots; a level-4 team at 8:00 cannot take it. Either experience is slow or the Gaoler is tuned for later
+  than 8:00 (owner, with the crown finding above).
+  **[Certain] Measured, 64 matches each (every split of the ten Claimants, both line-ups and sides):** Hard beat
+  Medium 25 of 64 leaving the Gaoler, 18 taking it when ahead, 11 taking it when not outnumbered. One standard
+  deviation is about 4 of 64, so taking it is a loss for these bots: five of them leave the lanes around minute 16
+  for a 3-minute siege that does not pay for it. So `TakesGaoler` stays off until the bots can defend lanes while
+  they take it (coordinator d) or the pacing changes. **And Hard is worse than Medium (25 of 64, 39%)** even
+  without the Gaoler: the open "Hard stronger than Medium" task is a real gap, not noise. The twelve-match ladder
+  cannot see this (it cannot tell 7 from 9); `Wide_ladder_*` (64 matches, about 8 minutes) is the yardstick now.
 
 ### 6.2 Difficulty tiers
 
@@ -604,7 +626,9 @@ never differ by more than 30).
 Eight neutral camps (four kinds, mirrored west/east with their layouts turned 180° on the east) first spawn at 1:30
 and respawn 2 to 2.5 minutes after the last member dies; monsters grow per minute. A camp is peaceful until hurt;
 then every member attacks whoever hurt the camp most recently and sticks to that target while it is valid. Past
-8 m from home (or a target 12 m from it) a monster walks home taking no damage, heals fully and forgets the fight.
+8 m from home a monster walks home taking no damage, heals fully and forgets the fight. When its target gets more than
+12 m from home it turns on whoever else hurt the camp in the last 2 s from within those 12 m, and only with nobody
+there does it walk home (M4 fix: one attacker walking off to heal reset the Gaoler for the four still fighting it).
 Levies and Bulwarks never attack monsters; Claimants earn the gold and experience.
 
 ### The Gaoler (sim: Gaoler camp in `content/monsters/camps.json`, `World.GrantSiege`, `CombatService`)

@@ -9,9 +9,10 @@ namespace HollowCrown.Sim.Ai
     /// then every member attacks whoever hurt the camp most recently (within the last 2 s) and sticks to that target
     /// while it stays valid, so one Claimant can hold a camp's attention. A monster that gets more
     /// than <see cref="LeashRange"/> from its home, or whose target is more than <see cref="LeashRange"/> + 4 m from
-    /// that home, gives up: it walks home taking no damage, and on arrival heals fully and forgets the fight. So a
-    /// camp cannot be dragged away, and pulling it out of reach resets it. When a target dies, the camp turns on the
-    /// next most recent attacker, or calms down.
+    /// that home, turns on whoever else hurt the camp in the last 2 s from within that reach; with nobody, it gives up:
+    /// it walks home taking no damage, and on arrival heals fully and forgets the fight. So a camp cannot be dragged
+    /// away, pulling it out of reach resets it, but one attacker walking off does not reset it for the rest. When a
+    /// target dies, the camp turns on the next most recent attacker, or calms down.
     /// </summary>
     public sealed class MonsterSystem : ISimSystem
     {
@@ -53,7 +54,13 @@ namespace HollowCrown.Sim.Ai
                     continue;
                 }
 
-                if (Vec2.Distance(unit.Position, brain.Home) > LeashRange || Vec2.Distance(target.Position, brain.Home) > LeashRange + 4f)
+                if (!InReach(brain, target))
+                {
+                    // Its target walked out of reach: turn on whoever else is still hitting the camp from within it.
+                    Unit? next = Provoker(world, unit);
+                    target = next != null && next != target && InReach(brain, next) ? next : null;
+                }
+                if (target == null || Vec2.Distance(unit.Position, brain.Home) > LeashRange)
                 {
                     StartReturning(unit);
                     continue;
@@ -63,6 +70,9 @@ namespace HollowCrown.Sim.Ai
                 if (unit.Order.Type != OrderType.Attack || unit.Order.Target != target.Id) unit.Order = UnitOrder.AttackUnit(target.Id);
             }
         }
+
+        /// <summary>The target is close enough to the camp to be fought: within <see cref="LeashRange"/> + 4 m of home.</summary>
+        private static bool InReach(UnitBrain brain, Unit target) => Vec2.Distance(target.Position, brain.Home) <= LeashRange + 4f;
 
         private static bool IsFair(Unit target) => target.IsAlive && !target.IsDead && target.Health > 0f && !target.IsInvulnerable;
 

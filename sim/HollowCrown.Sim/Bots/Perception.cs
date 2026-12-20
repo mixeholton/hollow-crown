@@ -21,6 +21,8 @@ namespace HollowCrown.Sim.Bots
         public readonly float MaxHealth;
         public readonly float AttackRange;
         public readonly bool IsInvulnerable;
+        /// <summary>Its level: on every scoreboard, so known even for an enemy (as last seen while in the fog).</summary>
+        public readonly int Level;
         /// <summary>
         /// False for a remembered enemy Claimant and for a fogged structure: position and health are then as last
         /// seen (a structure never seen reports full health), never live.
@@ -42,6 +44,7 @@ namespace HollowCrown.Sim.Bots
             MaxHealth = u.Stats.Get(StatId.MaxHealth);
             AttackRange = u.Stats.Get(StatId.AttackRange);
             IsInvulnerable = u.IsInvulnerable;
+            Level = u.Stats.Level;
             Visible = visible;
             SeenAtTick = seenAtTick;
         }

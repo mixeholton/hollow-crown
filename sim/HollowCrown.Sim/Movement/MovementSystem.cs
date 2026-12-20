@@ -131,8 +131,8 @@ namespace HollowCrown.Sim.Movement
             if (ability == null) return;
             if (!CastRules.TryResolveAim(world, unit, ability, order.Point, order.Target, out Vec2 point, out Unit? target)) return;
 
+            if (CastRules.InRange(unit, ability, point, target)) return;
             float gap = CastRules.RangeGap(unit, ability, point, target);
-            if (gap <= 0f) return;
             Approach(world, nav, unit, point, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
         }
 
