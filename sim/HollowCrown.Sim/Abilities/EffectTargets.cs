@@ -99,7 +99,7 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>True if <paramref name="unit"/> is alive and on the side <paramref name="affects"/> picks for <paramref name="team"/>.</summary>
         public static bool Matches(TeamId team, Unit unit, Affects affects)
         {
-            if (!unit.IsAlive || unit.Health <= 0f) return false;
+            if (!unit.IsAlive || unit.IsDead || unit.Health <= 0f) return false;
             switch (affects)
             {
                 case Affects.Enemies: return unit.Team != team;

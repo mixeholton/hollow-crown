@@ -24,7 +24,7 @@ namespace HollowCrown.Sim.Abilities
                     point = caster.Position;
                     return true;
                 case TargetingType.Unit:
-                    if (!world.Units.TryGet(orderedTarget, out target) || target.Health <= 0f) return false;
+                    if (!world.Units.TryGet(orderedTarget, out target) || target.IsDead || target.Health <= 0f) return false;
                     if (!PassesFilter(caster, target, ability.Targeting.Filter)) return false;
                     point = target.Position;
                     return true;

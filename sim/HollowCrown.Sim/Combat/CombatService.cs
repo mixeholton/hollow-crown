@@ -9,6 +9,7 @@ namespace HollowCrown.Sim.Combat
     /// <summary>
     /// The one path all damage takes (docs/BLUEPRINT.md §2.2):
     /// raw amount → before-mitigation hooks → armor/resist → after-mitigation hooks → shields → health.
+    /// The killing blow marks the target dead and records the killer; the death system does the rest.
     /// </summary>
     public sealed class CombatService
     {
@@ -34,7 +35,13 @@ namespace HollowCrown.Sim.Combat
             float healthLost = Math.Min(target.Health, mitigated - absorbed);
             target.Health -= healthLost;
 
-            return new DamageResult(mitigated, absorbed, healthLost, killed: healthLost > 0f && target.Health <= 0f);
+            bool killed = healthLost > 0f && target.Health <= 0f;
+            if (killed)
+            {
+                target.IsDead = true;
+                target.Killer = source?.Id ?? UnitId.None;
+            }
+            return new DamageResult(mitigated, absorbed, healthLost, killed);
         }
 
         /// <summary>Restores health up to the MaxHealth stat. Dead units cannot be healed. Returns the amount restored.</summary>

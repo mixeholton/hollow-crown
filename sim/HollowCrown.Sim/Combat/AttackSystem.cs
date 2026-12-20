@@ -27,13 +27,13 @@ namespace HollowCrown.Sim.Combat
                 AutoAttack timer = unit.AutoAttack;
                 timer.CooldownLeft = Math.Max(0f, timer.CooldownLeft - StepSeconds);
 
-                if (unit.Order.Type != OrderType.Attack || unit.Displacement.IsActive || !unit.CanAttack(world.Tick))
+                if (unit.Order.Type != OrderType.Attack || unit.IsDead || unit.Displacement.IsActive || !unit.CanAttack(world.Tick))
                 {
                     timer.CancelWindup();
                     continue;
                 }
 
-                if (!world.Units.TryGet(unit.Order.Target, out Unit? target) || target.Health <= 0f)
+                if (!world.Units.TryGet(unit.Order.Target, out Unit? target) || target.Health <= 0f || target.IsDead)
                 {
                     timer.CancelWindup();
                     unit.Order = UnitOrder.None;

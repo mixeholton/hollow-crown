@@ -98,7 +98,7 @@ namespace HollowCrown.Sim.Abilities
             for (int i = 0; i < effects.Count; i++) effects[i].Apply(ctx);
         }
 
-        private static bool CanAct(Unit unit, long tick) => unit.Health > 0f && unit.CanCast(tick) && !unit.Displacement.IsActive;
+        private static bool CanAct(Unit unit, long tick) => !unit.IsDead && unit.CanCast(tick) && !unit.Displacement.IsActive;
 
         private static void Cancel(Unit unit)
         {

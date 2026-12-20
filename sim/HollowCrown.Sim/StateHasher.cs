@@ -40,6 +40,12 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Id.Index);
                 WriteInt(unit.Id.Generation);
                 WriteInt((int)unit.Team);
+                WriteInt(unit.IsDead ? 1 : 0);
+                WriteInt(unit.Killer.Index);
+                WriteInt(unit.Killer.Generation);
+                WriteInt((int)unit.Role);
+                WriteVec2(unit.RespawnPoint);
+                WriteLong(unit.RespawnAtTick);
                 WriteVec2(unit.Position);
                 WriteVec2(unit.Facing);
                 WriteFloat(unit.Radius);

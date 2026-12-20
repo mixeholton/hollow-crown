@@ -24,6 +24,8 @@ namespace HollowCrown.Sim.Movement
         {
             foreach (Unit unit in world.Units)
             {
+                if (unit.IsDead) continue;
+
                 if (unit.Displacement.IsActive)
                 {
                     unit.Position += unit.Displacement.Step(StepSeconds);

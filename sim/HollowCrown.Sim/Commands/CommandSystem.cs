@@ -24,8 +24,8 @@ namespace HollowCrown.Sim.Commands
 
         private static bool TryApply(World world, in Command command)
         {
-            if (!world.Units.TryGet(command.Unit, out Unit? unit))
-                return false;
+            if (!world.Units.TryGet(command.Unit, out Unit? unit) || unit.IsDead)
+                return false; // the dead give no orders (shopping while dead arrives with Regalia)
 
             switch (command.Type)
             {
@@ -36,7 +36,7 @@ namespace HollowCrown.Sim.Commands
 
                 case CommandType.Attack:
                     if (!world.Units.TryGet(command.Target, out Unit? target)) return false;
-                    if (target == unit || target.Team == unit.Team) return false;
+                    if (target == unit || target.Team == unit.Team || target.IsDead) return false;
                     unit.Order = UnitOrder.AttackUnit(target.Id);
                     return true;
 

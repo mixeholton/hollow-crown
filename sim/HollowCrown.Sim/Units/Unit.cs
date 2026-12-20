@@ -19,7 +19,23 @@ namespace HollowCrown.Sim.Units
 
         public UnitId Id { get; private set; }
         public TeamId Team { get; private set; }
+        /// <summary>True while the unit is in the match (its pool slot is in use), dead or not.</summary>
         public bool IsAlive { get; private set; }
+
+        /// <summary>Killed and not yet respawned. Dead units cannot act and cannot be targeted.</summary>
+        public bool IsDead { get; internal set; }
+
+        /// <summary>Who dealt the killing blow (None for no one); kept until respawn.</summary>
+        public UnitId Killer { get; internal set; }
+
+        /// <summary>What happens on death; see <see cref="UnitRole"/>.</summary>
+        public UnitRole Role { get; set; }
+
+        /// <summary>Where a Claimant returns after death.</summary>
+        public Vec2 RespawnPoint { get; set; }
+
+        /// <summary>Tick on which a dead Claimant comes back; 0 while alive or not yet processed by the death system.</summary>
+        public long RespawnAtTick { get; internal set; }
 
         /// <summary>Centre on the map plane, in metres.</summary>
         public Vec2 Position { get; set; }
@@ -79,6 +95,7 @@ namespace HollowCrown.Sim.Units
             Abilities.Clear();
             Casting.Clear();
             Order = UnitOrder.None;
+            ResetLife(position);
             IsAlive = true;
         }
 
@@ -99,6 +116,32 @@ namespace HollowCrown.Sim.Units
             Abilities.Clear();
             Casting.Clear();
             Order = UnitOrder.None;
+            ResetLife(Vec2.Zero);
+        }
+
+        private void ResetLife(Vec2 respawnPoint)
+        {
+            IsDead = false;
+            Killer = UnitId.None;
+            Role = UnitRole.Expendable;
+            RespawnPoint = respawnPoint;
+            RespawnAtTick = 0;
+        }
+
+        /// <summary>
+        /// Drops everything a unit was doing or carrying from fights: order, wind-up, dash or knockback, statuses with
+        /// their stat changes, shields. Used on death.
+        /// </summary>
+        internal void ClearCombatState()
+        {
+            Order = UnitOrder.None;
+            Casting.Clear();
+            Displacement.Clear();
+            AutoAttack.CancelWindup();
+            for (int i = 0; i < Statuses.Count; i++)
+                if (Statuses.At(i).Kind == StatusKind.StatModifier) Stats.RemoveSource(Statuses.At(i).Source);
+            Statuses.Clear();
+            Shields.Clear();
         }
 
         /// <summary>Lowers health to the MaxHealth stat if a lost buff left it above. Gaining max health adds none.</summary>
