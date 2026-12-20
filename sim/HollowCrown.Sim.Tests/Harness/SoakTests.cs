@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HollowCrown.Harness;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Tests.Bots;
+using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Harness;
+
+/// <summary>The soak harness (docs/BLUEPRINT.md §6.3): its command line, its line-ups, its timings and its invariants.</summary>
+public class SoakTests
+{
+    private static GameContent Content => MatchFactoryTests.Content();
+
+    // ---------------- Command line ----------------
+
+    [Test]
+    public void Soak_with_no_options_plays_twenty_five_a_side_matches_of_Medium_bots()
+    {
+        var (o, content) = Program.Parse(new[] { "soak" });
+        Assert.That((o.Matches, o.TeamSize, o.Seed, o.Team1Bots, o.Team2Bots, o.MaxMinutes), Is.EqualTo((20, 5, 1UL, "medium", "medium", 60.0)));
+        Assert.That(content, Is.Null);
+    }
+
+    [Test]
+    public void Every_option_is_read()
+    {
+        var (o, content) = Program.Parse(new[]
+        {
+            "soak", "--matches", "3", "--size", "3", "--seed", "9", "--bots", "hard", "--vs", "easy",
+            "--minutes", "12.5", "--parallel", "2", "--content", "/x",
+        });
+        Assert.That((o.Matches, o.TeamSize, o.Seed, o.Team1Bots, o.Team2Bots, o.MaxMinutes, o.Parallel), Is.EqualTo((3, 3, 9UL, "hard", "easy", 12.5, 2)));
+        Assert.That(content, Is.EqualTo("/x"));
+    }
+
+    [TestCase("")]
+    [TestCase("play")]
+    [TestCase("soak --matches")]
+    [TestCase("soak --matches 0")]
+    [TestCase("soak --size 4")]
+    [TestCase("soak --bots brilliant")]
+    [TestCase("soak --minutes 0")]
+    [TestCase("soak --fast 1")]
+    public void A_bad_command_line_is_refused(string line)
+    {
+        string[] args = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Throws<ArgumentException>(() => Program.Parse(args));
+        Assert.That(Program.Main(args), Is.EqualTo(2));
+    }
+
+    // ---------------- Line-ups ----------------
+
+    [Test]
+    public void Thirty_two_five_a_side_matches_play_every_role_split_both_ways_round()
+    {
+        var options = new SoakOptions();
+        MatchConfig[] all = Enumerable.Range(0, 32).Select(i => Soak.Lineup(Content, options, i)).ToArray();
+        Assert.That(all.Select(c => c.Seed), Is.EqualTo(Enumerable.Range(1, 32).Select(i => (ulong)i)));
+        var lineups = all.Select(c => string.Join(",", c.Team1)).ToList();
+        Assert.That(lineups.Distinct().Count(), Is.EqualTo(32), "every line-up once");
+        for (int i = 0; i < 32; i += 2)
+            Assert.That(all[i + 1].Team1, Is.EqualTo(all[i].Team2), "each split is also played swapped");
+        foreach (string id in Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i].Id))
+            Assert.That(all.Count(c => c.Team1.Contains(id)), Is.EqualTo(16), $"{id} plays on each side equally");
+    }
+
+    [Test]
+    public void Other_sizes_use_the_standard_line_ups()
+    {
+        var options = new SoakOptions { TeamSize = 3, Seed = 4 };
+        MatchConfig c = Soak.Lineup(Content, options, 2);
+        Assert.That(c.Team1, Is.EqualTo(MatchConfig.Standard(3).Team1));
+        Assert.That(c.Seed, Is.EqualTo(6UL));
+    }
+
+    // ---------------- Timings ----------------
+
+    [Test]
+    public void Percentiles_are_nearest_rank()
+    {
+        long f = System.Diagnostics.Stopwatch.Frequency / 1000; // one millisecond
+        long[] sorted = Enumerable.Range(1, 100).Select(i => i * f).ToArray();
+        Assert.That(Soak.Percentile(sorted, 0.50), Is.EqualTo(50).Within(1e-9));
+        Assert.That(Soak.Percentile(sorted, 0.95), Is.EqualTo(95).Within(1e-9));
+        Assert.That(Soak.Percentile(sorted, 0.99), Is.EqualTo(99).Within(1e-9));
+        Assert.That(Soak.Percentile(new[] { 7 * f }, 0.99), Is.EqualTo(7).Within(1e-9));
+        Assert.That(Soak.Percentile(Array.Empty<long>(), 0.5), Is.EqualTo(0));
+    }
+
+    // ---------------- Invariants ----------------
+
+    private static (MatchSession Session, Unit Me) Lone()
+    {
+        MatchSession s = MatchFactory.Create(Content, MatchConfig.Standard(1, 2));
+        return (s, s.Team1[0]);
+    }
+
+    private static List<string> Watch(MatchSession s, float seconds, Action? eachTick = null)
+    {
+        var watch = new Invariants();
+        var failures = new List<string>();
+        for (int i = 0; i < seconds * SimInfo.TicksPerSecond; i++)
+        {
+            eachTick?.Invoke();
+            s.Match.Step();
+            watch.Check(s.World, failures);
+        }
+        return failures;
+    }
+
+    [Test]
+    public void A_Claimant_that_cannot_move_on_a_move_order_is_stuck_after_ten_seconds_not_before()
+    {
+        var (s, me) = Lone();
+        me.Stats.SetBase(StatId.MoveSpeed, 0f);
+        s.World.Commands.Enqueue(Command.Move(me.Id, me.Position + new Vec2(20f, 0f)));
+        Assert.That(Watch(s, 9.5f), Is.Empty);
+        var (s2, me2) = Lone();
+        me2.Stats.SetBase(StatId.MoveSpeed, 0f);
+        s2.World.Commands.Enqueue(Command.Move(me2.Id, me2.Position + new Vec2(20f, 0f)));
+        List<string> failures = Watch(s2, 12f);
+        Assert.That(failures, Has.Count.EqualTo(1));
+        Assert.That(failures[0], Does.Contain("stuck"));
+    }
+
+    [Test]
+    public void A_stunned_Claimant_holding_a_move_order_is_held_not_stuck()
+    {
+        var (s, me) = Lone();
+        me.Stats.SetBase(StatId.MoveSpeed, 0f);
+        s.World.Commands.Enqueue(Command.Move(me.Id, me.Position + new Vec2(20f, 0f)));
+        s.Match.Step();
+        Assert.That(me.Order.Type, Is.EqualTo(OrderType.Move));
+        me.Statuses.Add(global::HollowCrown.Sim.Statuses.StatusKind.Stun, new ModifierSource(77), UnitId.None, s.World.Tick, 20 * SimInfo.TicksPerSecond);
+        Assert.That(Watch(s, 12f), Is.Empty);
+    }
+
+    [Test]
+    public void Walking_waiting_and_standing_still_are_not_stuck()
+    {
+        var (s, me) = Lone();
+        Vec2 home = me.Position;
+        int n = 0;
+        // Back and forth along open ground in the fountain, then twelve seconds standing with no order.
+        List<string> failures = Watch(s, 30f, () =>
+        {
+            if (n++ % 60 == 0) s.World.Commands.Enqueue(Command.Move(me.Id, home + new Vec2((n / 60) % 2 == 0 ? 3f : 0f, 0f)));
+        });
+        Assert.That(failures, Is.Empty);
+        Assert.That(Watch(s, 12f), Is.Empty);
+    }
+
+    [Test]
+    public void A_position_that_is_not_a_number_is_reported_once()
+    {
+        var (s, me) = Lone();
+        var watch = new Invariants();
+        var failures = new List<string>();
+        me.Position = new Vec2(float.NaN, 3f);
+        watch.Check(s.World, failures);
+        watch.Check(s.World, failures);
+        Assert.That(failures, Has.Count.EqualTo(1));
+        Assert.That(failures[0], Does.Contain(me.Id.ToString()));
+    }
+
+    // ---------------- Whole soaks ----------------
+
+    private static SoakOptions Quick(int parallel = 2) =>
+        new SoakOptions { Matches = 2, TeamSize = 1, Team1Bots = "dummy", Team2Bots = "dummy", Parallel = parallel };
+
+    [Test]
+    [Category(BotMatchTests.FullMatch)] // whole matches: Release, with the other full matches
+    public void A_soak_plays_every_match_to_a_winner_and_times_every_tick()
+    {
+        SoakReport r = Soak.Run(Content, Quick());
+        Assert.That(r.Passed, Is.True, string.Join("; ", r.Matches.SelectMany(m => m.Failures)));
+        Assert.That(r.Matches.Select(m => m.Index), Is.EqualTo(new[] { 0, 1 }));
+        Assert.That(r.Matches.All(m => m.Result != MatchResult.Ongoing && m.Ticks > 0), Is.True);
+        Assert.That(r.P50Ms, Is.GreaterThan(0));
+        Assert.That(r.P50Ms, Is.LessThanOrEqualTo(r.P95Ms));
+        Assert.That(r.P95Ms, Is.LessThanOrEqualTo(r.P99Ms));
+        Assert.That(r.P99Ms, Is.LessThanOrEqualTo(r.MaxMs));
+        Assert.That(Program.Summary(r, Quick()), Does.EndWith("SOAK: PASS"));
+    }
+
+    [Test]
+    [Category(BotMatchTests.FullMatch)] // whole matches: Release, with the other full matches
+    public void The_same_options_give_the_same_matches_however_many_run_at_once()
+    {
+        SoakReport one = Soak.Run(Content, Quick(parallel: 1));
+        SoakReport two = Soak.Run(Content, Quick(parallel: 2));
+        Assert.That(two.Matches.Select(m => (m.Result, m.Ticks, m.Hash)), Is.EqualTo(one.Matches.Select(m => (m.Result, m.Ticks, m.Hash))));
+    }
+
+    [Test]
+    public void A_match_with_no_winner_in_time_fails_the_soak()
+    {
+        SoakOptions o = Quick();
+        o.Matches = 1;
+        o.MaxMinutes = 2;
+        SoakReport r = Soak.Run(Content, o);
+        Assert.That(r.Passed, Is.False);
+        Assert.That(r.Matches[0].Failures.Single(), Does.StartWith("unfinished"));
+        Assert.That(Program.Summary(r, o), Does.EndWith("SOAK: FAIL (1 broken invariants)"));
+    }
+
+    [Test]
+    public void An_exception_in_a_match_is_a_failure_not_a_crash()
+    {
+        SoakOptions o = Quick();
+        o.Team2Bots = "brilliant"; // the bot maker throws inside the match
+        SoakReport r = Soak.Run(Content, o);
+        Assert.That(r.Matches.All(m => m.Failures.Single().StartsWith("exception", StringComparison.Ordinal)), Is.True);
+    }
+}

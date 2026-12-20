@@ -472,6 +472,22 @@ bots runs at about 0.16 ms a tick in Release (9 s for 28 minutes).
   final state hashes on server and replay must match.
 - **Performance:** the Harness reports server ms/tick p50/p95/p99 for every soak run; fail CI on regressions > 10%.
 
+**Harness as built (M4, `sim/HollowCrown.Harness`):** `dotnet run --project sim/HollowCrown.Harness -c Release --
+soak [--matches N] [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--vs ...] [--minutes M] [--parallel P]
+[--content DIR]`. Five a side walks the 16 role splits, each also swapped (32 matches play every line-up once and
+every Claimant 16 times a side); match `i` uses seed `seed + i`. Each tick's wall time (bots thinking and the sim
+step) is recorded; the summary gives p50/p95/p99/max over every tick of every match, team wins, and per match the
+result, length, state hash and bytes allocated while it played. Checked every tick: no exception (caught per match
+and reported, not a crash), every position and health finite, no living Claimant held 10 s on a move order without
+getting 0.5 m (stunned, rooted, knocked up and casting do not count), and every match won within `--minutes`
+(default 60). Exit 0 pass, 1 a broken invariant, 2 a bad command line. `tools/verify.sh` runs 20 Medium 5v5s
+(`SOAK_MATCHES` to change, about a minute on four cores). **Not checked yet:** gold and experience conservation (the
+sim keeps no ledger to check against) and the regression gate (no stored baseline yet). **[Certain] First numbers
+(2026-12-20, one match at a time, 5v5 Medium, Release):** p50 0.047 ms, p95 0.60, p99 2.48, max 30 (the first tick,
+JIT); 41 KiB allocated over a 37-minute match, the harness's own bookkeeping included, so the sim's
+zero-allocation rule holds in play. **[Guessing]** The p99 spikes are path searches (a bot's new move order);
+2.5 ms is 7.5% of the 33 ms tick, fine for one match per core, worth profiling before a server hosts many.
+
 ---
 
 ## 7. Multiplayer services

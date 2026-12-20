@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HollowCrown.Sim\HollowCrown.Sim.csproj" />
+    <ProjectReference Include="..\HollowCrown.Harness\HollowCrown.Harness.csproj" />
   </ItemGroup>
 
   <ItemGroup>

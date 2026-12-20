@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Headless tools around the sim (docs/BLUEPRINT.md §6.3): soak runs of bot matches, timing, later balance reports. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>HollowCrown.Harness</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HollowCrown.Sim\HollowCrown.Sim.csproj" />
+  </ItemGroup>
+
+</Project>
