@@ -42,6 +42,9 @@ namespace HollowCrown.Sim.Commands
         public static Command LevelUp(UnitId unit, int slot) => new Command(CommandType.LevelUp, unit, Vec2.Zero, UnitId.None, slot);
 
         /// <summary>Drop the current order and stand still.</summary>
+        /// <summary>Walk to the Hollow Crown and channel to take it (docs/BLUEPRINT.md §13).</summary>
+        public static Command Claim(UnitId unit) => new Command(CommandType.Claim, unit, Vec2.Zero, UnitId.None, 0);
+
         public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
 
         public override string ToString() => $"{Type} {Unit} {Point}";

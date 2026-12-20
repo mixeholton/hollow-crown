@@ -69,6 +69,7 @@ namespace HollowCrown.Sim
                 WriteInt(unit.VisibleMask);
                 WriteVec2(unit.RespawnPoint);
                 WriteLong(unit.RespawnAtTick);
+                WriteLong(unit.ClaimStartTick);
                 WriteInt(unit.DeathProcessed ? 1 : 0);
                 WriteInt(unit.Gold);
                 WriteFloat(unit.Experience);
@@ -137,6 +138,15 @@ namespace HollowCrown.Sim
                     WriteInt(camp.Members[m].Index);
                     WriteInt(camp.Members[m].Generation);
                 }
+            }
+            Objectives.CrownState? crown = world.Crown;
+            WriteInt(crown == null ? -1 : (int)crown.Status);
+            if (crown != null)
+            {
+                WriteVec2(crown.Position);
+                WriteInt(crown.Carrier.Index);
+                WriteInt(crown.Carrier.Generation);
+                WriteInt((int)crown.Holder);
             }
             WriteProjectiles(world.Projectiles);
             WriteAreas(world.Areas);

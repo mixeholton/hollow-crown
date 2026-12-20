@@ -69,6 +69,9 @@ namespace HollowCrown.Sim.Movement
                     case OrderType.Cast:
                         WalkIntoCastRange(world, nav, unit);
                         break;
+                    case OrderType.Claim:
+                        WalkToCrown(world, nav, unit);
+                        break;
                 }
             }
         }
@@ -131,6 +134,16 @@ namespace HollowCrown.Sim.Movement
             float gap = CastRules.RangeGap(unit, ability, point, target);
             if (gap <= 0f) return;
             Approach(world, nav, unit, point, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
+        }
+
+        /// <summary>Walks toward the crown on the ground until within claim range (a little inside, to stay there).</summary>
+        private void WalkToCrown(World world, NavGrid? nav, Unit unit)
+        {
+            Objectives.CrownState? crown = world.Crown;
+            if (crown == null || crown.Status != Objectives.CrownStatus.OnGround) return;
+            float gap = Vec2.Distance(unit.Position, crown.Position) - crown.Rules.ClaimRange * 0.9f;
+            if (gap <= 0f) return;
+            Approach(world, nav, unit, crown.Position, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
         }
 
         /// <summary>Walks toward an attack target until its edge is within attack range, never further.</summary>

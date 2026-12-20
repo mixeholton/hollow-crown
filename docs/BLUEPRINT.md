@@ -548,6 +548,14 @@ becomes **Crowned**:
 - the Crowned one is **visible to the enemy at all times** and moves 10% slower;
 - on death the crown **drops where they fell**, and anyone can pick it up.
 
+**Sim rules (`Objectives/CrownSystem`, numbers in `content/objectives/crown.json`):** a Claimant takes the crown
+with the `Claim` command: it walks to the crown, and once within 2.5 m it channels. The channel is broken (the order
+is dropped and must be given again) by any damage from an enemy or a monster, by stun, silence, knock-up or a
+displacement, or by any other order. Several Claimants may channel at once; the first to finish wins (ties go to
+the lower unit slot, a known bias). Picking up a dropped crown takes the same channel as the first claim
+(**[Guessing]** an instant pick-up would make the drop a coin flip). The Crowned one moves 10% slower and is seen by
+both teams on every vision update; the crown leaves with its slow when they die. The team aura is task Crown (b).
+
 **[Likely]** This turns the late game into a readable fight over one object that everybody can see, ties the
 name to the gameplay, and is not a copy of any existing MOBA objective. **[Guessing]** All numbers are
 starting points for playtests.

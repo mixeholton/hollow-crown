@@ -73,6 +73,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Ticks of siege granted to the killer's team (the Gaoler); 0 for everything else.</summary>
         public long SiegeBountyTicks { get; set; }
 
+        /// <summary>Tick the current crown channel began; 0 when not channelling (docs/BLUEPRINT.md §13).</summary>
+        public long ClaimStartTick { get; internal set; }
+
         /// <summary>Experience shared by the killer's nearby Claimants when this unit dies.</summary>
         public float ExperienceBounty { get; set; }
 
@@ -198,6 +201,7 @@ namespace HollowCrown.Sim.Units
             Role = UnitRole.Expendable;
             RespawnPoint = respawnPoint;
             RespawnAtTick = 0;
+            ClaimStartTick = 0;
         }
 
         /// <summary>

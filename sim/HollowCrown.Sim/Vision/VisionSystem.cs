@@ -24,8 +24,15 @@ namespace HollowCrown.Sim.Vision
             foreach (Unit unit in world.Units)
                 if (!unit.IsDead && unit.SightRange > 0f) grid.Reveal(unit.Team, unit.Position, unit.SightRange);
 
+            Objectives.CrownState? crown = world.Crown;
+            UnitId carrier = crown != null && crown.Status == Objectives.CrownStatus.Carried ? crown.Carrier : UnitId.None;
             foreach (Unit unit in world.Units)
             {
+                if (unit.Id == carrier)
+                {
+                    unit.VisibleMask = Unit.VisibleToTeam1 | Unit.VisibleToTeam2; // the Crowned one hides from nobody
+                    continue;
+                }
                 byte mask = 0;
                 if (unit.Team == TeamId.Team1 || grid.Sees(TeamId.Team1, unit.Position)) mask |= Unit.VisibleToTeam1;
                 if (unit.Team == TeamId.Team2 || grid.Sees(TeamId.Team2, unit.Position)) mask |= Unit.VisibleToTeam2;

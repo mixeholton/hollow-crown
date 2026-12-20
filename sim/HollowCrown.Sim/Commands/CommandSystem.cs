@@ -62,6 +62,11 @@ namespace HollowCrown.Sim.Commands
                     if (unit.Abilities[command.Slot].Definition == null) return false;
                     unit.Order = UnitOrder.CastAbility(command.Slot, command.Point, command.Target);
                     return true;
+                case CommandType.Claim:
+                    if (unit.Role != UnitRole.Claimant || world.Crown == null || world.Crown.Status != Objectives.CrownStatus.OnGround) return false;
+                    unit.Order = UnitOrder.ClaimCrown();
+                    return true;
+
                 case CommandType.Stop:
                     unit.Order = UnitOrder.None;
                     return true;

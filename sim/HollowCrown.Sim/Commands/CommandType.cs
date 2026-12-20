@@ -15,5 +15,7 @@ namespace HollowCrown.Sim.Commands
         LevelUp,
         Recall,
         Ping,
+        /// <summary>Walk to the Hollow Crown and channel to take it.</summary>
+        Claim,
     }
 }
