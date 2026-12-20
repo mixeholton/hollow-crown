@@ -57,7 +57,7 @@ hollow-crown/
 │  ├─ HollowCrown.Sim/            world, entities, systems, abilities, map, pathing, fog
 │  ├─ HollowCrown.Sim.Tests/      NUnit: unit, property, determinism, golden replays
 │  ├─ HollowCrown.Bots/           utility-AI bots (emit the same commands as players)
-│  ├─ HollowCrown.Net/            protocol, snapshot encode/decode, LiteNetLib glue
+│  ├─ HollowCrown.Net/            protocol, snapshot encode/decode (bytes only; LiteNetLib glue in Server)
 │  ├─ HollowCrown.Server/         headless match server (console app)
 │  └─ HollowCrown.Harness/        CLI: run N bot matches at max speed, soak, balance reports
 ├─ unity/                       Unity 6.7 LTS project
@@ -231,13 +231,13 @@ every public type has one-line doc comment saying what it owns.
 | Topic | Decision |
 |---|---|
 | Tick / send rate | Server 30 Hz simulation, 30 Hz snapshots; client input sent on the same frame it is produced (do not wait for a tick boundary). |
-| Snapshot encoding | Delta against the last snapshot the client acknowledged; bit-packed, quantised positions (1 cm), angles (8 bit), health as integers. Target **< 12 kB/s per client** at 5v5. **[Guessing]**: measure. |
+| Snapshot encoding | Delta against the last snapshot the client acknowledged; bit-packed, quantised positions (1 cm), angles (8 bit), health as integers. Target **< 12 kB/s per client** at 5v5. **[Guessing]**: measure. As built (M5 a): HollowCrown.Net packs bits low-first into caller-owned buffers; coordinates are 16 bits each over [−100, 300] m at 100 steps per metre (a whole scale, so 12.34 m comes back as exactly 12.34f, where `min + k * 0.01f` landed 2 µm off); facing is 8 bits; health is a whole number rounded up (0.3 shows 1, never a living 0). |
 | Channels | Unreliable-sequenced for snapshots; reliable-ordered for commands that must not be lost (buy, level up, chat). Movement commands are unreliable but resent each frame until acknowledged. |
 | Interest management | Fog-of-war culling (§2.2) + distance culling for visible units. |
 | Lag | Hit detection is server-side on server state; projectiles are slow enough that no rewind is needed. **[Likely]** MOBAs do not need FPS-style lag compensation. |
 | Reconnect | Server keeps the slot alive with the character idling (bot can take over after 60 s); the client asks for a full snapshot and resumes. |
 | Replays | Store seed + build ID + command stream. Re-simulate on the same build. Small files (≈ 1 to 3 MB per match); **[Certain]** measured as built: 11 KB (1v1, 23 min) and 88 KB (5v5, 37 min) gzip, with a content fingerprint in place of a build id (§10). |
-| Security | Server validates every command (cooldowns, range, cost, line of sight). The client is never trusted. Encrypt the session with a per-match key issued by the matchmaker. |
+| Security | Server validates every command (cooldowns, range, cost, line of sight). The client is never trusted. As built: a client's commands name no unit; the server decodes them as orders for the one Claimant that connection owns, so no message can steer another unit. The decoder never throws: a message cut short, out of range, with an unknown type, over 16 commands, or with bytes or padding bits left over is refused whole. Encrypt the session with a per-match key issued by the matchmaker. |
 | Test harness | LiteNetLib's built-in simulation: 0 to 250 ms latency, 0 to 10% loss, jitter. Bots play full matches through it in CI (§11.3). |
 
 ---

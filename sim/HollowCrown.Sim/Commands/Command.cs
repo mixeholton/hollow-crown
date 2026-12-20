@@ -41,7 +41,6 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Spend a skill point to raise the rank of the ability in <paramref name="slot"/>. Allowed while dead.</summary>
         public static Command LevelUp(UnitId unit, int slot) => new Command(CommandType.LevelUp, unit, Vec2.Zero, UnitId.None, slot);
 
-        /// <summary>Drop the current order and stand still.</summary>
         /// <summary>Walk to the Hollow Crown and channel to take it (docs/BLUEPRINT.md §13).</summary>
         public static Command Claim(UnitId unit) => new Command(CommandType.Claim, unit, Vec2.Zero, UnitId.None, 0);
 
@@ -54,10 +53,14 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Channel, then return to base.</summary>
         public static Command Recall(UnitId unit) => new Command(CommandType.Recall, unit, Vec2.Zero, UnitId.None, 0);
 
+        /// <summary>Drop the current order and stand still.</summary>
         public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
 
-        /// <summary>Any command from its parts, exactly as stored: for replays, which must give back what was recorded.</summary>
-        internal static Command FromParts(CommandType type, UnitId unit, Vec2 point, UnitId target, int slot) =>
+        /// <summary>
+        /// Any command from its parts, exactly as stored: for replays and network decoders, which must give back what
+        /// was recorded or sent. The world checks every command when it runs, so a nonsense one is refused there.
+        /// </summary>
+        public static Command FromParts(CommandType type, UnitId unit, Vec2 point, UnitId target, int slot) =>
             new Command(type, unit, point, target, slot);
 
         public override string ToString() => $"{Type} {Unit} {Point}";

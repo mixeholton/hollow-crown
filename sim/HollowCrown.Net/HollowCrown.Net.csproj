@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The wire protocol: bit packing, quantisation, messages (docs/BLUEPRINT.md §3). No UnityEngine, no sockets:
+       the transport glue (LiteNetLib) lives in the server and client, so this encodes and decodes bytes only. -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <RootNamespace>HollowCrown.Net</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HollowCrown.Sim\HollowCrown.Sim.csproj" />
+  </ItemGroup>
+
+</Project>
