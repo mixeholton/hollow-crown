@@ -244,6 +244,39 @@ public class LiteNetServerTests
         }
     }
 
+    [Test]
+    public void The_command_line_puts_a_bad_link_in_front_when_asked()
+    {
+        TextWriter before = Console.Out;
+        var output = new StringWriter();
+        Console.SetOut(output);
+        int code;
+        try
+        {
+            code = Program.Main(new[] { "--size", "1", "--fast", "--ticks", "300", "--port", "0", "--latency", "5-10", "--loss", "5" });
+        }
+        finally
+        {
+            Console.SetOut(before);
+        }
+        Assert.That(code, Is.Zero);
+        Assert.That(output.ToString(), Does.Contain("through a link of 5-10 ms each way and 5% loss"));
+        Assert.That(output.ToString(), Does.Contain("link: 0 clients"));
+
+        output = new StringWriter();
+        Console.SetOut(output);
+        try
+        {
+            code = Program.Main(new[] { "--size", "1", "--fast", "--ticks", "30", "--port", "0", "--loss", "5" });
+        }
+        finally
+        {
+            Console.SetOut(before);
+        }
+        Assert.That(code, Is.Zero);
+        Assert.That(output.ToString(), Does.Contain("through a link of 0-0 ms each way and 5% loss"), "loss alone is a bad link too");
+    }
+
     // ---------------- Pacing ----------------
 
     [Test]

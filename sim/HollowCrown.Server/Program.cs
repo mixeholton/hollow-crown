@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Threading;
 using HollowCrown.Sim.Replays;
 using HollowCrown.Sim.Setup;
@@ -45,10 +46,15 @@ namespace HollowCrown.Server
             MatchConfig config = MatchConfig.Standard(o.Size, o.Seed);
             using var transport = new LiteNetTransport(maxConnections: 2 * o.Size + 4);
             var server = new MatchServer(content, config, transport, new ServerOptions { Bots = o.Bots ? new ServerOptions().Bots : null });
-            transport.Simulate(o.MinLatency, o.MaxLatency, o.Loss);
-            transport.Start(server, o.Port);
-            Console.WriteLine($"server: {o.Size}v{o.Size}, seed {o.Seed}, listening on UDP {transport.Port}, key {LiteNetTransport.Key}" +
-                              (o.Fast ? ", unpaced" : ", 30 Hz"));
+            // A bad link on purpose goes through a proxy in front of the server: clients connect to the proxy.
+            bool simulated = o.MaxLatency > 0 || o.Loss > 0;
+            transport.Start(server, simulated ? 0 : o.Port);
+            using LinkProxy? proxy = simulated
+                ? new LinkProxy(new IPEndPoint(IPAddress.Loopback, transport.Port), o.Port, o.MinLatency, o.MaxLatency, o.Loss, o.Seed)
+                : null;
+            Console.WriteLine($"server: {o.Size}v{o.Size}, seed {o.Seed}, listening on UDP {(proxy != null ? proxy.Port : transport.Port)}, " +
+                              $"key {LiteNetTransport.Key}" + (o.Fast ? ", unpaced" : ", 30 Hz") +
+                              (proxy != null ? $", through a link of {o.MinLatency}-{o.MaxLatency} ms each way and {o.Loss}% loss" : ""));
 
             using var cancel = new CancellationTokenSource();
             Console.CancelKeyPress += (_, e) =>
@@ -60,6 +66,12 @@ namespace HollowCrown.Server
             host.Run(o.Ticks, paced: !o.Fast, cancel.Token, TimeSpan.FromSeconds(1));
 
             Console.WriteLine(Summary(server, host));
+            if (proxy != null)
+            {
+                LinkStats link = proxy.Stats;
+                Console.WriteLine($"link: {link.Clients} clients; to server {link.ToServer} datagrams, {link.ToServerDropped} dropped; " +
+                                  $"to clients {link.ToClients}, {link.ToClientsDropped} dropped");
+            }
             if (o.Replay != null)
             {
                 Replay replay = server.FinishReplay();

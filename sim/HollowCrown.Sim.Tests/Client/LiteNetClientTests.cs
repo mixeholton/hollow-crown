@@ -1,10 +1,12 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Server;
+using LiteNetLib;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
@@ -112,23 +114,88 @@ public class LiteNetClientTests
 
     /// <summary>
     /// A canary: the LiteNetLib NuGet build leaves its link simulation out (it is compiled only with DEBUG or
-    /// SIMULATE_NETWORK), so latency and loss asked of it do nothing and lossy-link tests need their own proxy. If
-    /// a new package version turns it on, this fails, and the server's --latency and --loss can use it again.
+    /// SIMULATE_NETWORK), so latency and loss asked of it do nothing, and bad links go through
+    /// <see cref="LinkProxy"/>. If a new package version turns it on, this fails: worth knowing either way.
     /// </summary>
     [Test]
     public void LiteNetLib_as_packaged_simulates_neither_latency_nor_loss()
     {
+        var serverListener = new EventBasedNetListener();
+        var server = new NetManager(serverListener)
+        {
+            SimulatePacketLoss = true, SimulationPacketLossChance = 50,
+            SimulateLatency = true, SimulationMinLatency = 300, SimulationMaxLatency = 300,
+        };
+        var client = new NetManager(new EventBasedNetListener());
+        int got = 0;
+        serverListener.ConnectionRequestEvent += r => r.AcceptIfKey("k");
+        serverListener.NetworkReceiveEvent += (p, r, c, m) =>
+        {
+            got++;
+            r.Recycle();
+        };
+        try
+        {
+            server.Start(0);
+            client.Start();
+            NetPeer peer = client.Connect("127.0.0.1", server.LocalPort, "k");
+            var clock = Stopwatch.StartNew();
+            while (peer.ConnectionState != ConnectionState.Connected && clock.ElapsedMilliseconds < 3000) Pump(server, client);
+            Assert.That(peer.ConnectionState, Is.EqualTo(ConnectionState.Connected));
+            clock.Restart();
+            for (int i = 0; i < 100; i++) peer.Send(new byte[] { 1, 2, 3 }, DeliveryMethod.Unreliable);
+            while (got < 100 && clock.ElapsedMilliseconds < 2000) Pump(server, client);
+            Assert.That(got, Is.EqualTo(100), "none lost");
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(300), "none delayed");
+        }
+        finally
+        {
+            client.Stop();
+            server.Stop();
+        }
+    }
+
+    private static void Pump(NetManager a, NetManager b)
+    {
+        a.PollEvents();
+        b.PollEvents();
+        Thread.Sleep(1);
+    }
+
+    [Test]
+    public void Over_a_slow_lossy_link_every_input_arrives_once_in_order_and_the_session_keeps_up()
+    {
         var (server, transport) = Listen();
         using (transport)
-        using (var one = new UdpPlayer(server.Wire, TeamId.Team1, 0, transport.Port))
+        using (var proxy = new LinkProxy(new IPEndPoint(IPAddress.Loopback, transport.Port), 0, 20, 40, 10, seed: 3))
+        using (var one = new UdpPlayer(server.Wire, TeamId.Team1, 0, proxy.Port))
         {
             UdpPlayer[] players = { one };
-            Assert.That(Until(() => one.Session.State == ClientState.Joined, transport, players), Is.True);
-            transport.Simulate(300, 300, 50);
+            Assert.That(Until(() => one.Session.State == ClientState.Joined, transport, players), Is.True, "joined through the proxy");
             var clock = Stopwatch.StartNew();
-            for (int i = 0; i < 100; i++) one.Session.SendInput();
-            Assert.That(Until(() => Accepted(server, TeamId.Team1) == 100, transport, players), Is.True, "none lost");
-            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(300), "none delayed");
+            int laggedBy = 0;
+            for (int t = 0; t < 300; t++)
+            {
+                // 30 Hz, as a client plays: one input and one server tick each 33 ms.
+                one.Session.SendInput();
+                Until(() => clock.ElapsedMilliseconds >= (t + 1) * 33L, transport, players);
+                server.Tick();
+                laggedBy = Math.Max(laggedBy, (int)((uint)server.World.Tick - one.Session.LatestTick));
+            }
+            proxy.SetConditions(0, 0, 0);
+            Assert.That(Until(() => Accepted(server, TeamId.Team1) == one.Session.Stats.InputsSent, transport, players), Is.True,
+                "reliable inputs: none lost");
+            server.TryGetStats(server.PeerAt(TeamId.Team1, 0), out PeerStats stats);
+            Assert.That(stats.InputsRefused, Is.Zero, "none twice, none out of order");
+            server.Tick();
+            Assert.That(Until(() => one.Session.LatestTick == (uint)server.World.Tick, transport, players), Is.True, "level again on a clean link");
+            LinkStats link = proxy.Stats;
+            Assert.That(link.ToServerDropped, Is.GreaterThan(0), "the link did lose datagrams");
+            Assert.That(link.ToClientsDropped, Is.GreaterThan(0));
+            Assert.That(laggedBy, Is.GreaterThanOrEqualTo(2), "and was slow");
+            Assert.That(laggedBy, Is.LessThan(SnapshotHistory.DefaultCapacity), "never so far behind that a delta lost its baseline");
+            TestContext.Out.WriteLine($"lagged by up to {laggedBy} ticks; {one.Session.Stats.FullSnapshots} full, {one.Session.Stats.Deltas} deltas, " +
+                $"{one.Session.Stats.SnapshotsDropped} dropped; link {link.ToServer}/{link.ToServerDropped} up, {link.ToClients}/{link.ToClientsDropped} down");
         }
     }
 }
