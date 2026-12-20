@@ -25,7 +25,7 @@ namespace HollowCrown.Sim.Units
             _freeSlots = new int[capacity];
             for (int i = 0; i < capacity; i++)
             {
-                _slots[i] = new Unit();
+                _slots[i] = new Unit(this);
                 // Fill the free stack so slot 0 is handed out first.
                 _freeSlots[i] = capacity - 1 - i;
             }
@@ -33,6 +33,17 @@ namespace HollowCrown.Sim.Units
         }
 
         public int Capacity => _slots.Length;
+
+        /// <summary>
+        /// Changes whenever a unit spawns, despawns or moves, so caches of where units are (the spatial index) know
+        /// when to rebuild.
+        /// </summary>
+        public int LayoutVersion { get; private set; }
+
+        internal void NoteLayoutChanged() => LayoutVersion++;
+
+        /// <summary>The unit in a slot, alive or not. For indexes that store slot numbers.</summary>
+        internal Unit AtSlot(int index) => _slots[index];
 
         /// <summary>Number of living units.</summary>
         public int Count => Capacity - _freeCount;
@@ -48,6 +59,7 @@ namespace HollowCrown.Sim.Units
             Unit unit = _slots[index];
             unit.Activate(new UnitId(index, generation), team, position, radius);
             if (index >= _highWater) _highWater = index + 1;
+            LayoutVersion++;
             return unit;
         }
 
@@ -59,6 +71,7 @@ namespace HollowCrown.Sim.Units
 
             unit.Deactivate();
             _freeSlots[_freeCount++] = id.Index;
+            LayoutVersion++;
         }
 
         /// <summary>Finds a living unit by id. Returns false for None, stale or dead ids.</summary>

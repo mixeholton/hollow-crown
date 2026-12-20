@@ -56,7 +56,15 @@ namespace HollowCrown.Sim.Units
         public long RespawnAtTick { get; internal set; }
 
         /// <summary>Centre on the map plane, in metres.</summary>
-        public Vec2 Position { get; set; }
+        public Vec2 Position
+        {
+            get => _position;
+            set
+            {
+                _position = value;
+                _pool.NoteLayoutChanged();
+            }
+        }
 
         /// <summary>Collision and selection radius, in metres.</summary>
         public float Radius { get; private set; }
@@ -97,7 +105,10 @@ namespace HollowCrown.Sim.Units
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
 
-        internal Unit() { }
+        private readonly UnitPool _pool;
+        private Vec2 _position;
+
+        internal Unit(UnitPool pool) => _pool = pool;
 
         internal void Activate(UnitId id, TeamId team, Vec2 position, float radius)
         {

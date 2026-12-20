@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Units;
@@ -15,11 +16,14 @@ namespace HollowCrown.Sim.Combat
     {
         private const float StepSeconds = (float)SimInfo.SecondsPerTick;
 
+        private List<Unit>? _nearby;
+
         public SimPhase Phase => SimPhase.Projectiles;
         public string Name => "projectiles";
 
         public void Tick(World world)
         {
+            if (_nearby == null) _nearby = new List<Unit>(world.Units.Capacity);
             foreach (Projectile p in world.Projectiles)
             {
                 if (p.JustSpawned)
@@ -29,7 +33,7 @@ namespace HollowCrown.Sim.Combat
                 }
 
                 if (p.Kind == ProjectileKind.Homing) StepHoming(world, p);
-                else StepLine(world, p);
+                else StepLine(world, p, _nearby);
             }
         }
 
@@ -56,7 +60,7 @@ namespace HollowCrown.Sim.Combat
             p.Position += toTarget * (step / distance);
         }
 
-        private static void StepLine(World world, Projectile p)
+        private static void StepLine(World world, Projectile p, List<Unit> nearby)
         {
             if (!world.Units.TryGet(p.Source, out Unit? caster))
             {
@@ -70,7 +74,7 @@ namespace HollowCrown.Sim.Combat
 
             while (p.HitsLeft > 0)
             {
-                Unit? next = FindNextHit(world, p, caster, start, step, out float along);
+                Unit? next = FindNextHit(world, p, caster, start, step, nearby, out float along);
                 if (next == null) break;
 
                 p.RecordHit(next.Id);
@@ -96,15 +100,17 @@ namespace HollowCrown.Sim.Combat
         /// The unhit unit this tick's path reaches first: its body comes within half the projectile's width of the
         /// segment. Ties go to the lower slot, so the choice is deterministic.
         /// </summary>
-        private static Unit? FindNextHit(World world, Projectile p, Unit caster, Vec2 start, float step, out float bestAlong)
+        private static Unit? FindNextHit(World world, Projectile p, Unit caster, Vec2 start, float step, List<Unit> nearby, out float bestAlong)
         {
             Unit? best = null;
             bestAlong = float.MaxValue;
             float halfWidth = p.Width * 0.5f;
             Vec2 dir = p.Direction;
 
-            foreach (Unit unit in world.Units)
+            world.Spatial.QuerySegment(start, start + dir * step, halfWidth, nearby);
+            for (int i = 0; i < nearby.Count; i++)
             {
+                Unit unit = nearby[i];
                 if (unit == caster || !EffectTargets.Matches(p.Team, unit, p.Affects) || p.HasHit(unit.Id)) continue;
 
                 Vec2 offset = unit.Position - start;

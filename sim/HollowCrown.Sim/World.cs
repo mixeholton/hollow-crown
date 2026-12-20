@@ -4,6 +4,7 @@ using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Pathing;
+using HollowCrown.Sim.Spatial;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
@@ -30,12 +31,16 @@ namespace HollowCrown.Sim
             Projectiles = new ProjectilePool(projectileCapacity);
             Areas = new AreaPool(areaCapacity);
             Units = new UnitPool(unitCapacity);
+            Spatial = new SpatialIndex(Units);
             TargetBuffer = new List<Unit>(unitCapacity);
             Rng = new Pcg32(seed, RngStream);
             Commands = new CommandQueue(commandCapacity);
         }
 
         public UnitPool Units { get; }
+
+        /// <summary>Range queries over <see cref="Units"/>; always current (it rebuilds after any unit moves).</summary>
+        public SpatialIndex Spatial { get; }
 
         /// <summary>
         /// Where units can walk, built from the map (<see cref="NavGrid.Build(Maps.MapDefinition, float, float)"/>).

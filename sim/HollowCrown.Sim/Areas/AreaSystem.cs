@@ -39,12 +39,11 @@ namespace HollowCrown.Sim.Areas
         private void Pulse(World world, GroundArea area, Unit caster)
         {
             List<Unit> inside = _inside!;
-            inside.Clear();
-            foreach (Unit unit in world.Units)
-            {
-                if (!EffectTargets.Matches(area.Team, unit, area.Affects)) continue;
-                if (Vec2.Distance(area.Center, unit.Position) <= area.Radius + unit.Radius) inside.Add(unit);
-            }
+            world.Spatial.QueryCircle(area.Center, area.Radius, inside);
+            int kept = 0;
+            for (int i = 0; i < inside.Count; i++)
+                if (EffectTargets.Matches(area.Team, inside[i], area.Affects)) inside[kept++] = inside[i];
+            inside.RemoveRange(kept, inside.Count - kept);
 
             IEffect[] effects = area.OnPulse;
             for (int u = 0; u < inside.Count; u++)

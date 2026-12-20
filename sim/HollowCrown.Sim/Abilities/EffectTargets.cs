@@ -75,14 +75,19 @@ namespace HollowCrown.Sim.Abilities
             Vec2 direction = (ctx.Point - origin).Normalized;
             if (direction == Vec2.Zero) direction = caster.Facing;
 
-            foreach (Unit unit in ctx.World.Units)
+            // Broad phase from the spatial index (slot order), then the exact shape test, compacting in place.
+            if (area.Shape == AreaShape.Circle) ctx.World.Spatial.QueryCircle(ctx.Point, area.Radius, results);
+            else ctx.World.Spatial.QuerySegment(origin, origin + direction * area.Length, area.Width * 0.5f, results);
+
+            int kept = 0;
+            for (int i = 0; i < results.Count; i++)
             {
+                Unit unit = results[i];
                 if (!IsAffected(caster, unit, affects)) continue;
-                bool inside = area.Shape == AreaShape.Circle
-                    ? Vec2.Distance(ctx.Point, unit.Position) <= area.Radius + unit.Radius
-                    : InLine(origin, direction, area, unit);
-                if (inside) results.Add(unit);
+                if (area.Shape != AreaShape.Circle && !InLine(origin, direction, area, unit)) continue;
+                results[kept++] = unit;
             }
+            results.RemoveRange(kept, results.Count - kept);
         }
 
         private static bool InLine(Vec2 origin, Vec2 direction, in Area area, Unit unit)
