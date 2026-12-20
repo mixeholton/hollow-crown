@@ -12,6 +12,7 @@ namespace HollowCrown.Sim.Claimants
         {
             Unit u = world.Units.Spawn(team, at, definition.Radius);
             u.Role = UnitRole.Claimant;
+            u.Archetype = definition.Id;
             for (int i = 0; i < definition.Stats.Length; i++)
                 u.Stats.SetBase(definition.Stats[i], definition.Base[i], definition.PerLevel[i]);
             u.AutoAttack.ProjectileSpeed = definition.ProjectileSpeed;

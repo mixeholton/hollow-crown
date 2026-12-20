@@ -79,6 +79,7 @@ namespace HollowCrown.Sim.Levies
             var start = team == TeamId.Team1 ? lane.Waypoints[0] : lane.Waypoints[lane.Waypoints.Length - 1];
             Unit u = world.Units.Spawn(team, start, d.Radius);
             u.Role = UnitRole.Expendable;
+            u.Archetype = d.Id;
             u.Stats.SetBase(StatId.MaxHealth, d.MaxHealth + d.HealthPerMinute * minutes);
             u.Stats.SetBase(StatId.Armor, d.Armor);
             u.Stats.SetBase(StatId.Resist, d.Resist);

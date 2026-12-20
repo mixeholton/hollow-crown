@@ -67,6 +67,9 @@ namespace HollowCrown.Sim.Levies
         public LevyDefinition Get(string id) =>
             _levies.TryGetValue(id, out LevyDefinition? d) ? d : throw new KeyNotFoundException($"no Levy '{id}'");
 
+        /// <summary>Every Levy id, in no set order.</summary>
+        public IReadOnlyCollection<string> Ids => _levies.Keys;
+
         public static LevyRoster Load(string json)
         {
             JsonValue root;

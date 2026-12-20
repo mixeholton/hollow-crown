@@ -74,6 +74,9 @@ namespace HollowCrown.Sim.Jungle
         public MonsterDefinition Monster(string id) =>
             _monsters.TryGetValue(id, out MonsterDefinition? d) ? d : throw new KeyNotFoundException($"no monster '{id}'");
 
+        /// <summary>Every monster id, in no set order.</summary>
+        public IReadOnlyCollection<string> MonsterIds => _monsters.Keys;
+
         public bool TryGetCamp(string id, out CampDefinition? camp) => _camps.TryGetValue(id, out camp);
 
         public static MonsterCatalogue Load(string json)

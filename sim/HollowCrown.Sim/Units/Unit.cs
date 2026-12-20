@@ -224,6 +224,12 @@ namespace HollowCrown.Sim.Units
         /// </summary>
         public int TeamSerial { get; private set; }
 
+        /// <summary>
+        /// The content id this unit was made from ("claimant.vesper", "levy.melee", "throne"), or "" for units made
+        /// in code. Only for clients to know what to draw: no rule reads it, so it is not hashed.
+        /// </summary>
+        public string Archetype { get; set; } = "";
+
         internal void Activate(UnitId id, TeamId team, Vec2 position, float radius, int teamSerial)
         {
             Id = id;
@@ -244,6 +250,7 @@ namespace HollowCrown.Sim.Units
             Regalia.Clear();
             Casting.Clear();
             Order = UnitOrder.None;
+            Archetype = "";
             ResetLife(position);
             IsAlive = true;
         }
@@ -267,6 +274,7 @@ namespace HollowCrown.Sim.Units
             Regalia.Clear();
             Casting.Clear();
             Order = UnitOrder.None;
+            Archetype = "";
             ResetLife(Vec2.Zero);
         }
 

@@ -39,6 +39,9 @@ namespace HollowCrown.Sim.Structures
 
         public bool TryGet(string id, out StructureDefinition? definition) => _byId.TryGetValue(id, out definition);
 
+        /// <summary>Every structure id, in no set order.</summary>
+        public IReadOnlyCollection<string> Ids => _byId.Keys;
+
         public static StructureCatalogue Load(string json)
         {
             JsonValue root;

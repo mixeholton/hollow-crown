@@ -24,6 +24,7 @@ namespace HollowCrown.Sim.Structures
 
                 Unit u = world.Units.Spawn(p.Team, p.Position, d.Radius);
                 u.Role = UnitRole.Structure;
+                u.Archetype = d.Id;
                 u.Stats.SetBase(StatId.MaxHealth, d.MaxHealth);
                 u.Stats.SetBase(StatId.Armor, d.Armor);
                 u.Stats.SetBase(StatId.Resist, d.Resist);

@@ -87,6 +87,7 @@ namespace HollowCrown.Sim.Jungle
                 MonsterDefinition d = camp.Definition.Members[m].Monster;
                 Unit u = world.Units.Spawn(TeamId.Neutral, camp.HomeOf(m), d.Radius);
                 u.Role = UnitRole.Expendable;
+                u.Archetype = d.Id;
                 u.Stats.SetBase(StatId.MaxHealth, d.MaxHealth + d.HealthPerMinute * minutes);
                 u.Stats.SetBase(StatId.Armor, d.Armor);
                 u.Stats.SetBase(StatId.Resist, d.Resist);

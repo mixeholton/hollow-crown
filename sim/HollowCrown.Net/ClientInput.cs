@@ -9,6 +9,7 @@ namespace HollowCrown.Net
     {
         None = 0,
         ClientInput = 1,
+        Snapshot = 2,
     }
 
     /// <summary>
