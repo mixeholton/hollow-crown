@@ -185,6 +185,25 @@ public class StatusAndStatEffectsTests
     }
 
     [Test]
+    public void Max_health_and_resource_debuffs_lower_current_values_at_once()
+    {
+        // Found by the property tests: health stayed above a freshly lowered maximum until something else clamped it.
+        Unit enemy = Spawn(TeamId.Team2, new Vec2(3, 0));
+        enemy.Stats.SetBase(StatId.MaxResource, 200);
+        enemy.RestoreFullResource();
+        IEffect wither = Effect("{ \"type\": \"ModifyStat\", \"stat\": \"maxHealth\", \"kind\": \"PercentAdd\", \"value\": -0.3, \"duration\": 2, \"affects\": \"Enemies\" }",
+            "{ \"type\": \"Unit\", \"range\": 10 }");
+        IEffect drain = Effect("{ \"type\": \"ModifyStat\", \"stat\": \"maxResource\", \"kind\": \"Flat\", \"value\": -150, \"duration\": 2, \"affects\": \"Enemies\" }",
+            "{ \"type\": \"Unit\", \"range\": 10 }");
+
+        Cast(wither, enemy.Position, enemy);
+        Cast(drain, enemy.Position, enemy);
+
+        Assert.That(enemy.Health, Is.EqualTo(700f));
+        Assert.That(enemy.Resource, Is.EqualTo(50f));
+    }
+
+    [Test]
     public void Cleansing_a_buff_removes_its_stat_modifier()
     {
         IEffect haste = Effect("{ \"type\": \"ModifyStat\", \"stat\": \"moveSpeed\", \"kind\": \"Flat\", \"value\": 1, \"duration\": 10 }",

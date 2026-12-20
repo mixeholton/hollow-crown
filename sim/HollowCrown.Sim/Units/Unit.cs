@@ -168,11 +168,16 @@ namespace HollowCrown.Sim.Units
             Shields.Clear();
         }
 
-        /// <summary>Lowers health to the MaxHealth stat if a lost buff left it above. Gaining max health adds none.</summary>
+        /// <summary>
+        /// Lowers health and resource to their maximum stats if a debuff or a lost buff left them above. Gaining
+        /// max health adds none.
+        /// </summary>
         internal void ClampHealth()
         {
             float max = Stats.Get(StatId.MaxHealth);
             if (Health > max) Health = max;
+            float maxResource = Stats.Get(StatId.MaxResource);
+            if (Resource > maxResource) Resource = maxResource;
         }
 
         /// <summary>Adds (or with a negative amount, drains) resource, kept between 0 and the MaxResource stat.</summary>
@@ -237,6 +242,7 @@ namespace HollowCrown.Sim.Units
             if (durationTicks <= 0 || Statuses.Count == StatusList.Capacity) return false;
             if (!Stats.AddModifier(modifier)) return false;
             Statuses.Add(StatusKind.StatModifier, modifier.Source, caster, nowTick, durationTicks);
+            ClampHealth(); // a max-health or max-resource debuff takes effect at once
             return true;
         }
 

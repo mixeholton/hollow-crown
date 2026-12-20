@@ -1,7 +1,7 @@
 # HOLLOW CROWN: progress
 
 Stop gate: ON
-Current milestone: M2
+Current milestone: M3
 
 <!-- The moba-dev skill and the hooks read this file. Keep the headings and the checkbox format. -->
 
@@ -43,7 +43,7 @@ Current milestone: M2
 - [x] Casting: CastAbility command, range/target checks, cast time, cooldowns, resource cost, CanCast gate, ranks
 - [x] Death (a): killing blow, death state, respawn timer, removal of expendable units
 - [x] Economy (b): gold and XP on kill (bounties, shared XP in range), XP table and levelling, skill points, LevelUp command with rank rules, resource and health regen
-- [ ] Property tests for health bounds and cooldowns
+- [x] Property tests for health bounds and cooldowns
 
 ## M3: Map and match
 
@@ -152,3 +152,4 @@ Current milestone: M2
 - 2026-12-19 M2 Casting: Command.Cast → UnitOrder.Cast (slot, point, target; shape checked in CommandSystem); Unit.Abilities (6 AbilitySlots: definition, FNV-1a id hash for hashing/replays, rank with Learn capped at max rank, ReadyAtTick), Unit.Resource (+AddResource, RestoreFullResource), Unit.Casting (wind-up state); CastRules (aim resolution with Enemy/Ally/Any filter, range from caster centre to point or target edge, cooldown × 100/(100+haste)); CastingSystem: waits while out of range (movement walks Point/Unit casts into range; Self/Direction never walk), drops the order on any other failure, wind-up exactly castTime ticks with the caster standing still and facing the aim, cancelled at no cost by CC, displacement, a new order or the target dying; cost and cooldown paid when the cast goes off (re-checked: drained resource fizzles); dead units cannot cast; all in StateHasher; 266 tests passed, 0 bytes allocated.
 - 2026-12-20 M2 Death (a): task split into (a) death and (b) economy. CombatService marks the killing blow (Unit.IsDead, Unit.Killer; a second hit on the dead is ignored); UnitRole (Expendable default: removed at end of tick; Claimant: respawn timer from Economy/Progression.RespawnSeconds = 6 s + 2.5 s/level, back at RespawnPoint with full health and resource; Structure: stays dead); DeathSystem (Cleanup) clears order, wind-ups, displacement, statuses with their stat changes, shields; the dead are skipped by movement, attacks, casting, targeting and commands; units spawned without health are not dead; death state in StateHasher; 278 tests passed, 0 bytes allocated.
 - 2026-12-20 M2 Economy (b): Unit.DeathProcessed replaces the respawn-timer test as the 'death handled' marker (a ruin would otherwise be re-handled, and re-paid, every tick); Unit.Gold, Experience, SkillPoints, GoldBounty, ExperienceBounty; Economy/EconomySystem (Economy phase, before Cleanup): kill gold to a Claimant killer only, experience split equally between the killer's living Claimants within 14 m plus a Claimant killer anywhere, no killer = no reward, paid exactly once; levelling from Progression (280 XP for level 2, +100 per level, cap 18 at 18,360) raises Stats.Level, grants a skill point and fills the max-health/resource growth; health and resource regen per second, none while dead; Command.LevelUp (allowed while dead) with rank limits: basic abilities half the level rounded up, ultimate at 6/11/16, spare slots none; all in StateHasher; 295 tests passed, 0 bytes allocated.
+- 2026-12-20 M2 Property tests: Properties/CombatPropertyTests runs 12 fixed seeds × 3,000 ticks of random fights (10 abilities covering every effect and status, random and malformed commands, deaths, respawns, new Levies) and checks after every tick: health finite and within 0–max, resource within 0–max, finite positions, non-negative shields and attack cooldowns, level 1–18, ranks within max, dead units at 0 health with no order, no expendable corpse left, respawn at the respawn point with full health, and every cast went off only when ready with exactly its haste-adjusted cooldown; also a same-seed determinism check. Guards make it fail if a run did nothing (≥3 deaths, ≥1 respawn, all 10 abilities cast). FOUND A BUG: a max-health (or max-resource) debuff left current health above the new maximum; it was hidden because regen clamps every tick, so a third of the random units now get no regen. Fixed in Unit.AddTimedModifier (clamps at once) with a regression test; with the fix removed, every seed fails within ~1,700 ticks. 309 tests passed. M2 complete.
