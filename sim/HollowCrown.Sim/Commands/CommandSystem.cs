@@ -71,6 +71,11 @@ namespace HollowCrown.Sim.Commands
                     unit.Order = UnitOrder.ClaimCrown();
                     return true;
 
+                case CommandType.Recall:
+                    if (unit.Role != UnitRole.Claimant) return false;
+                    unit.Order = UnitOrder.RecallHome(); // pressing again keeps the channel: its start tick stays
+                    return true;
+
                 case CommandType.Stop:
                     unit.Order = UnitOrder.None;
                     return true;

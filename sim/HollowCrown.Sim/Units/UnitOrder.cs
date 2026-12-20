@@ -12,6 +12,8 @@ namespace HollowCrown.Sim.Units
         Cast,
         /// <summary>Walk to the Hollow Crown and channel on it (see <see cref="Objectives.CrownSystem"/>).</summary>
         Claim,
+        /// <summary>Stand and channel, then return to base (see <see cref="Economy.RecallSystem"/>).</summary>
+        Recall,
     }
 
     /// <summary>A unit's current intent, set by commands or AI and carried out by later systems.</summary>
@@ -36,6 +38,7 @@ namespace HollowCrown.Sim.Units
         public static UnitOrder MoveTo(Vec2 point) => new UnitOrder(OrderType.Move, point, UnitId.None);
         public static UnitOrder AttackUnit(UnitId target) => new UnitOrder(OrderType.Attack, Vec2.Zero, target);
         public static UnitOrder ClaimCrown() => new UnitOrder(OrderType.Claim, Vec2.Zero, UnitId.None);
+        public static UnitOrder RecallHome() => new UnitOrder(OrderType.Recall, Vec2.Zero, UnitId.None);
         public static UnitOrder CastAbility(int slot, Vec2 point, UnitId target) => new UnitOrder(OrderType.Cast, point, target, slot);
 
         public override string ToString() => Type switch
@@ -44,6 +47,7 @@ namespace HollowCrown.Sim.Units
             OrderType.Attack => $"Attack {Target}",
             OrderType.Cast => $"Cast {Slot} at {Point} / {Target}",
             OrderType.Claim => "Claim the crown",
+            OrderType.Recall => "Recall",
             _ => "None",
         };
     }

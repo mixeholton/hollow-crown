@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "startingGold": 500,
+  "passiveGoldPerSecond": 2,
+  "passiveGoldFromSeconds": 90,
+  "recallSeconds": 8
+}

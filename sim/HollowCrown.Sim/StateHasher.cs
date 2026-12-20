@@ -70,6 +70,7 @@ namespace HollowCrown.Sim
                 WriteVec2(unit.RespawnPoint);
                 WriteLong(unit.RespawnAtTick);
                 WriteLong(unit.ClaimStartTick);
+                WriteLong(unit.RecallStartTick);
                 WriteInt(unit.HasCrownAura ? 1 : 0);
                 for (int s = 0; s < Items.Inventory.Slots; s++)
                 {

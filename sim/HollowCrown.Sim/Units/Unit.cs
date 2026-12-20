@@ -76,6 +76,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Tick the current crown channel began; 0 when not channelling (docs/BLUEPRINT.md §13).</summary>
         public long ClaimStartTick { get; internal set; }
 
+        /// <summary>Tick the current recall began; 0 when not recalling.</summary>
+        public long RecallStartTick { get; internal set; }
+
         /// <summary>The Claimant's Regalia (six slots); empty for everyone else.</summary>
         public Items.Inventory Regalia { get; } = new Items.Inventory();
 
@@ -210,6 +213,7 @@ namespace HollowCrown.Sim.Units
             RespawnPoint = respawnPoint;
             RespawnAtTick = 0;
             ClaimStartTick = 0;
+            RecallStartTick = 0;
             HasCrownAura = false;
         }
 

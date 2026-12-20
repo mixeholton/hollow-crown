@@ -51,6 +51,9 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Sell the Regalia in inventory slot <paramref name="slot"/> (in base, or while dead).</summary>
         public static Command Sell(UnitId unit, int slot) => new Command(CommandType.Sell, unit, Vec2.Zero, UnitId.None, slot);
 
+        /// <summary>Channel, then return to base.</summary>
+        public static Command Recall(UnitId unit) => new Command(CommandType.Recall, unit, Vec2.Zero, UnitId.None, 0);
+
         public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
 
         public override string ToString() => $"{Type} {Unit} {Point}";

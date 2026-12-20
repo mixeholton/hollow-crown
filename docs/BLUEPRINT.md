@@ -548,6 +548,12 @@ price, and needs a free slot only after they are gone. Selling pays back 70% of 
 modifiers under one source per slot, so selling removes exactly that piece. A Claimant who loses max health by
 selling has health clamped to the new maximum. **[Guessing]** All prices and stats are starting points.
 
+**Gold income and recall** (`Economy/IncomeSystem`, `Economy/RecallSystem`, `content/economy/economy.json`):
+Claimants in the match on tick 1 get 500 starting gold, then 2 gold every whole second from 1:30, alive or dead.
+`Recall` channels 8 s standing still, then puts the Claimant on its respawn point. It breaks like the crown channel:
+any enemy or monster damage (including on the tick it starts), stun, silence, knock-up, displacement or another
+order. Pressing Recall again does not restart it.
+
 ### Signature mechanic: the Hollow Crown itself
 
 At minute 20 the crown appears on the dais in the centre of the map. A Claimant who channels on it for 3 s
