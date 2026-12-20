@@ -427,11 +427,22 @@ delay on the team's perception), the least time between casts, the health share 
 copied frames per team; `BotDriver` sizes it to the slowest bot and hands each bot the newest frame at least its
 reaction old (its own Claimant it always sees live). 0 bytes a tick.
 
-| Tier | Reaction | Between casts | Focus | Ladder (12 balanced 5v5s each) |
-|---|---|---|---|---|
-| Easy | 24 ticks (800 ms) | 4 s | 0 | loses 9 of 12 to Hard, 10 of 12 to Medium |
-| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | beats the Dummy 8 of 12 (at the first Medium values) |
-| Hard | 5 ticks (167 ms) | none | 0.7 | beats Medium only 6 of 12: **not yet apart** |
+| Tier | Reaction | Between casts | Focus | Retreats at | Wide ladder (64 matches, balanced content) |
+|---|---|---|---|---|---|
+| Easy | 24 ticks (800 ms) | 4 s | 0 | 30% | loses 53 of 64 to Hard, 50 of 64 to Medium |
+| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | 30% | beats Easy 50 of 64 |
+| Hard | 5 ticks (167 ms) | none | 0.7 | 40% | **beats Medium 41 of 64**, Easy 53 |
+
+**[Certain] How Hard got there (2026-12-20, after the Quill fix in §6.1):** Hard as it was (30% retreat, going for
+the crown) beat Medium 21 of 64; leaving the crown 35; retreating at 40% and going for the crown 34; both, 41.
+So Hard follows the plan but acts on none of it: contesting the crown is its own profile flag
+(`ContestsCrown`, off for every tier, like the Gaoler, jungling and grouping). **[Likely]** Retreating earlier
+pays because a bot that lives keeps its lane and its Bulwark, and Hard's quicker reactions and chained casts
+let it leave before it is caught. Tried and dropped (no gain on the Quill-skewed ladder, not shipped): kiting
+(a ranged step away between attacks never opens distance on a faster melee chaser), keeping spells for
+Claimants, the crown only when ahead. **[Guessing]** 41 is one deterministic run: about two standard deviations
+above even, not a margin; dodging is the next skill if Hard must pull further ahead. The twelve-match numbers
+below are history.
 
 **[Certain] The table's first numbers (400/250/150 ms) made no difference:** Hard beat that Easy 6 of 12. Taking
 Easy's traits one at a time onto Hard, none mattered at that size (each won 6 to 8 of 12 against plain Hard), but at
@@ -439,7 +450,7 @@ the extremes they do: a 2 s reaction won 2 of 12, never casting 3 of 12. **[Like
 bots react to nothing (no dodging, kiting or interrupting), so seeing late costs little; human reaction times
 will matter once they do. Until then Easy and Medium are as slow as they must be to lose. Twelve matches of a
 chaotic game separate only big gaps (9 of 12 happens by chance about 7% of the time), so treat 6 to 8 of 12 as
-equal. All tiers retreat at 30%: retreating at 20% (bravery) neither helped nor hurt.
+equal. Easy and Medium retreat at 30%: retreating at 20% (bravery) neither helped nor hurt (Hard: 40%, above).
 
 **Dummy as built (M3, `Bots/DummyBot`, `Bots/BotMatch`):** thinks 5×/s, staggered. It spends one skill point a
 think (ultimate first, else the lowest basic; from M4 it reads only its team's perception), buys the dearest regalia it can afford at the shop or while dead,

@@ -46,7 +46,7 @@ public class TeamBrainTests
             MatchConfig config = MatchConfig.Standard(5, 3);
             Session = MatchFactory.Create(content, config);
             World = Session.World;
-            Bots = bots ? BotMatch.Seat(Session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase, profile ?? BotProfile.Hard)) : Array.Empty<IBot>();
+            Bots = bots ? BotMatch.Seat(Session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase, profile ?? Contesting)) : Array.Empty<IBot>();
             if (only >= 0) Bots = Bots.Where(b => b.Unit == Session.Team1[only].Id).ToArray();
             Driver = new BotDriver(World, Bots);
         }
@@ -186,9 +186,9 @@ public class TeamBrainTests
     // ---------------- Bots that follow the plan ----------------
 
     [Test]
-    public void Hard_bots_go_and_take_the_crown()
+    public void Hard_bots_that_contest_the_crown_go_and_take_it()
     {
-        var rig = new Rig(BotProfile.Hard);
+        var rig = new Rig(Contesting);
         rig.RunTo(CrownAt);
         float gathered = rig.Session.Team1.Concat(rig.Session.Team2).Count(u => Vec2.Distance(u.Position, rig.World.Crown!.Dais) < 15f);
         Assert.That(gathered, Is.GreaterThanOrEqualTo(4), "they gathered for it");
@@ -199,7 +199,7 @@ public class TeamBrainTests
     [Test]
     public void The_claimer_does_not_channel_with_an_enemy_Claimant_beside_it_and_does_once_it_is_gone()
     {
-        var rig = new Rig(BotProfile.Hard, only: 0);
+        var rig = new Rig(Contesting, only: 0);
         Unit me = rig.Session.Team1[0], foe = rig.Session.Team2[0];
         Vec2 dais = rig.World.Crown!.Dais;
         rig.RunTo(CrownAt - 2 * Second);
@@ -221,8 +221,30 @@ public class TeamBrainTests
     {
         Assert.That(BotProfile.Hard.FollowsPlan, Is.True);
         Assert.That(BotProfile.Medium.FollowsPlan, Is.False, "objective timers are Hard's (§6.2)");
-        var rig = new Rig(BotProfile.Medium);
+        var rig = new Rig(BotProfile.Medium.ContestingTheCrown());
         rig.RunTo(CrownAt + 60 * Second);
         Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.OnGround));
     }
+
+    [Test]
+    public void No_tier_contests_the_crown_yet_so_Hard_leaves_it_lying_too()
+    {
+        foreach (BotTier tier in new[] { BotTier.Easy, BotTier.Medium, BotTier.Hard })
+            Assert.That(BotProfile.For(tier).ContestsCrown, Is.False, $"{tier}: measured, leaving it wins more (§6.1)");
+        var rig = new Rig(BotProfile.Hard);
+        rig.RunTo(CrownAt);
+        int gathered = rig.Session.Team1.Count(u => Vec2.Distance(u.Position, rig.World.Crown!.Dais) < 10f);
+        Assert.That(gathered, Is.LessThanOrEqualTo(1), "nobody but the mid laner, whose lane crosses the dais");
+        rig.RunTo(CrownAt + 60 * Second);
+        Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.OnGround));
+        Assert.That(rig.Session.Team1.Any(u => rig.Brain1.DutyOf(u.Id) == Duty.Contest || rig.Brain1.DutyOf(u.Id) == Duty.Claim), Is.True,
+            "the brain still calls for it: the bots decline");
+    }
+
+    /// <summary>
+    /// Hard, also contesting the crown, at the 30% retreat the crown plan was built with (Hard now gives up at 40%):
+    /// what the plan's crown tests are about.
+    /// </summary>
+    private static readonly BotProfile Contesting =
+        new BotProfile(BotTier.Hard, BotProfile.Hard.ReactionTicks, BotProfile.Hard.ComboGapSeconds, 0.3f, BotProfile.Hard.Focus, followsPlan: true, contestsCrown: true);
 }

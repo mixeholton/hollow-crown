@@ -196,7 +196,7 @@ namespace HollowCrown.Sim.Bots
         private sealed class Contest : UtilityAction
         {
             public Contest(BotProfile profile) : base("contest the crown", 0.45f,
-                new Consideration("told to", (c, t) => Has(c, profile, Duty.Contest), ResponseCurve.Linear()))
+                new Consideration("told to", (c, t) => profile.ContestsCrown ? Has(c, profile, Duty.Contest) : 0f, ResponseCurve.Linear()))
             {
             }
 
@@ -211,7 +211,7 @@ namespace HollowCrown.Sim.Bots
         private sealed class Claim : UtilityAction
         {
             public Claim(BotProfile profile) : base("claim the crown", 0.9f,
-                new Consideration("told to", (c, t) => c.News.CrownStatus == Objectives.CrownStatus.OnGround ? Has(c, profile, Duty.Claim) : 0f, ResponseCurve.Linear()),
+                new Consideration("told to", (c, t) => profile.ContestsCrown && c.News.CrownStatus == Objectives.CrownStatus.OnGround ? Has(c, profile, Duty.Claim) : 0f, ResponseCurve.Linear()),
                 new Consideration("room to channel", ClosestEnemyClaimant, ResponseCurve.Logistic(12f, 0.5f)),
                 new Consideration("my health", MyHealth, ResponseCurve.Logistic(12f, 0.3f)))
             {

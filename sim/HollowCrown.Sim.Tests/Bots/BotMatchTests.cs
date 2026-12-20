@@ -169,6 +169,7 @@ public class BotMatchTests
         BotProfile profile = BotProfile.For((BotTier)Enum.Parse(typeof(BotTier), parts[0], ignoreCase: true));
         foreach (string extra in parts.Skip(1))
             profile = extra == "jungle" ? profile.Jungling() : extra == "gaoler" ? profile.TakingTheGaoler() : extra == "group" ? profile.Grouping()
+                : extra == "crown" ? profile.ContestingTheCrown()
                 : extra == "plan" || extra == "noplan" || extra.Contains('=') ? Knob(profile, extra)
                 : throw new ArgumentException($"unknown extra '{extra}'", nameof(name));
         return (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
@@ -189,7 +190,7 @@ public class BotMatchTests
         bool plan = knob == "plan" || (knob != "noplan" && p.FollowsPlan);
         if (kv.Length == 2 && kv[0] != "react" && kv[0] != "gap" && kv[0] != "focus" && kv[0] != "retreat")
             throw new ArgumentException($"unknown knob '{knob}'", nameof(knob));
-        return new BotProfile(p.Tier, react, gap, retreat, focus, plan, p.TakesGaoler, p.Jungles, p.Groups);
+        return new BotProfile(p.Tier, react, gap, retreat, focus, plan, p.TakesGaoler, p.Jungles, p.Groups, p.ContestsCrown);
     }
 
     /// <summary>
@@ -258,6 +259,7 @@ public class BotMatchTests
     [Explicit("64 full matches; run by name when a twelve-match ladder is too close to call")]
     [TestCase("hard", "medium", TestName = "Wide_ladder_hard_v_medium")]
     [TestCase("medium", "medium", TestName = "Wide_ladder_medium_v_medium")]
+    [TestCase("hard+crown", "medium", TestName = "Wide_ladder_hard_contesting_v_medium")]
     [TestCase("hard", "easy", TestName = "Wide_ladder_hard_v_easy")]
     [TestCase("medium", "easy", TestName = "Wide_ladder_medium_v_easy")]
     [TestCase("hard+jungle", "medium", TestName = "Wide_ladder_hard_jungling_v_medium")]

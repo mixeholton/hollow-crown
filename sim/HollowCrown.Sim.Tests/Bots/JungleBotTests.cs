@@ -69,7 +69,9 @@ public class JungleBotTests
         public int Cleared(TeamId side) => _clears[(int)side];
     }
 
-    private static readonly BotProfile Jungler = BotProfile.Hard.Jungling();
+    /// <summary>Hard's reaction, casts and focus with the 30% retreat the camps were tuned for (Hard now gives up at 40%).</summary>
+    private static readonly BotProfile Jungler =
+        new BotProfile(BotTier.Hard, BotProfile.Hard.ReactionTicks, BotProfile.Hard.ComboGapSeconds, 0.3f, BotProfile.Hard.Focus, followsPlan: true, jungles: true);
 
     [Test]
     public void The_news_lists_each_halfs_camps_and_their_timers()

@@ -29,6 +29,24 @@ public class TierTests
         Assert.That(new DummyBot(new UnitPool(4).Spawn(TeamId.Team1, default, 0.5f), null!, 0).ReactionTicks, Is.EqualTo(0));
     }
 
+    [Test]
+    public void Hard_gives_up_a_fight_at_forty_percent_and_the_others_at_thirty()
+    {
+        // Measured (wide ladder, balanced content): Hard beat Medium 41 of 64 at 40% and 35 at 30%.
+        Assert.That(BotProfile.Hard.RetreatAt, Is.EqualTo(0.4f));
+        Assert.That(BotProfile.Medium.RetreatAt, Is.EqualTo(0.3f));
+        Assert.That(BotProfile.Easy.RetreatAt, Is.EqualTo(0.3f));
+    }
+
+    [Test]
+    public void The_copy_helpers_keep_every_flag_they_do_not_set()
+    {
+        BotProfile all = BotProfile.Hard.ContestingTheCrown().TakingTheGaoler().Jungling().Grouping();
+        Assert.That(all.ContestsCrown && all.TakesGaoler && all.Jungles && all.Groups, Is.True);
+        Assert.That(all.RetreatAt, Is.EqualTo(BotProfile.Hard.RetreatAt));
+        Assert.That(BotProfile.Hard.Grouping().ContestsCrown, Is.False);
+    }
+
     private sealed class Rig
     {
         public readonly MatchSession Session;
