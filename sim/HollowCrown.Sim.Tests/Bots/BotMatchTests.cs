@@ -69,11 +69,11 @@ public class BotMatchTests
             levy.Brain.AssignLevy(All(world).First(u => u.Brain.Kind == BrainKind.Bulwark && u.Brain.Lane != null).Brain.Lane!, TeamId.Team1);
         }
 
-        IBot mine = bots.First(b => b.Unit == me.Id);
+        var mine = new BotDriver(world, new[] { bots.First(b => b.Unit == me.Id) });
         bool wentForIt = false;
         for (int i = 0; i < 5 * 30; i++)
         {
-            mine.Think(world);
+            mine.Think();
             s.Match.Step();
             if (me.Order.Target == bait.Id || me.Order.Target == tower.Id) wentForIt = true;
         }
@@ -94,10 +94,11 @@ public class BotMatchTests
         var (s, bots) = Seat(size, seed: 3);
         World world = s.World;
         long allocated = 0;
+        var driver = new BotDriver(world, bots);
         while (!world.IsOver && world.Tick < 45 * Minute)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < bots.Length; i++) bots[i].Think(world);
+            driver.Think();
             s.Match.Step();
             if (world.Tick > 2 * Minute) allocated += GC.GetAllocatedBytesForCurrentThread() - before;
             if (world.Tick % 300 == 0) CheckInvariants(world);

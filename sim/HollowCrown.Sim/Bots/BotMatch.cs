@@ -49,10 +49,11 @@ namespace HollowCrown.Sim.Bots
         /// <summary>Steps until a Throne falls or <paramref name="maxTicks"/> pass; each bot thinks before each tick.</summary>
         public static MatchResult Run(MatchSession session, IReadOnlyList<IBot> bots, long maxTicks)
         {
+            var driver = new BotDriver(session.World, bots);
             World world = session.World;
             while (!world.IsOver && world.Tick < maxTicks)
             {
-                for (int i = 0; i < bots.Count; i++) bots[i].Think(world);
+                driver.Think();
                 session.Match.Step();
             }
             return world.Result;
@@ -75,6 +76,46 @@ namespace HollowCrown.Sim.Bots
         {
             foreach (Unit u in world.Units) if (u.Brain.Kind == BrainKind.Throne && u.Team == team) return u.Position;
             throw new ArgumentException($"{team} has no Throne");
+        }
+        }
+
+    /// <summary>
+    /// Feeds bots: refreshes each team's perception once a tick, then lets every bot think with a context that holds
+    /// only its own Claimant, its team's perception, the shop and the command queue. Allocates nothing per tick.
+    /// </summary>
+    public sealed class BotDriver
+    {
+        private readonly World _world;
+        private readonly IReadOnlyList<IBot> _bots;
+        private readonly TeamPerception _team1;
+        private readonly TeamPerception _team2;
+        private readonly BotContext _context = new BotContext();
+
+        public BotDriver(World world, IReadOnlyList<IBot> bots)
+        {
+            _world = world;
+            _bots = bots;
+            _team1 = new TeamPerception(TeamId.Team1, world.Units.Capacity);
+            _team2 = new TeamPerception(TeamId.Team2, world.Units.Capacity);
+            _context.Commands = world.Commands;
+        }
+
+        public TeamPerception Perception(TeamId team) => team == TeamId.Team1 ? _team1 : _team2;
+
+        /// <summary>Call once before each <see cref="Match.Step"/>.</summary>
+        public void Think()
+        {
+            _team1.Update(_world);
+            _team2.Update(_world);
+            _context.Tick = _world.Tick;
+            _context.Shop = _world.Shop;
+            for (int i = 0; i < _bots.Count; i++)
+            {
+                if (!_world.Units.TryGet(_bots[i].Unit, out Unit? me)) continue;
+                _context.Me = me;
+                _context.Perception = Perception(me.Team);
+                _bots[i].Think(_context);
+            }
         }
     }
 }

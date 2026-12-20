@@ -16,7 +16,7 @@ namespace HollowCrown.Sim.Tests.Vision;
 public class VisionTests
 {
     /// <summary>40 × 20: walls at x 10–14, y 12–16 and x 26–30, y 4–8; brush at x 16–18, y 2–4 and x 22–24, y 16–18.</summary>
-    private const string Small = """
+    internal const string Small = """
     {
       "schema": 1, "id": "test_small", "size": [40, 20], "symmetry": "Point",
       "boundary": [[0, 0], [40, 0], [40, 20], [0, 20]],

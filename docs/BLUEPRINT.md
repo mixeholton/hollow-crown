@@ -310,6 +310,13 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
 
 - **Perception:** a per-bot view filtered by its team's fog of war (bots must not cheat; cheating bots teach
   players wrong habits and make balance data useless).
+  *As built (M4, `Bots/Perception.cs`):* `IBot.Think` gets a `BotContext`: its own Claimant, its team's
+  `TeamPerception`, the shop and the command queue. There is no `World` in it; a test checks that by reflection.
+  The perception copies, never references, each unit: own living units; enemies and monsters the fog shows;
+  enemy structures always (they are on the map), with health as last seen (full if never seen) and gone once
+  seen fallen; enemy Claimants lost from sight, at the place, tick and health of the last sighting, until seen
+  again or seen to die. `BotDriver` refreshes both teams once a tick. **[Likely]** Known by real players too:
+  structure positions. Not known: anything else in the fog, including whether a fogged Claimant has died.
 - **Considerations → scores:** each candidate action (last-hit, harass, retreat, use ability X on Y, buy, recall,
   take objective, group up) scores 0 to 1 from curves over inputs (health %, enemy health %, gold, cooldowns,
   wave state, distance to tower, numbers advantage). Highest score wins, with a small commitment bonus to avoid
@@ -329,7 +336,7 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
 Reaction time is an **artificial delay on perception**, not on execution, so bots feel human.
 
 **Dummy as built (M3, `Bots/DummyBot`, `Bots/BotMatch`):** thinks 5×/s, staggered. It spends one skill point a
-think (ultimate first, else the lowest basic), buys the dearest regalia it can afford at the shop or while dead,
+think (ultimate first, else the lowest basic; from M4 it reads only its team's perception), buys the dearest regalia it can afford at the shop or while dead,
 waits in the fountain until 95% health, and below 30% recalls (or walks home if an enemy Claimant is the
 nearest threat). Otherwise it fights the best enemy it can see within 8 m (Claimants, then Levies, then
 structures; never monsters) with the first ready ability that reaches, then auto-attacks. It never picks a
