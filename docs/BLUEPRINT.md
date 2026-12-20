@@ -496,6 +496,17 @@ Grim, but with wit; readable bright team colours on top of a muted world.
 | Big objective | **The Hollow Crown** (see below) |
 | Siege objective | **The Gaoler**: a giant jailer in the dungeons; killing him gives your Levies battering rams for 3 minutes |
 
+### Levy rules (sim: `Ai/LevySystem`)
+
+A Levy walks its lane toward the enemy base. Every 8 ticks (and at once when its target is gone) it looks for
+enemies within 7 m and picks, in order: **(1)** an enemy Claimant who hurt an allied Claimant near it in the last
+2 s (call for help), **(2)** the nearest enemy Levy or other expendable unit, **(3)** the nearest enemy Claimant,
+**(4)** the nearest enemy structure. Ties: nearer body, then lower slot. It keeps its target until the target dies
+or is more than 10 m away; only a call for help makes it switch early. Neutral monsters are never targeted. After a
+chase it walks on along the lane and never turns back for a waypoint it is already past. **[Guessing]** These
+numbers are first guesses for playtests; the order (defend Claimants, fight Levies, then heroes, then towers) is
+what makes "don't hit a Claimant inside their Levies" a lesson players learn.
+
 ### Signature mechanic: the Hollow Crown itself
 
 At minute 20 the crown appears on the dais in the centre of the map. A Claimant who channels on it for 3 s

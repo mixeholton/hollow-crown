@@ -79,6 +79,10 @@ namespace HollowCrown.Sim
         /// <summary>Match time in seconds, derived from the tick so it never drifts.</summary>
         public double TimeSeconds => Tick * SimInfo.SecondsPerTick;
 
-        internal void AdvanceTick() => Tick++;
+        internal void AdvanceTick()
+        {
+            Tick++;
+            Combat.Tick = Tick;
+        }
     }
 }

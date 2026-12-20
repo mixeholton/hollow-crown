@@ -45,6 +45,14 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Killer.Index);
                 WriteInt(unit.Killer.Generation);
                 WriteInt((int)unit.Role);
+                WriteInt(unit.LastAttacker.Index);
+                WriteInt(unit.LastAttacker.Generation);
+                WriteLong(unit.LastAttackedAtTick);
+                WriteInt((int)unit.Brain.Kind);
+                WriteInt(unit.Brain.LaneHash);
+                WriteInt(unit.Brain.Reverse ? 1 : 0);
+                WriteInt(unit.Brain.Waypoint);
+                WriteLong(unit.Brain.NextScanTick);
                 WriteVec2(unit.RespawnPoint);
                 WriteLong(unit.RespawnAtTick);
                 WriteInt(unit.DeathProcessed ? 1 : 0);

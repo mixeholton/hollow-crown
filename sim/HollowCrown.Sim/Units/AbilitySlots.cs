@@ -22,7 +22,7 @@ namespace HollowCrown.Sim.Units
         internal void Assign(AbilityDefinition? definition)
         {
             Definition = definition;
-            IdHash = definition == null ? 0 : Fnv1a(definition.Id);
+            IdHash = definition == null ? 0 : Core.Fnv1a.Hash(definition.Id);
             Rank = 0;
             ReadyAtTick = 0;
         }
@@ -32,20 +32,6 @@ namespace HollowCrown.Sim.Units
             if (Definition == null || Rank >= Definition.MaxRank) return false;
             Rank++;
             return true;
-        }
-
-        private static int Fnv1a(string text)
-        {
-            unchecked
-            {
-                uint hash = 2166136261;
-                for (int i = 0; i < text.Length; i++)
-                {
-                    hash ^= text[i];
-                    hash *= 16777619;
-                }
-                return (int)hash;
-            }
         }
     }
 

@@ -28,6 +28,13 @@ namespace HollowCrown.Sim.Units
         /// <summary>Who dealt the killing blow (None for no one); kept until respawn.</summary>
         public UnitId Killer { get; internal set; }
 
+        /// <summary>The last enemy that damaged this unit (shields count), and when. For call-for-help and aggro rules.</summary>
+        public UnitId LastAttacker { get; internal set; }
+        public long LastAttackedAtTick { get; internal set; }
+
+        /// <summary>What drives a non-player unit (a Levy walking its lane, later Bulwarks and monsters).</summary>
+        public UnitBrain Brain { get; } = new UnitBrain();
+
         /// <summary>What happens on death; see <see cref="UnitRole"/>.</summary>
         public UnitRole Role { get; set; }
 
@@ -158,6 +165,9 @@ namespace HollowCrown.Sim.Units
             IsDead = false;
             DeathProcessed = false;
             Killer = UnitId.None;
+            LastAttacker = UnitId.None;
+            LastAttackedAtTick = 0;
+            Brain.Clear();
             Gold = 0;
             Experience = 0f;
             SkillPoints = 0;

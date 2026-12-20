@@ -15,6 +15,9 @@ namespace HollowCrown.Sim.Combat
     {
         private readonly List<IDamageHook> _hooks = new List<IDamageHook>();
 
+        /// <summary>The tick being simulated, kept in step by <see cref="World"/>; stamps who attacked whom.</summary>
+        public long Tick { get; internal set; }
+
         /// <summary>Adds a hook for the rest of the match. Call during setup, not every tick.</summary>
         public void AddHook(IDamageHook hook) => _hooks.Add(hook ?? throw new ArgumentNullException(nameof(hook)));
 
@@ -31,6 +34,12 @@ namespace HollowCrown.Sim.Combat
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].AfterMitigation(ref damage);
 
             float mitigated = float.IsNaN(damage.Amount) ? 0f : Math.Max(0f, damage.Amount);
+            if (source != null && source.Team != target.Team && mitigated > 0f)
+            {
+                // Remembered even if a shield took it all: brains react to being attacked, not to health lost.
+                target.LastAttacker = source.Id;
+                target.LastAttackedAtTick = Tick;
+            }
             float absorbed = target.Shields.Absorb(mitigated);
             float healthLost = Math.Min(target.Health, mitigated - absorbed);
             target.Health -= healthLost;
