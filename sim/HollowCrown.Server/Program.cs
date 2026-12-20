@@ -1,0 +1,144 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+using HollowCrown.Sim.Replays;
+using HollowCrown.Sim.Setup;
+
+namespace HollowCrown.Server
+{
+    /// <summary>The headless match server: <c>dotnet run --project sim/HollowCrown.Server -c Release -- [options]</c>.</summary>
+    public static class Program
+    {
+        public const string Usage =
+            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--ticks N] [--fast] [--replay FILE]\n" +
+            "       [--latency MIN-MAX] [--loss PERCENT] [--content DIR]";
+
+        public sealed class Options
+        {
+            public int Port = 7770;
+            public int Size = 5;
+            public ulong Seed = 1;
+            public bool Bots = true;
+            public long Ticks = 60 * 60 * ServerHost.TicksPerSecond;
+            public bool Fast;
+            public string? Replay;
+            public int MinLatency, MaxLatency, Loss;
+            public string? Content;
+        }
+
+        public static int Main(string[] args)
+        {
+            Options o;
+            try
+            {
+                o = Parse(args);
+            }
+            catch (ArgumentException e)
+            {
+                Console.Error.WriteLine(e.Message);
+                Console.Error.WriteLine(Usage);
+                return 2;
+            }
+            string root = o.Content ?? FindContent();
+            GameContent content = GameContent.Load(relative => File.ReadAllText(Path.Combine(root, relative)));
+            MatchConfig config = MatchConfig.Standard(o.Size, o.Seed);
+            using var transport = new LiteNetTransport(maxConnections: 2 * o.Size + 4);
+            var server = new MatchServer(content, config, transport, new ServerOptions { Bots = o.Bots ? new ServerOptions().Bots : null });
+            transport.Simulate(o.MinLatency, o.MaxLatency, o.Loss);
+            transport.Start(server, o.Port);
+            Console.WriteLine($"server: {o.Size}v{o.Size}, seed {o.Seed}, listening on UDP {transport.Port}, key {LiteNetTransport.Key}" +
+                              (o.Fast ? ", unpaced" : ", 30 Hz"));
+
+            using var cancel = new CancellationTokenSource();
+            Console.CancelKeyPress += (_, e) =>
+            {
+                e.Cancel = true;
+                cancel.Cancel();
+            };
+            var host = new ServerHost(server, transport);
+            host.Run(o.Ticks, paced: !o.Fast, cancel.Token, TimeSpan.FromSeconds(1));
+
+            Console.WriteLine(Summary(server, host));
+            if (o.Replay != null)
+            {
+                Replay replay = server.FinishReplay();
+                using FileStream file = File.Create(o.Replay);
+                replay.Write(file);
+                Console.WriteLine($"replay: {o.Replay} ({replay.Commands.Count} commands)");
+            }
+            return 0;
+        }
+
+        public static string Summary(MatchServer server, ServerHost host)
+        {
+            var w = new StringWriter(CultureInfo.InvariantCulture);
+            w.Write($"match: {server.World.Result} at tick {server.World.Tick} ({server.World.Tick / 1800.0:F1} min); " +
+                    $"worst tick {host.WorstTickMs:F2} ms, {host.DroppedTicks} ticks dropped, {server.Refused} messages refused");
+            return w.ToString();
+        }
+
+        public static Options Parse(string[] args)
+        {
+            var o = new Options();
+            for (int i = 0; i < args.Length; i++)
+            {
+                string flag = args[i];
+                switch (flag)
+                {
+                    case "--no-bots": o.Bots = false; continue;
+                    case "--fast": o.Fast = true; continue;
+                }
+                if (i + 1 >= args.Length) throw new ArgumentException($"{flag} needs a value");
+                string value = args[++i];
+                switch (flag)
+                {
+                    case "--port":
+                        o.Port = Whole(flag, value, 0, 65535);
+                        break;
+                    case "--size":
+                        o.Size = Whole(flag, value, 1, 5);
+                        if (o.Size != 1 && o.Size != 3 && o.Size != 5) throw new ArgumentException("--size is 1, 3 or 5");
+                        break;
+                    case "--seed":
+                        if (!ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out o.Seed))
+                            throw new ArgumentException($"--seed needs a whole number, not '{value}'");
+                        break;
+                    case "--ticks": o.Ticks = Whole(flag, value, 1, int.MaxValue); break;
+                    case "--replay": o.Replay = value; break;
+                    case "--loss": o.Loss = Whole(flag, value, 0, 100); break;
+                    case "--latency":
+                        string[] parts = value.Split('-');
+                        if (parts.Length != 2) throw new ArgumentException("--latency is MIN-MAX in milliseconds, e.g. 60-90");
+                        o.MinLatency = Whole(flag, parts[0], 0, 5000);
+                        o.MaxLatency = Whole(flag, parts[1], o.MinLatency, 5000);
+                        break;
+                    case "--content": o.Content = value; break;
+                    default: throw new ArgumentException($"unknown option {flag}");
+                }
+            }
+            return o;
+        }
+
+        private static int Whole(string flag, string value, int min, int max)
+        {
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n < min || n > max)
+                throw new ArgumentException($"{flag} needs a whole number from {min} to {max}, not '{value}'");
+            return n;
+        }
+
+        /// <summary>The repository's content folder: the nearest "content" above the working folder or the program.</summary>
+        public static string FindContent()
+        {
+            foreach (string start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+            {
+                for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
+                {
+                    string candidate = Path.Combine(dir.FullName, "content");
+                    if (Directory.Exists(Path.Combine(candidate, "claimants"))) return candidate;
+                }
+            }
+            throw new DirectoryNotFoundException("no content folder found above the working folder; pass --content");
+        }
+    }
+}

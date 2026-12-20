@@ -314,7 +314,7 @@ namespace HollowCrown.Server
                 if (!canDelta && !World.IsOver && World.Tick - p.LastFullTick < _options.FullSnapshotEveryTicks) continue;
                 _writer.Reset();
                 history.Write(_writer, tick, p.Acked, out bool delta);
-                bool reliable = !delta || _writer.ByteCount > _transport.MaxUnreliableBytes;
+                bool reliable = !delta || _writer.ByteCount > _transport.MaxUnreliableBytes(p.Id);
                 if (delta) p.Stats.Deltas++;
                 else
                 {

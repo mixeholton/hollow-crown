@@ -20,7 +20,8 @@ public class MatchServerTests
     /// <summary>Keeps every message the server sends, as a copy, with its channel.</summary>
     internal sealed class MemoryTransport : IServerTransport
     {
-        public int MaxUnreliableBytes { get; set; } = 1200;
+        public int Unreliable { get; set; } = 1200;
+        public int MaxUnreliableBytes(int peer) => Unreliable;
         public readonly List<(int Peer, byte[] Data, bool Reliable)> Sent = new List<(int, byte[], bool)>();
         public readonly List<(int Peer, byte[]? Data)> Dropped = new List<(int, byte[]?)>();
 
@@ -284,7 +285,7 @@ public class MatchServerTests
     public void A_delta_too_big_for_one_datagram_goes_reliable()
     {
         var (server, transport) = Start();
-        transport.MaxUnreliableBytes = 4;
+        transport.Unreliable = 4;
         var client = new TestClient(server, transport, 1);
         client.Hello(TeamId.Team1, 0);
         server.Tick();
@@ -426,7 +427,7 @@ public class MatchServerTests
 
     private sealed class CountingTransport : IServerTransport
     {
-        public int MaxUnreliableBytes => 1200;
+        public int MaxUnreliableBytes(int peer) => 1200;
         public int Messages;
         public void Send(int peer, byte[] data, int count, bool reliable) => Messages++;
         public void Disconnect(int peer, byte[]? data, int count) { }

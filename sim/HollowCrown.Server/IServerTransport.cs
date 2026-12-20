@@ -8,8 +8,11 @@ namespace HollowCrown.Server
     /// </summary>
     public interface IServerTransport
     {
-        /// <summary>The largest message the unreliable channel carries in one datagram; anything bigger goes reliable.</summary>
-        int MaxUnreliableBytes { get; }
+        /// <summary>
+        /// The largest message the unreliable channel carries to <paramref name="peer"/> in one datagram (links
+        /// differ: the transport finds each one's MTU); anything bigger goes reliable.
+        /// </summary>
+        int MaxUnreliableBytes(int peer);
 
         /// <summary>Sends the first <paramref name="count"/> bytes; the transport copies them before returning.</summary>
         void Send(int peer, byte[] data, int count, bool reliable);
