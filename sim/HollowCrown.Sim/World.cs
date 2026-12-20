@@ -73,6 +73,22 @@ namespace HollowCrown.Sim
         /// <summary>A fresh id for a shield, buff or aura instance.</summary>
         public ModifierSource NewModifierSource() => new ModifierSource(++LastModifierSource);
 
+        /// <summary>Ongoing until a Throne falls; then final.</summary>
+        public MatchResult Result { get; private set; }
+
+        /// <summary>The tick on which the match ended; 0 while it goes on.</summary>
+        public long EndTick { get; private set; }
+
+        public bool IsOver => Result != MatchResult.Ongoing;
+
+        /// <summary>Ends the match. Ignored once it is over, so the first result stands.</summary>
+        internal void End(MatchResult result)
+        {
+            if (IsOver || result == MatchResult.Ongoing) return;
+            Result = result;
+            EndTick = Tick;
+        }
+
         /// <summary>Number of ticks simulated so far. Tick 1 is the first one.</summary>
         public long Tick { get; private set; }
 

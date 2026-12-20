@@ -33,6 +33,8 @@ namespace HollowCrown.Sim
             WriteULong(world.Rng.State);
             WriteULong(world.Rng.Increment);
             WriteInt(world.LastModifierSource);
+            WriteInt((int)world.Result);
+            WriteLong(world.EndTick);
             WriteInt(world.Navigation?.Revision ?? -1);
             WriteInt(world.Units.Count);
 

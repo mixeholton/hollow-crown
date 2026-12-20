@@ -19,9 +19,10 @@ namespace HollowCrown.Sim
 
         public World World { get; }
 
-        /// <summary>Simulates exactly one tick.</summary>
+        /// <summary>Simulates exactly one tick. Does nothing once the match is over (a Throne has fallen).</summary>
         public void Step()
         {
+            if (World.IsOver) return;
             World.AdvanceTick();
             for (int i = 0; i < _systems.Length; i++)
                 _systems[i].Tick(World);

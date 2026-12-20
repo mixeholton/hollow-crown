@@ -6,6 +6,7 @@ namespace HollowCrown.Sim.Structures
     /// Keeps structures honest (docs/BLUEPRINT.md §13): Bulwarks fall in order, outermost first, so a Bulwark is
     /// invulnerable while a lower-tier Bulwark of its team still stands on its lane; a Throne is invulnerable until
     /// one of its team's lanes has lost every Bulwark. A fallen structure's footprint opens again for walking.
+    /// When a Throne falls the match ends: the other team wins, or it is a draw if both fell on the same tick.
     /// Runs in Cleanup, after the tick's deaths.
     /// </summary>
     public sealed class StructureRulesSystem : ISimSystem
@@ -24,6 +25,21 @@ namespace HollowCrown.Sim.Structures
                 unit.Brain.FootprintBlocked = false;
             }
             UpdateProtection(world);
+            CheckForWinner(world);
+        }
+
+        private static void CheckForWinner(World world)
+        {
+            bool team1Fell = false, team2Fell = false;
+            foreach (Unit unit in world.Units)
+            {
+                if (unit.Brain.Kind != BrainKind.Throne || !unit.IsDead) continue;
+                if (unit.Team == TeamId.Team1) team1Fell = true;
+                else if (unit.Team == TeamId.Team2) team2Fell = true;
+            }
+            if (team1Fell && team2Fell) world.End(MatchResult.Draw);
+            else if (team1Fell) world.End(MatchResult.Team2Won);
+            else if (team2Fell) world.End(MatchResult.Team1Won);
         }
 
         public static void UpdateProtection(World world)
