@@ -92,6 +92,12 @@ hollow-crown/
   The view layer turns events into VFX, SFX and floating text. The sim never knows about visuals.
 - **State hash:** xxHash64 over all component arrays every tick (debug) or every N ticks (release).
   Used by determinism tests, golden replays and desync diagnostics.
+- **Match assembly (`Setup/`):** `GameContent.Load(read)` loads and checks every content file through a reader
+  the caller passes (the sim does no file IO; errors from all files come back together, prefixed with their
+  path). `MatchFactory.Create(content, config)` builds the full Hollow Court match: grids, structures, camps,
+  Crown, shop, each team's Claimants in their fountain (Team 2's spots point-mirror Team 1's), and
+  `MatchFactory.Systems`, the one list of every system. A test fails if a system class exists that the list
+  lacks. Feature tests still build small worlds; bots, the harness, the server and Unity use the factory.
 
 ### 2.2 Gameplay systems
 

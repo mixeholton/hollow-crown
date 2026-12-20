@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Data;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Setup;
+
+/// <summary>The one place a full match is assembled: content, the Hollow Court, both teams and every system.</summary>
+public class MatchFactoryTests
+{
+    internal static string Read(string relative) =>
+        File.ReadAllText(Claimants.ClaimantCatalogueTests.ContentPath("content/" + relative));
+
+    private static GameContent? _content;
+    internal static GameContent Content() => _content ??= GameContent.Load(Read);
+
+    [Test]
+    public void All_content_loads_together()
+    {
+        GameContent c = Content();
+        Assert.That(c.Map.Id, Is.EqualTo("hollow_court"));
+        Assert.That(c.Claimants.Count, Is.EqualTo(10));
+        Assert.That(new object[] { c.Structures, c.Levies, c.Monsters, c.Crown, c.Regalia, c.Economy, c.Abilities }, Has.None.Null);
+    }
+
+    [Test]
+    public void Errors_from_every_file_are_gathered_with_their_paths()
+    {
+        string Broken(string path) => path switch
+        {
+            "economy/economy.json" => """{ "schema": 1, "startingGold": -5 }""",
+            "abilities/claimants.json" => """{ "schema": 1, "abilities": [ { "id": "x" } ] }""",
+            _ => Read(path),
+        };
+        var e = Assert.Throws<ContentException>(() => GameContent.Load(Broken))!;
+        Assert.That(e.Errors.Any(m => m.StartsWith("economy/economy.json: ")), Is.True, string.Join("\n", e.Errors));
+        Assert.That(e.Errors.Any(m => m.StartsWith("abilities/claimants.json: ")), Is.True);
+    }
+
+    [TestCase(1)]
+    [TestCase(3)]
+    [TestCase(5)]
+    public void Standard_line_ups_stand_in_their_fountains(int size)
+    {
+        MatchSession s = MatchFactory.Create(Content(), MatchConfig.Standard(size));
+        foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
+        {
+            IReadOnlyList<Unit> claimants = s.Team(team);
+            Assert.That(claimants, Has.Count.EqualTo(size));
+            var fountain = Content().Map.Spawns.Single(sp => sp.Team == team);
+            foreach (Unit u in claimants)
+            {
+                Assert.That(u.Team, Is.EqualTo(team));
+                Assert.That(u.Role, Is.EqualTo(UnitRole.Claimant));
+                Assert.That(Vec2.Distance(u.Position, fountain.Position), Is.LessThan(fountain.Radius));
+                Assert.That(s.World.Navigation!.IsOpen(u.Position), Is.True, $"{u} stands on open ground");
+                Assert.That(u.RespawnPoint, Is.EqualTo(u.Position));
+            }
+            Assert.That(claimants.Select(u => u.Position).Distinct().Count(), Is.EqualTo(size), "nobody shares a spot");
+        }
+        Vec2 centre = Content().Map.Centre;
+        for (int i = 0; i < size; i++)
+        {
+            Vec2 mirrored = centre * 2f - s.Team1[i].Position;
+            Assert.That(Vec2.Distance(s.Team2[i].Position, mirrored), Is.LessThan(1e-4f), "pick i of each team mirror each other");
+        }
+        int structures = 0;
+        foreach (Unit u in s.World.Units) if (u.Role == UnitRole.Structure) structures++;
+        Assert.That(structures, Is.GreaterThan(10));
+        Assert.That(s.World.Camps, Is.Not.Empty);
+        Assert.That(s.World.Shop, Is.Not.Null);
+        Assert.That(s.World.MapWalls!.Count, Is.EqualTo(Content().Map.Walls.Count));
+        Assert.That(s.World.Vision, Is.Not.Null);
+    }
+
+    [Test]
+    public void Uneven_or_oversized_teams_are_refused()
+    {
+        Assert.Throws<ArgumentException>(() => MatchFactory.Create(Content(),
+            new MatchConfig { Team1 = new[] { "claimant.ilse" }, Team2 = Array.Empty<string>() }));
+        string[] six = Enumerable.Repeat("claimant.ilse", 6).ToArray();
+        Assert.Throws<ArgumentException>(() => MatchFactory.Create(Content(), new MatchConfig { Team1 = six, Team2 = six }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MatchConfig.Standard(4));
+    }
+
+    [Test]
+    public void Every_system_in_the_sim_is_registered_exactly_once()
+    {
+        Type[] all = typeof(ISimSystem).Assembly.GetTypes()
+            .Where(t => typeof(ISimSystem).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract).ToArray();
+        Type[] registered = MatchFactory.Systems(Content()).Select(sys => sys.GetType()).ToArray();
+        Assert.That(registered, Is.Unique);
+        Assert.That(registered, Is.EquivalentTo(all), "a new system must be added to MatchFactory.Systems");
+    }
+
+    [Test]
+    public void An_idle_5v5_runs_three_minutes_deterministically_without_allocating()
+    {
+        ulong Play()
+        {
+            MatchSession s = MatchFactory.Create(Content(), MatchConfig.Standard(5, seed: 21));
+            long allocated = 0;
+            for (int i = 0; i < 3 * 1800; i++)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                s.Match.Step();
+                if (i > 2400) allocated += GC.GetAllocatedBytesForCurrentThread() - before; // after the first waves meet
+            }
+            Assert.That(allocated, Is.EqualTo(0));
+            int levies = 0;
+            foreach (Unit u in s.World.Units) if (u.Brain.Kind == BrainKind.Levy) levies++;
+            Assert.That(levies, Is.GreaterThan(0), "the waves are marching");
+            Assert.That(s.World.IsOver, Is.False);
+            return new StateHasher().Hash(s.World);
+        }
+
+        ulong first = Play();
+        ulong second = Play();
+        Assert.That(second, Is.EqualTo(first));
+    }
+}
