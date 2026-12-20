@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
+using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Data;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
@@ -38,11 +39,24 @@ namespace HollowCrown.Sim.Setup
         /// Loads all content. Every file's errors are gathered, each prefixed with its path, into one
         /// <see cref="ContentException"/>; claimants are checked only once their abilities have loaded.
         /// </summary>
+        /// <summary>
+        /// 64-bit FNV-1a over every file this content was loaded from (its path, then its text, in load order). Replays
+        /// carry it, so a replay played against other numbers says so instead of just diverging.
+        /// </summary>
+        public ulong Fingerprint { get; private set; } = Fingerprints.Empty;
+
         public static GameContent Load(Func<string, string> read)
         {
             if (read == null) throw new ArgumentNullException(nameof(read));
             var errors = new List<string>();
             var c = new GameContent { Effects = new EffectRegistry() };
+            Func<string, string> inner = read;
+            read = path =>
+            {
+                string text = inner(path);
+                c.Fingerprint = Fingerprints.Add(Fingerprints.Add(c.Fingerprint, path), text);
+                return text;
+            };
             StandardEffects.Register(c.Effects);
 
             c.Map = Read(errors, read, MapPath, MapLoader.Load)!;

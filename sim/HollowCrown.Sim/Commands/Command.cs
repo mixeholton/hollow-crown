@@ -56,6 +56,10 @@ namespace HollowCrown.Sim.Commands
 
         public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
 
+        /// <summary>Any command from its parts, exactly as stored: for replays, which must give back what was recorded.</summary>
+        internal static Command FromParts(CommandType type, UnitId unit, Vec2 point, UnitId target, int slot) =>
+            new Command(type, unit, point, target, slot);
+
         public override string ToString() => $"{Type} {Unit} {Point}";
     }
 }

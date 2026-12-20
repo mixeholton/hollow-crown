@@ -68,6 +68,7 @@ hollow-crown/
 │     ├─ UI/                    UI Toolkit HUD, shop, scoreboard, minimap
 │     ├─ Content/               ScriptableObjects (characters, abilities, items) + exporter
 │     └─ Tests/                 EditMode + PlayMode + Performance tests
+├─ replays/golden/              golden replays (.hcr), checked by verify.sh
 └─ tools/                       verify.sh, content export, replay viewer, CI scripts
 ```
 
@@ -235,7 +236,7 @@ every public type has one-line doc comment saying what it owns.
 | Interest management | Fog-of-war culling (§2.2) + distance culling for visible units. |
 | Lag | Hit detection is server-side on server state; projectiles are slow enough that no rewind is needed. **[Likely]** MOBAs do not need FPS-style lag compensation. |
 | Reconnect | Server keeps the slot alive with the character idling (bot can take over after 60 s); the client asks for a full snapshot and resumes. |
-| Replays | Store seed + build ID + command stream. Re-simulate on the same build. Small files (≈ 1 to 3 MB per match). |
+| Replays | Store seed + build ID + command stream. Re-simulate on the same build. Small files (≈ 1 to 3 MB per match); **[Certain]** measured as built: 11 KB (1v1, 23 min) and 88 KB (5v5, 37 min) gzip, with a content fingerprint in place of a build id (§10). |
 | Security | Server validates every command (cooldowns, range, cost, line of sight). The client is never trusted. Encrypt the session with a per-match key issued by the matchmaker. |
 | Test harness | LiteNetLib's built-in simulation: 0 to 250 ms latency, 0 to 10% loss, jitter. Bots play full matches through it in CI (§11.3). |
 
@@ -610,6 +611,17 @@ M1 to M5 are fully automatable in a cloud loop. M6+ need Unity on an attached ma
 3. **Determinism test:** run the same seed + command stream twice → identical state hash at every tick.
 4. **Golden replays:** recorded matches re-simulated on every commit; a changed hash means a gameplay change
    that must be intended (update the golden file in the same commit, with a reason).
+   **As built (M4, `Sim/Replays`, `Harness/ReplayCommands`):** a replay (`.hcr`, gzip) holds a format version, the
+   content fingerprint (`GameContent.Fingerprint`, 64-bit FNV-1a over every content file's path and text), seed,
+   line-ups, a note, every command with the tick it was applied on, the state hash every 10 s and at the end.
+   `ReplayRecorder.Step()` replaces `Match.Step()` while recording; `ReplayPlayer.Check` replays the commands on a
+   fresh match **with no bots** and reports the first checkpoint that differs ("went another way by 12:40"), or
+   "content changed since recording" first. Harness: `replay record --out FILE [match options]` (the options are
+   kept in the note), `replay check FILE...` (verify.sh runs it on `replays/golden/*.hcr`; exit 1 on a difference),
+   `replay rerecord FILE...` (records each again from its note; byte-identical when nothing changed, so an
+   unintended rerecord shows no diff). **[Certain]** Golden set: a 1v1 Medium mirror of roles (Vesper v Quill, 23:01,
+   11 KB) and a 5v5 Hard v Medium (37:30, 14,139 commands, 88 KB); checking both takes about 20 s. Every gameplay
+   or content change now needs `replay rerecord replays/golden/*.hcr` in the same commit.
 5. **Bot soak + invariants** (§6.3).
 6. **Network chaos tests** (§3).
 7. **Unity EditMode tests:** content export validates every ScriptableObject; no missing references.

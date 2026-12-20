@@ -44,6 +44,9 @@ checked, change `Current milestone:` to the next one.
 
 Run `tools/verify.sh`. It must exit 0. Copy its summary lines (test counts, soak results, timings) into
 your final message: `/goal` is judged by a model that only sees the conversation, so evidence must be visible.
+If the golden replays went another way and the gameplay change is intended, run
+`dotnet run --project sim/HollowCrown.Harness -c Release -- replay rerecord replays/golden/*.hcr`, commit the
+files with the change and say why in the Log line. An unintended difference is a bug: find it, do not rerecord.
 
 ## 6. Record
 

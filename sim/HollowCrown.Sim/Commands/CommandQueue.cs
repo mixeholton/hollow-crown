@@ -34,7 +34,8 @@ namespace HollowCrown.Sim.Commands
             return true;
         }
 
-        internal ref readonly Command this[int index] => ref _items[index];
+        /// <summary>The <paramref name="index"/>-th waiting command, in arrival order (read-only: replays record them).</summary>
+        public ref readonly Command this[int index] => ref _items[index];
 
         internal void Clear() => Count = 0;
 

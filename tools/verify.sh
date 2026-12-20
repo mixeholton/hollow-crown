@@ -27,6 +27,14 @@ if [ -z "$harness" ]; then skip "no harness yet (M4)"
 elif command -v dotnet >/dev/null; then dotnet run --project "$harness" -c Release -- soak --matches "${SOAK_MATCHES:-20}" 2>&1 | tail -15; [ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
 fi
 
+step "golden replays"
+if [ -n "$harness" ] && command -v dotnet >/dev/null; then
+  goldens=$(find "$here/replays/golden" -name '*.hcr' 2>/dev/null | sort)
+  if [ -z "$goldens" ]; then skip "no golden replays yet"
+  else dotnet run --project "$harness" -c Release --no-build -- replay check $goldens 2>&1 | tail -10; [ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
+  fi
+fi
+
 step "unity tests"
 proj=$(find "$here" -maxdepth 3 -name ProjectVersion.txt -path '*ProjectSettings*' | head -1)
 if [ -z "$proj" ]; then skip "no Unity project yet (M6)"

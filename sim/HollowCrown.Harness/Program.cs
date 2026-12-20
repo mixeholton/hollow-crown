@@ -14,10 +14,13 @@ namespace HollowCrown.Harness
     {
         public const string Usage =
             "usage: soak|balance [--matches N] [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--vs ...]\n" +
-            "            [--minutes M] [--parallel P] [--mirror] [--content DIR]";
+            "            [--minutes M] [--parallel P] [--mirror] [--content DIR]\n" +
+            "       replay record --out FILE [--size --seed --bots --vs --minutes --content]\n" +
+            "       replay check FILE... [--content DIR]   |   replay rerecord FILE... [--content DIR]";
 
         public static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "replay") return ReplayCommands.Run(args);
             SoakOptions options;
             string? contentDir;
             try
@@ -66,7 +69,7 @@ namespace HollowCrown.Harness
 
         public static (SoakOptions, string?) Parse(string[] args)
         {
-            if (args.Length == 0 || (args[0] != "soak" && args[0] != "balance")) throw new ArgumentException("the commands are 'soak' and 'balance'");
+            if (args.Length == 0 || (args[0] != "soak" && args[0] != "balance")) throw new ArgumentException("the commands are 'soak', 'balance' and 'replay'");
             var o = new SoakOptions { Command = args[0] };
             if (o.Command == "balance")
             {
@@ -74,8 +77,14 @@ namespace HollowCrown.Harness
                 o.Team1Bots = o.Team2Bots = "hard";
                 o.Matches = 32;
             }
+            return (o, ReadOptions(args, 1, o));
+        }
+
+        /// <summary>Reads the match options from <paramref name="args"/>[<paramref name="start"/>] on into <paramref name="o"/>; returns --content.</summary>
+        public static string? ReadOptions(string[] args, int start, SoakOptions o)
+        {
             string? content = null;
-            for (int i = 1; i < args.Length; i++)
+            for (int i = start; i < args.Length; i++)
             {
                 string flag = args[i];
                 if (flag == "--mirror")
@@ -104,7 +113,7 @@ namespace HollowCrown.Harness
                     default: throw new ArgumentException($"unknown option {flag}");
                 }
             }
-            return (o, content);
+            return content;
         }
 
         private static int Positive(string flag, string value)
