@@ -1,4 +1,5 @@
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Units;
 
@@ -49,6 +50,25 @@ namespace HollowCrown.Sim.Bots
         }
     }
 
+    /// <summary>A Bulwark as the announcements show it: whose, where, which tier, and whether it still stands.</summary>
+    public readonly struct BulwarkNews
+    {
+        public readonly UnitId Id;
+        public readonly TeamId Team;
+        public readonly Lane Lane;
+        public readonly int Tier;
+        public readonly bool Standing;
+
+        public BulwarkNews(UnitId id, TeamId team, Lane lane, int tier, bool standing)
+        {
+            Id = id;
+            Team = team;
+            Lane = lane;
+            Tier = tier;
+            Standing = standing;
+        }
+    }
+
     /// <summary>
     /// What every player knows without seeing it, from the timers and announcements on screen (docs/BLUEPRINT.md
     /// §6.1): when and where the Hollow Crown appears, whether it lies on the ground, and who wears it (the Crowned
@@ -65,6 +85,11 @@ namespace HollowCrown.Sim.Bots
 
         private readonly GaolerPit[] _pits = new GaolerPit[MaxPits];
         private readonly JungleCamp[] _camps = new JungleCamp[MaxCamps];
+        /// <summary>The most Bulwarks and lanes it tracks.</summary>
+        public const int MaxBulwarks = 48, MaxLanes = 8;
+        private readonly BulwarkNews[] _bulwarks = new BulwarkNews[MaxBulwarks];
+        private readonly Lane[] _lanes = new Lane[MaxLanes];
+        private readonly int[] _fallen = new int[3 * MaxLanes];
         private readonly int[] _alive = new int[3];
         private readonly long[] _siegeUntil = new long[3];
 
@@ -73,6 +98,16 @@ namespace HollowCrown.Sim.Bots
         /// <summary>Jungle camps (not the Gaoler), both halves: a bot reads only its own side's (see <see cref="JungleCamp"/>).</summary>
         public int CampCount { get; private set; }
         public JungleCamp Camp(int index) => _camps[index];
+        /// <summary>Every Bulwark of both teams (a fall is announced), in a fixed order.</summary>
+        public int BulwarkCount { get; private set; }
+        public BulwarkNews Bulwark(int index) => _bulwarks[index];
+        /// <summary>The lanes that have Bulwarks, in the order their first Bulwark was met.</summary>
+        public int LaneCount { get; private set; }
+        public Lane Lane(int index) => _lanes[index];
+        /// <summary>How many of <paramref name="team"/>'s Bulwarks on lane <paramref name="lane"/> have fallen.</summary>
+        public int Fallen(TeamId team, int lane) => _fallen[(int)team * MaxLanes + lane];
+        /// <summary>Outer (tier 1) Bulwarks fallen, both teams': two or more ends the laning phase.</summary>
+        public int OuterFallen { get; private set; }
         /// <summary>Living Claimants of <paramref name="team"/>: on every scoreboard.</summary>
         public int Alive(TeamId team) => _alive[(int)team];
         /// <summary>The last tick of <paramref name="team"/>'s siege (0 if it never had one): it is announced.</summary>
@@ -101,6 +136,7 @@ namespace HollowCrown.Sim.Bots
                 else if (CampCount < MaxCamps)
                     _camps[CampCount++] = new JungleCamp(camp.Position, camp.Mirrored ? TeamId.Team2 : TeamId.Team1, up, camp.NextSpawnTick);
             }
+            UpdateBulwarks(world);
             _alive[0] = _alive[1] = _alive[2] = 0;
             foreach (Unit u in world.Units)
                 if (u.Role == UnitRole.Claimant && !u.IsDead) _alive[(int)u.Team]++;
@@ -117,6 +153,39 @@ namespace HollowCrown.Sim.Bots
             CrownPosition = crown.Position;
             if (crown.Status == CrownStatus.Carried && world.Units.TryGet(crown.Carrier, out Unit? carrier))
                 CrownPosition = carrier.Position;
+        }
+
+        private void UpdateBulwarks(World world)
+        {
+            if (BulwarkCount == 0)
+            {
+                foreach (Unit u in world.Units)
+                {
+                    if (u.Brain.Kind != BrainKind.Bulwark || u.Brain.Lane == null || BulwarkCount >= MaxBulwarks) continue;
+                    if (LaneIndex(u.Brain.Lane) < 0 && LaneCount < MaxLanes) _lanes[LaneCount++] = u.Brain.Lane;
+                    _bulwarks[BulwarkCount++] = new BulwarkNews(u.Id, u.Team, u.Brain.Lane, u.Brain.Tier, true);
+                }
+            }
+            System.Array.Clear(_fallen, 0, _fallen.Length);
+            OuterFallen = 0;
+            for (int i = 0; i < BulwarkCount; i++)
+            {
+                BulwarkNews b = _bulwarks[i];
+                bool standing = world.Units.TryGet(b.Id, out Unit? u) && !u!.IsDead && u.Health > 0f;
+                if (standing != b.Standing) _bulwarks[i] = b = new BulwarkNews(b.Id, b.Team, b.Lane, b.Tier, standing);
+                if (standing) continue;
+                int lane = LaneIndex(b.Lane);
+                if (lane >= 0) _fallen[(int)b.Team * MaxLanes + lane]++;
+                if (b.Tier == 1) OuterFallen++;
+            }
+        }
+
+        /// <summary>The index of <paramref name="lane"/> among <see cref="Lane"/>, or −1.</summary>
+        public int LaneIndex(Lane lane)
+        {
+            for (int i = 0; i < LaneCount; i++)
+                if (_lanes[i] == lane) return i;
+            return -1;
         }
     }
 }

@@ -228,14 +228,17 @@ namespace HollowCrown.Sim.Bots
         /// Just behind the allied Levy of its lane that is nearest the enemy Throne; with no Levy out, the lane's
         /// second waypoint from home (by the outer Bulwark).
         /// </summary>
-        public Vec2 Rally(TeamPerception seen, Unit me)
+        public Vec2 Rally(TeamPerception seen, Unit me) => Rally(seen, me, Lane);
+
+        /// <summary>The same for any <paramref name="lane"/>: just behind its allied Levy nearest the enemy Throne.</summary>
+        public Vec2 Rally(TeamPerception seen, Unit me, Lane lane)
         {
             int front = -1;
             float frontDistance = float.MaxValue;
             for (int i = 0; i < seen.Count; i++)
             {
                 Sighting u = seen[i];
-                if (u.Team != me.Team || u.Brain != BrainKind.Levy || u.Lane != Lane) continue;
+                if (u.Team != me.Team || u.Brain != BrainKind.Levy || u.Lane != lane) continue;
                 float d = Vec2.DistanceSquared(u.Position, EnemyThrone);
                 if (d < frontDistance)
                 {
@@ -243,15 +246,18 @@ namespace HollowCrown.Sim.Bots
                     front = i;
                 }
             }
-            if (front < 0) return LanePoint(1);
+            if (front < 0) return LanePoint(lane, 1);
             Vec2 at = seen[front].Position;
             Vec2 back = Fountain - at;
             return back.LengthSquared > 0f ? at + back.Normalized * 2f : at;
         }
 
-        public Vec2 LanePoint(int index)
+        public Vec2 LanePoint(int index) => LanePoint(Lane, index);
+
+        /// <summary>Waypoint <paramref name="index"/> of <paramref name="lane"/>, counted from its own base.</summary>
+        public Vec2 LanePoint(Lane lane, int index)
         {
-            Vec2[] points = Lane.Waypoints;
+            Vec2[] points = lane.Waypoints;
             if (index >= points.Length) index = points.Length - 1;
             return _reverse ? points[points.Length - 1 - index] : points[index];
         }

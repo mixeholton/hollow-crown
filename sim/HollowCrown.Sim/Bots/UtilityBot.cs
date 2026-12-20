@@ -45,7 +45,7 @@ namespace HollowCrown.Sim.Bots
             _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
                 new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(Profile), new Claim(Profile), new TakeGaoler(Profile),
-                new ClearCamp(this, seat, Profile), new Hold(seat));
+                new ClearCamp(this, seat, Profile), new PushTogether(seat, Profile), new Hold(seat));
         }
 
         public void Think(BotContext context)
@@ -348,6 +348,25 @@ namespace HollowCrown.Sim.Bots
                 }
             }
             return _campChoice;
+        }
+
+        /// <summary>
+        /// After the laning phase, when the team brain says so: stand behind the front Levy of the team's push lane
+        /// (0.35: above holding its own lane and clearing camps, below any fight). Every grouping ally goes to the same
+        /// spot, so the fights it meets there are fought together.
+        /// </summary>
+        private sealed class PushTogether : UtilityAction
+        {
+            private readonly LaneSeat _seat;
+
+            public PushTogether(LaneSeat seat, BotProfile profile) : base("push together", 0.35f,
+                new Consideration("told to", (c, t) => profile.Groups && c.Team.PushLane >= 0 ? Has(c, profile, Duty.Push) : 0f, ResponseCurve.Linear()))
+            {
+                _seat = seat;
+            }
+
+            public override void Execute(BotContext context, int target) =>
+                BotSkills.MoveTo(context.Commands, context.Me, _seat.Rally(context.Perception, context.Me, context.News.Lane(context.Team.PushLane)));
         }
 
         /// <summary>The fallback: stand behind the lane's front Levy.</summary>

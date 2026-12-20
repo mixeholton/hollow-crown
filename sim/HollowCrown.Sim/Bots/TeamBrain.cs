@@ -15,6 +15,8 @@ namespace HollowCrown.Sim.Bots
         Claim,
         /// <summary>Go to the team's Gaoler pit and kill the Gaoler.</summary>
         Gaoler,
+        /// <summary>Group on the team's push lane and push it together.</summary>
+        Push,
     }
 
     /// <summary>
@@ -81,9 +83,12 @@ namespace HollowCrown.Sim.Bots
             {
                 Claimer = UnitId.None;
                 PlanGaoler(tick, own, news);
+                if (GaolerPit < 0) PlanPush(own, news);
+                else PushLane = -1;
                 return;
             }
             GaolerPit = -1;
+            PushLane = -1;
 
             bool claimerFit = false;
             int nearest = -1;
@@ -111,6 +116,56 @@ namespace HollowCrown.Sim.Bots
             }
             if (!claimerFit) Claimer = nearest >= 0 ? own[nearest].Id : UnitId.None;
             if (!Claimer.IsNone) Set(Claimer, Duty.Claim);
+        }
+
+        /// <summary>The lane (an index into <see cref="MatchNews.Lane"/>) it pushes together, −1 while each holds its own.</summary>
+        public int PushLane { get; private set; } = -1;
+
+        /// <summary>How many outer Bulwarks, either team's, end the laning phase.</summary>
+        public const int OuterFallenToGroup = 2;
+
+        /// <summary>
+        /// After the laning phase, and only while ahead on Bulwarks (the enemy has lost more than it has): every healthy
+        /// Claimant pushes one lane together, the one where the enemy has lost the most Bulwarks (ties keep the current
+        /// lane, then the lane nearest the map's centre line, then the lower index).
+        /// </summary>
+        private void PlanPush(TeamPerception own, MatchNews news)
+        {
+            int previous = PushLane;
+            PushLane = -1;
+            if (news.OuterFallen < OuterFallenToGroup || news.LaneCount == 0) return;
+            TeamId enemy = Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
+            int theirs = 0, ours = 0;
+            for (int lane = 0; lane < news.LaneCount; lane++)
+            {
+                theirs += news.Fallen(enemy, lane);
+                ours += news.Fallen(Team, lane);
+            }
+            if (theirs <= ours) return; // behind or even on Bulwarks: hold the lanes (measured: grouping then lost more)
+            int best = -1;
+            for (int lane = 0; lane < news.LaneCount; lane++)
+            {
+                if (best < 0) { best = lane; continue; }
+                int a = news.Fallen(enemy, lane), b = news.Fallen(enemy, best);
+                if (a > b || (a == b && (lane == previous || (best != previous && Centred(news, lane) < Centred(news, best))))) best = lane;
+            }
+            PushLane = best;
+            for (int i = 0; i < own.Count; i++)
+            {
+                Sighting u = own[i];
+                if (u.Team == Team && u.Role == UnitRole.Claimant && BotSkills.HealthShare(u) >= GatherAbove) Set(u.Id, Duty.Push);
+            }
+        }
+
+        /// <summary>How far a lane's mean position is from the line between the two Thrones (the map's middle).</summary>
+        private static float Centred(MatchNews news, int lane)
+        {
+            Maps.Lane l = news.Lane(lane);
+            float y = 0f;
+            for (int i = 0; i < l.Waypoints.Length; i++) y += l.Waypoints[i].Y;
+            y /= l.Waypoints.Length;
+            float mid = 0.5f * (l.Waypoints[0].Y + l.Waypoints[l.Waypoints.Length - 1].Y); // the Thrones' line at both ends
+            return System.Math.Abs(y - mid);
         }
 
         private void PlanGaoler(long tick, TeamPerception own, MatchNews news)

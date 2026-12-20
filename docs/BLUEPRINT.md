@@ -383,8 +383,21 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   member first, started only above half health and finished down to the retreat share. **No tier jungles today:**
   over 64 matches against Medium, Hard won 29 laning and 24 jungling, and Medium jungling won 28 against Medium.
   **[Guessing]** Why: these bots never gank, so a jungler in its camps leaves its mid laner alone against two,
-  and the camps' gold and experience do not make up for it. The Gaoler, the jungle and the crown all ask bots
-  to leave lanes, and none pays yet: grouping (coordinator d) and ganking are what would make them pay.
+  and the camps' gold and experience do not make up for it.
+  *Grouping and pushing (coordinator d):* `MatchNews` adds every Bulwark (team, lane, tier, standing: falls are
+  announced), how many each team has lost per lane, and how many outer ones are down. Once two outer Bulwarks have
+  fallen (either team's) and the team is ahead on Bulwarks, the brain names a push lane (the one where the enemy has
+  lost the most; ties keep the current lane, then the lane nearest the centre line) and gives every healthy
+  Claimant the Push duty. A bot whose profile `Groups` then stands behind its front Levy on that lane (0.35: above
+  holding and clearing camps, below any fight), so its fights there are fought together. The crown and the
+  Gaoler come first. **No tier groups today:** over 64 matches against Medium, Hard won 29 holding its lanes, 14
+  grouping whenever the laning phase was over, 19 grouping only when ahead (17 with jungling too, 8 with the
+  Gaoler too); its games got shorter (19 v 24 minutes). **[Guessing]** Why: five bots on one lane leave two lanes
+  to the enemy's five, and nobody comes back to defend, so the base race is lost.
+  **Finding for the owner and for the next task:** the crown, the Gaoler, the jungle and grouping are all built,
+  tested and measured, and none makes Hard win more: every one takes bots out of lanes they then lose. Whatever
+  makes Hard stronger has to come from fighting (focus, kiting, dodging, wave and tower judgement), not from
+  objectives, until bots can defend while they take them.
 
 ### 6.2 Difficulty tiers
 

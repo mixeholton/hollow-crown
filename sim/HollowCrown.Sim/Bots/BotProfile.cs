@@ -53,9 +53,15 @@ namespace HollowCrown.Sim.Bots
         /// 64 matches against Medium, Hard won 29 laning and 24 jungling, and Medium jungling won 28.
         /// </summary>
         public bool Jungles { get; }
+        /// <summary>
+        /// Whether, following the plan, it groups and pushes with its team after the laning phase. No tier does yet:
+        /// over 64 matches against Medium, Hard won 29 holding lanes and 19 grouping (14 grouping whenever the laning
+        /// phase was over, ahead or not).
+        /// </summary>
+        public bool Groups { get; }
 
         public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus, bool followsPlan = false,
-                          bool takesGaoler = false, bool jungles = false)
+                          bool takesGaoler = false, bool jungles = false, bool groups = false)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -70,15 +76,20 @@ namespace HollowCrown.Sim.Bots
             FollowsPlan = followsPlan;
             TakesGaoler = takesGaoler;
             Jungles = jungles;
+            Groups = groups;
         }
 
         /// <summary>This profile, also taking the Gaoler when its team brain calls for it.</summary>
         public BotProfile TakingTheGaoler() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, takesGaoler: true, Jungles);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, takesGaoler: true, Jungles, Groups);
 
         /// <summary>This profile, its jungler clearing camps.</summary>
         public BotProfile Jungling() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, TakesGaoler, jungles: true);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, TakesGaoler, jungles: true, Groups);
+
+        /// <summary>This profile, grouping and pushing with its team after the laning phase.</summary>
+        public BotProfile Grouping() =>
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, TakesGaoler, Jungles, groups: true);
 
         public override string ToString() => Tier.ToString();
     }
