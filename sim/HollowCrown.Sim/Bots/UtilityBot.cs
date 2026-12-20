@@ -44,7 +44,8 @@ namespace HollowCrown.Sim.Bots
             Profile = profile ?? BotProfile.Medium;
             _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
-                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(Profile), new Claim(Profile), new TakeGaoler(Profile), new Hold(seat));
+                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(Profile), new Claim(Profile), new TakeGaoler(Profile),
+                new ClearCamp(this, seat, Profile), new Hold(seat));
         }
 
         public void Think(BotContext context)
@@ -277,6 +278,76 @@ namespace HollowCrown.Sim.Bots
                 }
                 return n;
             }
+        }
+
+        /// <summary>
+        /// The jungler's job between fights (0.3: above holding the lane, below any fight, the crown or the Gaoler):
+        /// walks to the nearest camp up on its own side and kills it, the weakest visible member first. Only with half
+        /// its health or more, so it does not start a camp it cannot finish; a camp half done it finishes down to the
+        /// retreat share. Its own side only: the enemy's camps it cannot time.
+        /// </summary>
+        private sealed class ClearCamp : UtilityAction
+        {
+            /// <summary>How far from a camp's centre a monster counts as part of it.</summary>
+            public const float CampRadius = 6f;
+            /// <summary>The health share it needs to start a camp.</summary>
+            public const float StartAbove = 0.5f;
+            private readonly UtilityBot _bot;
+
+            public ClearCamp(UtilityBot bot, LaneSeat seat, BotProfile profile) : base("clear a camp", 0.3f,
+                new Consideration("the jungler", (c, t) => profile.Jungles && seat.Role == Claimants.ClaimantRole.Jungle ? 1f : 0f, ResponseCurve.Linear()),
+                new Consideration("a camp is up", (c, t) => bot.ChooseCamp(c) >= 0 ? 1f : 0f, ResponseCurve.Linear()),
+                // Health above the bar, shifted to 0.5 (curves clamp inputs to 0..1): about 1 from 0.08 above it, 0 below.
+                new Consideration("health for it", (c, t) => 0.5f + BotSkills.HealthShare(c.Me) - (bot._clearing ? profile.RetreatAt : StartAbove),
+                    ResponseCurve.Logistic(40f, 0.52f)))
+            {
+                _bot = bot;
+            }
+
+            public override void Execute(BotContext context, int target)
+            {
+                int camp = _bot.ChooseCamp(context);
+                if (camp < 0) return;
+                Vec2 at = context.News.Camp(camp).Position;
+                TeamPerception seen = context.Perception;
+                int weakest = -1;
+                for (int i = 0; i < seen.Count; i++)
+                {
+                    Sighting u = seen[i];
+                    if (!u.Visible || u.Brain != BrainKind.Monster || u.IsInvulnerable || u.Health <= 0f) continue;
+                    if (Vec2.DistanceSquared(u.Position, at) > CampRadius * CampRadius) continue;
+                    if (weakest < 0 || u.Health < seen[weakest].Health) weakest = i;
+                }
+                _bot._clearing = weakest >= 0;
+                if (weakest >= 0) _bot.Engage(context, weakest);
+                else BotSkills.MoveTo(context.Commands, context.Me, at);
+            }
+        }
+
+        private bool _clearing;
+        private int _campChoice = -1;
+
+        /// <summary>The camp it is clearing while it is still up; else the nearest one up on its own side; −1 if none.</summary>
+        private int ChooseCamp(BotContext c)
+        {
+            MatchNews news = c.News;
+            if (_campChoice >= 0 && _campChoice < news.CampCount && news.Camp(_campChoice).Up && news.Camp(_campChoice).Side == c.Me.Team)
+                return _campChoice;
+            _clearing = false;
+            _campChoice = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < news.CampCount; i++)
+            {
+                JungleCamp camp = news.Camp(i);
+                if (!camp.Up || camp.Side != c.Me.Team) continue;
+                float d = Vec2.DistanceSquared(camp.Position, c.Me.Position);
+                if (d < best)
+                {
+                    best = d;
+                    _campChoice = i;
+                }
+            }
+            return _campChoice;
         }
 
         /// <summary>The fallback: stand behind the lane's front Levy.</summary>

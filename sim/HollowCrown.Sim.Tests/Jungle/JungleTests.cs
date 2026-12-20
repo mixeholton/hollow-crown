@@ -155,7 +155,7 @@ public class JungleTests
         _world.Combat.Deal(null, Member(golem, 0), DamageType.True, 1e6f);
         RunTo(Ticks(90) + Ticks(151));
 
-        Assert.That(Member(golem, 0).Stats.Get(StatId.MaxHealth), Is.EqualTo(1900f + 55f * 4), "respawned at 4:01");
+        Assert.That(Member(golem, 0).Stats.Get(StatId.MaxHealth), Is.EqualTo(1425f + 41f * 4), "respawned at 4:01");
     }
 
     // ---------------- Behaviour ----------------

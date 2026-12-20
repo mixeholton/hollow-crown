@@ -51,7 +51,7 @@ namespace HollowCrown.Sim.Bots
                 {
                     ClaimantRole role = content.Claimants.Get(picks[i]).Role;
                     Lane lane = role == ClaimantRole.Solo ? top : role == ClaimantRole.Carry || role == ClaimantRole.Support ? bottom : middle;
-                    bots.Add(factory(units[i], new LaneSeat(team, lane, fountain, enemyThrone), bots.Count));
+                    bots.Add(factory(units[i], new LaneSeat(team, lane, fountain, enemyThrone, role), bots.Count));
                 }
             }
             return bots.ToArray();

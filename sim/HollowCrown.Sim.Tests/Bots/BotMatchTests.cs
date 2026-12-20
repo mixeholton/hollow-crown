@@ -157,11 +157,18 @@ public class BotMatchTests
         return splits;
     }
 
-    /// <summary>A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard").</summary>
+    /// <summary>
+    /// A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard"), optionally with "+jungle" or
+    /// "+gaoler" for a behaviour no tier has yet.
+    /// </summary>
     internal static BotMatch.Factory Brain(string name)
     {
         if (name == "dummy") return (u, seat, phase) => new DummyBot(u, seat, phase);
-        BotProfile profile = BotProfile.For((BotTier)Enum.Parse(typeof(BotTier), name, ignoreCase: true));
+        string[] parts = name.Split('+');
+        BotProfile profile = BotProfile.For((BotTier)Enum.Parse(typeof(BotTier), parts[0], ignoreCase: true));
+        foreach (string extra in parts.Skip(1))
+            profile = extra == "jungle" ? profile.Jungling() : extra == "gaoler" ? profile.TakingTheGaoler()
+                : throw new ArgumentException($"unknown extra '{extra}'", nameof(name));
         return (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
     }
 
@@ -223,6 +230,8 @@ public class BotMatchTests
     [TestCase("hard", "medium", TestName = "Wide_ladder_hard_v_medium")]
     [TestCase("hard", "easy", TestName = "Wide_ladder_hard_v_easy")]
     [TestCase("medium", "easy", TestName = "Wide_ladder_medium_v_easy")]
+    [TestCase("hard+jungle", "medium", TestName = "Wide_ladder_hard_jungling_v_medium")]
+    [TestCase("medium+jungle", "medium", TestName = "Wide_ladder_medium_jungling_v_medium")]
     public void Wide_ladder_over_every_split(string first, string second)
     {
         var (wins, games) = Ladder(first, second, AllSplits);

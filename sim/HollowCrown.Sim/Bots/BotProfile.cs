@@ -48,9 +48,14 @@ namespace HollowCrown.Sim.Bots
         /// taking it when ahead beat Medium 18 times and Hard leaving it 25 (docs/BLUEPRINT.md §6.1).
         /// </summary>
         public bool TakesGaoler { get; }
+        /// <summary>
+        /// Whether its jungler clears its side's camps between fights (docs/BLUEPRINT.md §6.1). No tier does yet: over
+        /// 64 matches against Medium, Hard won 29 laning and 24 jungling, and Medium jungling won 28.
+        /// </summary>
+        public bool Jungles { get; }
 
         public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus, bool followsPlan = false,
-                          bool takesGaoler = false)
+                          bool takesGaoler = false, bool jungles = false)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -64,11 +69,16 @@ namespace HollowCrown.Sim.Bots
             Focus = focus;
             FollowsPlan = followsPlan;
             TakesGaoler = takesGaoler;
+            Jungles = jungles;
         }
 
         /// <summary>This profile, also taking the Gaoler when its team brain calls for it.</summary>
         public BotProfile TakingTheGaoler() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, takesGaoler: true);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, takesGaoler: true, Jungles);
+
+        /// <summary>This profile, its jungler clearing camps.</summary>
+        public BotProfile Jungling() =>
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, TakesGaoler, jungles: true);
 
         public override string ToString() => Tier.ToString();
     }

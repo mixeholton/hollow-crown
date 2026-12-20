@@ -205,14 +205,17 @@ namespace HollowCrown.Sim.Bots
     public sealed class LaneSeat
     {
         public Lane Lane { get; }
+        /// <summary>The Claimant's role (a jungler clears its camps between fights, if its profile jungles).</summary>
+        public Claimants.ClaimantRole Role { get; }
         public Vec2 Fountain { get; }
         public float FountainRadius { get; }
         public Vec2 EnemyThrone { get; }
         private readonly bool _reverse;
 
-        public LaneSeat(TeamId team, Lane lane, TeamSpawn fountain, Vec2 enemyThrone)
+        public LaneSeat(TeamId team, Lane lane, TeamSpawn fountain, Vec2 enemyThrone, Claimants.ClaimantRole role = Claimants.ClaimantRole.Mid)
         {
             Lane = lane;
+            Role = role;
             _reverse = team == TeamId.Team2;
             Fountain = fountain.Position;
             FountainRadius = fountain.Radius;

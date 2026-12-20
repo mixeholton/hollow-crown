@@ -27,6 +27,29 @@ namespace HollowCrown.Sim.Bots
     }
 
     /// <summary>
+    /// A jungle camp as its own team knows it. **[Guessing]** A team knows its own half's camps (up or not, the respawn
+    /// timer): its jungler cleared them and players track their own jungle. Bots read only their own side's; the
+    /// enemy's camps they know only by sight.
+    /// </summary>
+    public readonly struct JungleCamp
+    {
+        public readonly Vec2 Position;
+        /// <summary>The team whose half it is on.</summary>
+        public readonly TeamId Side;
+        public readonly bool Up;
+        /// <summary>When it next appears; 0 while any member is up.</summary>
+        public readonly long NextSpawnTick;
+
+        public JungleCamp(Vec2 position, TeamId side, bool up, long nextSpawnTick)
+        {
+            Position = position;
+            Side = side;
+            Up = up;
+            NextSpawnTick = nextSpawnTick;
+        }
+    }
+
+    /// <summary>
     /// What every player knows without seeing it, from the timers and announcements on screen (docs/BLUEPRINT.md
     /// §6.1): when and where the Hollow Crown appears, whether it lies on the ground, and who wears it (the Crowned
     /// one is seen by both teams, so its position is public too); the Gaoler pits' timers; each team's siege; how
@@ -37,12 +60,19 @@ namespace HollowCrown.Sim.Bots
         /// <summary>The most Gaoler pits it tracks.</summary>
         public const int MaxPits = 4;
 
+        /// <summary>The most jungle camps it tracks.</summary>
+        public const int MaxCamps = 16;
+
         private readonly GaolerPit[] _pits = new GaolerPit[MaxPits];
+        private readonly JungleCamp[] _camps = new JungleCamp[MaxCamps];
         private readonly int[] _alive = new int[3];
         private readonly long[] _siegeUntil = new long[3];
 
         public int PitCount { get; private set; }
         public GaolerPit Pit(int index) => _pits[index];
+        /// <summary>Jungle camps (not the Gaoler), both halves: a bot reads only its own side's (see <see cref="JungleCamp"/>).</summary>
+        public int CampCount { get; private set; }
+        public JungleCamp Camp(int index) => _camps[index];
         /// <summary>Living Claimants of <paramref name="team"/>: on every scoreboard.</summary>
         public int Alive(TeamId team) => _alive[(int)team];
         /// <summary>The last tick of <paramref name="team"/>'s siege (0 if it never had one): it is announced.</summary>
@@ -59,12 +89,17 @@ namespace HollowCrown.Sim.Bots
         internal void Update(World world)
         {
             PitCount = 0;
-            for (int c = 0; c < world.Camps.Count && PitCount < MaxPits; c++)
+            CampCount = 0;
+            for (int c = 0; c < world.Camps.Count; c++)
             {
                 Jungle.CampState camp = world.Camps[c];
-                if (!camp.Id.StartsWith("gaoler.", System.StringComparison.Ordinal)) continue;
                 bool up = Jungle.CampSystem.AnyAlive(world, camp);
-                _pits[PitCount++] = new GaolerPit(camp.Position, up, camp.NextSpawnTick, up ? camp.Members[0] : UnitId.None);
+                if (camp.Id.StartsWith("gaoler.", System.StringComparison.Ordinal))
+                {
+                    if (PitCount < MaxPits) _pits[PitCount++] = new GaolerPit(camp.Position, up, camp.NextSpawnTick, up ? camp.Members[0] : UnitId.None);
+                }
+                else if (CampCount < MaxCamps)
+                    _camps[CampCount++] = new JungleCamp(camp.Position, camp.Mirrored ? TeamId.Team2 : TeamId.Team1, up, camp.NextSpawnTick);
             }
             _alive[0] = _alive[1] = _alive[2] = 0;
             foreach (Unit u in world.Units)

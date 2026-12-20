@@ -376,6 +376,15 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   they take it (coordinator d) or the pacing changes. **And Hard is worse than Medium (25 of 64, 39%)** even
   without the Gaoler: the open "Hard stronger than Medium" task is a real gap, not noise. The twelve-match ladder
   cannot see this (it cannot tell 7 from 9); `Wide_ladder_*` (64 matches, about 8 minutes) is the yardstick now.
+  *The jungle (coordinator c):* `MatchNews` adds the eight camps with their side, up or not and respawn timer;
+  **[Guessing]** a team knows its own half's camps (its jungler cleared them), and bots read only their own side's.
+  A bot seated as the Jungle role, if its profile `Jungles`, weighs "clear a camp" (0.3: above holding the lane,
+  below any fight, the crown or the Gaoler): the nearest camp up on its side, kept until cleared, weakest visible
+  member first, started only above half health and finished down to the retreat share. **No tier jungles today:**
+  over 64 matches against Medium, Hard won 29 laning and 24 jungling, and Medium jungling won 28 against Medium.
+  **[Guessing]** Why: these bots never gank, so a jungler in its camps leaves its mid laner alone against two,
+  and the camps' gold and experience do not make up for it. The Gaoler, the jungle and the crown all ask bots
+  to leave lanes, and none pays yet: grouping (coordinator d) and ganking are what would make them pay.
 
 ### 6.2 Difficulty tiers
 
@@ -630,6 +639,12 @@ then every member attacks whoever hurt the camp most recently and sticks to that
 12 m from home it turns on whoever else hurt the camp in the last 2 s from within those 12 m, and only with nobody
 there does it walk home (M4 fix: one attacker walking off to heal reset the Gaoler for the four still fighting it).
 Levies and Bulwarks never attack monsters; Claimants earn the gold and experience.
+**Jungle viability target (M4, tested in `JungleBotTests`):** from level 3 either jungler (Mordaunt, Kesh) clears
+any of its camps alone in under 35 s and stays above 40% health; at level 1 it clears the ravens. The first camp
+numbers failed it (at level 1 only the ravens fell, in 57 to 96 s; golems needed level 5, and Kesh could not take
+them even then), so camp monsters were cut to ×0.75 health and ×0.6 damage (growth the same). Gold and
+experience are unchanged. **[Guessing]** that the genre's norm is a level-1 jungler clearing its first camp; to
+be checked in playtests.
 
 ### The Gaoler (sim: Gaoler camp in `content/monsters/camps.json`, `World.GrantSiege`, `CombatService`)
 
