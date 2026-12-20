@@ -600,6 +600,12 @@ starting points for playtests.
   clearance, like static walls) and stop line projectiles of both teams at the stone. Homing shots and sight pass
   over (**[Guessing]** blocking auto-attacks would make the wall a hard counter to ranged carries).
 
+- **Sir Grael** (`Oath` effect, `Abilities/OathSystem`): Q Shield Bash (hit + 0.75 s stun), W Oath of Advance
+  (sworn to an enemy within 5 m: stay within 6 m for 4 s, or until it dies, for +20 to 40% attack damage and
+  +20% move speed for 4 s), E Oath of Guard (sworn to an ally: stay within 5 m for 4 s for a shield on both; the
+  ally dying breaks it), R Last Stand (big shield + attack damage). A broken oath stuns him 1.5 s. Outcomes are
+  self-casts where he stands; a new oath replaces the old with no outcome; his death ends it with none.
+
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).
 

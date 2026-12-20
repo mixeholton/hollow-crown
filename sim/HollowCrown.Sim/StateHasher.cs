@@ -71,6 +71,16 @@ namespace HollowCrown.Sim
                 WriteLong(unit.RespawnAtTick);
                 WriteLong(unit.ClaimStartTick);
                 WriteLong(unit.RecallStartTick);
+                WriteInt(unit.Oath.IsActive ? 1 : 0);
+                if (unit.Oath.IsActive)
+                {
+                    WriteInt(unit.Oath.SwornTo.Index);
+                    WriteInt(unit.Oath.SwornTo.Generation);
+                    WriteInt(unit.Oath.Rank);
+                    WriteLong(unit.Oath.ExpiresAt);
+                    WriteFloat(unit.Oath.Effect!.Range.At(unit.Oath.Rank));
+                    WriteInt((int)unit.Oath.Effect.IfTargetDies);
+                }
                 WriteInt(unit.HasCrownAura ? 1 : 0);
                 for (int s = 0; s < Items.Inventory.Slots; s++)
                 {

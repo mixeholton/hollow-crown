@@ -79,6 +79,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Tick the current recall began; 0 when not recalling.</summary>
         public long RecallStartTick { get; internal set; }
 
+        /// <summary>Sir Grael's oath, if one is sworn.</summary>
+        public OathState Oath { get; } = new OathState();
+
         /// <summary>The Claimant's Regalia (six slots); empty for everyone else.</summary>
         public Items.Inventory Regalia { get; } = new Items.Inventory();
 
@@ -214,6 +217,7 @@ namespace HollowCrown.Sim.Units
             RespawnAtTick = 0;
             ClaimStartTick = 0;
             RecallStartTick = 0;
+            Oath.Clear();
             HasCrownAura = false;
         }
 
