@@ -110,8 +110,13 @@ hollow-crown/
 - **Economy:** passive gold, last-hit gold, kill/assist gold with bounties, experience shared in range, items with
   build paths, recall-to-shop.
 - **Map:** three lanes, jungle camps, the Hollow Crown and the Gaoler as neutral objectives, a Throne per team (§13).
-- **Pathfinding:** Unity bakes the NavMesh; an exporter writes polygons to JSON; the sim runs **A\* over the
-  navmesh polygons + funnel-algorithm string pulling**. Minions follow lane waypoints with local separation
+- **Pathfinding:** the sim builds a **0.5 m walkability grid from the map's walls** (cells within a 0.6 m
+  clearance of stone are shut) and runs **Lazy Theta\*** over it: A\* whose nodes link to any earlier node in line
+  of sight, so paths are near-shortest at any angle with no separate smoothing pass. **[Likely]** better here than
+  a triangle navmesh: overlapping walls and run-time terrain (wall-raising abilities) are just cell flips, it is
+  trivially deterministic and allocation-free, and long searches on the Hollow Court cost ~0.05 ms. The cost is
+  ≤5% longer paths around corners (cell size); the interface (`NavGrid.TryFindPath`) is narrow enough to swap in
+  a navmesh later. Unity never bakes the sim's navigation. Minions follow lane waypoints with local separation
   steering. Characters get **RVO-lite** avoidance against minions only. **[Guessing]** Measure before reaching
   for flow fields.
 - **Spatial queries:** uniform grid hash (cell ≈ 4 m) for range checks, area effects and target acquisition.
