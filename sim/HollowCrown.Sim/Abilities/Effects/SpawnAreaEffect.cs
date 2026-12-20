@@ -6,7 +6,8 @@ namespace HollowCrown.Sim.Abilities
     /// <c>{ "type": "SpawnArea", "radius": 2.5, "duration": 3, "interval": 0.5, "delay": 0, "affects": "Enemies",
     /// "onPulse": [ { "type": "Damage", … } ] }</c>. Leaves a circle on the aimed point (the caster's position for
     /// self-cast) that runs <c>onPulse</c> on every matching unit inside, first after <c>delay</c> seconds and then
-    /// every <c>interval</c> seconds while the area lasts. 3 s at 0.5 s from delay 0 is 6 pulses.
+    /// every <c>interval</c> seconds while the area lasts. 3 s at 0.5 s from delay 0 is 6 pulses. With
+    /// <c>"trampleRadius"</c> it is a seed: an enemy body within that radius before the first pulse destroys it.
     /// </summary>
     public sealed class SpawnAreaEffect : IEffect
     {
@@ -14,6 +15,8 @@ namespace HollowCrown.Sim.Abilities
         public RankedValue Duration { get; private set; }
         public RankedValue Interval { get; private set; }
         public RankedValue Delay { get; private set; }
+        /// <summary>Above 0: enemies stepping within this radius before the first pulse destroy the area (a seed).</summary>
+        public RankedValue TrampleRadius { get; private set; }
         public Affects Affects { get; private set; }
         public IEffect[] OnPulse { get; private set; } = System.Array.Empty<IEffect>();
 
@@ -22,7 +25,7 @@ namespace HollowCrown.Sim.Abilities
             int rank = ctx.Rank;
             ctx.World.Areas.Spawn(ctx.Caster, ctx.Point, Radius.At(rank), Affects, rank, ctx.World.Tick,
                 SimInfo.SecondsToTicks(Delay.At(rank)), SimInfo.SecondsToTicks(Interval.At(rank)),
-                SimInfo.SecondsToTicks(Duration.At(rank)), OnPulse);
+                SimInfo.SecondsToTicks(Duration.At(rank)), OnPulse, trampleRadius: TrampleRadius.At(rank));
         }
 
         public static SpawnAreaEffect Read(ObjectReader r, EffectRegistry registry)
@@ -33,6 +36,7 @@ namespace HollowCrown.Sim.Abilities
                 Duration = r.RequireRanked("duration"),
                 Interval = r.RequireRanked("interval"),
                 Delay = r.OptionalRanked("delay", 0f),
+                TrampleRadius = r.OptionalRanked("trampleRadius", 0f),
                 Affects = r.OptionalEnum("affects", Affects.Enemies),
                 OnPulse = registry.ParseList(r, "onPulse"),
             };
@@ -40,6 +44,7 @@ namespace HollowCrown.Sim.Abilities
             if (effect.Duration.Min <= 0f) r.Error("duration must be positive");
             if (effect.Interval.Min < (float)SimInfo.SecondsPerTick * 0.5f) r.Error("interval must be at least one tick");
             if (effect.Delay.Min < 0f) r.Error("delay cannot be negative");
+            if (effect.TrampleRadius.Min < 0f) r.Error("trampleRadius cannot be negative");
             if (effect.OnPulse.Length == 0) r.Error("onPulse needs at least one effect");
             return effect;
         }

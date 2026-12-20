@@ -8,7 +8,7 @@ namespace HollowCrown.Sim.Areas
     /// <summary>
     /// Pulses ground areas: on each due tick, every matching unit whose body touches the circle gets the area's
     /// effects, with that unit as the target and the centre as the point. Areas end at their end tick, or when their
-    /// caster has been removed from the match.
+    /// caster has been removed from the match. A tramplable area (a seed) is destroyed first if an enemy stands on it.
     /// </summary>
     public sealed class AreaSystem : ISimSystem
     {
@@ -29,11 +29,26 @@ namespace HollowCrown.Sim.Areas
                     world.Areas.Despawn(area);
                     continue;
                 }
+                if (area.TrampleRadius > 0f && Trampled(world, area))
+                {
+                    world.Areas.Despawn(area);
+                    continue;
+                }
                 if (world.Tick < area.NextPulseTick) continue;
 
                 area.NextPulseTick += area.IntervalTicks;
                 Pulse(world, area, caster);
             }
+        }
+
+        /// <summary>True if an enemy of the area's team stands on it (body within the trample radius).</summary>
+        private bool Trampled(World world, GroundArea area)
+        {
+            List<Unit> near = _inside!;
+            world.Spatial.QueryCircle(area.Center, area.TrampleRadius, near);
+            for (int i = 0; i < near.Count; i++)
+                if (EffectTargets.Matches(area.Team, near[i], Affects.Enemies)) return true;
+            return false;
         }
 
         private void Pulse(World world, GroundArea area, Unit caster)

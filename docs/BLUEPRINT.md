@@ -641,6 +641,11 @@ starting points for playtests.
   Two fields carry it all (`BallistaDeployed`, `BallistaReadyTick`, read by `CanMove`/`CanAttack`); no system.
   Q Bolt (skillshot with a 1.5 m knockback), W Caltrops (a 2.5 m slowing field), E Recoil (a fixed 4 m dash: her
   way out, which only works packed). A knockback still moves a deployed ballista: forced movement wins.
+- **Sorrel, the Dead Queen's Gardener** (SpawnArea `trampleRadius`): W Seed plants a 2.5 m area that pulses
+  once, after 2 s, healing allies 60-160 (+35% AP). Until it blooms, any enemy body within 0.75 m of the seed
+  (Levies and monsters included; hidden units do not count) destroys it: plant behind your line, not in the
+  enemy's path. 4 s cooldown, so several can be in the ground at once. Q Thornwhip (skillshot, slow), E Bramble
+  (a root that lands 0.75 s after the cast), R Dead Queen's Garden (a 6 m healing field around her for 4 s).
 
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).

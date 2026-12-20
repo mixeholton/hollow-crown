@@ -259,6 +259,7 @@ namespace HollowCrown.Sim
                 WriteLong(a.EndTick);
                 WriteInt(a.OnPulse.Length);
                 WriteInt(a.GlyphKind);
+                WriteFloat(a.TrampleRadius);
             }
         }
 

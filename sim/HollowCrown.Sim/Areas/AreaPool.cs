@@ -28,7 +28,8 @@ namespace HollowCrown.Sim.Areas
         /// every <paramref name="intervalTicks"/>, while before <paramref name="nowTick"/> + <paramref name="durationTicks"/>.
         /// </summary>
         public bool Spawn(Unit source, Vec2 center, float radius, Affects affects, int rank, long nowTick,
-            long delayTicks, long intervalTicks, long durationTicks, IEffect[] onPulse, int glyphKind = 0)
+            long delayTicks, long intervalTicks, long durationTicks, IEffect[] onPulse, int glyphKind = 0,
+            float trampleRadius = 0f)
         {
             if (!(radius > 0f) || durationTicks <= 0 || delayTicks < 0) return false;
             if (Count == _slots.Length)
@@ -50,6 +51,7 @@ namespace HollowCrown.Sim.Areas
             a.EndTick = nowTick + durationTicks;
             a.OnPulse = onPulse;
             a.GlyphKind = glyphKind;
+            a.TrampleRadius = trampleRadius > 0f ? trampleRadius : 0f;
             Count++;
             return true;
         }
