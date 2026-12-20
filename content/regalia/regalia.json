@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "shop": { "range": 9, "sellRefund": 0.7 },
+  "regalia": [
+    { "id": "regalia.iron_band", "cost": 400, "stats": { "attackDamage": 10 } },
+    { "id": "regalia.quick_gauntlet", "cost": 300, "percentStats": { "attackSpeed": 0.12 } },
+    { "id": "regalia.ember_shard", "cost": 435, "stats": { "abilityPower": 20 } },
+    { "id": "regalia.ward_plate", "cost": 300, "stats": { "armor": 15 } },
+    { "id": "regalia.hollow_veil", "cost": 450, "stats": { "resist": 20 } },
+    { "id": "regalia.ruby_heart", "cost": 400, "stats": { "maxHealth": 150 } },
+    { "id": "regalia.pilgrim_boots", "cost": 300, "stats": { "moveSpeed": 0.4 } },
+    { "id": "regalia.kingsbane", "cost": 1300, "buildsFrom": ["regalia.iron_band", "regalia.quick_gauntlet"],
+      "stats": { "attackDamage": 30 }, "percentStats": { "attackSpeed": 0.25 } },
+    { "id": "regalia.ashen_scepter", "cost": 1250, "buildsFrom": ["regalia.ember_shard", "regalia.ember_shard"],
+      "stats": { "abilityPower": 60 } },
+    { "id": "regalia.gaolers_mantle", "cost": 1100, "buildsFrom": ["regalia.ward_plate", "regalia.ruby_heart"],
+      "stats": { "armor": 35, "maxHealth": 250 } },
+    { "id": "regalia.wraith_cowl", "cost": 1050, "buildsFrom": ["regalia.hollow_veil", "regalia.ruby_heart"],
+      "stats": { "resist": 40, "maxHealth": 200 } },
+    { "id": "regalia.courier_greaves", "cost": 900, "buildsFrom": ["regalia.pilgrim_boots"],
+      "stats": { "moveSpeed": 0.8 }, "percentStats": { "attackSpeed": 0.1 } }
+  ]
+}

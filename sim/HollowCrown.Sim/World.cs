@@ -63,6 +63,9 @@ namespace HollowCrown.Sim
         /// <summary>The map's jungle camps, in map order (empty without a jungle). Filled by <see cref="Jungle.CampSystem.Setup"/>.</summary>
         public List<Jungle.CampState> Camps { get; } = new List<Jungle.CampState>();
 
+        /// <summary>Where and what Claimants can buy; null when the match has no shop.</summary>
+        public Items.Shop? Shop { get; set; }
+
         /// <summary>The Hollow Crown, set by <see cref="Objectives.CrownSystem.Setup"/>; null on maps without one.</summary>
         public Objectives.CrownState? Crown { get; internal set; }
 

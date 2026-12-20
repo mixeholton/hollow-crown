@@ -45,6 +45,12 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Walk to the Hollow Crown and channel to take it (docs/BLUEPRINT.md §13).</summary>
         public static Command Claim(UnitId unit) => new Command(CommandType.Claim, unit, Vec2.Zero, UnitId.None, 0);
 
+        /// <summary>Buy the Regalia at <paramref name="regalia"/> in the catalogue (in base, or while dead).</summary>
+        public static Command Buy(UnitId unit, int regalia) => new Command(CommandType.Buy, unit, Vec2.Zero, UnitId.None, regalia);
+
+        /// <summary>Sell the Regalia in inventory slot <paramref name="slot"/> (in base, or while dead).</summary>
+        public static Command Sell(UnitId unit, int slot) => new Command(CommandType.Sell, unit, Vec2.Zero, UnitId.None, slot);
+
         public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
 
         public override string ToString() => $"{Type} {Unit} {Point}";

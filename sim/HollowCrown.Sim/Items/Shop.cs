@@ -1,0 +1,98 @@
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Maps;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Items
+{
+    /// <summary>
+    /// Buying and selling Regalia (docs/BLUEPRINT.md §13). A Claimant shops within the catalogue's shop range of its
+    /// team's spawn point, or anywhere while dead. Buying uses up owned components of the piece (one slot each) and
+    /// charges the full price minus their prices; it needs a free slot once the components are gone. Selling pays
+    /// back the sell refund of the full price. Commands reach these through <see cref="Commands.CommandSystem"/>.
+    /// </summary>
+    public sealed class Shop
+    {
+        private readonly Vec2[] _shopOf = new Vec2[3];
+
+        public Shop(MapDefinition map, RegaliaCatalogue catalogue)
+        {
+            Catalogue = catalogue;
+            for (int i = 0; i < map.Spawns.Count; i++) _shopOf[(int)map.Spawns[i].Team] = map.Spawns[i].Position;
+        }
+
+        public RegaliaCatalogue Catalogue { get; }
+
+        public Vec2 ShopOf(TeamId team) => _shopOf[(int)team];
+
+        public bool CanShop(Unit unit) =>
+            unit.Role == UnitRole.Claimant && (unit.IsDead || (unit.Team != TeamId.Neutral &&
+                Vec2.DistanceSquared(unit.Position, ShopOf(unit.Team)) <= Catalogue.ShopRange * Catalogue.ShopRange));
+
+        /// <summary>The gold <paramref name="unit"/> would pay for <paramref name="regalia"/> now (components owned count).</summary>
+        public static int PriceFor(Unit unit, RegaliaDefinition regalia, out int usedSlots)
+        {
+            usedSlots = 0; // bit mask of the slots whose pieces would be used up
+            int price = regalia.Cost;
+            Inventory inventory = unit.Regalia;
+            for (int c = 0; c < regalia.Components.Length; c++)
+            {
+                for (int s = 0; s < Inventory.Slots; s++)
+                {
+                    if ((usedSlots & (1 << s)) != 0 || inventory[s] != regalia.Components[c]) continue;
+                    usedSlots |= 1 << s;
+                    price -= regalia.Components[c].Cost;
+                    break;
+                }
+            }
+            return price;
+        }
+
+        public bool TryBuy(World world, Unit unit, int regaliaIndex)
+        {
+            if (regaliaIndex < 0 || regaliaIndex >= Catalogue.Count || !CanShop(unit)) return false;
+            RegaliaDefinition regalia = Catalogue[regaliaIndex];
+            int price = PriceFor(unit, regalia, out int used);
+            if (unit.Gold < price) return false;
+
+            Inventory inventory = unit.Regalia;
+            int target = -1;
+            for (int s = 0; s < Inventory.Slots && target < 0; s++)
+                if ((used & (1 << s)) != 0 || inventory[s] == null) target = s;
+            if (target < 0) return false; // no room
+
+            for (int s = 0; s < Inventory.Slots; s++)
+                if ((used & (1 << s)) != 0) Remove(unit, s);
+            unit.Gold -= price;
+            Add(world, unit, target, regalia);
+            return true;
+        }
+
+        public bool TrySell(Unit unit, int slot)
+        {
+            if (!Inventory.IsValidSlot(slot) || !CanShop(unit)) return false;
+            RegaliaDefinition? regalia = unit.Regalia[slot];
+            if (regalia == null) return false;
+            Remove(unit, slot);
+            unit.Gold += (int)(regalia.Cost * Catalogue.SellRefund);
+            return true;
+        }
+
+        private static void Add(World world, Unit unit, int slot, RegaliaDefinition regalia)
+        {
+            ModifierSource source = world.NewModifierSource();
+            for (int i = 0; i < regalia.FlatStats.Length; i++)
+                unit.Stats.AddModifier(new StatModifier(regalia.FlatStats[i], ModifierKind.Flat, regalia.FlatValues[i], source));
+            for (int i = 0; i < regalia.PercentStats.Length; i++)
+                unit.Stats.AddModifier(new StatModifier(regalia.PercentStats[i], ModifierKind.PercentAdd, regalia.PercentValues[i], source));
+            unit.Regalia.Put(slot, regalia, source);
+        }
+
+        private static void Remove(Unit unit, int slot)
+        {
+            unit.Stats.RemoveSource(unit.Regalia.SourceAt(slot));
+            unit.Regalia.Take(slot);
+            unit.ClampHealth();
+        }
+    }
+}

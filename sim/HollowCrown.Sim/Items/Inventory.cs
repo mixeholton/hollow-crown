@@ -1,0 +1,52 @@
+using HollowCrown.Sim.Stats;
+
+namespace HollowCrown.Sim.Items
+{
+    /// <summary>A Claimant's six Regalia slots. Each piece's stats are modifiers under that slot's own source.</summary>
+    public sealed class Inventory
+    {
+        public const int Slots = 6;
+
+        private readonly RegaliaDefinition?[] _items = new RegaliaDefinition?[Slots];
+        private readonly ModifierSource[] _sources = new ModifierSource[Slots];
+
+        public RegaliaDefinition? this[int slot] => _items[slot];
+        public ModifierSource SourceAt(int slot) => _sources[slot];
+
+        public static bool IsValidSlot(int slot) => slot >= 0 && slot < Slots;
+
+        public int Count
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < Slots; i++) if (_items[i] != null) n++;
+                return n;
+            }
+        }
+
+        /// <summary>True if any slot holds <paramref name="regalia"/>.</summary>
+        public bool Holds(RegaliaDefinition regalia)
+        {
+            for (int i = 0; i < Slots; i++) if (_items[i] == regalia) return true;
+            return false;
+        }
+
+        internal void Put(int slot, RegaliaDefinition regalia, ModifierSource source)
+        {
+            _items[slot] = regalia;
+            _sources[slot] = source;
+        }
+
+        internal void Take(int slot)
+        {
+            _items[slot] = null;
+            _sources[slot] = default;
+        }
+
+        internal void Clear()
+        {
+            for (int i = 0; i < Slots; i++) Take(i);
+        }
+    }
+}

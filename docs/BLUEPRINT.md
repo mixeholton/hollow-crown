@@ -539,6 +539,15 @@ Bulwark) earns that team a 3-minute siege: its Levies deal ×2 damage to structu
 `structureDamage`). A second kill during a siege restarts the 3 minutes from the kill, never shortens it. A kill
 with no killer (e.g. damage from a dead source) earns nothing. The killer gets 300 gold if a Claimant.
 
+### Regalia and the shop (sim: `Items/`, content in `content/regalia/regalia.json`)
+
+Six slots per Claimant. A Claimant shops within 9 m of its team's spawn point, or anywhere while dead. A piece
+lists the pieces it `buildsFrom` (only pieces above it in the file, so build paths cannot loop); buying it uses up
+one owned copy of each listed component, directly (no deeper search) and counts their prices toward the full
+price, and needs a free slot only after they are gone. Selling pays back 70% of the full price. Stats are
+modifiers under one source per slot, so selling removes exactly that piece. A Claimant who loses max health by
+selling has health clamped to the new maximum. **[Guessing]** All prices and stats are starting points.
+
 ### Signature mechanic: the Hollow Crown itself
 
 At minute 20 the crown appears on the dais in the centre of the map. A Claimant who channels on it for 3 s

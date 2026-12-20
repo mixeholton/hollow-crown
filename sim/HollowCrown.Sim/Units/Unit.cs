@@ -76,6 +76,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Tick the current crown channel began; 0 when not channelling (docs/BLUEPRINT.md §13).</summary>
         public long ClaimStartTick { get; internal set; }
 
+        /// <summary>The Claimant's Regalia (six slots); empty for everyone else.</summary>
+        public Items.Inventory Regalia { get; } = new Items.Inventory();
+
         /// <summary>True while this unit carries the Crowned team's aura modifiers.</summary>
         public bool HasCrownAura { get; internal set; }
 
@@ -156,6 +159,7 @@ namespace HollowCrown.Sim.Units
             Statuses.Clear();
             Resource = 0f;
             Abilities.Clear();
+            Regalia.Clear();
             Casting.Clear();
             Order = UnitOrder.None;
             ResetLife(position);
@@ -178,6 +182,7 @@ namespace HollowCrown.Sim.Units
             Statuses.Clear();
             Resource = 0f;
             Abilities.Clear();
+            Regalia.Clear();
             Casting.Clear();
             Order = UnitOrder.None;
             ResetLife(Vec2.Zero);

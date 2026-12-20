@@ -39,8 +39,12 @@ namespace HollowCrown.Sim.Commands
                 return false;
             if (command.Type == CommandType.LevelUp)
                 return TryLevelUp(unit, command.Slot);
+            if (command.Type == CommandType.Buy)
+                return world.Shop != null && world.Shop.TryBuy(world, unit, command.Slot);
+            if (command.Type == CommandType.Sell)
+                return world.Shop != null && world.Shop.TrySell(unit, command.Slot);
             if (unit.IsDead)
-                return false; // the dead give no orders (shopping while dead arrives with Regalia)
+                return false; // the dead give no orders, but may shop
 
             switch (command.Type)
             {

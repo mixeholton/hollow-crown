@@ -1,0 +1,222 @@
+using System;
+using System.IO;
+using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Data;
+using HollowCrown.Sim.Economy;
+using HollowCrown.Sim.Items;
+using HollowCrown.Sim.Maps;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Items;
+
+public class RegaliaTests
+{
+    private static string ContentPath(string relative)
+    {
+        var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "content"))) dir = dir.Parent;
+        Assert.That(dir, Is.Not.Null);
+        return Path.Combine(dir!.FullName, "content", relative);
+    }
+
+    private static MapDefinition Map() => MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
+    private static RegaliaCatalogue Catalogue() => RegaliaCatalogue.Load(File.ReadAllText(ContentPath("regalia/regalia.json")));
+    private static Vec2 V(float x, float y) => new Vec2(x, y);
+
+    private World _world = null!;
+    private Match _match = null!;
+    private RegaliaCatalogue _regalia = null!;
+    private Vec2 _base;
+
+    [SetUp]
+    public void SetUp()
+    {
+        MapDefinition map = Map();
+        _regalia = Catalogue();
+        _world = new World(64, seed: 4) { Shop = new Shop(map, _regalia) };
+        _base = _world.Shop.ShopOf(TeamId.Team1);
+        _match = new Match(_world, new ISimSystem[] { new CommandSystem(), new EconomySystem(), new DeathSystem() });
+    }
+
+    private Unit Hero(Vec2 at)
+    {
+        Unit u = _world.Units.Spawn(TeamId.Team1, at, 0.5f);
+        u.Role = UnitRole.Claimant;
+        u.Stats.SetBase(StatId.MaxHealth, 600);
+        u.Stats.SetBase(StatId.AttackDamage, 50);
+        u.Stats.SetBase(StatId.AttackSpeed, 1);
+        u.RestoreFullHealth();
+        u.RespawnPoint = at;
+        return u;
+    }
+
+    /// <summary>Gold the honest way: the hero kills something carrying that bounty.</summary>
+    private void GiveGold(Unit hero, int amount)
+    {
+        Unit purse = _world.Units.Spawn(TeamId.Team2, hero.Position + V(1, 0), 0.3f);
+        purse.Stats.SetBase(StatId.MaxHealth, 1);
+        purse.RestoreFullHealth();
+        purse.GoldBounty = amount;
+        _world.Combat.Deal(hero, purse, DamageType.True, 10f);
+        _match.Step();
+    }
+
+    private int Index(string id) => _regalia.Get(id).Index;
+
+    private bool Buy(Unit hero, string id)
+    {
+        long rejected = _world.Commands.Rejected;
+        _world.Commands.Enqueue(Command.Buy(hero.Id, Index(id)));
+        _match.Step();
+        return _world.Commands.Rejected == rejected;
+    }
+
+    private bool Sell(Unit hero, int slot)
+    {
+        long rejected = _world.Commands.Rejected;
+        _world.Commands.Enqueue(Command.Sell(hero.Id, slot));
+        _match.Step();
+        return _world.Commands.Rejected == rejected;
+    }
+
+    // ---------------- Content ----------------
+
+    [Test]
+    public void Bad_regalia_content_reports_every_error()
+    {
+        const string json = """
+        { "schema": 1, "shop": { "range": 0, "sellRefund": 1.5 },
+          "regalia": [
+            { "id": "a", "cost": 100.5, "stats": { "luck": 3 } },
+            { "id": "b", "cost": 100, "buildsFrom": ["c"], "stats": { "armor": -1 } },
+            { "id": "c", "cost": 150, "buildsFrom": ["a", "a"], "sparkle": true }
+          ] }
+        """;
+        string all = string.Join("\n", Assert.Throws<ContentException>(() => RegaliaCatalogue.Load(json))!.Errors);
+
+        Assert.That(all, Does.Contain("range must be positive"));
+        Assert.That(all, Does.Contain("sellRefund"));
+        Assert.That(all, Does.Contain("positive whole number"));
+        Assert.That(all, Does.Contain("unknown stat \"luck\""));
+        Assert.That(all, Does.Contain("'c' is not a regalia listed above"), "no forward references, so no loops");
+        Assert.That(all, Does.Contain("armor must be positive"));
+        Assert.That(all, Does.Contain("less than its components"));
+        Assert.That(all, Does.Contain("sparkle"));
+    }
+
+    // ---------------- Buying ----------------
+
+    [Test]
+    public void Buying_in_base_costs_gold_and_gives_stats_and_is_refused_elsewhere_or_when_poor()
+    {
+        Unit hero = Hero(_base);
+        GiveGold(hero, 500);
+
+        Assert.That(Buy(hero, "regalia.iron_band"), Is.True);
+        Assert.That(hero.Gold, Is.EqualTo(100));
+        Assert.That(hero.Stats.Get(StatId.AttackDamage), Is.EqualTo(60f));
+        Assert.That(hero.Regalia[0], Is.SameAs(_regalia.Get("regalia.iron_band")));
+
+        Assert.That(Buy(hero, "regalia.iron_band"), Is.False, "100 gold is not enough");
+        Assert.That(hero.Gold, Is.EqualTo(100));
+
+        Unit roamer = Hero(_base + V(_regalia.ShopRange + 1f, 0));
+        GiveGold(roamer, 500);
+        Assert.That(Buy(roamer, "regalia.iron_band"), Is.False, "out of the shop's range");
+
+        _world.Combat.Deal(null, roamer, DamageType.True, 1e6f);
+        _match.Step();
+        Assert.That(roamer.IsDead, Is.True);
+        Assert.That(Buy(roamer, "regalia.iron_band"), Is.True, "the dead may shop anywhere");
+
+        Unit levy = Hero(_base);
+        levy.Role = UnitRole.Expendable;
+        Assert.That(Buy(levy, "regalia.pilgrim_boots"), Is.False, "Claimants only");
+        _world.Commands.Enqueue(Command.Buy(hero.Id, 999));
+        long rejected = _world.Commands.Rejected;
+        _match.Step();
+        Assert.That(_world.Commands.Rejected, Is.EqualTo(rejected + 1), "no such regalia");
+    }
+
+    [Test]
+    public void Owned_components_are_used_up_and_count_toward_the_price()
+    {
+        Unit hero = Hero(_base);
+        GiveGold(hero, 2000);
+        Assert.That(Buy(hero, "regalia.iron_band"), Is.True);
+        Assert.That(Buy(hero, "regalia.ruby_heart"), Is.True);
+        Assert.That(Buy(hero, "regalia.quick_gauntlet"), Is.True);
+        Assert.That(hero.Gold, Is.EqualTo(2000 - 400 - 400 - 300));
+
+        Assert.That(Buy(hero, "regalia.kingsbane"), Is.True);
+        Assert.That(hero.Gold, Is.EqualTo(900 - (1300 - 400 - 300)), "pays the rest of the price");
+        Assert.That(hero.Regalia.Count, Is.EqualTo(2), "two components became one piece; the heart stays");
+        Assert.That(hero.Regalia.Holds(_regalia.Get("regalia.ruby_heart")), Is.True);
+        Assert.That(hero.Stats.Get(StatId.AttackDamage), Is.EqualTo(80f), "kingsbane only, the band's +10 is gone");
+        Assert.That(hero.Stats.Get(StatId.AttackSpeed), Is.EqualTo(1.25f).Within(1e-5f));
+    }
+
+    [Test]
+    public void A_full_inventory_refuses_new_pieces_but_still_builds_from_components()
+    {
+        Unit hero = Hero(_base);
+        GiveGold(hero, 5000);
+        for (int i = 0; i < 5; i++) Assert.That(Buy(hero, "regalia.ruby_heart"), Is.True);
+        Assert.That(Buy(hero, "regalia.ward_plate"), Is.True);
+        Assert.That(hero.Regalia.Count, Is.EqualTo(Inventory.Slots));
+
+        int gold = hero.Gold;
+        Assert.That(Buy(hero, "regalia.iron_band"), Is.False, "no free slot");
+        Assert.That(hero.Gold, Is.EqualTo(gold));
+        Assert.That(Buy(hero, "regalia.gaolers_mantle"), Is.True, "plate + one heart make room");
+        Assert.That(hero.Regalia.Count, Is.EqualTo(Inventory.Slots - 1));
+        Assert.That(hero.Gold, Is.EqualTo(gold - (1100 - 300 - 400)));
+    }
+
+    [Test]
+    public void Selling_refunds_part_of_the_price_and_takes_the_stats_away()
+    {
+        Unit hero = Hero(_base);
+        GiveGold(hero, 400);
+        Assert.That(Buy(hero, "regalia.ruby_heart"), Is.True);
+        Assert.That(hero.Stats.Get(StatId.MaxHealth), Is.EqualTo(750f));
+        hero.RestoreFullHealth();
+
+        Assert.That(Sell(hero, 1), Is.False, "empty slot");
+        Assert.That(Sell(hero, 0), Is.True);
+        Assert.That(hero.Gold, Is.EqualTo((int)(400 * _regalia.SellRefund)));
+        Assert.That(hero.Stats.Get(StatId.MaxHealth), Is.EqualTo(600f));
+        Assert.That(hero.Health, Is.EqualTo(600f), "health comes down with max health");
+        Assert.That(hero.Regalia.Count, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void Shopping_is_deterministic_and_allocation_free()
+    {
+        ulong Play()
+        {
+            SetUp();
+            Unit hero = Hero(_base);
+            GiveGold(hero, 100000);
+            long allocated = 0;
+            string[] cycle = { "regalia.iron_band", "regalia.quick_gauntlet", "regalia.kingsbane" };
+            for (int i = 0; i < 60; i++)
+            {
+                if (i % 4 == 3) _world.Commands.Enqueue(Command.Sell(hero.Id, 0));
+                else _world.Commands.Enqueue(Command.Buy(hero.Id, Index(cycle[i % 4])));
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                _match.Step();
+                if (i > 4) allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+            Assert.That(allocated, Is.EqualTo(0));
+            return new StateHasher().Hash(_world);
+        }
+
+        ulong first = Play();
+        ulong second = Play();
+        Assert.That(second, Is.EqualTo(first));
+    }
+}

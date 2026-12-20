@@ -71,6 +71,11 @@ namespace HollowCrown.Sim
                 WriteLong(unit.RespawnAtTick);
                 WriteLong(unit.ClaimStartTick);
                 WriteInt(unit.HasCrownAura ? 1 : 0);
+                for (int s = 0; s < Items.Inventory.Slots; s++)
+                {
+                    WriteInt(unit.Regalia[s]?.Index ?? -1);
+                    WriteInt(unit.Regalia.SourceAt(s).Value);
+                }
                 WriteInt(unit.DeathProcessed ? 1 : 0);
                 WriteInt(unit.Gold);
                 WriteFloat(unit.Experience);
