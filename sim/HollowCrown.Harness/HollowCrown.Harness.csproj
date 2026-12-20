@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HollowCrown.Sim\HollowCrown.Sim.csproj" />
+    <ProjectReference Include="..\HollowCrown.Client\HollowCrown.Client.csproj" />
   </ItemGroup>
 
 </Project>

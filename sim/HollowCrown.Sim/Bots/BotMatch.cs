@@ -112,8 +112,17 @@ namespace HollowCrown.Sim.Bots
 
         public MatchNews News { get; } = new MatchNews();
 
-        public BotDriver(World world, IReadOnlyList<IBot> bots)
+        public BotDriver(World world, IReadOnlyList<IBot> bots) : this(world, bots, world.Commands)
         {
+        }
+
+        /// <summary>
+        /// Bots whose commands go to <paramref name="commands"/> instead of the world's queue: relay bots, whose
+        /// commands the caller sends over the network. The caller empties it.
+        /// </summary>
+        public BotDriver(World world, IReadOnlyList<IBot> bots, Commands.CommandQueue commands)
+        {
+            if (commands == null) throw new ArgumentNullException(nameof(commands));
             _world = world;
             _bots = bots;
             int depth = 0;
@@ -122,7 +131,7 @@ namespace HollowCrown.Sim.Bots
             _team2 = new PerceptionHistory(TeamId.Team2, world.Units.Capacity, depth);
             _brain1 = new TeamBrain(TeamId.Team1, world.Units.Capacity);
             _brain2 = new TeamBrain(TeamId.Team2, world.Units.Capacity);
-            _context.Commands = world.Commands;
+            _context.Commands = commands;
             _context.News = News;
         }
 

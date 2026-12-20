@@ -37,7 +37,8 @@ namespace HollowCrown.Sim.Commands
         /// <summary>The <paramref name="index"/>-th waiting command, in arrival order (read-only: replays record them).</summary>
         public ref readonly Command this[int index] => ref _items[index];
 
-        internal void Clear() => Count = 0;
+        /// <summary>Empties the queue. The match empties the world's own queue each step; call this only on a queue you made.</summary>
+        public void Clear() => Count = 0;
 
         internal void CountRejected() => Rejected++;
     }
