@@ -16,6 +16,8 @@ namespace HollowCrown.Harness
     /// <summary>What a soak run plays.</summary>
     public sealed class SoakOptions
     {
+        /// <summary>"soak", or "balance": the same matches with a report of win rates per Claimant and Regalia.</summary>
+        public string Command { get; set; } = "soak";
         public int Matches { get; set; } = 20;
         /// <summary>Claimants a side: 5 walks the role splits (every Claimant plays), 1 and 3 use the standard line-ups.</summary>
         public int TeamSize { get; set; } = 5;
@@ -33,33 +35,50 @@ namespace HollowCrown.Harness
     /// <summary>One match of a soak.</summary>
     public sealed class MatchReport
     {
-        public int Index { get; internal set; }
-        public ulong Seed { get; internal set; }
-        public string[] Team1 { get; internal set; } = Array.Empty<string>();
-        public string[] Team2 { get; internal set; } = Array.Empty<string>();
-        public MatchResult Result { get; internal set; }
-        public long Ticks { get; internal set; }
+        public int Index { get; set; }
+        public ulong Seed { get; set; }
+        public string[] Team1 { get; set; } = Array.Empty<string>();
+        public string[] Team2 { get; set; } = Array.Empty<string>();
+        public MatchResult Result { get; set; }
+        public long Ticks { get; set; }
         /// <summary>The state hash at the end: the same options give the same hashes.</summary>
-        public ulong Hash { get; internal set; }
+        public ulong Hash { get; set; }
         /// <summary>Every invariant it broke (empty if none), with the tick it was first seen.</summary>
         public List<string> Failures { get; } = new List<string>();
+        /// <summary>Who played (both teams, Team 1 first) and the Regalia each held when the match ended.</summary>
+        public List<Seat> Seats { get; } = new List<Seat>();
         /// <summary>Bytes the match's thread allocated while it played (setup excluded): 0 is the sim's goal (§3).</summary>
-        public long AllocatedBytes { get; internal set; }
+        public long AllocatedBytes { get; set; }
         /// <summary>Wall time of each tick (the bots' think and the sim step), in Stopwatch ticks.</summary>
         internal long[] TickTimes = Array.Empty<long>();
 
         public double Minutes => Ticks / (60.0 * SimInfo.TicksPerSecond);
     }
 
+    /// <summary>One Claimant in one match: its id, its team and the Regalia it held at the end (each once).</summary>
+    public readonly struct Seat
+    {
+        public readonly string Claimant;
+        public readonly TeamId Team;
+        public readonly string[] Regalia;
+
+        public Seat(string claimant, TeamId team, string[] regalia)
+        {
+            Claimant = claimant;
+            Team = team;
+            Regalia = regalia;
+        }
+    }
+
     /// <summary>A whole soak: its matches and the tick timings over all of them.</summary>
     public sealed class SoakReport
     {
-        public IReadOnlyList<MatchReport> Matches { get; internal set; } = Array.Empty<MatchReport>();
-        public double P50Ms { get; internal set; }
-        public double P95Ms { get; internal set; }
-        public double P99Ms { get; internal set; }
-        public double MaxMs { get; internal set; }
-        public TimeSpan Wall { get; internal set; }
+        public IReadOnlyList<MatchReport> Matches { get; init; } = Array.Empty<MatchReport>();
+        public double P50Ms { get; init; }
+        public double P95Ms { get; init; }
+        public double P99Ms { get; init; }
+        public double MaxMs { get; init; }
+        public TimeSpan Wall { get; init; }
         public int Failures => Matches.Sum(m => m.Failures.Count);
         public bool Passed => Failures == 0;
     }
@@ -175,6 +194,18 @@ namespace HollowCrown.Harness
                     watch.Check(world, report.Failures);
                 }
                 report.AllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+                for (int t = 0; t < 2; t++)
+                {
+                    IReadOnlyList<Unit> team = t == 0 ? session.Team1 : session.Team2;
+                    IReadOnlyList<string> ids = t == 0 ? config.Team1 : config.Team2;
+                    for (int i = 0; i < team.Count; i++)
+                    {
+                        var held = new SortedSet<string>(StringComparer.Ordinal);
+                        for (int slot = 0; slot < HollowCrown.Sim.Items.Inventory.Slots; slot++)
+                            if (team[i].Regalia[slot] is { } r) held.Add(r.Id);
+                        report.Seats.Add(new Seat(ids[i], team[i].Team, held.ToArray()));
+                    }
+                }
                 report.Result = world.Result;
                 report.Ticks = world.Tick;
                 report.Hash = new StateHasher().Hash(world);

@@ -488,6 +488,20 @@ JIT); 41 KiB allocated over a 37-minute match, the harness's own bookkeeping inc
 zero-allocation rule holds in play. **[Guessing]** The p99 spikes are path searches (a bot's new move order);
 2.5 ms is 7.5% of the 33 ms tick, fine for one match per core, worth profiling before a server hosts many.
 
+**Balance report as built (M4, `Harness/Balance`):** `... -- balance` plays the soak's matches (default 32: every
+five-a-side line-up once, Hard against Hard) and reports win rates for the map side (Team 1's), each Claimant (its
+team's wins over its matches) and each Regalia (Claimant-matches that ended with it, once per Claimant). Unfinished
+matches do not count. A rate is **flagged** only when it is outside 45 to 55% *and* more than two standard
+deviations from a coin flip (|won − played/2| > √played: with 32 matches, 22+ or 10−); outside the band but inside
+that it is listed as noise. It is a report: flags never fail verify. **[Certain] First report (2026-12-20, 32
+matches):** Team 1 won 10 of 32, **flagged**: on a mirrored map with every line-up played from both sides that is a
+bias of the sim, not of a Claimant (open task in PROGRESS). Claimants: Grael and Wren 22 (flagged), Ilse 20, Kesh
+and Vesper 18, Mordaunt and Quill 14, Rook 12, Brakka and Sorrel 10 (flagged); each role pair adds to 32, since a
+Claimant always meets its pair's other half. Regalia say little yet: every bot buys the dearest piece it can
+afford, whatever its kit, so most Claimants end with the same three (Kingsbane, Quick Gauntlet, Wraith Cowl, each
+about 50%); Hollow Veil 18 of 21 is flagged on few matches. **[Guessing]** Item balance needs bots that buy for
+their kit before this table means anything.
+
 ---
 
 ## 7. Multiplayer services

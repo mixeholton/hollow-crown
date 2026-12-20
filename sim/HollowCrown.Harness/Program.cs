@@ -13,7 +13,7 @@ namespace HollowCrown.Harness
     public static class Program
     {
         public const string Usage =
-            "usage: soak [--matches N] [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--vs ...]\n" +
+            "usage: soak|balance [--matches N] [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--vs ...]\n" +
             "            [--minutes M] [--parallel P] [--content DIR]";
 
         public static int Main(string[] args)
@@ -33,10 +33,11 @@ namespace HollowCrown.Harness
 
             string root = contentDir ?? FindContent();
             GameContent content = GameContent.Load(relative => File.ReadAllText(Path.Combine(root, relative)));
-            Console.WriteLine($"soak: {options.Matches} matches, {options.TeamSize}v{options.TeamSize}, {options.Team1Bots} v {options.Team2Bots}, " +
+            Console.WriteLine($"{options.Command}: {options.Matches} matches, {options.TeamSize}v{options.TeamSize}, {options.Team1Bots} v {options.Team2Bots}, " +
                               $"seed {options.Seed}, {options.Parallel} at once");
             SoakReport report = Soak.Run(content, options, m => Console.WriteLine(Line(m)));
             Console.WriteLine(Summary(report, options));
+            if (options.Command == "balance") Console.WriteLine(Balance.Of(report.Matches).Report()); // a report, never a failure
             return report.Passed ? 0 : 1;
         }
 
@@ -65,8 +66,14 @@ namespace HollowCrown.Harness
 
         public static (SoakOptions, string?) Parse(string[] args)
         {
-            if (args.Length == 0 || args[0] != "soak") throw new ArgumentException("the only command is 'soak'");
-            var o = new SoakOptions();
+            if (args.Length == 0 || (args[0] != "soak" && args[0] != "balance")) throw new ArgumentException("the commands are 'soak' and 'balance'");
+            var o = new SoakOptions { Command = args[0] };
+            if (o.Command == "balance")
+            {
+                // docs/BLUEPRINT.md §6.3: Hard against Hard, every five-a-side line-up once.
+                o.Team1Bots = o.Team2Bots = "hard";
+                o.Matches = 32;
+            }
             string? content = null;
             for (int i = 1; i < args.Length; i++)
             {
