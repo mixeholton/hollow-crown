@@ -13,6 +13,8 @@ namespace HollowCrown.Net
     {
         private readonly string[] _archetypes;
         private readonly Dictionary<string, int> _archetypeIndex;
+        private readonly string[] _abilities;
+        private readonly Dictionary<string, int> _abilityIndex;
 
         public WireContent(GameContent content)
         {
@@ -22,16 +24,8 @@ namespace HollowCrown.Net
             ids.AddRange(content.Levies.Ids);
             ids.AddRange(content.Structures.Ids);
             ids.AddRange(content.Monsters.MonsterIds);
-            ids.Sort(StringComparer.Ordinal); // dictionary order is not part of the contract; sorted order is
-            _archetypes = new string[ids.Count + 1];
-            _archetypes[0] = "";
-            _archetypeIndex = new Dictionary<string, int>(StringComparer.Ordinal) { [""] = 0 };
-            for (int i = 0; i < ids.Count; i++)
-            {
-                if (_archetypeIndex.ContainsKey(ids[i])) throw new InvalidOperationException($"archetype id '{ids[i]}' is used twice");
-                _archetypes[i + 1] = ids[i];
-                _archetypeIndex[ids[i]] = i + 1;
-            }
+            (_archetypes, _archetypeIndex) = Number(ids, "archetype");
+            (_abilities, _abilityIndex) = Number(new List<string>(content.Abilities.Ids), "ability");
             RegaliaCount = content.Regalia.Count;
             Fingerprint = content.Fingerprint;
         }
@@ -41,6 +35,27 @@ namespace HollowCrown.Net
         public int RegaliaCount { get; }
 
         public string Archetype(int index) => _archetypes[index];
+
+        /// <summary>Abilities on the wire (what launched a projectile or placed an area), 0 for none.</summary>
+        public int AbilityCount => _abilities.Length;
+        public string Ability(int index) => _abilities[index];
+        public int AbilityIndex(string id) => _abilityIndex.TryGetValue(id, out int index) ? index : 0;
+
+        /// <summary>Sorted ids from 1, "" as 0: dictionary order is not part of the contract; sorted order is.</summary>
+        private static (string[], Dictionary<string, int>) Number(List<string> ids, string what)
+        {
+            ids.Sort(StringComparer.Ordinal);
+            var names = new string[ids.Count + 1];
+            names[0] = "";
+            var index = new Dictionary<string, int>(StringComparer.Ordinal) { [""] = 0 };
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (index.ContainsKey(ids[i])) throw new InvalidOperationException($"{what} id '{ids[i]}' is used twice");
+                names[i + 1] = ids[i];
+                index[ids[i]] = i + 1;
+            }
+            return (names, index);
+        }
 
         /// <summary>The wire number of a content id; 0 for "" or an id this content does not have.</summary>
         public int ArchetypeIndex(string id) => _archetypeIndex.TryGetValue(id, out int index) ? index : 0;

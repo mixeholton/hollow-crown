@@ -16,7 +16,7 @@ namespace HollowCrown.Sim.Combat
         public ProjectilePool(int capacity)
         {
             _slots = new Projectile[capacity];
-            for (int i = 0; i < capacity; i++) _slots[i] = new Projectile();
+            for (int i = 0; i < capacity; i++) _slots[i] = new Projectile(i);
         }
 
         public int Capacity => _slots.Length;
@@ -45,7 +45,7 @@ namespace HollowCrown.Sim.Combat
         /// full or the values cannot fly.
         /// </summary>
         public bool SpawnLine(Unit source, Vec2 direction, float speed, float range, float width, int maxHits,
-            Affects affects, int rank, IEffect[] onHit)
+            Affects affects, int rank, IEffect[] onHit, string ability = "")
         {
             if (!(speed > 0f) || !(range > 0f) || width < 0f || maxHits < 1 || direction.LengthSquared <= 0f) return false;
             Projectile? p = Launch(source, speed);
@@ -58,6 +58,7 @@ namespace HollowCrown.Sim.Combat
             p.Affects = affects;
             p.Rank = rank;
             p.OnHit = onHit;
+            p.Ability = ability;
             return true;
         }
 

@@ -21,6 +21,8 @@ namespace HollowCrown.Sim.Abilities
         public RankedValue Interval { get; private set; }
         public Affects Affects { get; private set; }
         public IEffect[] OnPulse { get; private set; } = System.Array.Empty<IEffect>();
+        /// <summary>The ability this effect belongs to, given to the glyph so clients know what to draw.</summary>
+        public string Ability { get; private set; } = "";
         public int[] ComboWith { get; private set; } = System.Array.Empty<int>();
         public IEffect[][] ComboEffects { get; private set; } = System.Array.Empty<IEffect[]>();
 
@@ -46,7 +48,7 @@ namespace HollowCrown.Sim.Abilities
             }
 
             areas.Spawn(ctx.Caster, ctx.Point, radius, Affects, rank, ctx.World.Tick, 0,
-                SimInfo.SecondsToTicks(Interval.At(rank)), SimInfo.SecondsToTicks(Duration.At(rank)), OnPulse, KindHash);
+                SimInfo.SecondsToTicks(Interval.At(rank)), SimInfo.SecondsToTicks(Duration.At(rank)), OnPulse, KindHash, ability: Ability);
         }
 
         public static GlyphEffect Read(ObjectReader r, EffectRegistry registry)
@@ -61,6 +63,7 @@ namespace HollowCrown.Sim.Abilities
                 Interval = r.RequireRanked("interval"),
                 Affects = r.OptionalEnum("affects", Affects.Enemies),
                 OnPulse = registry.ParseList(r, "onPulse"),
+                Ability = EffectOwner.AbilityOf(r.Path),
             };
             if (kind.Length == 0) r.Error("kind must name the glyph");
             if (effect.Radius.Min <= 0f || effect.Duration.Min <= 0f) r.Error("radius and duration must be positive");

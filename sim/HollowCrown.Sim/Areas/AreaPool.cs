@@ -16,7 +16,7 @@ namespace HollowCrown.Sim.Areas
         public AreaPool(int capacity)
         {
             _slots = new GroundArea[capacity];
-            for (int i = 0; i < capacity; i++) _slots[i] = new GroundArea();
+            for (int i = 0; i < capacity; i++) _slots[i] = new GroundArea(i);
         }
 
         public int Capacity => _slots.Length;
@@ -29,7 +29,7 @@ namespace HollowCrown.Sim.Areas
         /// </summary>
         public bool Spawn(Unit source, Vec2 center, float radius, Affects affects, int rank, long nowTick,
             long delayTicks, long intervalTicks, long durationTicks, IEffect[] onPulse, int glyphKind = 0,
-            float trampleRadius = 0f)
+            float trampleRadius = 0f, string ability = "")
         {
             if (!(radius > 0f) || durationTicks <= 0 || delayTicks < 0) return false;
             if (Count == _slots.Length)
@@ -51,6 +51,7 @@ namespace HollowCrown.Sim.Areas
             a.EndTick = nowTick + durationTicks;
             a.OnPulse = onPulse;
             a.GlyphKind = glyphKind;
+            a.Ability = ability;
             a.TrampleRadius = trampleRadius > 0f ? trampleRadius : 0f;
             Count++;
             return true;
@@ -62,6 +63,7 @@ namespace HollowCrown.Sim.Areas
             area.IsAlive = false;
             area.OnPulse = System.Array.Empty<IEffect>();
             area.GlyphKind = 0;
+            area.Ability = "";
             Count--;
         }
 

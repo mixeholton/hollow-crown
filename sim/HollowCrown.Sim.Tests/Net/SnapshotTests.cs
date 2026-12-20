@@ -238,6 +238,10 @@ public class SnapshotTests
         Assert.That(got.CrownCarrier, Is.EqualTo(sent.CrownCarrier));
         Assert.That(got.Count, Is.EqualTo(sent.Count));
         for (int i = 0; i < sent.Count; i++) Assert.That(got[i], Is.EqualTo(sent[i]), $"view {i}");
+        Assert.That(got.ProjectileCount, Is.EqualTo(sent.ProjectileCount));
+        for (int i = 0; i < sent.ProjectileCount; i++) Assert.That(got.Projectile(i), Is.EqualTo(sent.Projectile(i)), $"projectile {i}");
+        Assert.That(got.AreaCount, Is.EqualTo(sent.AreaCount));
+        for (int i = 0; i < sent.AreaCount; i++) Assert.That(got.Area(i), Is.EqualTo(sent.Area(i)), $"area {i}");
         Assert.That(got.PrivateCount, Is.EqualTo(sent.PrivateCount));
         for (int i = 0; i < sent.PrivateCount; i++)
         {
@@ -503,6 +507,8 @@ public class SnapshotTests
             w.WriteRanged(v.CastSlot, -1, CommandCodec.MaxCastSlot);
             w.WriteBool(v.Hidden);
         }
+        w.WriteRanged(0, 0, Snapshot.MaxProjectiles); // the lies are elsewhere: no shots or areas
+        w.WriteRanged(0, 0, Snapshot.MaxAreas);
         w.WriteRanged(s.PrivateCount, 0, Snapshot.MaxClaimants);
         for (int i = 0; i < s.PrivateCount; i++)
         {

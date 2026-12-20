@@ -28,6 +28,9 @@ namespace HollowCrown.Sim.Abilities
 
         public bool TryGet(string id, out AbilityDefinition? ability) => _abilities.TryGetValue(id, out ability);
 
+        /// <summary>Every ability id, in no set order.</summary>
+        public IReadOnlyCollection<string> Ids => _abilities.Keys;
+
         public static AbilityLibrary Load(string json, EffectRegistry effects)
         {
             var errors = new List<string>();

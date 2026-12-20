@@ -27,12 +27,17 @@ namespace HollowCrown.Sim.Areas
         public IEffect[] OnPulse { get; internal set; } = System.Array.Empty<IEffect>();
         /// <summary>Quill's glyph kind (a hash of its name), or 0 for a plain area (docs/BLUEPRINT.md §13).</summary>
         public int GlyphKind { get; internal set; }
+        /// <summary>The ability that placed it. For clients to draw it: not hashed.</summary>
+        public string Ability { get; internal set; } = "";
         /// <summary>
         /// Sorrel's seeds: while above 0, any enemy body within this radius of the centre destroys the area before
         /// its next pulse (a seed pulses once, when it blooms, and then ends).
         /// </summary>
         public float TrampleRadius { get; internal set; }
 
-        internal GroundArea() { }
+        internal GroundArea(int slot) => Slot = slot;
+
+        /// <summary>Its place in the pool, fixed for life: a client's handle for "the same area" from tick to tick.</summary>
+        public int Slot { get; }
     }
 }

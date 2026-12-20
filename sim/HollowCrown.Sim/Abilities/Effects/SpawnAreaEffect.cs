@@ -19,13 +19,15 @@ namespace HollowCrown.Sim.Abilities
         public RankedValue TrampleRadius { get; private set; }
         public Affects Affects { get; private set; }
         public IEffect[] OnPulse { get; private set; } = System.Array.Empty<IEffect>();
+        /// <summary>The ability this effect belongs to, given to the area so clients know what to draw.</summary>
+        public string Ability { get; private set; } = "";
 
         public void Apply(in EffectContext ctx)
         {
             int rank = ctx.Rank;
             ctx.World.Areas.Spawn(ctx.Caster, ctx.Point, Radius.At(rank), Affects, rank, ctx.World.Tick,
                 SimInfo.SecondsToTicks(Delay.At(rank)), SimInfo.SecondsToTicks(Interval.At(rank)),
-                SimInfo.SecondsToTicks(Duration.At(rank)), OnPulse, trampleRadius: TrampleRadius.At(rank));
+                SimInfo.SecondsToTicks(Duration.At(rank)), OnPulse, trampleRadius: TrampleRadius.At(rank), ability: Ability);
         }
 
         public static SpawnAreaEffect Read(ObjectReader r, EffectRegistry registry)
@@ -39,6 +41,7 @@ namespace HollowCrown.Sim.Abilities
                 TrampleRadius = r.OptionalRanked("trampleRadius", 0f),
                 Affects = r.OptionalEnum("affects", Affects.Enemies),
                 OnPulse = registry.ParseList(r, "onPulse"),
+                Ability = EffectOwner.AbilityOf(r.Path),
             };
             if (effect.Radius.Min <= 0f) r.Error("radius must be positive");
             if (effect.Duration.Min <= 0f) r.Error("duration must be positive");

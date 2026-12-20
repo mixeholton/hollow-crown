@@ -1,5 +1,7 @@
 using System;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Areas;
+using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Objectives;
@@ -31,6 +33,40 @@ namespace HollowCrown.Net
         public bool Hidden;
     }
 
+    /// <summary>One projectile as a team is shown it.</summary>
+    public struct ProjectileView
+    {
+        /// <summary>Its pool slot: the same shot keeps it while it flies.</summary>
+        public int Slot;
+        public ProjectileKind Kind;
+        public TeamId Team;
+        /// <summary>The ability that launched it (a <see cref="WireContent"/> number), 0 for an auto-attack.</summary>
+        public int Ability;
+        public int Rank;
+        /// <summary>Who fired it, or none if this team cannot see them: a shot out of the fog does not name its caster.</summary>
+        public UnitId Source;
+        public Vec2 Position;
+        /// <summary>A line shot's heading, one of 256 directions; 0 for homing shots.</summary>
+        public int Heading;
+        /// <summary>A homing shot's target, or none if this team cannot see it.</summary>
+        public UnitId Target;
+    }
+
+    /// <summary>One ground area as a team is shown it.</summary>
+    public struct AreaView
+    {
+        public int Slot;
+        public TeamId Team;
+        public int Ability;
+        public int Rank;
+        /// <summary>Who placed it, or none if this team cannot see them.</summary>
+        public UnitId Source;
+        public Vec2 Center;
+        /// <summary>Radius in centimetres.</summary>
+        public int RadiusCm;
+        public int TicksLeft;
+    }
+
     /// <summary>What only a Claimant's own team is shown: purse, experience, cooldowns, Regalia.</summary>
     public sealed class ClaimantPrivate
     {
@@ -57,6 +93,9 @@ namespace HollowCrown.Net
         public const int MaxUnits = CommandCodec.UnitIndexLimit;
         public const int MaxClaimants = 5;
         public const int MaxRank = 7;
+        public const int MaxProjectiles = World.DefaultProjectileCapacity;
+        public const int MaxAreas = World.DefaultAreaCapacity;
+        public const int MaxAbilityRank = Sim.Abilities.AbilityLibrary.MaxAllowedRank;
 
         /// <summary>The statuses a client draws, in bit order. Damage over time and stat changes show in numbers instead.</summary>
         public static readonly StatusKind[] ShownStatuses =
@@ -66,6 +105,8 @@ namespace HollowCrown.Net
 
         private readonly UnitView[] _units = new UnitView[MaxUnits];
         private readonly ClaimantPrivate[] _private = new ClaimantPrivate[MaxClaimants];
+        private readonly ProjectileView[] _projectiles = new ProjectileView[MaxProjectiles];
+        private readonly AreaView[] _areas = new AreaView[MaxAreas];
 
         public Snapshot()
         {
@@ -90,6 +131,20 @@ namespace HollowCrown.Net
                 if ((uint)index >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(index));
                 return ref _units[index];
             }
+        }
+
+        public int ProjectileCount { get; private set; }
+        public ref readonly ProjectileView Projectile(int index)
+        {
+            if ((uint)index >= (uint)ProjectileCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return ref _projectiles[index];
+        }
+
+        public int AreaCount { get; private set; }
+        public ref readonly AreaView Area(int index)
+        {
+            if ((uint)index >= (uint)AreaCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return ref _areas[index];
         }
 
         public int PrivateCount { get; private set; }
@@ -156,6 +211,9 @@ namespace HollowCrown.Net
                 Count++;
             }
 
+            CaptureProjectiles(world, team, content);
+            CaptureAreas(world, team, content);
+
             CrownState? crown = world.Crown;
             CrownStatus = crown?.Status ?? CrownStatus.Absent;
             CrownSeen = true;
@@ -176,6 +234,54 @@ namespace HollowCrown.Net
                 }
             }
         }
+
+        /// <summary>Line shots are sent while their position is in this team's sight; homing shots likewise.</summary>
+        private void CaptureProjectiles(World world, TeamId team, WireContent content)
+        {
+            ProjectileCount = 0;
+            foreach (Projectile p in world.Projectiles)
+            {
+                if (p.Slot >= MaxProjectiles) continue; // a pool bigger than the wire carries: not in a real match
+                if (p.Team != team && !SeesPoint(world, team, p.Position)) continue;
+                ref ProjectileView v = ref _projectiles[ProjectileCount++];
+                v.Slot = p.Slot;
+                v.Kind = p.Kind;
+                v.Team = p.Team;
+                v.Ability = content.AbilityIndex(p.Ability);
+                v.Rank = Math.Max(0, Math.Min(MaxAbilityRank, p.Rank));
+                v.Source = Shown(world, team, p.Source);
+                v.Position = Quantize.Point(p.Position);
+                v.Heading = p.Kind == ProjectileKind.Line ? Quantize.ToAngle(p.Direction) : 0;
+                v.Target = p.Kind == ProjectileKind.Homing ? Shown(world, team, p.Target) : UnitId.None;
+            }
+        }
+
+        /// <summary>Areas are sent while their centre is in this team's sight.</summary>
+        private void CaptureAreas(World world, TeamId team, WireContent content)
+        {
+            AreaCount = 0;
+            long tick = world.Tick;
+            foreach (GroundArea a in world.Areas)
+            {
+                if (a.Slot >= MaxAreas) continue;
+                if (a.Team != team && !SeesPoint(world, team, a.Center)) continue;
+                ref AreaView v = ref _areas[AreaCount++];
+                v.Slot = a.Slot;
+                v.Team = a.Team;
+                v.Ability = content.AbilityIndex(a.Ability);
+                v.Rank = Math.Max(0, Math.Min(MaxAbilityRank, a.Rank));
+                v.Source = Shown(world, team, a.Source);
+                v.Center = Quantize.Point(a.Center);
+                v.RadiusCm = (int)Math.Min(int.MaxValue, Math.Ceiling(a.Radius * Quantize.CoordinateScale));
+                v.TicksLeft = (int)Math.Min(int.MaxValue, Math.Max(0, a.EndTick - tick));
+            }
+        }
+
+        private static bool SeesPoint(World world, TeamId team, Vec2 point) => world.Vision == null || world.Vision.Sees(team, point);
+
+        /// <summary><paramref name="id"/> if that unit is alive and <paramref name="team"/> can see it, else none.</summary>
+        private static UnitId Shown(World world, TeamId team, UnitId id) =>
+            world.Units.TryGet(id, out Unit? u) && world.CanSee(team, u) ? id : UnitId.None;
 
         /// <summary>Encodes the whole snapshot; false if it did not fit the writer's buffer.</summary>
         public bool Write(BitWriter w)
@@ -215,6 +321,35 @@ namespace HollowCrown.Net
                 w.WriteBool(v.Hidden);
             }
 
+            w.WriteRanged(ProjectileCount, 0, MaxProjectiles);
+            for (int i = 0; i < ProjectileCount; i++)
+            {
+                ref readonly ProjectileView v = ref _projectiles[i];
+                w.WriteRanged(v.Slot, 0, MaxProjectiles - 1);
+                w.WriteRanged((int)v.Kind, 0, 1);
+                w.WriteRanged((int)v.Team, 0, 2);
+                w.WriteVarUInt((uint)v.Ability);
+                w.WriteRanged(v.Rank, 0, MaxAbilityRank);
+                WriteOptionalId(w, v.Source);
+                WritePoint(w, v.Position);
+                if (v.Kind == ProjectileKind.Line) w.WriteBits((uint)v.Heading, Quantize.AngleBits);
+                else WriteOptionalId(w, v.Target);
+            }
+
+            w.WriteRanged(AreaCount, 0, MaxAreas);
+            for (int i = 0; i < AreaCount; i++)
+            {
+                ref readonly AreaView v = ref _areas[i];
+                w.WriteRanged(v.Slot, 0, MaxAreas - 1);
+                w.WriteRanged((int)v.Team, 0, 2);
+                w.WriteVarUInt((uint)v.Ability);
+                w.WriteRanged(v.Rank, 0, MaxAbilityRank);
+                WriteOptionalId(w, v.Source);
+                WritePoint(w, v.Center);
+                w.WriteVarUInt((uint)v.RadiusCm);
+                w.WriteVarUInt((uint)v.TicksLeft);
+            }
+
             w.WriteRanged(PrivateCount, 0, MaxClaimants);
             for (int i = 0; i < PrivateCount; i++)
             {
@@ -242,6 +377,8 @@ namespace HollowCrown.Net
         public bool TryRead(BitReader r, WireContent content)
         {
             Count = 0;
+            ProjectileCount = 0;
+            AreaCount = 0;
             PrivateCount = 0;
             if (r.ReadBits(8) != (uint)MessageType.Snapshot) return false;
             uint tick = r.ReadVarUInt();
@@ -278,6 +415,42 @@ namespace HollowCrown.Net
                 v.Hidden = r.ReadBool();
             }
 
+            int projectileCount = r.ReadRanged(0, MaxProjectiles);
+            int lastSlot = -1;
+            for (int i = 0; i < projectileCount; i++)
+            {
+                ref ProjectileView v = ref _projectiles[i];
+                v.Slot = r.ReadRanged(0, MaxProjectiles - 1);
+                if (v.Slot <= lastSlot) return false;
+                lastSlot = v.Slot;
+                v.Kind = (ProjectileKind)r.ReadRanged(0, 1);
+                v.Team = (TeamId)r.ReadRanged(0, 2);
+                if (!ReadInt(r, out v.Ability) || v.Ability >= content.AbilityCount) return false;
+                v.Rank = r.ReadRanged(0, MaxAbilityRank);
+                v.Source = ReadOptionalId(r);
+                v.Position = ReadPoint(r);
+                v.Heading = 0;
+                v.Target = UnitId.None;
+                if (v.Kind == ProjectileKind.Line) v.Heading = (int)r.ReadBits(Quantize.AngleBits);
+                else v.Target = ReadOptionalId(r);
+            }
+
+            int areaCount = r.ReadRanged(0, MaxAreas);
+            lastSlot = -1;
+            for (int i = 0; i < areaCount; i++)
+            {
+                ref AreaView v = ref _areas[i];
+                v.Slot = r.ReadRanged(0, MaxAreas - 1);
+                if (v.Slot <= lastSlot) return false;
+                lastSlot = v.Slot;
+                v.Team = (TeamId)r.ReadRanged(0, 2);
+                if (!ReadInt(r, out v.Ability) || v.Ability >= content.AbilityCount) return false;
+                v.Rank = r.ReadRanged(0, MaxAbilityRank);
+                v.Source = ReadOptionalId(r);
+                v.Center = ReadPoint(r);
+                if (!ReadInt(r, out v.RadiusCm) || !ReadInt(r, out v.TicksLeft)) return false;
+            }
+
             int privateCount = r.ReadRanged(0, MaxClaimants);
             for (int i = 0; i < privateCount; i++)
             {
@@ -307,6 +480,8 @@ namespace HollowCrown.Net
             CrownPosition = crownPosition;
             CrownCarrier = carrier;
             Count = count;
+            ProjectileCount = projectileCount;
+            AreaCount = areaCount;
             PrivateCount = privateCount;
             return true;
         }
@@ -333,6 +508,14 @@ namespace HollowCrown.Net
             w.WriteRanged(id.Index, 0, MaxUnits - 1);
             w.WriteVarUInt((uint)id.Generation);
         }
+
+        private static void WriteOptionalId(BitWriter w, UnitId id)
+        {
+            w.WriteBool(!id.IsNone);
+            if (!id.IsNone) WriteId(w, id);
+        }
+
+        private static UnitId ReadOptionalId(BitReader r) => r.ReadBool() ? ReadId(r) : UnitId.None;
 
         private static UnitId ReadId(BitReader r)
         {

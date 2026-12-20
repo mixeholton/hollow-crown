@@ -26,6 +26,8 @@ namespace HollowCrown.Sim.Combat
         public bool JustSpawned { get; internal set; }
 
         public ProjectileKind Kind { get; internal set; }
+        /// <summary>The ability that launched it, or "" for an auto-attack. For clients to draw it: not hashed.</summary>
+        public string Ability { get; internal set; } = "";
         public UnitId Source { get; internal set; }
         public TeamId Team { get; internal set; }
         public Vec2 Position { get; internal set; }
@@ -73,6 +75,7 @@ namespace HollowCrown.Sim.Combat
         {
             JustSpawned = false;
             Kind = ProjectileKind.Homing;
+            Ability = "";
             Source = UnitId.None;
             Team = TeamId.Neutral;
             Position = Vec2.Zero;
@@ -90,6 +93,9 @@ namespace HollowCrown.Sim.Combat
             HitCount = 0;
         }
 
-        internal Projectile() { }
+        internal Projectile(int slot) => Slot = slot;
+
+        /// <summary>Its place in the pool, fixed for life: a client's handle for "the same shot" from tick to tick.</summary>
+        public int Slot { get; }
     }
 }
