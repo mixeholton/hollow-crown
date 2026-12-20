@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The headless match server (docs/BLUEPRINT.md §3): one match, server-authoritative at 30 Hz. MatchServer is the
+       whole server with the transport kept behind IServerTransport, so tests drive it in memory; the LiteNetLib glue
+       and the console host come in Server (b). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>HollowCrown.Server</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HollowCrown.Sim\HollowCrown.Sim.csproj" />
+    <ProjectReference Include="..\HollowCrown.Net\HollowCrown.Net.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -107,14 +107,14 @@ namespace HollowCrown.Net
             reader.ReadQuantized(Quantize.CoordinateMin, Quantize.CoordinateMax, Quantize.CoordinateScale),
             reader.ReadQuantized(Quantize.CoordinateMin, Quantize.CoordinateMax, Quantize.CoordinateScale));
 
-        private static void WriteUnit(BitWriter writer, UnitId unit)
+        internal static void WriteUnit(BitWriter writer, UnitId unit)
         {
             if (unit.Generation < 0) throw new ArgumentException("negative generation", nameof(unit));
             writer.WriteRanged(unit.Index, 0, UnitIndexLimit - 1);
             writer.WriteVarUInt((uint)unit.Generation);
         }
 
-        private static UnitId ReadUnit(BitReader reader)
+        internal static UnitId ReadUnit(BitReader reader)
         {
             int index = reader.ReadRanged(0, UnitIndexLimit - 1);
             uint generation = reader.ReadVarUInt();

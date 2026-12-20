@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="HollowCrown.Harness/HollowCrown.Harness.csproj" />
   <Project Path="HollowCrown.Net/HollowCrown.Net.csproj" />
+  <Project Path="HollowCrown.Server/HollowCrown.Server.csproj" />
   <Project Path="HollowCrown.Sim.Tests/HollowCrown.Sim.Tests.csproj" />
   <Project Path="HollowCrown.Sim/HollowCrown.Sim.csproj" />
 </Solution>

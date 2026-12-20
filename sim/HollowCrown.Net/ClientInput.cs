@@ -12,6 +12,12 @@ namespace HollowCrown.Net
         Snapshot = 2,
         /// <summary>A snapshot as changes from one the client acknowledged.</summary>
         Delta = 3,
+        /// <summary>Client to server, reliable: who I am and which seat I want.</summary>
+        Hello = 4,
+        /// <summary>Server to client, reliable: the seat is yours.</summary>
+        Welcome = 5,
+        /// <summary>Server to client, reliable: no seat, and why. The server then disconnects.</summary>
+        Refusal = 6,
     }
 
     /// <summary>

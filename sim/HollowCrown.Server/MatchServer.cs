@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using HollowCrown.Net;
+using HollowCrown.Sim;
+using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Replays;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Server
+{
+    /// <summary>What the server has sent to and taken from one connection.</summary>
+    public struct PeerStats
+    {
+        public long BytesSent;
+        public int FullSnapshots;
+        public int Deltas;
+        /// <summary>Snapshots that went over the reliable channel: full ones, and deltas too big for one datagram.</summary>
+        public int Reliable;
+        public int InputsAccepted;
+        /// <summary>Inputs that were malformed, older than one already taken, or arrived before the welcome.</summary>
+        public int InputsRefused;
+        public int CommandsDropped;
+    }
+
+    /// <summary>
+    /// One match, server-authoritative (docs/BLUEPRINT.md §3). Clients say hello and get a seat; each tick their
+    /// inputs become orders for the Claimant they own (a message names no unit, so it can steer no other), bots play
+    /// the seats nobody holds, the match steps (recorded, so it can be replayed exactly), and every seated client gets
+    /// its team's snapshot: a delta against the newest one it acknowledged, else a full one now and then until it
+    /// does. Deltas go over the unreliable channel; full snapshots, and deltas too big for one datagram, go reliable.
+    /// Single-threaded: the host polls the transport, then calls <see cref="Tick"/>, 30 times a second.
+    /// </summary>
+    public sealed class MatchServer
+    {
+        private sealed class Peer
+        {
+            public int Id;
+            public bool Seated;
+            public TeamId Team;
+            public int Pick;
+            public UnitId Claimant;
+            public bool HasInput;
+            public ushort Sequence;
+            public uint Acked;
+            public long LastFullTick = -1_000_000; // long ago: the first snapshot goes at once
+            public int CommandsThisTick;
+            public PeerStats Stats;
+        }
+
+        /// <summary>Plays a seat's bot only while nobody is connected to that seat.</summary>
+        private sealed class SeatBot : IBot
+        {
+            private readonly IBot _inner;
+            public SeatBot(IBot inner) => _inner = inner;
+            public bool Held;
+            public UnitId Unit => _inner.Unit;
+            public int ReactionTicks => _inner.ReactionTicks;
+            public void Think(BotContext context)
+            {
+                if (!Held) _inner.Think(context);
+            }
+        }
+
+        private readonly MatchSession _session;
+        private readonly ServerOptions _options;
+        private readonly IServerTransport _transport;
+        private readonly WireContent _wire;
+        private readonly ReplayRecorder? _recorder;
+        private readonly BotDriver? _driver;
+        private readonly SeatBot[]? _bots;
+        private readonly List<Peer> _peers = new List<Peer>();
+        private readonly Peer?[] _seats;
+        private readonly SnapshotHistory _team1 = new SnapshotHistory();
+        private readonly SnapshotHistory _team2 = new SnapshotHistory();
+        private readonly byte[] _buffer = new byte[64 * 1024];
+        private readonly BitWriter _writer;
+        private readonly BitReader _reader = new BitReader(Array.Empty<byte>(), 0);
+        private readonly ClientInput _input = new ClientInput();
+        private readonly Hello _hello = new Hello();
+        private readonly Welcome _welcome = new Welcome();
+        private readonly Refusal _refusal = new Refusal();
+
+        public MatchServer(GameContent content, MatchConfig config, IServerTransport transport, ServerOptions? options = null)
+        {
+            if (content == null) throw new ArgumentNullException(nameof(content));
+            if (config == null) throw new ArgumentNullException(nameof(config));
+            _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+            _options = options ?? new ServerOptions();
+            if (_options.FullSnapshotEveryTicks < 1) throw new ArgumentOutOfRangeException(nameof(options), "FullSnapshotEveryTicks");
+            _session = MatchFactory.Create(content, config);
+            _wire = new WireContent(content);
+            _writer = new BitWriter(_buffer);
+            TeamSize = _session.Team1.Count;
+            _seats = new Peer?[2 * TeamSize];
+            if (_options.RecordReplay) _recorder = new ReplayRecorder(_session, content, config, "server");
+            if (_options.Bots != null)
+            {
+                IBot[] inner = BotMatch.Seat(_session, content, config, _options.Bots);
+                _bots = new SeatBot[inner.Length];
+                for (int i = 0; i < inner.Length; i++) _bots[i] = new SeatBot(inner[i]);
+                _driver = new BotDriver(_session.World, _bots);
+            }
+        }
+
+        public World World => _session.World;
+        public MatchSession Session => _session;
+        public WireContent Wire => _wire;
+        public int TeamSize { get; }
+        public bool IsOver => World.IsOver;
+        /// <summary>Messages from connections that were malformed or made no sense where they came (counted, then dropped).</summary>
+        public int Refused { get; private set; }
+
+        /// <summary>The connected client in a seat, or −1.</summary>
+        public int PeerAt(TeamId team, int pick)
+        {
+            Peer? p = _seats[Seat(team, pick)];
+            return p == null ? -1 : p.Id;
+        }
+
+        public bool TryGetStats(int peer, out PeerStats stats)
+        {
+            Peer? p = Find(peer);
+            stats = p == null ? default : p.Stats;
+            return p != null;
+        }
+
+        // ---------------- Transport events ----------------
+
+        public void OnConnected(int peer)
+        {
+            if (Find(peer) != null) return;
+            _peers.Add(new Peer { Id = peer });
+        }
+
+        public void OnDisconnected(int peer)
+        {
+            Peer? p = Find(peer);
+            if (p == null) return;
+            if (p.Seated) Unseat(p);
+            _peers.Remove(p);
+        }
+
+        /// <summary>A message from a connection: a hello before it has a seat, inputs after. Never throws on bad bytes.</summary>
+        public void OnReceived(int peer, byte[] data, int count)
+        {
+            Peer? p = Find(peer);
+            if (p == null || data == null || count < 1 || count > data.Length)
+            {
+                Refused++;
+                return;
+            }
+            var type = (MessageType)data[0];
+            if (!p.Seated)
+            {
+                if (type == MessageType.Hello) Greet(p, data, count);
+                else Refuse(p, type == MessageType.ClientInput);
+                return;
+            }
+            if (type != MessageType.ClientInput)
+            {
+                Refused++; // a second hello, or anything else: ignored
+                return;
+            }
+            TakeInput(p, data, count);
+        }
+
+        // ---------------- The tick ----------------
+
+        /// <summary>One server tick: bots think for empty seats, the match steps, snapshots go out. False once over.</summary>
+        public bool Tick()
+        {
+            if (World.IsOver) return false;
+            _driver?.Think();
+            if (_recorder != null) _recorder.Step();
+            else _session.Match.Step();
+            SendSnapshots();
+            for (int i = 0; i < _peers.Count; i++) _peers[i].CommandsThisTick = 0;
+            return !World.IsOver;
+        }
+
+        /// <summary>The recording so far (null when RecordReplay is off); <see cref="FinishReplay"/> seals it.</summary>
+        public Replay? Recording => _recorder?.Replay;
+
+        /// <summary>The match as played so far, every command included; seals the recording.</summary>
+        public Replay FinishReplay()
+        {
+            if (_recorder == null) throw new InvalidOperationException("RecordReplay is off");
+            return _recorder.Finish();
+        }
+
+        // ---------------- Seats ----------------
+
+        private int Seat(TeamId team, int pick)
+        {
+            if (team != TeamId.Team1 && team != TeamId.Team2) throw new ArgumentOutOfRangeException(nameof(team));
+            if (pick < 0 || pick >= TeamSize) throw new ArgumentOutOfRangeException(nameof(pick));
+            return (team == TeamId.Team1 ? 0 : TeamSize) + pick;
+        }
+
+        private void Greet(Peer p, byte[] data, int count)
+        {
+            _reader.Reset(data, count);
+            RefusalReason reason = RefusalReason.None;
+            if (!_hello.TryRead(_reader)) reason = RefusalReason.Malformed;
+            else if (_hello.Version != Protocol.Version) reason = RefusalReason.Version;
+            else if (_hello.Fingerprint != _wire.Fingerprint) reason = RefusalReason.Content;
+            else if (World.IsOver) reason = RefusalReason.MatchOver;
+            else if (_hello.Pick >= TeamSize) reason = RefusalReason.NoSuchSeat;
+            else if (_seats[Seat(_hello.Team, _hello.Pick)] != null) reason = RefusalReason.SeatTaken;
+            if (reason != RefusalReason.None)
+            {
+                Refused++;
+                _refusal.Reason = reason;
+                _writer.Reset();
+                _refusal.Write(_writer);
+                _transport.Disconnect(p.Id, _buffer, _writer.ByteCount);
+                _peers.Remove(p);
+                return;
+            }
+
+            int seat = Seat(_hello.Team, _hello.Pick);
+            _seats[seat] = p;
+            if (_bots != null) _bots[seat].Held = true;
+            p.Seated = true;
+            p.Team = _hello.Team;
+            p.Pick = _hello.Pick;
+            p.Claimant = _session.Team(p.Team)[p.Pick].Id;
+            _welcome.Team = p.Team;
+            _welcome.Pick = p.Pick;
+            _welcome.Claimant = p.Claimant;
+            _welcome.Tick = (uint)World.Tick;
+            _writer.Reset();
+            _welcome.Write(_writer);
+            Send(p, reliable: true);
+        }
+
+        private void Unseat(Peer p)
+        {
+            int seat = Seat(p.Team, p.Pick);
+            _seats[seat] = null;
+            if (_bots != null) _bots[seat].Held = false;
+            p.Seated = false;
+        }
+
+        /// <summary>Counts a message out of place; an input before the welcome is counted against the connection.</summary>
+        private void Refuse(Peer p, bool input)
+        {
+            Refused++;
+            if (input) p.Stats.InputsRefused++;
+        }
+
+        // ---------------- Inputs ----------------
+
+        private void TakeInput(Peer p, byte[] data, int count)
+        {
+            _reader.Reset(data, count);
+            if (!_input.TryRead(_reader, p.Claimant) || (p.HasInput && !Newer(_input.Sequence, p.Sequence)))
+            {
+                Refused++;
+                p.Stats.InputsRefused++;
+                return;
+            }
+            p.HasInput = true;
+            p.Sequence = _input.Sequence;
+            p.Stats.InputsAccepted++;
+            // An acknowledgement can only move forward, and only to a tick that was sent.
+            uint acked = _input.AckedSnapshotTick;
+            if (acked > p.Acked && acked <= (uint)World.Tick) p.Acked = acked;
+            CommandQueue queue = World.Commands;
+            for (int i = 0; i < _input.Count; i++)
+            {
+                if (p.CommandsThisTick >= _options.MaxCommandsPerTick || !queue.Enqueue(in _input[i]))
+                {
+                    p.Stats.CommandsDropped++;
+                    continue;
+                }
+                p.CommandsThisTick++;
+            }
+        }
+
+        /// <summary>Sequence numbers wrap at 65,536: newer means up to half the circle ahead.</summary>
+        private static bool Newer(ushort sequence, ushort last)
+        {
+            int ahead = (ushort)(sequence - last);
+            return ahead != 0 && ahead < 32768;
+        }
+
+        // ---------------- Snapshots ----------------
+
+        private void SendSnapshots()
+        {
+            bool team1 = false, team2 = false;
+            for (int i = 0; i < _peers.Count; i++)
+            {
+                if (!_peers[i].Seated) continue;
+                if (_peers[i].Team == TeamId.Team1) team1 = true;
+                else team2 = true;
+            }
+            if (team1) _team1.Capture(World, TeamId.Team1, _wire);
+            if (team2) _team2.Capture(World, TeamId.Team2, _wire);
+
+            uint tick = (uint)World.Tick;
+            for (int i = 0; i < _peers.Count; i++)
+            {
+                Peer p = _peers[i];
+                if (!p.Seated) continue;
+                SnapshotHistory history = p.Team == TeamId.Team1 ? _team1 : _team2;
+                bool canDelta = p.Acked > 0 && p.Acked < tick && history.TryGet(p.Acked, out _) &&
+                    tick - p.Acked < (uint)history.Capacity;
+                // Until a delta is possible, a full snapshot now and then, and always the last one.
+                if (!canDelta && !World.IsOver && World.Tick - p.LastFullTick < _options.FullSnapshotEveryTicks) continue;
+                _writer.Reset();
+                history.Write(_writer, tick, p.Acked, out bool delta);
+                bool reliable = !delta || _writer.ByteCount > _transport.MaxUnreliableBytes;
+                if (delta) p.Stats.Deltas++;
+                else
+                {
+                    p.Stats.FullSnapshots++;
+                    p.LastFullTick = World.Tick;
+                }
+                if (reliable) p.Stats.Reliable++;
+                Send(p, reliable);
+            }
+        }
+
+        private void Send(Peer p, bool reliable)
+        {
+            p.Stats.BytesSent += _writer.ByteCount;
+            _transport.Send(p.Id, _buffer, _writer.ByteCount, reliable);
+        }
+
+        private Peer? Find(int peer)
+        {
+            for (int i = 0; i < _peers.Count; i++)
+                if (_peers[i].Id == peer) return _peers[i];
+            return null;
+        }
+    }
+}
