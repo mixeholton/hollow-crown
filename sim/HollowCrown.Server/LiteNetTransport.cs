@@ -13,7 +13,7 @@ namespace HollowCrown.Server
     public sealed class LiteNetTransport : IServerTransport, IDisposable
     {
         /// <summary>What a client's connection request must carry: the game and the protocol version.</summary>
-        public static readonly string Key = "hollow-crown/" + Net.Protocol.Version;
+        public static readonly string Key = Net.Protocol.ConnectionKey;
 
         private readonly EventBasedNetListener _listener = new EventBasedNetListener();
         private readonly NetManager _manager;
@@ -57,7 +57,11 @@ namespace HollowCrown.Server
 
         public int Connections => _manager.ConnectedPeersCount;
 
-        /// <summary>LiteNetLib's link simulation, for tests: latency each way and loss, as the library applies them.</summary>
+        /// <summary>
+        /// LiteNetLib's link simulation: latency and loss on what this end receives. Does nothing with the NuGet
+        /// package, which is built without it (measured: 50 % loss and 300 ms asked, every packet came in 6 ms;
+        /// <c>LiteNetClientTests</c> keeps watch). Lossy links in tests go through a proxy instead (docs/PROGRESS.md M5).
+        /// </summary>
         public void Simulate(int minLatencyMs, int maxLatencyMs, int lossPercent)
         {
             _manager.SimulateLatency = maxLatencyMs > 0;

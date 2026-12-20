@@ -1,0 +1,373 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HollowCrown.Client;
+using HollowCrown.Net;
+using HollowCrown.Server;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Client;
+
+/// <summary>The client end of a match (docs/BLUEPRINT.md §3), against the real server over an in-memory link.</summary>
+public class ClientSessionTests
+{
+    private static GameContent Content => MatchFactoryTests.Content();
+
+    private static (MatchServer Server, Loopback Loop) Start(int size = 1, ServerOptions? options = null)
+    {
+        var loop = new Loopback();
+        var server = new MatchServer(Content, MatchConfig.Standard(size, 3), loop, options ?? new ServerOptions { Bots = null });
+        loop.Server = server;
+        return (server, loop);
+    }
+
+    /// <summary>One tick as a bot client plays it: inputs out, the server steps, snapshots back.</summary>
+    private static void Tick(MatchServer server, Loopback loop, params ClientSession[] clients)
+    {
+        foreach (ClientSession c in clients) c.SendInput();
+        loop.Pump();
+        server.Tick();
+        loop.Pump();
+    }
+
+    private static Snapshot Seen(MatchServer server, TeamId team)
+    {
+        var s = new Snapshot();
+        s.Capture(server.World, team, server.Wire);
+        return s;
+    }
+
+    /// <summary>A sink that keeps what a session sends, for the tests that need no server.</summary>
+    private sealed class Sink : IClientTransport
+    {
+        public readonly List<(byte[] Data, bool Reliable)> Sent = new List<(byte[], bool)>();
+        public void Send(byte[] data, int count, bool reliable) => Sent.Add((data.AsSpan(0, count).ToArray(), reliable));
+    }
+
+    // ---------------- Joining ----------------
+
+    [Test]
+    public void A_session_says_hello_when_connected_and_takes_its_seat()
+    {
+        var (server, loop) = Start(size: 3);
+        server.Tick();
+        ClientSession client = loop.Join(TeamId.Team2, pick: 1);
+        Assert.That(client.State, Is.EqualTo(ClientState.Connecting));
+        Assert.That(client.SendInput(), Is.False, "no inputs before the welcome");
+        loop.Pump();
+        Assert.That(client.State, Is.EqualTo(ClientState.Joined));
+        Assert.That(client.Claimant, Is.EqualTo(server.Session.Team2[1].Id));
+        Assert.That(client.JoinedAtTick, Is.EqualTo(1u));
+        Assert.That(server.PeerAt(TeamId.Team2, 1), Is.EqualTo(loop.PeerOf(client)));
+    }
+
+    [Test]
+    public void The_hello_carries_the_content_fingerprint_and_the_seat_and_goes_reliable()
+    {
+        var sink = new Sink();
+        var wire = new WireContent(Content);
+        var client = new ClientSession(wire, sink, TeamId.Team2, 4);
+        client.OnConnected();
+        client.OnConnected(); // a second connect event says nothing more
+        Assert.That(client.State, Is.EqualTo(ClientState.Greeting));
+        var (data, reliable) = sink.Sent.Single();
+        var hello = new Hello();
+        Assert.That(hello.TryRead(new BitReader(data, data.Length)), Is.True);
+        Assert.That((hello.Version, hello.Fingerprint, hello.Team, hello.Pick), Is.EqualTo((Protocol.Version, wire.Fingerprint, TeamId.Team2, 4)));
+        Assert.That(reliable, Is.True);
+    }
+
+    [Test]
+    public void A_refusal_says_why_and_ends_the_session()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession first = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        ClientSession second = loop.Join(TeamId.Team1, 0);
+        ClientSession third = loop.Join(TeamId.Team2, 1);
+        loop.Pump();
+        Assert.That(first.State, Is.EqualTo(ClientState.Joined));
+        Assert.That((second.State, second.Refusal), Is.EqualTo((ClientState.Refused, RefusalReason.SeatTaken)));
+        Assert.That((third.State, third.Refusal), Is.EqualTo((ClientState.Refused, RefusalReason.NoSuchSeat)));
+        Assert.That(second.SendInput(), Is.False);
+        Assert.That(server.PeerAt(TeamId.Team1, 0), Is.EqualTo(loop.PeerOf(first)));
+        second.OnDisconnected(null, 0);
+        Assert.That(second.State, Is.EqualTo(ClientState.Refused), "the reason stays");
+    }
+
+    [Test]
+    public void A_hang_up_without_a_refusal_is_a_disconnect_and_a_garbled_farewell_is_counted()
+    {
+        var wire = new WireContent(Content);
+        var plain = new ClientSession(wire, new Sink(), TeamId.Team1, 0);
+        plain.OnConnected();
+        plain.OnDisconnected(null, 0);
+        Assert.That((plain.State, plain.Refusal), Is.EqualTo((ClientState.Disconnected, RefusalReason.None)));
+
+        var garbled = new ClientSession(wire, new Sink(), TeamId.Team1, 0);
+        garbled.OnConnected();
+        garbled.OnDisconnected(new byte[] { (byte)MessageType.Refusal, 0xFF, 0xFF }, 3);
+        Assert.That(garbled.State, Is.EqualTo(ClientState.Disconnected));
+        Assert.That(garbled.Stats.Refused, Is.EqualTo(1));
+
+        var other = new ClientSession(wire, new Sink(), TeamId.Team1, 0);
+        other.OnDisconnected(new byte[] { 99 }, 1);
+        Assert.That((other.State, other.Stats.Refused), Is.EqualTo((ClientState.Disconnected, 0)), "not a refusal: nothing to count");
+    }
+
+    [Test]
+    public void A_welcome_for_another_seat_or_out_of_turn_and_snapshots_before_it_are_refused()
+    {
+        var wire = new WireContent(Content);
+        var buffer = new byte[64];
+        byte[] WelcomeFor(TeamId team, int pick)
+        {
+            var w = new BitWriter(buffer);
+            new Welcome { Team = team, Pick = pick, Claimant = new UnitId(3, 1), Tick = 9 }.Write(w);
+            return buffer.AsSpan(0, w.ByteCount).ToArray();
+        }
+        var client = new ClientSession(wire, new Sink(), TeamId.Team1, 2);
+        byte[] right = WelcomeFor(TeamId.Team1, 2);
+        client.OnReceived(right, right.Length); // before the hello went out
+        Assert.That(client.State, Is.EqualTo(ClientState.Connecting));
+        client.OnConnected();
+        client.OnReceived(new byte[] { (byte)MessageType.Snapshot, 1 }, 2);
+        byte[] wrong = WelcomeFor(TeamId.Team2, 2);
+        client.OnReceived(wrong, wrong.Length);
+        wrong = WelcomeFor(TeamId.Team1, 1);
+        client.OnReceived(wrong, wrong.Length);
+        Assert.That(client.State, Is.EqualTo(ClientState.Greeting));
+        Assert.That(client.Stats.Refused, Is.EqualTo(4));
+        client.OnReceived(right, right.Length);
+        Assert.That((client.State, client.Claimant, client.JoinedAtTick), Is.EqualTo((ClientState.Joined, new UnitId(3, 1), 9u)));
+        client.OnReceived(right, right.Length);
+        Assert.That(client.Stats.Refused, Is.EqualTo(5), "a second welcome is out of place");
+    }
+
+    [Test]
+    public void A_refusal_sent_as_a_message_while_greeting_is_taken_too()
+    {
+        var client = new ClientSession(new WireContent(Content), new Sink(), TeamId.Team1, 0);
+        client.OnConnected();
+        var buffer = new byte[8];
+        var w = new BitWriter(buffer);
+        new Refusal { Reason = RefusalReason.MatchOver }.Write(w);
+        client.OnReceived(buffer, w.ByteCount);
+        Assert.That((client.State, client.Refusal), Is.EqualTo((ClientState.Refused, RefusalReason.MatchOver)));
+    }
+
+    [Test]
+    public void A_count_past_the_buffer_is_refused_before_anything_reads_it()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession client = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        long before = client.Stats.BytesReceived;
+        client.OnReceived(new byte[] { (byte)MessageType.Snapshot }, 5);
+        client.OnReceived(new byte[] { (byte)MessageType.Snapshot }, 0);
+        Assert.That((client.Stats.Refused, client.Stats.SnapshotsDropped, client.Stats.BytesReceived - before), Is.EqualTo((2, 0, 0L)));
+    }
+
+    // ---------------- Playing ----------------
+
+    [Test]
+    public void Two_clients_play_and_every_tick_hold_exactly_what_the_server_sees()
+    {
+        var (server, loop) = Start(size: 3);
+        ClientSession one = loop.Join(TeamId.Team1, 0);
+        ClientSession two = loop.Join(TeamId.Team2, 1);
+        loop.Pump();
+        Unit mine = server.Session.Team1[0];
+        Vec2 start = mine.Position;
+        Assert.That(one.Queue(Command.Move(UnitId.None, start + new Vec2(6, 0))), Is.True, "the unit is the server's business");
+        Assert.That(one.Queued, Is.EqualTo(1));
+        for (int t = 0; t < 300; t++)
+        {
+            Tick(server, loop, one, two);
+            Assert.That(one.Queued, Is.Zero);
+            uint tick = (uint)server.World.Tick;
+            Assert.That((one.LatestTick, two.LatestTick), Is.EqualTo((tick, tick)), $"tick {tick}");
+            Assert.That(one.Latest!.ContentEquals(Seen(server, TeamId.Team1)), Is.True, $"team 1 at {tick}");
+            Assert.That(two.Latest!.ContentEquals(Seen(server, TeamId.Team2)), Is.True, $"team 2 at {tick}");
+        }
+        var move = server.Recording!.Commands.Find(c => c.Command.Unit == mine.Id);
+        Assert.That((move.Tick, move.Command.Type, move.Command.Point), Is.EqualTo((1L, CommandType.Move, start + new Vec2(6, 0))));
+        Assert.That(one.Stats.FullSnapshots, Is.EqualTo(1), "one full snapshot, then deltas against what was acknowledged");
+        Assert.That(one.Stats.Deltas, Is.EqualTo(299));
+        Assert.That((one.Stats.SnapshotsDropped, one.Stats.Refused), Is.EqualTo((0, 0)));
+        Assert.That(one.Sequence, Is.EqualTo((ushort)300));
+        Assert.That(server.TryGetStats(loop.PeerOf(one), out PeerStats stats), Is.True);
+        Assert.That((stats.InputsAccepted, stats.InputsRefused), Is.EqualTo((300, 0)));
+        Assert.That(one.Stats.BytesReceived, Is.EqualTo(stats.BytesSent), "every byte the server sent arrived");
+    }
+
+    [Test]
+    public void Under_loss_and_reordering_the_session_keeps_only_good_snapshots_and_catches_up()
+    {
+        var (server, loop) = Start(size: 3);
+        loop.LossPercent = 20;
+        loop.Reorder = true;
+        ClientSession client = loop.Join(TeamId.Team1, 1);
+        loop.Pump();
+        var seen = new Dictionary<uint, Snapshot>();
+        int behind = 0;
+        for (int t = 0; t < 600; t++)
+        {
+            Tick(server, loop, client);
+            seen[(uint)server.World.Tick] = Seen(server, TeamId.Team1);
+            if (client.LatestTick != (uint)server.World.Tick) behind++;
+        }
+        Assert.That(client.Stats.Deltas, Is.GreaterThan(300));
+        Assert.That(behind, Is.GreaterThan(30), "losses were felt");
+        // Every snapshot it kept is exactly what the server saw at that tick.
+        int checkedTicks = 0;
+        foreach (var (tick, snapshot) in seen)
+        {
+            if (!client.History.TryGet(tick, out Snapshot got)) continue;
+            Assert.That(got.ContentEquals(snapshot), Is.True, $"tick {tick}");
+            checkedTicks++;
+        }
+        Assert.That(checkedTicks, Is.GreaterThan(30));
+        // A clean link brings it level at once.
+        loop.LossPercent = 0;
+        loop.Reorder = false;
+        Tick(server, loop, client);
+        Tick(server, loop, client);
+        Assert.That(client.LatestTick, Is.EqualTo((uint)server.World.Tick));
+        Assert.That(client.Latest!.ContentEquals(Seen(server, TeamId.Team1)), Is.True);
+    }
+
+    [Test]
+    public void Late_snapshots_fill_the_history_but_never_replace_the_newest_and_repeats_are_dropped()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession client = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        Tick(server, loop, client);
+        loop.Reorder = true;
+        // Three ticks' deltas in one delivery, newest first: the two older ones arrive after it.
+        client.SendInput();
+        loop.Pump();
+        server.Tick();
+        Snapshot two = Seen(server, TeamId.Team1);
+        server.Tick();
+        server.Tick();
+        loop.Pump();
+        Assert.That(client.LatestTick, Is.EqualTo(4u));
+        Assert.That(client.Latest!.ContentEquals(Seen(server, TeamId.Team1)), Is.True, "the late ones did not replace the newest");
+        Assert.That(client.History.TryGet(2, out Snapshot kept) && kept.ContentEquals(two), Is.True, "but they are kept");
+        Assert.That((client.Stats.Deltas, client.Stats.SnapshotsDropped), Is.EqualTo((3, 0)), "one full, then three deltas");
+
+        // The same delta twice: the second is dropped.
+        var buffer = new byte[4096];
+        var w = new BitWriter(buffer);
+        var history = new SnapshotHistory();
+        Assert.That(client.History.TryGet(3, out Snapshot three), Is.True);
+        Snapshot copy = history.Capture(server.World, TeamId.Team1, server.Wire);
+        Assert.That(copy.Tick, Is.EqualTo(4u));
+        Assert.That(copy.Write(w), Is.True);
+        client.OnReceived(buffer, w.ByteCount);
+        Assert.That((client.Stats.FullSnapshots, client.Stats.SnapshotsDropped), Is.EqualTo((1, 1)), "tick 4 again, in full");
+        Assert.That(three.Tick, Is.EqualTo(3u));
+    }
+
+    [Test]
+    public void The_queue_takes_what_one_input_holds_and_only_commands_with_a_wire_form()
+    {
+        var client = new ClientSession(new WireContent(Content), new Sink(), TeamId.Team1, 0);
+        UnitId any = new UnitId(1, 1);
+        Assert.That(client.Queue(default), Is.False, "no command");
+        Assert.That(client.Queue(Command.Buy(any, -1)), Is.False);
+        Assert.That(client.Queue(Command.Sell(any, -1)), Is.False);
+        Assert.That(client.Queue(Command.LevelUp(any, -1)), Is.False);
+        Assert.That(client.Queue(Command.FromParts((CommandType)200, any, Vec2.Zero, UnitId.None, 0)), Is.False);
+        for (int i = 0; i < ClientInput.MaxCommands; i++) Assert.That(client.Queue(Command.Stop(any)), Is.True);
+        Assert.That(client.Queue(Command.Stop(any)), Is.False, "full");
+        Assert.That(client.Queued, Is.EqualTo(ClientInput.MaxCommands));
+        Assert.That(client.Queue(Command.Buy(any, 0)), Is.False);
+    }
+
+    [Test]
+    public void Each_input_acknowledges_the_newest_snapshot_and_the_server_deltas_against_it()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession client = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        for (int t = 0; t < 5; t++) Tick(server, loop, client);
+        Assert.That((client.Sequence, client.LatestTick), Is.EqualTo(((ushort)5, 5u)));
+        Assert.That(server.TryGetStats(loop.PeerOf(client), out PeerStats stats), Is.True);
+        Assert.That((stats.FullSnapshots, stats.Deltas), Is.EqualTo((1, 4)), "the first input acknowledged nothing yet");
+    }
+
+    [Test]
+    public void An_input_on_the_wire_holds_the_sequence_the_acknowledgement_and_the_commands()
+    {
+        var sink = new Sink();
+        var wire = new WireContent(Content);
+        var client = new ClientSession(wire, sink, TeamId.Team1, 0);
+        client.OnConnected();
+        var buffer = new byte[64];
+        var w = new BitWriter(buffer);
+        new Welcome { Team = TeamId.Team1, Pick = 0, Claimant = new UnitId(2, 1), Tick = 0 }.Write(w);
+        client.OnReceived(buffer, w.ByteCount);
+        client.Queue(Command.Move(UnitId.None, new Vec2(10, 20)));
+        client.Queue(Command.Recall(UnitId.None));
+        Assert.That(client.SendInput(), Is.True);
+        Assert.That(client.SendInput(), Is.True);
+        var input = new ClientInput();
+        var (first, reliable) = sink.Sent[1];
+        Assert.That(reliable, Is.True, "inputs go reliable: a lost order is lost for good");
+        Assert.That(input.TryRead(new BitReader(first, first.Length), new UnitId(2, 1)), Is.True);
+        Assert.That((input.Sequence, input.AckedSnapshotTick, input.Count), Is.EqualTo(((ushort)1, 0u, 2)));
+        Assert.That((input[0].Type, input[0].Point, input[1].Type), Is.EqualTo((CommandType.Move, new Vec2(10, 20), CommandType.Recall)));
+        var (second, _) = sink.Sent[2];
+        Assert.That(input.TryRead(new BitReader(second, second.Length), new UnitId(2, 1)), Is.True);
+        Assert.That((input.Sequence, input.Count), Is.EqualTo(((ushort)2, 0)), "the queue went with the first");
+        Assert.That(client.Stats.InputsSent, Is.EqualTo(2));
+        Assert.That(client.Stats.BytesSent, Is.EqualTo(sink.Sent.Sum(m => (long)m.Data.Length)));
+    }
+
+    [Test]
+    public void Random_bytes_in_any_state_never_throw_and_never_join()
+    {
+        var wire = new WireContent(Content);
+        var random = new Pcg32(5, 9);
+        var buffer = new byte[300];
+        for (int round = 0; round < 3000; round++)
+        {
+            var client = new ClientSession(wire, new Sink(), TeamId.Team1, 0);
+            if (round % 3 > 0) client.OnConnected();
+            int count = random.NextInt(buffer.Length);
+            for (int i = 0; i < count; i++) buffer[i] = (byte)random.NextUInt();
+            if (round % 3 == 2 && count > 0) buffer[0] = (byte)(2 + random.NextInt(2)); // snapshot or delta
+            Assert.DoesNotThrow(() =>
+            {
+                client.OnReceived(buffer, count);
+                client.OnReceived(buffer, count + 1 > buffer.Length ? buffer.Length + 1 : -1);
+                client.OnReceived(null!, 3);
+                client.OnDisconnected(buffer, count);
+            });
+            Assert.That(client.State, Is.Not.EqualTo(ClientState.Joined));
+        }
+    }
+
+    [Test]
+    public void Leaving_frees_the_seat_for_a_bot_and_the_session_is_over()
+    {
+        var (server, loop) = Start(size: 1, new ServerOptions());
+        ClientSession client = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        UnitId mine = client.Claimant;
+        Assert.That(server.Driver!.Brain(TeamId.Team1).IsHeld(mine), Is.True);
+        Tick(server, loop, client);
+        loop.Leave(client);
+        Assert.That(client.State, Is.EqualTo(ClientState.Disconnected));
+        Assert.That(server.PeerAt(TeamId.Team1, 0), Is.EqualTo(-1));
+        Assert.That(server.Driver.Brain(TeamId.Team1).IsHeld(mine), Is.False);
+        Assert.That(client.SendInput(), Is.False);
+    }
+}

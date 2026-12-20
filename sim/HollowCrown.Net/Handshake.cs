@@ -7,6 +7,9 @@ namespace HollowCrown.Net
     public static class Protocol
     {
         public const uint Version = 1;
+
+        /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
+        public static readonly string ConnectionKey = "hollow-crown/" + Version;
     }
 
     /// <summary>Why the server turned a client away.</summary>

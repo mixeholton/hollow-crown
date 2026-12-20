@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The client side of the wire (docs/BLUEPRINT.md §3): a session that joins a match, keeps the snapshots it is
+       sent and sends inputs, behind IClientTransport, plus that transport over LiteNetLib. netstandard2.1 so the
+       Unity client (M6) uses the same code as the headless bot clients. No UnityEngine. -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <RootNamespace>HollowCrown.Client</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HollowCrown.Net\HollowCrown.Net.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LiteNetLib" Version="2.1.5" />
+  </ItemGroup>
+
+</Project>

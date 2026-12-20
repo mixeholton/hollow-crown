@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="HollowCrown.Client/HollowCrown.Client.csproj" />
   <Project Path="HollowCrown.Harness/HollowCrown.Harness.csproj" />
   <Project Path="HollowCrown.Net/HollowCrown.Net.csproj" />
   <Project Path="HollowCrown.Server/HollowCrown.Server.csproj" />

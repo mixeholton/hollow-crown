@@ -24,6 +24,7 @@
     <ProjectReference Include="..\HollowCrown.Harness\HollowCrown.Harness.csproj" />
     <ProjectReference Include="..\HollowCrown.Net\HollowCrown.Net.csproj" />
     <ProjectReference Include="..\HollowCrown.Server\HollowCrown.Server.csproj" />
+    <ProjectReference Include="..\HollowCrown.Client\HollowCrown.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>
