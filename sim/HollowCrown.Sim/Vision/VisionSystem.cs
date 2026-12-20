@@ -33,6 +33,11 @@ namespace HollowCrown.Sim.Vision
                     unit.VisibleMask = Unit.VisibleToTeam1 | Unit.VisibleToTeam2; // the Crowned one hides from nobody
                     continue;
                 }
+                if (unit.Hidden.IsActive)
+                {
+                    unit.VisibleMask = unit.Team == TeamId.Team1 ? Unit.VisibleToTeam1 : Unit.VisibleToTeam2; // inside a Levy
+                    continue;
+                }
                 byte mask = 0;
                 if (unit.Team == TeamId.Team1 || grid.Sees(TeamId.Team1, unit.Position)) mask |= Unit.VisibleToTeam1;
                 if (unit.Team == TeamId.Team2 || grid.Sees(TeamId.Team2, unit.Position)) mask |= Unit.VisibleToTeam2;

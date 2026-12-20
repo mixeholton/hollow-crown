@@ -71,6 +71,14 @@ namespace HollowCrown.Sim
                 WriteLong(unit.RespawnAtTick);
                 WriteLong(unit.ClaimStartTick);
                 WriteLong(unit.RecallStartTick);
+                WriteInt(unit.Hidden.IsActive ? 1 : 0);
+                if (unit.Hidden.IsActive)
+                {
+                    WriteInt(unit.Hidden.Host.Index);
+                    WriteInt(unit.Hidden.Host.Generation);
+                    WriteInt(unit.Hidden.Rank);
+                    WriteLong(unit.Hidden.ExpiresAt);
+                }
                 WriteInt(unit.Oath.IsActive ? 1 : 0);
                 if (unit.Oath.IsActive)
                 {

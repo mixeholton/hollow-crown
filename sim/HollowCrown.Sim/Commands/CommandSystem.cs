@@ -55,7 +55,7 @@ namespace HollowCrown.Sim.Commands
 
                 case CommandType.Attack:
                     if (!world.Units.TryGet(command.Target, out Unit? target)) return false;
-                    if (target == unit || target.Team == unit.Team || target.IsDead) return false;
+                    if (target == unit || target.Team == unit.Team || target.IsDead || target.Hidden.IsActive) return false;
                     if (!world.CanSee(unit.Team, target)) return false; // no clicking into the fog
                     unit.Order = UnitOrder.AttackUnit(target.Id);
                     return true;

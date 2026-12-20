@@ -82,6 +82,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Sir Grael's oath, if one is sworn.</summary>
         public OathState Oath { get; } = new OathState();
 
+        /// <summary>Kesh's hiding inside an allied Levy, if he is in one.</summary>
+        public HiddenState Hidden { get; } = new HiddenState();
+
         /// <summary>The Claimant's Regalia (six slots); empty for everyone else.</summary>
         public Items.Inventory Regalia { get; } = new Items.Inventory();
 
@@ -218,6 +221,7 @@ namespace HollowCrown.Sim.Units
             ClaimStartTick = 0;
             RecallStartTick = 0;
             Oath.Clear();
+            Hidden.Clear();
             HasCrownAura = false;
         }
 

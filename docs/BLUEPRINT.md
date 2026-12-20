@@ -606,6 +606,12 @@ starting points for playtests.
   ally dying breaks it), R Last Stand (big shield + attack damage). A broken oath stuns him 1.5 s. Outcomes are
   self-casts where he stands; a new oath replaces the old with no outcome; his death ends it with none.
 
+- **Kesh** (`HideInLevy` effect, `Abilities/HideSystem`): Q Knife Flurry, W Smoke Step (dash + speed), E
+  Turncloak (climb into an allied Levy within 4 m for up to 6 s; any order or the time running out bursts him out
+  with damage and a 40% slow in 2.5 m; the host dying throws him out stunned 1.25 s), R Betrayal (big hit +
+  silence). Inside he moves with the host, the enemy cannot see him, and no damage, effect, attack command or
+  bot targeting reaches him.
+
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).
 

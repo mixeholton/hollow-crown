@@ -15,7 +15,7 @@ namespace HollowCrown.Sim.Ai
         public static bool IsHostile(World world, Unit unit, Unit other) => IsEnemy(unit, other) && world.CanSee(unit.Team, other);
 
         private static bool IsEnemy(Unit unit, Unit other) =>
-            other.IsAlive && !other.IsDead && other.Health > 0f && !other.IsInvulnerable &&
+            other.IsAlive && !other.IsDead && other.Health > 0f && !other.IsInvulnerable && !other.Hidden.IsActive &&
             other.Team != unit.Team && other.Team != TeamId.Neutral;
 
         /// <summary>

@@ -17,6 +17,7 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("SpawnProjectile", r => SpawnProjectileEffect.Read(r, registry));
             registry.Register("SpawnArea", r => SpawnAreaEffect.Read(r, registry));
             registry.Register("Oath", r => OathEffect.Read(r, registry));
+            registry.Register("HideInLevy", r => HideInLevyEffect.Read(r, registry));
         }
     }
 }
