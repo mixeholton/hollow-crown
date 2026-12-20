@@ -50,6 +50,21 @@ namespace HollowCrown.Sim.Combat
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].AfterMitigation(ref damage);
 
             float mitigated = float.IsNaN(damage.Amount) ? 0f : Math.Max(0f, damage.Amount);
+            Unit? partner = target.Vow.LivingPartner;
+            if (partner != null && mitigated > 0f)
+            {
+                // Mother Wren's vow: the partner takes its share as it is, already mitigated, and passes none on.
+                float share = mitigated * target.Vow.Share;
+                Land(source, partner, share);
+                mitigated -= share;
+            }
+            return Land(source, target, mitigated);
+        }
+
+        /// <summary>Mitigated damage reaching a unit: the attacker is remembered, then shields, health and the kill.</summary>
+        private DamageResult Land(Unit? source, Unit target, float mitigated)
+        {
+            if (!target.IsAlive || target.Health <= 0f || target.IsInvulnerable) return DamageResult.None;
             if (source != null && source.Team != target.Team && mitigated > 0f)
             {
                 // Remembered even if a shield took it all: brains react to being attacked, not to health lost.

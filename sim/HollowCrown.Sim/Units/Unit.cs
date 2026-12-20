@@ -81,6 +81,15 @@ namespace HollowCrown.Sim.Units
 
         /// <summary>Sir Grael's oath, if one is sworn.</summary>
         public OathState Oath { get; } = new OathState();
+        public VowState Vow { get; } = new VowState();
+
+        /// <summary>Ends this unit's vow, if any, for its partner too.</summary>
+        internal void BreakVow()
+        {
+            Unit? partner = Vow.LivingPartner;
+            if (partner != null && partner.Vow.Partner == Id) partner.Vow.Clear();
+            Vow.Clear();
+        }
 
         /// <summary>Kesh's hiding inside an allied Levy, if he is in one.</summary>
         public HiddenState Hidden { get; } = new HiddenState();
@@ -277,6 +286,7 @@ namespace HollowCrown.Sim.Units
             ClaimStartTick = 0;
             RecallStartTick = 0;
             Oath.Clear();
+            Vow.Clear();
             Hidden.Clear();
             SentenceRatio = 0f;
             ClearSentence();
@@ -302,6 +312,7 @@ namespace HollowCrown.Sim.Units
 
         internal void ClearCombatState()
         {
+            BreakVow();
             PackBallista(0);
             ClearSentence();
             ClearTethers();

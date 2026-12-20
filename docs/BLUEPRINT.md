@@ -646,6 +646,13 @@ starting points for playtests.
   (Levies and monsters included; hidden units do not count) destroys it: plant behind your line, not in the
   enemy's path. 4 s cooldown, so several can be in the ground at once. Q Thornwhip (skillshot, slow), E Bramble
   (a root that lands 0.75 s after the cast), R Dead Queen's Garden (a 6 m healing field around her for 4 s).
+- **Mother Wren, the Abbess** (`Vow` effect, `Units/VowState`, `VowSystem`): W Vow binds the aimed ally to the
+  nearest other allied Claimant within 6 m of it (Wren herself if she is the nearest; Levies never). For 4 s, half
+  of the damage either takes, after its own mitigation, lands on the other as it is: not mitigated again, never
+  passed back, and Mordaunt's Sentence still counts it. If both still stand within 8 m at the end, each is healed
+  80-240 (+50% AP, Wren's cast); a death or straying apart breaks it with nothing. A shared blow can kill both.
+  Q Rebuke (targeted damage and a 1 s silence), E Sanctuary (a shield on an ally), R Last Rites (an 8 m heal and
+  shield around her).
 
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).

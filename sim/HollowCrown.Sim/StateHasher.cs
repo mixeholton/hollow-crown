@@ -103,6 +103,18 @@ namespace HollowCrown.Sim
                     WriteFloat(unit.Oath.Effect!.Range.At(unit.Oath.Rank));
                     WriteInt((int)unit.Oath.Effect.IfTargetDies);
                 }
+                WriteInt(unit.Vow.IsActive ? 1 : 0);
+                if (unit.Vow.IsActive)
+                {
+                    WriteInt(unit.Vow.Partner.Index);
+                    WriteInt(unit.Vow.Partner.Generation);
+                    WriteInt(unit.Vow.Abbess.Index);
+                    WriteInt(unit.Vow.Abbess.Generation);
+                    WriteInt(unit.Vow.Rank);
+                    WriteLong(unit.Vow.ExpiresAt);
+                    WriteFloat(unit.Vow.Share);
+                    WriteFloat(unit.Vow.Effect!.Range.At(unit.Vow.Rank));
+                }
                 WriteInt(unit.HasCrownAura ? 1 : 0);
                 for (int s = 0; s < Items.Inventory.Slots; s++)
                 {
