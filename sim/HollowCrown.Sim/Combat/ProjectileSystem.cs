@@ -76,6 +76,11 @@ namespace HollowCrown.Sim.Combat
                 step = wallAt; // hits before the wall still land; the wall stops the rest
                 p.RangeLeft = step;
             }
+            if (world.MapWalls != null && world.MapWalls.FirstHit(start, p.Direction, step, out float mapWallAt))
+            {
+                step = mapWallAt; // the map's own walls stop it the same way
+                p.RangeLeft = step;
+            }
 
             while (p.HitsLeft > 0)
             {

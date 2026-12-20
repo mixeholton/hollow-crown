@@ -68,7 +68,6 @@ namespace HollowCrown.Sim.Core
             return false;
         }
 
-        /// <summary>Distance from p to the segment a–b.</summary>
         /// <summary>
         /// Where the segment from <paramref name="start"/> along unit vector <paramref name="dir"/> for
         /// <paramref name="length"/> first enters the convex polygon (either winding): the distance along it, 0 if it
@@ -107,6 +106,34 @@ namespace HollowCrown.Sim.Core
             return true;
         }
 
+        /// <summary>
+        /// Where the segment from <paramref name="start"/> along unit vector <paramref name="dir"/> for
+        /// <paramref name="length"/> first touches the simple polygon (convex or not, either winding): the distance
+        /// along it, 0 if it starts inside. Returns false if it never touches the polygon.
+        /// </summary>
+        public static bool SegmentFirstHitPolygon(Vec2 start, Vec2 dir, float length, Vec2[] polygon, out float along)
+        {
+            along = 0f;
+            if (Contains(polygon, start)) return true;
+            Vec2 r = dir * length;
+            float best = float.MaxValue;
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+            {
+                Vec2 q = polygon[j];
+                Vec2 s = polygon[i] - q;
+                float denominator = r.X * s.Y - r.Y * s.X;
+                if (denominator == 0f) continue; // parallel: the neighbouring edges catch a touch
+                Vec2 qp = q - start;
+                float t = (qp.X * s.Y - qp.Y * s.X) / denominator; // along the segment, 0..1
+                float u = (qp.X * r.Y - qp.Y * r.X) / denominator; // along the edge, 0..1
+                if (t >= 0f && t <= 1f && u >= 0f && u <= 1f && t < best) best = t;
+            }
+            if (best == float.MaxValue) return false;
+            along = best * length;
+            return true;
+        }
+
+        /// <summary>Distance from p to the segment a–b.</summary>
         public static float DistanceToSegment(Vec2 p, Vec2 a, Vec2 b)
         {
             Vec2 ab = b - a;

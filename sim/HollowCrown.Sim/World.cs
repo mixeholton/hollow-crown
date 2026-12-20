@@ -69,6 +69,9 @@ namespace HollowCrown.Sim
         /// <summary>Walls raised during the match (real terrain until they expire).</summary>
         public Terrain.TerrainWalls Terrain { get; } = new Terrain.TerrainWalls();
 
+        /// <summary>The map's own walls, exact, for line projectiles (<see cref="Terrain.MapWalls.Build"/>); null: none.</summary>
+        public Terrain.MapWalls? MapWalls { get; set; }
+
         /// <summary>Where and what Claimants can buy; null when the match has no shop.</summary>
         public Items.Shop? Shop { get; set; }
 

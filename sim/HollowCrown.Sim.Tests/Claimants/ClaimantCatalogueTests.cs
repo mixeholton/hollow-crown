@@ -12,7 +12,7 @@ namespace HollowCrown.Sim.Tests.Claimants;
 
 public class ClaimantCatalogueTests
 {
-    private static string ContentPath(string relative)
+    internal static string ContentPath(string relative)
     {
         var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
         while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "content"))) dir = dir.Parent;
