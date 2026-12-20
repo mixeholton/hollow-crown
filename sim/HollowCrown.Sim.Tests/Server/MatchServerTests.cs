@@ -64,6 +64,9 @@ public class MatchServerTests
             Pump();
         }
 
+        /// <summary>After the test empties the transport's list: read it from the start again.</summary>
+        public void Rewind() => _read = 0;
+
         /// <summary>Reads every message sent to this client since the last call.</summary>
         public void Pump()
         {
@@ -353,6 +356,8 @@ public class MatchServerTests
         var client = new TestClient(server, transport, 1);
         client.Hello(TeamId.Team1, 0);
         UnitId mine = server.Session.Team1[0].Id, theirs = server.Session.Team2[0].Id;
+        Assert.That(server.Driver!.Brain(TeamId.Team1).IsHeld(mine), Is.True, "the team brain leaves a person's Claimant out");
+        Assert.That(server.Driver.Brain(TeamId.Team2).IsHeld(theirs), Is.False);
         for (int i = 0; i < 300; i++) server.Tick();
         Assert.That(CommandsFor(server, mine, 0), Is.Zero, "a held seat's bot stays quiet");
         Assert.That(CommandsFor(server, theirs, 0), Is.GreaterThan(0), "the empty seat is played");
@@ -363,8 +368,10 @@ public class MatchServerTests
         for (int i = 0; i < 300; i++) server.Tick();
         Assert.That(CommandsFor(server, mine, left), Is.GreaterThan(0), "the bot took the seat back");
 
+        Assert.That(server.Driver!.Brain(TeamId.Team1).IsHeld(mine), Is.False, "the team brain plans with it again");
         var again = new TestClient(server, transport, 2);
         again.Hello(TeamId.Team1, 0);
+        Assert.That(server.Driver.Brain(TeamId.Team1).IsHeld(mine), Is.True);
         Assert.That(again.Welcome!.Claimant, Is.EqualTo(mine));
         Assert.That(again.Welcome.Tick, Is.EqualTo((uint)server.World.Tick));
     }

@@ -105,6 +105,9 @@ namespace HollowCrown.Server
             }
         }
 
+        /// <summary>The bots' driver (null without bots): its team brains know which Claimants a person holds.</summary>
+        public BotDriver? Driver => _driver;
+
         public World World => _session.World;
         public MatchSession Session => _session;
         public WireContent Wire => _wire;
@@ -224,6 +227,7 @@ namespace HollowCrown.Server
             int seat = Seat(_hello.Team, _hello.Pick);
             _seats[seat] = p;
             if (_bots != null) _bots[seat].Held = true;
+            _driver?.SetHeld(_session.Team(_hello.Team)[_hello.Pick].Id, true);
             p.Seated = true;
             p.Team = _hello.Team;
             p.Pick = _hello.Pick;
@@ -242,6 +246,7 @@ namespace HollowCrown.Server
             int seat = Seat(p.Team, p.Pick);
             _seats[seat] = null;
             if (_bots != null) _bots[seat].Held = false;
+            _driver?.SetHeld(p.Claimant, false);
             p.Seated = false;
         }
 

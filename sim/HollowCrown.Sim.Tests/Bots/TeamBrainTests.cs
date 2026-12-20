@@ -145,6 +145,27 @@ public class TeamBrainTests
     }
 
     [Test]
+    public void A_Claimant_a_person_plays_is_never_given_the_crown_to_claim()
+    {
+        var rig = new Rig(bots: false);
+        Vec2 dais = rig.World.Crown!.Dais;
+        Unit person = rig.Session.Team1[1], bot = rig.Session.Team1[3];
+        rig.Driver.SetHeld(person.Id, true);
+        rig.RunTo(CrownAt - 10);
+        person.Position = dais + new Vec2(-1, 0); // the nearest, and healthy
+        bot.Position = dais + new Vec2(-6, 0);
+        rig.RunTo(CrownAt + 2);
+        Assert.That(DutyOf(rig, person), Is.EqualTo(Duty.Lane), "no duty for someone no bot plays");
+        Assert.That(DutyOf(rig, bot), Is.EqualTo(Duty.Claim), "the nearest the brain commands claims");
+
+        rig.Driver.SetHeld(person.Id, false); // the person left: a bot plays the seat again
+        rig.World.Combat.Deal(null, bot, DamageType.True, 1e6f);
+        rig.Step();
+        rig.Step();
+        Assert.That(DutyOf(rig, person), Is.EqualTo(Duty.Claim));
+    }
+
+    [Test]
     public void A_dead_claimer_is_replaced()
     {
         var rig = new Rig(bots: false);

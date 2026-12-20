@@ -126,6 +126,16 @@ namespace HollowCrown.Sim.Bots
             _context.News = News;
         }
 
+        /// <summary>
+        /// A person plays <paramref name="unit"/> (or, with false, a bot plays it again): its team brain leaves it out of
+        /// its plans (<see cref="TeamBrain.SetHeld"/>). Its bot, if any, the caller keeps quiet.
+        /// </summary>
+        public void SetHeld(UnitId unit, bool held)
+        {
+            if (!_world.Units.TryGet(unit, out Unit? u)) throw new ArgumentException("no such unit", nameof(unit));
+            Brain(u.Team).SetHeld(unit, held);
+        }
+
         /// <summary>A team's live perception.</summary>
         public TeamPerception Perception(TeamId team) => History(team).Live;
 

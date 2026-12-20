@@ -1,3 +1,4 @@
+using System;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Units;
@@ -48,6 +49,7 @@ namespace HollowCrown.Sim.Bots
         private readonly Duty[] _duty;
         private readonly int[] _generation;
         private readonly long[] _stamp; // the plan that set the duty: older duties (the dead, the gone) read as Lane
+        private readonly bool[] _held; // by slot: a person plays this Claimant, so no bot follows its duty
         private long _plans;
 
         public TeamId Team { get; }
@@ -61,7 +63,20 @@ namespace HollowCrown.Sim.Bots
             _duty = new Duty[unitCapacity];
             _generation = new int[unitCapacity];
             _stamp = new long[unitCapacity];
+            _held = new bool[unitCapacity];
         }
+
+        /// <summary>
+        /// Marks a Claimant as played by a person (a networked client) or by a bot again. The brain gives a held
+        /// Claimant no duty in its crown plan: a claimer nobody follows would leave the crown on the ground.
+        /// </summary>
+        public void SetHeld(UnitId unit, bool held)
+        {
+            if ((uint)unit.Index >= (uint)_held.Length) throw new ArgumentOutOfRangeException(nameof(unit));
+            _held[unit.Index] = held;
+        }
+
+        public bool IsHeld(UnitId unit) => (uint)unit.Index < (uint)_held.Length && _held[unit.Index];
 
         /// <summary>The duty of <paramref name="unit"/>: <see cref="Duty.Lane"/> for anyone the plan does not name.</summary>
         public Duty DutyOf(UnitId unit)
@@ -96,7 +111,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < own.Count; i++)
             {
                 Sighting u = own[i];
-                if (u.Team != Team || u.Role != UnitRole.Claimant) continue;
+                if (u.Team != Team || u.Role != UnitRole.Claimant || _held[u.Id.Index]) continue;
                 float health = BotSkills.HealthShare(u);
                 if (u.Id == Claimer && health > KeepClaimAbove) claimerFit = true;
                 if (health < GatherAbove) continue;
