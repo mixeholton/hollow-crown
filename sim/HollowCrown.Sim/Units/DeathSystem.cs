@@ -3,7 +3,7 @@ using HollowCrown.Sim.Economy;
 namespace HollowCrown.Sim.Units
 {
     /// <summary>
-    /// Runs at the end of each tick. Units killed this tick lose their order, wind-up, displacement, statuses and
+    /// Runs at the end of each tick, after the economy system has paid for this tick's kills. Units killed this tick lose their order, wind-up, displacement, statuses and
     /// shields; Claimants then wait <see cref="Progression.RespawnSeconds"/> and everyone else is removed from the
     /// match. A Claimant whose timer is up returns at its respawn point with full health and resource, at the end
     /// of the tick its timer names, ready to act on the next.
@@ -20,8 +20,9 @@ namespace HollowCrown.Sim.Units
             {
                 if (!unit.IsDead) continue;
 
-                if (unit.RespawnAtTick == 0)
+                if (!unit.DeathProcessed)
                 {
+                    unit.DeathProcessed = true;
                     unit.ClearCombatState();
                     if (unit.Role == UnitRole.Claimant)
                         unit.RespawnAtTick = tick + SimInfo.SecondsToTicks(Progression.RespawnSeconds(unit.Stats.Level));
@@ -37,6 +38,7 @@ namespace HollowCrown.Sim.Units
         private static void Respawn(Unit unit)
         {
             unit.IsDead = false;
+            unit.DeathProcessed = false;
             unit.Killer = UnitId.None;
             unit.RespawnAtTick = 0;
             unit.Position = unit.RespawnPoint;

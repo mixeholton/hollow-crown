@@ -46,6 +46,12 @@ namespace HollowCrown.Sim
                 WriteInt((int)unit.Role);
                 WriteVec2(unit.RespawnPoint);
                 WriteLong(unit.RespawnAtTick);
+                WriteInt(unit.DeathProcessed ? 1 : 0);
+                WriteInt(unit.Gold);
+                WriteFloat(unit.Experience);
+                WriteInt(unit.SkillPoints);
+                WriteInt(unit.GoldBounty);
+                WriteFloat(unit.ExperienceBounty);
                 WriteVec2(unit.Position);
                 WriteVec2(unit.Facing);
                 WriteFloat(unit.Radius);

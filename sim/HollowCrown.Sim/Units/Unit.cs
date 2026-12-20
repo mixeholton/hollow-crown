@@ -34,7 +34,25 @@ namespace HollowCrown.Sim.Units
         /// <summary>Where a Claimant returns after death.</summary>
         public Vec2 RespawnPoint { get; set; }
 
-        /// <summary>Tick on which a dead Claimant comes back; 0 while alive or not yet processed by the death system.</summary>
+        /// <summary>True once the death system has handled this death (rewards paid, state cleared).</summary>
+        public bool DeathProcessed { get; internal set; }
+
+        /// <summary>Gold, spent on Regalia (M3).</summary>
+        public int Gold { get; internal set; }
+
+        /// <summary>Total experience earned; the level follows from it (Claimants only).</summary>
+        public float Experience { get; internal set; }
+
+        /// <summary>Unspent points for raising ability ranks.</summary>
+        public int SkillPoints { get; set; }
+
+        /// <summary>Gold paid to the Claimant who kills this unit.</summary>
+        public int GoldBounty { get; set; }
+
+        /// <summary>Experience shared by the killer's nearby Claimants when this unit dies.</summary>
+        public float ExperienceBounty { get; set; }
+
+        /// <summary>Tick on which a dead Claimant comes back; 0 while alive.</summary>
         public long RespawnAtTick { get; internal set; }
 
         /// <summary>Centre on the map plane, in metres.</summary>
@@ -122,7 +140,13 @@ namespace HollowCrown.Sim.Units
         private void ResetLife(Vec2 respawnPoint)
         {
             IsDead = false;
+            DeathProcessed = false;
             Killer = UnitId.None;
+            Gold = 0;
+            Experience = 0f;
+            SkillPoints = 0;
+            GoldBounty = 0;
+            ExperienceBounty = 0f;
             Role = UnitRole.Expendable;
             RespawnPoint = respawnPoint;
             RespawnAtTick = 0;

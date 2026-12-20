@@ -22,9 +22,24 @@ namespace HollowCrown.Sim.Commands
             queue.Clear();
         }
 
+        /// <summary>Spends a skill point if the slot's next rank is allowed at the unit's level.</summary>
+        private static bool TryLevelUp(Unit unit, int slot)
+        {
+            if (unit.SkillPoints <= 0 || !AbilitySlots.IsValidSlot(slot)) return false;
+            AbilitySlot ability = unit.Abilities[slot];
+            if (ability.Definition == null || ability.Rank >= Economy.Progression.MaxRankAt(slot, unit.Stats.Level)) return false;
+            if (!unit.Abilities.Learn(slot)) return false;
+            unit.SkillPoints--;
+            return true;
+        }
+
         private static bool TryApply(World world, in Command command)
         {
-            if (!world.Units.TryGet(command.Unit, out Unit? unit) || unit.IsDead)
+            if (!world.Units.TryGet(command.Unit, out Unit? unit))
+                return false;
+            if (command.Type == CommandType.LevelUp)
+                return TryLevelUp(unit, command.Slot);
+            if (unit.IsDead)
                 return false; // the dead give no orders (shopping while dead arrives with Regalia)
 
             switch (command.Type)

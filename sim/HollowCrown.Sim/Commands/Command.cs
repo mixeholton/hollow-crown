@@ -38,6 +38,9 @@ namespace HollowCrown.Sim.Commands
         public static Command Cast(UnitId unit, int slot, Vec2 point, UnitId target = default) =>
             new Command(CommandType.Cast, unit, point, target, slot);
 
+        /// <summary>Spend a skill point to raise the rank of the ability in <paramref name="slot"/>. Allowed while dead.</summary>
+        public static Command LevelUp(UnitId unit, int slot) => new Command(CommandType.LevelUp, unit, Vec2.Zero, UnitId.None, slot);
+
         /// <summary>Drop the current order and stand still.</summary>
         public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
 

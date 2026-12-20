@@ -57,6 +57,9 @@ namespace HollowCrown.Sim.Units
     {
         public const int Count = 6;
 
+        /// <summary>The ultimate's slot; its ranks unlock at levels 6, 11 and 16.</summary>
+        public const int Ultimate = 3;
+
         private readonly AbilitySlot[] _slots;
 
         public AbilitySlots()
