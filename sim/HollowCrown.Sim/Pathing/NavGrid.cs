@@ -143,8 +143,19 @@ namespace HollowCrown.Sim.Pathing
         /// </summary>
         public void SetBlocked(Vec2[] polygon, bool blocked)
         {
-            for (int row = 0; row < Rows; row++)
-            for (int col = 0; col < Columns; col++)
+            // Only cells inside the polygon's bounding box can change.
+            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+            for (int i = 0; i < polygon.Length; i++)
+            {
+                minX = Math.Min(minX, polygon[i].X);
+                minY = Math.Min(minY, polygon[i].Y);
+                maxX = Math.Max(maxX, polygon[i].X);
+                maxY = Math.Max(maxY, polygon[i].Y);
+            }
+            int col0 = Math.Max(0, (int)Math.Floor(minX / CellSize)), col1 = Math.Min(Columns - 1, (int)Math.Floor(maxX / CellSize));
+            int row0 = Math.Max(0, (int)Math.Floor(minY / CellSize)), row1 = Math.Min(Rows - 1, (int)Math.Floor(maxY / CellSize));
+            for (int row = row0; row <= row1; row++)
+            for (int col = col0; col <= col1; col++)
             {
                 if (!Geometry.Contains(polygon, CellCentre(col, row))) continue;
                 int cell = row * Columns + col;

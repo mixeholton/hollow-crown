@@ -1,4 +1,9 @@
 {
   "schema": 1,
-  "abilities": []
+  "abilities": [
+    {"id": "brakka.chisel_strike", "targeting": {"type": "Unit", "range": 2.0}, "cooldown": [8, 7.5, 7, 6.5, 6], "cost": 40, "effects": [{"type": "Damage", "damageType": "Physical", "amount": [70, 105, 140, 175, 210], "scaling": {"attackDamage": 0.8}}, {"type": "ApplyStatus", "status": "Slow", "magnitude": 0.3, "duration": 1.5}]},
+    {"id": "brakka.mortar_skin", "targeting": {"type": "Self"}, "cooldown": [16, 15, 14, 13, 12], "cost": 50, "effects": [{"type": "Shield", "amount": [80, 120, 160, 200, 240], "scaling": {"maxHealth": 0.06}, "duration": 3}, {"type": "ModifyStat", "stat": "armor", "kind": "Flat", "value": [15, 20, 25, 30, 35], "duration": 3}]},
+    {"id": "brakka.raise_wall", "targeting": {"type": "Point", "range": 7}, "cooldown": [20, 18, 16, 14, 12], "cost": 60, "effects": [{"type": "RaiseWall", "length": [5, 5.5, 6, 6.5, 7], "thickness": 1, "duration": 4}]},
+    {"id": "brakka.collapse", "targeting": {"type": "Point", "range": 6}, "castTime": 0.25, "cooldown": [110, 95, 80], "cost": 100, "effects": [{"type": "Damage", "damageType": "Magic", "amount": [150, 250, 350], "scaling": {"abilityPower": 0.6, "armor": 0.5}, "area": {"shape": "Circle", "radius": 3.5}}, {"type": "ApplyStatus", "status": "KnockUp", "duration": 1, "area": {"shape": "Circle", "radius": 3.5}}, {"type": "RaiseWall", "length": [6, 7, 8], "thickness": 1, "duration": 4}]}
+  ]
 }

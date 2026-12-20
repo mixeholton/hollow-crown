@@ -63,6 +63,9 @@ namespace HollowCrown.Sim
         /// <summary>The map's jungle camps, in map order (empty without a jungle). Filled by <see cref="Jungle.CampSystem.Setup"/>.</summary>
         public List<Jungle.CampState> Camps { get; } = new List<Jungle.CampState>();
 
+        /// <summary>Walls raised during the match (real terrain until they expire).</summary>
+        public Terrain.TerrainWalls Terrain { get; } = new Terrain.TerrainWalls();
+
         /// <summary>Where and what Claimants can buy; null when the match has no shop.</summary>
         public Items.Shop? Shop { get; set; }
 

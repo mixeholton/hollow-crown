@@ -71,6 +71,11 @@ namespace HollowCrown.Sim.Combat
             float step = p.Speed * StepSeconds;
             if (step > p.RangeLeft) step = p.RangeLeft;
             Vec2 start = p.Position;
+            if (world.Terrain.Count > 0 && world.Terrain.FirstHit(start, p.Direction, step, out float wallAt))
+            {
+                step = wallAt; // hits before the wall still land; the wall stops the rest
+                p.RangeLeft = step;
+            }
 
             while (p.HitsLeft > 0)
             {

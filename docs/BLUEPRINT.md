@@ -592,6 +592,14 @@ starting points for playtests.
 | **Sorrel, the Dead Queen's Gardener** | Support | Plants seeds that bloom into heals after 2 s; enemies can trample seeds, so placement is a skill. |
 | **Mother Wren, the Abbess** | Support | Binds two allies with a vow: damage is split between them, and if the vow holds for 4 s both are healed. |
 
+**Kits as built** (data in `content/abilities/claimants.json`; each signature mechanic has its own tests):
+
+- **Brakka** (`Terrain/`, `RaiseWall` effect): Q Chisel Strike (physical hit + 30% slow), W Mortar Skin (shield
+  scaling with max health + armor), E Raise Wall (5 to 7 m wall across the aim line, 1 m thick, 4 s), R Collapse
+  (magic blast, 1 s knock-up, and a wall). Raised walls shut the ground around them (grown by the navigation
+  clearance, like static walls) and stop line projectiles of both teams at the stone. Homing shots and sight pass
+  over (**[Guessing]** blocking auto-attacks would make the wall a hard counter to ranged carries).
+
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).
 

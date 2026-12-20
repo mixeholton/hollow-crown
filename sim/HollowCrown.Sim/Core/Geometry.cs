@@ -69,6 +69,44 @@ namespace HollowCrown.Sim.Core
         }
 
         /// <summary>Distance from p to the segment a–b.</summary>
+        /// <summary>
+        /// Where the segment from <paramref name="start"/> along unit vector <paramref name="dir"/> for
+        /// <paramref name="length"/> first enters the convex polygon (either winding): the distance along it, 0 if it
+        /// starts inside. Returns false if it never touches the polygon.
+        /// </summary>
+        public static bool SegmentEntersConvex(Vec2 start, Vec2 dir, float length, Vec2[] convex, out float along)
+        {
+            float enter = 0f, exit = length;
+            float winding = SignedArea2(convex) >= 0f ? 1f : -1f;
+            for (int i = 0; i < convex.Length; i++)
+            {
+                Vec2 a = convex[i], b = convex[(i + 1) % convex.Length];
+                // Outward normal of edge a→b for a counter-clockwise polygon is (dy, -dx).
+                var normal = new Vec2((b.Y - a.Y) * winding, -(b.X - a.X) * winding);
+                float distance = normal.X * (start.X - a.X) + normal.Y * (start.Y - a.Y); // > 0: outside this edge
+                float rate = normal.X * dir.X + normal.Y * dir.Y;
+                if (rate == 0f)
+                {
+                    if (distance > 0f)
+                    {
+                        along = 0f;
+                        return false; // parallel and outside
+                    }
+                    continue;
+                }
+                float t = -distance / rate;
+                if (rate < 0f) enter = Math.Max(enter, t);
+                else exit = Math.Min(exit, t);
+                if (enter > exit)
+                {
+                    along = 0f;
+                    return false;
+                }
+            }
+            along = enter;
+            return true;
+        }
+
         public static float DistanceToSegment(Vec2 p, Vec2 a, Vec2 b)
         {
             Vec2 ab = b - a;

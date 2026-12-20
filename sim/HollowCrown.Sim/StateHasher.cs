@@ -155,6 +155,14 @@ namespace HollowCrown.Sim
                 WriteInt(crown.Carrier.Generation);
                 WriteInt((int)crown.Holder);
             }
+            Terrain.TerrainWalls walls = world.Terrain;
+            for (int w = 0; w < walls.Capacity; w++)
+            {
+                if (!walls.IsActive(w)) continue;
+                WriteInt(w);
+                WriteLong(walls.ExpiresAt(w));
+                for (int k = 0; k < 4; k++) WriteVec2(walls.Corner(w, k));
+            }
             WriteProjectiles(world.Projectiles);
             WriteAreas(world.Areas);
         }
