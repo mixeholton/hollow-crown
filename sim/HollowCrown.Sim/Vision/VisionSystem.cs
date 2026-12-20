@@ -1,3 +1,4 @@
+using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Vision
@@ -17,12 +18,21 @@ namespace HollowCrown.Sim.Vision
 
         public void Tick(World world)
         {
+            world.Lanterns.Expire(world.Tick); // every tick, fog or no fog, so lantern slots free up on time
             VisionGrid? grid = world.Vision;
             if (grid == null || world.Tick % UpdateTicks != 1 % UpdateTicks) return;
 
+            long tick = world.Tick;
+            VisionSources lanterns = world.Lanterns;
             grid.BeginUpdate();
             foreach (Unit unit in world.Units)
-                if (!unit.IsDead && unit.SightRange > 0f) grid.Reveal(unit.Team, unit.Position, unit.SightRange);
+            {
+                if (unit.IsDead || !(unit.SightRange > 0f)) continue;
+                float sight = unit.SightRange * (1f - unit.Statuses.Strongest(StatusKind.Nearsight, tick)); // Vesper's darkness
+                if (sight > 0f) grid.Reveal(unit.Team, unit.Position, sight);
+            }
+            for (int i = 0; i < lanterns.Capacity; i++)
+                if (lanterns.IsActive(i)) grid.Reveal(lanterns.TeamAt(i), lanterns.CentreAt(i), lanterns.RadiusAt(i));
 
             Objectives.CrownState? crown = world.Crown;
             UnitId carrier = crown != null && crown.Status == Objectives.CrownStatus.Carried ? crown.Carrier : UnitId.None;

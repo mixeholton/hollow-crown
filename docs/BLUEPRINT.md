@@ -623,6 +623,11 @@ starting points for playtests.
   combines with erases both and casts the combo at their midpoint: Fire + Binding = a 3 m blast with a 1.25 s
   stun. Glyphs of one kind, or of another scribe, never mix. Combos are listed on both glyphs.
 
+- **Lady Vesper** (`Reveal` effect and `Vision/VisionSources`, `Nearsight` status): Q Wick Bolt (skillshot), W
+  Lantern (her team sees a 7 m circle for 6 s, through fog, whoever stands there), E Snuff (a 3.5 m darkness for
+  4 s: enemies inside keep 30% of their sight), R Lights Out (an 8 m darkness around her: 10% sight, 20% slow,
+  and a blast). Nearsight works like Slow (strongest counts) and scales the sight the vision system uses.
+
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).
 

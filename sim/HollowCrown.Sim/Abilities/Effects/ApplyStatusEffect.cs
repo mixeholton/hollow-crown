@@ -51,9 +51,10 @@ namespace HollowCrown.Sim.Abilities
 
             switch (effect.Status)
             {
+                case StatusKind.Nearsight:
                 case StatusKind.Slow:
                     effect.Magnitude = r.RequireRanked("magnitude");
-                    if (effect.Magnitude.Min <= 0f || effect.Magnitude.Max > 1f) r.Error("slow magnitude must be above 0 and at most 1");
+                    if (effect.Magnitude.Min <= 0f || effect.Magnitude.Max > 1f) r.Error($"{effect.Status.ToString().ToLowerInvariant()} magnitude must be above 0 and at most 1");
                     break;
                 case StatusKind.DamageOverTime:
                     effect.Magnitude = r.RequireRanked("magnitude");

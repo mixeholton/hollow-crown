@@ -65,7 +65,7 @@ namespace HollowCrown.Sim.Statuses
             float magnitude = 0f, DamageType damageType = DamageType.True, long intervalTicks = 0)
         {
             if (durationTicks <= 0 || float.IsNaN(magnitude) || float.IsInfinity(magnitude)) return false;
-            if (kind == StatusKind.Slow) magnitude = magnitude < 0f ? 0f : (magnitude > 1f ? 1f : magnitude);
+            if (kind == StatusKind.Slow || kind == StatusKind.Nearsight) magnitude = magnitude < 0f ? 0f : (magnitude > 1f ? 1f : magnitude);
             if (kind == StatusKind.DamageOverTime && !(magnitude > 0f)) return false;
             if (Count == Capacity)
             {
@@ -88,13 +88,16 @@ namespace HollowCrown.Sim.Statuses
         }
 
         /// <summary>The largest active slow, 0–1. Slows never add up.</summary>
-        public float StrongestSlow(long tick)
+        public float StrongestSlow(long tick) => Strongest(StatusKind.Slow, tick);
+
+        /// <summary>The largest magnitude among active statuses of <paramref name="kind"/>, or 0.</summary>
+        public float Strongest(StatusKind kind, long tick)
         {
             float strongest = 0f;
             for (int i = 0; i < Count; i++)
             {
                 StatusInstance s = _items[i];
-                if (s.Kind == StatusKind.Slow && s.ExpiresAt > tick && s.Magnitude > strongest) strongest = s.Magnitude;
+                if (s.Kind == kind && s.ExpiresAt > tick && s.Magnitude > strongest) strongest = s.Magnitude;
             }
             return strongest;
         }

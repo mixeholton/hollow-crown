@@ -178,6 +178,16 @@ namespace HollowCrown.Sim
                 WriteInt(crown.Carrier.Generation);
                 WriteInt((int)crown.Holder);
             }
+            Vision.VisionSources lanterns = world.Lanterns;
+            for (int l = 0; l < lanterns.Capacity; l++)
+            {
+                if (!lanterns.IsActive(l)) continue;
+                WriteInt(l);
+                WriteInt((int)lanterns.TeamAt(l));
+                WriteVec2(lanterns.CentreAt(l));
+                WriteFloat(lanterns.RadiusAt(l));
+                WriteLong(lanterns.ExpiresAt(l));
+            }
             Terrain.TerrainWalls walls = world.Terrain;
             for (int w = 0; w < walls.Capacity; w++)
             {
