@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "levies": [
+    {
+      "id": "levy.footman", "radius": 0.45,
+      "health": 450, "healthPerMinute": 22, "armor": 0, "resist": 0,
+      "damage": 12, "damagePerMinute": 0.6, "attackSpeed": 1.25, "attackRange": 0.6, "windup": 0.3,
+      "moveSpeed": 3.3, "gold": 21, "goldPerMinute": 0.25, "experience": 60
+    },
+    {
+      "id": "levy.bowman", "radius": 0.4,
+      "health": 290, "healthPerMinute": 14, "armor": 0, "resist": 0,
+      "damage": 22, "damagePerMinute": 1.2, "attackSpeed": 0.67, "attackRange": 5.5, "windup": 0.35, "projectileSpeed": 20,
+      "moveSpeed": 3.3, "gold": 14, "goldPerMinute": 0.15, "experience": 30
+    },
+    {
+      "id": "levy.mangonel", "radius": 0.7,
+      "health": 900, "healthPerMinute": 45, "armor": 30, "resist": 0,
+      "damage": 40, "damagePerMinute": 2, "attackSpeed": 0.5, "attackRange": 3.0, "windup": 0.25, "projectileSpeed": 18,
+      "moveSpeed": 3.3, "gold": 60, "goldPerMinute": 0.5, "experience": 95
+    }
+  ],
+  "waves": {
+    "firstWave": 60, "interval": 30, "spacing": 0.5,
+    "front": ["levy.footman", "levy.footman", "levy.footman"],
+    "siege": "levy.mangonel", "siegeEvery": 3, "siegeEveryWaveFrom": 1500,
+    "back": ["levy.bowman", "levy.bowman", "levy.bowman"]
+  }
+}
