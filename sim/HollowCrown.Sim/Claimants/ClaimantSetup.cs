@@ -1,0 +1,27 @@
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Claimants
+{
+    /// <summary>Puts a Claimant into a match: level 1, full health and resource, its kit in slots 0 to 3, one skill point.</summary>
+    public static class ClaimantSetup
+    {
+        /// <summary>Spawns <paramref name="definition"/> for <paramref name="team"/> at <paramref name="at"/>, which is also where it respawns.</summary>
+        public static Unit Spawn(World world, ClaimantDefinition definition, TeamId team, Vec2 at)
+        {
+            Unit u = world.Units.Spawn(team, at, definition.Radius);
+            u.Role = UnitRole.Claimant;
+            for (int i = 0; i < definition.Stats.Length; i++)
+                u.Stats.SetBase(definition.Stats[i], definition.Base[i], definition.PerLevel[i]);
+            u.AutoAttack.ProjectileSpeed = definition.ProjectileSpeed;
+            u.SightRange = definition.Sight;
+            for (int s = 0; s < definition.Abilities.Length; s++) u.Abilities.Assign(s, definition.Abilities[s]);
+            u.SkillPoints = 1;
+            u.RespawnPoint = at;
+            u.RestoreFullHealth();
+            u.RestoreFullResource();
+            return u;
+        }
+    }
+}
