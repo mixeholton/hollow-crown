@@ -35,6 +35,8 @@ namespace HollowCrown.Sim
             WriteInt(world.LastModifierSource);
             WriteInt((int)world.Result);
             WriteLong(world.EndTick);
+            WriteLong(world.SiegeUntilTick(TeamId.Team1));
+            WriteLong(world.SiegeUntilTick(TeamId.Team2));
             WriteInt(world.Navigation?.Revision ?? -1);
             WriteInt(world.Units.Count);
 
@@ -72,6 +74,7 @@ namespace HollowCrown.Sim
                 WriteFloat(unit.Experience);
                 WriteInt(unit.SkillPoints);
                 WriteInt(unit.GoldBounty);
+                WriteLong(unit.SiegeBountyTicks);
                 WriteFloat(unit.ExperienceBounty);
                 WriteVec2(unit.Position);
                 WriteVec2(unit.Facing);

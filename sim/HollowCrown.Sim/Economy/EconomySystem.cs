@@ -8,7 +8,8 @@ namespace HollowCrown.Sim.Economy
     /// Gold, experience, levels and regeneration. For each unit killed this tick (before the death system handles it):
     /// the killer gets the gold bounty if it is a Claimant, and the killer's living Claimants within
     /// <see cref="Progression.ExperienceShareRange"/> of the body, plus a Claimant killer anywhere, split the
-    /// experience bounty equally. A kill with no killer pays nothing. Living units regenerate health and resource
+    /// experience bounty equally; a siege bounty (the Gaoler) goes to the killer's team, whoever the killer is. A kill
+    /// with no killer pays nothing. Living units regenerate health and resource
     /// from their regen stats every tick.
     /// </summary>
     public sealed class EconomySystem : ISimSystem
@@ -49,6 +50,7 @@ namespace HollowCrown.Sim.Economy
             if (!world.Units.TryGet(victim.Killer, out Unit? killer)) return;
 
             if (killer.Role == UnitRole.Claimant && victim.GoldBounty > 0) killer.Gold += victim.GoldBounty;
+            if (victim.SiegeBountyTicks > 0) world.GrantSiege(killer.Team, victim.SiegeBountyTicks);
             if (!(victim.ExperienceBounty > 0f)) return;
 
             List<Unit> sharers = _sharers!;

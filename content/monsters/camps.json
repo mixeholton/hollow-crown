@@ -10,7 +10,10 @@
     { "id": "monster.raven", "radius": 0.4, "health": 300, "healthPerMinute": 9, "armor": 5, "resist": 5,
       "damage": 14, "damagePerMinute": 0.5, "attackSpeed": 1.0, "attackRange": 4.5, "projectileSpeed": 18, "moveSpeed": 4.5, "gold": 14, "experience": 28 },
     { "id": "monster.bog_boar", "radius": 0.9, "health": 1500, "healthPerMinute": 45, "armor": 20, "resist": 10,
-      "damage": 50, "damagePerMinute": 2, "attackSpeed": 0.7, "attackRange": 1.0, "moveSpeed": 3.5, "gold": 80, "experience": 150 }
+      "damage": 50, "damagePerMinute": 2, "attackSpeed": 0.7, "attackRange": 1.0, "moveSpeed": 3.5, "gold": 80, "experience": 150 },
+    { "id": "monster.gaoler", "radius": 1.6, "health": 5500, "healthPerMinute": 140, "armor": 40, "resist": 30,
+      "damage": 110, "damagePerMinute": 4, "attackSpeed": 0.6, "attackRange": 1.8, "moveSpeed": 3.2, "gold": 300, "experience": 500,
+      "siegeSeconds": 180 }
   ],
   "camps": [
     { "id": "hollow.wolf_pack", "members": [
@@ -23,6 +26,8 @@
       { "monster": "monster.raven", "offset": [1.0, 0.8] },
       { "monster": "monster.raven", "offset": [1.0, -0.8] },
       { "monster": "monster.raven", "offset": [-0.8, 0] } ] },
-    { "id": "hollow.bog_boar", "members": [ { "monster": "monster.bog_boar", "offset": [0, 0] } ] }
-  ]
+    { "id": "hollow.bog_boar", "members": [ { "monster": "monster.bog_boar", "offset": [0, 0] } ] },
+    { "id": "hollow.gaoler", "members": [ { "monster": "monster.gaoler", "offset": [0, 0] } ] }
+  ],
+  "gaoler": { "camp": "hollow.gaoler", "firstSpawn": 480, "respawn": 300 }
 }

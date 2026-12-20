@@ -70,6 +70,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Gold paid to the Claimant who kills this unit.</summary>
         public int GoldBounty { get; set; }
 
+        /// <summary>Ticks of siege granted to the killer's team (the Gaoler); 0 for everything else.</summary>
+        public long SiegeBountyTicks { get; set; }
+
         /// <summary>Experience shared by the killer's nearby Claimants when this unit dies.</summary>
         public float ExperienceBounty { get; set; }
 
@@ -190,6 +193,7 @@ namespace HollowCrown.Sim.Units
             Experience = 0f;
             SkillPoints = 0;
             GoldBounty = 0;
+            SiegeBountyTicks = 0;
             ExperienceBounty = 0f;
             Role = UnitRole.Expendable;
             RespawnPoint = respawnPoint;

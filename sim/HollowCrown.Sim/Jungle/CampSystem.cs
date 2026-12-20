@@ -9,7 +9,8 @@ namespace HollowCrown.Sim.Jungle
     /// <summary>
     /// Spawns and respawns jungle camps (docs/BLUEPRINT.md §13). A camp first spawns at its map time; once every
     /// member is dead it comes back after its respawn time. Monsters are neutral, grow with whole minutes of match
-    /// time, and carry their gold and experience as kill bounties. Runs in Cleanup, after deaths.
+    /// time, and carry their gold and experience as kill bounties. The map's Gaoler pits are camps too, using the
+    /// catalogue's Gaoler camp and timing. Runs in Cleanup, after deaths.
     /// </summary>
     public sealed class CampSystem : ISimSystem
     {
@@ -31,6 +32,20 @@ namespace HollowCrown.Sim.Jungle
                 bool mirrored = p.Position.X > map.Centre.X;
                 world.Camps.Add(new CampState(p.Id, camp!, p.Position, mirrored,
                     System.Math.Max(1, SimInfo.SecondsToTicks(p.FirstSpawnSeconds)), SimInfo.SecondsToTicks(p.RespawnSeconds)));
+            }
+            int pit = 0;
+            for (int i = 0; i < map.Objectives.Count; i++)
+            {
+                ObjectivePlacement o = map.Objectives[i];
+                if (o.Kind != ObjectiveKind.Gaoler) continue;
+                GaolerRules rules = catalogue.Gaoler;
+                if (!catalogue.TryGetCamp(rules.Camp, out CampDefinition? gaoler))
+                {
+                    errors.Add($"map has a Gaoler pit but the monster catalogue names no Gaoler camp (found '{rules.Camp}')");
+                    break;
+                }
+                world.Camps.Add(new CampState($"gaoler.{pit++}", gaoler!, o.Position, o.Position.X > map.Centre.X,
+                    System.Math.Max(1, SimInfo.SecondsToTicks(rules.FirstSpawnSeconds)), SimInfo.SecondsToTicks(rules.RespawnSeconds)));
             }
             if (errors.Count > 0) throw new ContentException(errors);
         }
@@ -82,6 +97,7 @@ namespace HollowCrown.Sim.Jungle
                 u.RestoreFullHealth();
                 u.GoldBounty = d.Gold;
                 u.ExperienceBounty = d.Experience;
+                u.SiegeBountyTicks = SimInfo.SecondsToTicks(d.SiegeSeconds);
                 u.Brain.AssignMonster(index, camp.HomeOf(m), world.Tick);
                 camp.Members[m] = u.Id;
             }

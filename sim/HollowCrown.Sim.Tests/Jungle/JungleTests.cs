@@ -110,7 +110,7 @@ public class JungleTests
     [Test]
     public void Camps_spawn_at_their_first_time_with_mirrored_layouts_on_the_east_half()
     {
-        Assert.That(_world.Camps, Has.Count.EqualTo(8));
+        Assert.That(_world.Camps, Has.Count.EqualTo(8 + 2), "eight camps and two Gaoler pits");
         RunTo(Ticks(90) - 1);
         Assert.That(_world.Units.Count, Is.EqualTo(0));
 
@@ -278,5 +278,127 @@ public class JungleTests
         ulong first = Run();
         ulong second = Run();
         Assert.That(second, Is.EqualTo(first));
+    }
+
+    // ---------------- The Gaoler ----------------
+
+    private CampState Pit(int i) => Camp($"gaoler.{i}");
+
+    private Unit Levy(TeamId team, Vec2 at)
+    {
+        Unit u = _world.Units.Spawn(team, at, 0.4f);
+        u.Role = UnitRole.Expendable;
+        u.Stats.SetBase(StatId.MaxHealth, 500);
+        u.RestoreFullHealth();
+        u.Brain.AssignLevy(new Lane("l", new[] { at, at + V(1, 0) }), team);
+        return u;
+    }
+
+    private Unit Structure(TeamId team, Vec2 at)
+    {
+        Unit u = _world.Units.Spawn(team, at, 1.2f);
+        u.Role = UnitRole.Structure;
+        u.Stats.SetBase(StatId.MaxHealth, 100000);
+        u.RestoreFullHealth();
+        return u;
+    }
+
+    [Test]
+    public void Gaoler_content_errors_are_reported()
+    {
+        const string json = """
+        { "schema": 1,
+          "monsters": [ { "id": "m", "radius": 1, "health": 5, "damage": 1, "attackSpeed": 1, "attackRange": 1, "moveSpeed": 1, "siegeSeconds": -1 } ],
+          "camps": [ { "id": "c", "members": [ { "monster": "m", "offset": [0, 0] } ] } ],
+          "gaoler": { "camp": "nowhere", "firstSpawn": 480, "respawn": 0 } }
+        """;
+        string all = string.Join("\n", Assert.Throws<ContentException>(() => MonsterCatalogue.Load(json))!.Errors);
+
+        Assert.That(all, Does.Contain("siegeSeconds must not be negative"));
+        Assert.That(all, Does.Contain("unknown camp 'nowhere'"));
+        Assert.That(all, Does.Contain("respawn must be positive"));
+    }
+
+    [Test]
+    public void The_Gaoler_spawns_in_both_pits_at_eight_minutes_and_returns_five_minutes_after_dying()
+    {
+        MapDefinition map = Map();
+        RunTo(Ticks(480) - 1);
+        Assert.That(CampSystem.AnyAlive(_world, Pit(0)) || CampSystem.AnyAlive(_world, Pit(1)), Is.False);
+        _match.Step();
+
+        int pits = 0;
+        for (int i = 0; i < map.Objectives.Count; i++)
+        {
+            if (map.Objectives[i].Kind != ObjectiveKind.Gaoler) continue;
+            Unit gaoler = Member(Pit(pits++), 0);
+            Assert.That(gaoler.Position, Is.EqualTo(map.Objectives[i].Position));
+            Assert.That(gaoler.Team, Is.EqualTo(TeamId.Neutral));
+            Assert.That(gaoler.Stats.Get(StatId.MaxHealth), Is.EqualTo(5500f + 140f * 8));
+            Assert.That(_world.Navigation!.IsOpen(gaoler.Position), Is.True, "the pit is walkable");
+        }
+        Assert.That(pits, Is.EqualTo(2));
+
+        _world.Combat.Deal(null, Member(Pit(0), 0), DamageType.True, 1e6f);
+        _match.Step();
+        long died = _world.Tick;
+        RunTo(died + Ticks(300) - 1);
+        Assert.That(CampSystem.AnyAlive(_world, Pit(0)), Is.False);
+        Assert.That(CampSystem.AnyAlive(_world, Pit(1)), Is.True, "the other pit is untouched");
+        _match.Step();
+        Assert.That(CampSystem.AnyAlive(_world, Pit(0)), Is.True);
+    }
+
+    [Test]
+    public void Killing_the_Gaoler_gives_the_killers_team_three_minutes_of_siege()
+    {
+        RunTo(Ticks(480));
+        Unit gaoler = Member(Pit(0), 0);
+        Unit hero = Hero(gaoler.Position + V(-3f, 0));
+        Assert.That(_world.IsSieging(TeamId.Team1) || _world.IsSieging(TeamId.Team2), Is.False);
+
+        _world.Combat.Deal(hero, gaoler, DamageType.True, 1e6f);
+        _match.Step();
+        long killed = _world.Tick;
+
+        Assert.That(_world.SiegeUntilTick(TeamId.Team1), Is.EqualTo(killed + Ticks(180)));
+        Assert.That(_world.IsSieging(TeamId.Team1), Is.True);
+        Assert.That(_world.IsSieging(TeamId.Team2), Is.False);
+        Assert.That(hero.Gold, Is.EqualTo(300));
+
+        _world.Combat.Deal(null, Member(Pit(1), 0), DamageType.True, 1e6f); // no killer: no siege for anyone
+        _match.Step();
+        Assert.That(_world.SiegeUntilTick(TeamId.Team2), Is.EqualTo(0));
+        Assert.That(_world.SiegeUntilTick(TeamId.Team1), Is.EqualTo(killed + Ticks(180)), "and Team1's is not changed");
+
+        RunTo(killed + Ticks(180));
+        Assert.That(_world.IsSieging(TeamId.Team1), Is.True, "lasts through its last tick");
+        _match.Step();
+        Assert.That(_world.IsSieging(TeamId.Team1), Is.False);
+    }
+
+    [Test]
+    public void A_besieging_teams_Levies_deal_double_damage_to_structures_and_nothing_else_changes()
+    {
+        RunTo(Ticks(480));
+        Unit ownLevy = Levy(TeamId.Team1, V(20, 20));
+        Unit enemyLevy = Levy(TeamId.Team2, V(22, 20));
+        Unit hero = Hero(V(20, 22));
+        Unit enemyTower = Structure(TeamId.Team2, V(24, 24));
+        Unit ownTower = Structure(TeamId.Team1, V(18, 24));
+
+        float Hit(Unit source, Unit target) => _world.Combat.Deal(source, target, DamageType.True, 100f).HealthLost;
+
+        Assert.That(Hit(ownLevy, enemyTower), Is.EqualTo(100f).Within(1e-3f), "before the Gaoler falls");
+        _world.Combat.Deal(hero, Member(Pit(0), 0), DamageType.True, 1e6f);
+        _match.Step();
+
+        Assert.That(Hit(ownLevy, enemyTower), Is.EqualTo(100f * CombatService.SiegeStructureMultiplier).Within(1e-3f));
+        Assert.That(Hit(hero, enemyTower), Is.EqualTo(100f).Within(1e-3f), "Claimants get no battering ram");
+        Assert.That(Hit(ownLevy, enemyLevy), Is.EqualTo(100f).Within(1e-3f), "only structures");
+        Assert.That(Hit(enemyLevy, ownTower), Is.EqualTo(100f).Within(1e-3f), "the other team is not besieging");
+
+        RunTo(_world.SiegeUntilTick(TeamId.Team1) + 1);
+        Assert.That(Hit(ownLevy, enemyTower), Is.EqualTo(100f).Within(1e-3f), "over after three minutes");
     }
 }

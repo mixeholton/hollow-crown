@@ -531,6 +531,14 @@ then every member attacks whoever hurt the camp most recently and sticks to that
 8 m from home (or a target 12 m from it) a monster walks home taking no damage, heals fully and forgets the fight.
 Levies and Bulwarks never attack monsters; Claimants earn the gold and experience.
 
+### The Gaoler (sim: Gaoler camp in `content/monsters/camps.json`, `World.GrantSiege`, `CombatService`)
+
+Two mirrored pits (map objectives). The Gaoler is a jungle camp of one with the same aggro and leash rules; it first
+spawns at 8:00 and returns 5 minutes after it dies. Whoever on a team lands the killing blow (Claimant, Levy or
+Bulwark) earns that team a 3-minute siege: its Levies deal ×2 damage to structures (on top of their
+`structureDamage`). A second kill during a siege restarts the 3 minutes from the kill, never shortens it. A kill
+with no killer (e.g. damage from a dead source) earns nothing. The killer gets 300 gold if a Claimant.
+
 ### Signature mechanic: the Hollow Crown itself
 
 At minute 20 the crown appears on the dais in the centre of the map. A Claimant who channels on it for 3 s

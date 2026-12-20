@@ -36,6 +36,26 @@ namespace HollowCrown.Sim
             TargetBuffer = new List<Unit>(unitCapacity);
             Rng = new Pcg32(seed, RngStream);
             Commands = new CommandQueue(commandCapacity);
+            Combat = new CombatService(_siegeUntilTick);
+        }
+
+        /// <summary>Per team (indexed by <see cref="TeamId"/>): the tick its siege ends. 0 = never besieged.</summary>
+        private readonly long[] _siegeUntilTick = new long[3];
+
+        /// <summary>
+        /// The last tick of <paramref name="team"/>'s siege (docs/BLUEPRINT.md §13, the Gaoler): until then its Levies
+        /// deal <see cref="CombatService.SiegeStructureMultiplier"/> times damage to structures. 0 if it never had one.
+        /// </summary>
+        public long SiegeUntilTick(TeamId team) => (int)team < _siegeUntilTick.Length ? _siegeUntilTick[(int)team] : 0;
+
+        public bool IsSieging(TeamId team) => Tick <= SiegeUntilTick(team) && SiegeUntilTick(team) > 0;
+
+        /// <summary>Gives <paramref name="team"/> a siege lasting <paramref name="ticks"/> from now; never shortens one.</summary>
+        internal void GrantSiege(TeamId team, long ticks)
+        {
+            if (team != TeamId.Team1 && team != TeamId.Team2 || ticks <= 0) return;
+            long until = Tick + ticks;
+            if (until > _siegeUntilTick[(int)team]) _siegeUntilTick[(int)team] = until;
         }
 
         public UnitPool Units { get; }
@@ -74,7 +94,7 @@ namespace HollowCrown.Sim
         public AreaPool Areas { get; }
 
         /// <summary>The single path for damage; see <see cref="CombatService"/>.</summary>
-        public CombatService Combat { get; } = new CombatService();
+        public CombatService Combat { get; }
 
         /// <summary>Commands waiting to be applied at the start of the next tick.</summary>
         public CommandQueue Commands { get; }

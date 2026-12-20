@@ -13,7 +13,18 @@ namespace HollowCrown.Sim.Combat
     /// </summary>
     public sealed class CombatService
     {
+        /// <summary>Structure damage factor for a besieging team's Levies (docs/BLUEPRINT.md §13, the Gaoler).</summary>
+        public const float SiegeStructureMultiplier = 2f;
+
         private readonly List<IDamageHook> _hooks = new List<IDamageHook>();
+        private readonly long[] _siegeUntilTick;
+
+        public CombatService() : this(new long[3]) { }
+
+        internal CombatService(long[] siegeUntilTick)
+        {
+            _siegeUntilTick = siegeUntilTick;
+        }
 
         /// <summary>The tick being simulated, kept in step by <see cref="World"/>; stamps who attacked whom.</summary>
         public long Tick { get; internal set; }
@@ -30,7 +41,11 @@ namespace HollowCrown.Sim.Combat
             var damage = new DamageInfo { Source = source, Target = target, Type = type, Amount = amount };
 
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].BeforeMitigation(ref damage);
-            if (source != null && target.Role == UnitRole.Structure) damage.Amount *= source.StructureDamageMultiplier;
+            if (source != null && target.Role == UnitRole.Structure)
+            {
+                damage.Amount *= source.StructureDamageMultiplier;
+                if (source.Brain.Kind == BrainKind.Levy && IsSieging(source.Team)) damage.Amount *= SiegeStructureMultiplier;
+            }
             damage.Amount *= MitigationMultiplier(target, damage.Type);
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].AfterMitigation(ref damage);
 
@@ -52,6 +67,12 @@ namespace HollowCrown.Sim.Combat
                 target.Killer = source?.Id ?? UnitId.None;
             }
             return new DamageResult(mitigated, absorbed, healthLost, killed);
+        }
+
+        private bool IsSieging(TeamId team)
+        {
+            int t = (int)team;
+            return t < _siegeUntilTick.Length && _siegeUntilTick[t] > 0 && Tick <= _siegeUntilTick[t];
         }
 
         /// <summary>Restores health up to the MaxHealth stat. Dead units cannot be healed. Returns the amount restored.</summary>

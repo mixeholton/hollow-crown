@@ -21,6 +21,8 @@ namespace HollowCrown.Sim.Jungle
         public float MoveSpeed;
         public int Gold;
         public float Experience;
+        /// <summary>Seconds of siege the killer's team earns (docs/BLUEPRINT.md §13, the Gaoler); 0 for ordinary monsters.</summary>
+        public float SiegeSeconds;
     }
 
     public readonly struct CampMember
@@ -43,6 +45,14 @@ namespace HollowCrown.Sim.Jungle
         public CampMember[] Members = System.Array.Empty<CampMember>();
     }
 
+    /// <summary>What spawns in the map's Gaoler pits, and when (seconds).</summary>
+    public sealed class GaolerRules
+    {
+        public string Camp = "";
+        public float FirstSpawnSeconds;
+        public float RespawnSeconds;
+    }
+
     /// <summary>All monsters and camp kinds. Strict loading; every error reported at once.</summary>
     public sealed class MonsterCatalogue
     {
@@ -51,11 +61,15 @@ namespace HollowCrown.Sim.Jungle
         private readonly Dictionary<string, MonsterDefinition> _monsters;
         private readonly Dictionary<string, CampDefinition> _camps;
 
-        private MonsterCatalogue(Dictionary<string, MonsterDefinition> monsters, Dictionary<string, CampDefinition> camps)
+        private MonsterCatalogue(Dictionary<string, MonsterDefinition> monsters, Dictionary<string, CampDefinition> camps, GaolerRules gaoler)
         {
             _monsters = monsters;
             _camps = camps;
+            Gaoler = gaoler;
         }
+
+        /// <summary>The camp kind and timing used for every Gaoler objective on a map.</summary>
+        public GaolerRules Gaoler { get; }
 
         public MonsterDefinition Monster(string id) =>
             _monsters.TryGetValue(id, out MonsterDefinition? d) ? d : throw new KeyNotFoundException($"no monster '{id}'");
@@ -100,11 +114,12 @@ namespace HollowCrown.Sim.Jungle
                     MoveSpeed = m.RequireFloat("moveSpeed"),
                     Gold = m.OptionalInt("gold", 0),
                     Experience = m.OptionalFloat("experience", 0f),
+                    SiegeSeconds = m.OptionalFloat("siegeSeconds", 0f),
                 };
                 if (!(d.Radius > 0f) || !(d.MaxHealth > 0f) || !(d.AttackDamage > 0f) || !(d.AttackSpeed > 0f) || !(d.AttackRange > 0f) || !(d.MoveSpeed > 0f))
                     m.Error("radius, health, damage, attackSpeed, attackRange and moveSpeed must be positive");
-                if (d.HealthPerMinute < 0f || d.DamagePerMinute < 0f || d.ProjectileSpeed < 0f || d.Gold < 0 || d.Experience < 0f)
-                    m.Error("growth, projectileSpeed, gold and experience must not be negative");
+                if (d.HealthPerMinute < 0f || d.DamagePerMinute < 0f || d.ProjectileSpeed < 0f || d.Gold < 0 || d.Experience < 0f || d.SiegeSeconds < 0f)
+                    m.Error("growth, projectileSpeed, gold, experience and siegeSeconds must not be negative");
                 m.ReportUnknownProperties();
                 if (d.Id.Length == 0) continue;
                 if (monsters.ContainsKey(d.Id)) m.Error($"duplicate monster id '{d.Id}'");
@@ -139,9 +154,20 @@ namespace HollowCrown.Sim.Jungle
                 if (camps.ContainsKey(camp.Id)) c.Error($"duplicate camp id '{camp.Id}'");
                 else camps.Add(camp.Id, camp);
             }
+            var gaoler = new GaolerRules();
+            ObjectReader? g = r.OptionalObject("gaoler");
+            if (g != null)
+            {
+                gaoler.Camp = g.RequireString("camp");
+                gaoler.FirstSpawnSeconds = g.RequireFloat("firstSpawn");
+                gaoler.RespawnSeconds = g.RequireFloat("respawn");
+                if (!(gaoler.FirstSpawnSeconds >= 0f) || !(gaoler.RespawnSeconds > 0f)) g.Error("firstSpawn must not be negative and respawn must be positive");
+                if (gaoler.Camp.Length > 0 && !camps.ContainsKey(gaoler.Camp)) g.Error($"unknown camp '{gaoler.Camp}'");
+                g.ReportUnknownProperties();
+            }
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
-            return new MonsterCatalogue(monsters, camps);
+            return new MonsterCatalogue(monsters, camps, gaoler);
         }
     }
 }
