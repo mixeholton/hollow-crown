@@ -340,6 +340,20 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   only line-ups, sides and bots vary it.
 - **Execution:** short state machines per action (e.g. Retreat → path to tower → recall when safe).
 - **Team brain:** a lightweight coordinator assigns lanes, calls objectives and groups for fights.
+  *As built (M4, `Bots/TeamBrain`, `Bots/MatchNews`):* `MatchNews` is what every player knows from the screen
+  (when and where the crown appears, whether it lies on the ground, who wears it and where: the Crowned one is
+  seen by all). One `TeamBrain` per team plans each tick from the news and its own team, never the enemy's fog,
+  and gives each living Claimant a `Duty`: Lane (default), Contest or Claim. From 30 s before the crown appears,
+  everyone at half health or more gathers at the dais; once it lies there the healthy one nearest it claims and
+  keeps the job until below 35% or dead; once anyone wears it, everyone goes back to the lanes. Duties from an
+  older plan read as Lane, so the dead hold none. Bots whose profile `FollowsPlan` (Hard only: objective timers
+  are Hard's) weigh two actions: contest (walk to the crown, 0.45, above holding and below most fights) and claim
+  (0.9, only with no enemy Claimant close, since any hit breaks the channel).
+  **[Certain] Measured:** Hard bots take the crown within seconds (9 s after it appeared in the probe), but Hard
+  still beat Medium only 5 of 12. **Pacing finding:** in that probe the match was decided by minute 17 (Hard had 4
+  structures, Medium 8), and bot matches end at 17 to 34 minutes, so a crown at 20:00 mostly arrives after the
+  game is decided. Whether it should come earlier is a design call for playtests (owner), not a bot fix; the
+  Gaoler (8:00) and the jungle are the bots' next levers.
 
 ### 6.2 Difficulty tiers
 

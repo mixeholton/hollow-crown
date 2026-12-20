@@ -20,11 +20,11 @@ namespace HollowCrown.Sim.Bots
         // as they must be to lose the ladder; Hard is not yet measurably stronger than Medium.
 
         /// <summary>800 ms; does not last-hit, four seconds between casts. Loses 3 in 4 to Medium and to Hard.</summary>
-        public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 24, 4f, 0.3f, 0f);
+        public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 24, 4f, 0.3f, 0f, followsPlan: false);
         /// <summary>500 ms; some last-hitting, 2.5 s between casts.</summary>
-        public static readonly BotProfile Medium = new BotProfile(BotTier.Medium, 15, 2.5f, 0.3f, 0.35f);
-        /// <summary>167 ms (150 rounded up to whole ticks); chains casts and goes hardest for the most wounded.</summary>
-        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.7f);
+        public static readonly BotProfile Medium = new BotProfile(BotTier.Medium, 15, 2.5f, 0.3f, 0.35f, followsPlan: false);
+        /// <summary>167 ms (150 rounded up to whole ticks); chains casts, goes hardest for the most wounded, plays objectives.</summary>
+        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.7f, followsPlan: true);
 
         public static BotProfile For(BotTier tier) =>
             tier == BotTier.Easy ? Easy : tier == BotTier.Medium ? Medium : Hard;
@@ -41,8 +41,10 @@ namespace HollowCrown.Sim.Bots
         /// higher focuses the team on whatever is lowest.
         /// </summary>
         public float Focus { get; }
+        /// <summary>Whether it takes its team brain's duties (objectives, docs/BLUEPRINT.md §6.2: Hard's).</summary>
+        public bool FollowsPlan { get; }
 
-        public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus)
+        public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus, bool followsPlan = false)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -54,6 +56,7 @@ namespace HollowCrown.Sim.Bots
             ComboGapSeconds = comboGapSeconds;
             RetreatAt = retreatAt;
             Focus = focus;
+            FollowsPlan = followsPlan;
         }
 
         public override string ToString() => Tier.ToString();

@@ -1,0 +1,228 @@
+using System;
+using System.Linq;
+using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Objectives;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Bots;
+
+/// <summary>
+/// The team brain (docs/BLUEPRINT.md §6.1): one per team, it reads the public match news and its own team and gives
+/// each Claimant a duty. First duties: contest the Hollow Crown and claim it. The crown here appears at 40 s, not 20
+/// minutes, so a test need not play a whole early game.
+/// </summary>
+public class TeamBrainTests
+{
+    private const long Second = 30;
+    private const long CrownAt = 40 * Second;
+
+    private static GameContent? _early;
+
+    /// <summary>The standard content with the crown appearing at 40 s.</summary>
+    internal static GameContent EarlyCrown() => _early ??= GameContent.Load(path =>
+    {
+        string text = MatchFactoryTests.Read(path);
+        if (!path.EndsWith("crown.json", StringComparison.Ordinal)) return text;
+        Assert.That(text, Does.Contain("\"spawnSeconds\": 1200"));
+        return text.Replace("\"spawnSeconds\": 1200", "\"spawnSeconds\": 40");
+    });
+
+    private sealed class Rig
+    {
+        public readonly MatchSession Session;
+        public readonly World World;
+        public readonly BotDriver Driver;
+        public readonly IBot[] Bots;
+
+        /// <param name="only">Seat a bot for this one Claimant of Team 1 (by index) and nobody else.</param>
+        public Rig(BotProfile? profile = null, bool bots = true, int only = -1)
+        {
+            GameContent content = EarlyCrown();
+            MatchConfig config = MatchConfig.Standard(5, 3);
+            Session = MatchFactory.Create(content, config);
+            World = Session.World;
+            Bots = bots ? BotMatch.Seat(Session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase, profile ?? BotProfile.Hard)) : Array.Empty<IBot>();
+            if (only >= 0) Bots = Bots.Where(b => b.Unit == Session.Team1[only].Id).ToArray();
+            Driver = new BotDriver(World, Bots);
+        }
+
+        public void Step()
+        {
+            Driver.Think();
+            Session.Match.Step();
+        }
+
+        public void RunTo(long tick)
+        {
+            while (World.Tick < tick && !World.IsOver) Step();
+        }
+
+        public TeamBrain Brain1 => Driver.Brain(TeamId.Team1);
+    }
+
+    // ---------------- The news ----------------
+
+    [Test]
+    public void The_news_tells_every_team_when_and_where_the_crown_appears_and_who_wears_it()
+    {
+        var rig = new Rig(bots: false);
+        rig.Step();
+        MatchNews news = rig.Driver.News;
+        CrownState crown = rig.World.Crown!;
+        Assert.That(news.HasCrown, Is.True);
+        Assert.That(news.CrownStatus, Is.EqualTo(CrownStatus.Absent));
+        Assert.That(news.CrownSpawnTick, Is.EqualTo(CrownAt));
+        Assert.That(news.CrownPosition, Is.EqualTo(crown.Dais));
+
+        rig.RunTo(CrownAt + 1);
+        Assert.That(news.CrownStatus, Is.EqualTo(CrownStatus.OnGround));
+        Assert.That(news.CrownHolder, Is.EqualTo(TeamId.Neutral));
+
+        Unit grael = rig.Session.Team2[0];
+        grael.Position = crown.Dais;
+        rig.World.Commands.Enqueue(HollowCrown.Sim.Commands.Command.Claim(grael.Id));
+        rig.RunTo(rig.World.Tick + 4 * Second);
+        Assert.That(news.CrownStatus, Is.EqualTo(CrownStatus.Carried));
+        Assert.That(news.CrownHolder, Is.EqualTo(TeamId.Team2));
+        Assert.That(news.CrownCarrier, Is.EqualTo(grael.Id));
+        grael.Position = crown.Dais + new Vec2(3, 0);
+        rig.Step();
+        Assert.That(news.CrownPosition, Is.EqualTo(grael.Position), "the Crowned one is seen by all, so the crown is where they are");
+    }
+
+    // ---------------- Duties ----------------
+
+    private static Duty DutyOf(Rig rig, Unit u) => rig.Brain1.DutyOf(u.Id);
+
+    [Test]
+    public void Until_half_a_minute_before_the_crown_everyone_holds_a_lane()
+    {
+        var rig = new Rig(bots: false);
+        rig.RunTo(CrownAt - TeamBrain.GatherLeadTicks - 1);
+        foreach (Unit u in rig.Session.Team1) Assert.That(DutyOf(rig, u), Is.EqualTo(Duty.Lane), u.ToString());
+    }
+
+    [Test]
+    public void Half_a_minute_before_it_the_healthy_gather_and_the_wounded_do_not()
+    {
+        var rig = new Rig(bots: false);
+        Unit wounded = rig.Session.Team1[2];
+        rig.RunTo(CrownAt - TeamBrain.GatherLeadTicks - 2);
+        wounded.Position = rig.World.Crown!.Dais; // out of the fountain, which would heal it
+        rig.World.Combat.Deal(null, wounded, DamageType.True, wounded.Stats.Get(StatId.MaxHealth) * 0.6f);
+        rig.RunTo(CrownAt - TeamBrain.GatherLeadTicks + 1);
+        foreach (Unit u in rig.Session.Team1)
+            Assert.That(DutyOf(rig, u), Is.EqualTo(u == wounded ? Duty.Lane : Duty.Contest), u.ToString());
+    }
+
+    [Test]
+    public void Once_it_is_on_the_ground_the_nearest_healthy_one_claims_and_keeps_the_job()
+    {
+        var rig = new Rig(bots: false);
+        Vec2 dais = rig.World.Crown!.Dais;
+        Unit near = rig.Session.Team1[1], other = rig.Session.Team1[3];
+        rig.RunTo(CrownAt - 10);
+        near.Position = dais + new Vec2(-3, 0);
+        other.Position = dais + new Vec2(-6, 0);
+        rig.RunTo(CrownAt + 2);
+        Assert.That(DutyOf(rig, near), Is.EqualTo(Duty.Claim));
+        Assert.That(rig.Session.Team1.Count(u => DutyOf(rig, u) == Duty.Claim), Is.EqualTo(1), "one claimer");
+        Assert.That(DutyOf(rig, other), Is.EqualTo(Duty.Contest));
+
+        other.Position = dais + new Vec2(-1, 0); // now nearer: the job does not hop
+        rig.Step();
+        Assert.That(DutyOf(rig, near), Is.EqualTo(Duty.Claim), "no dithering over who claims");
+
+        rig.World.Combat.Deal(null, near, DamageType.True, near.Health - near.Stats.Get(StatId.MaxHealth) * 0.3f);
+        rig.Step();
+        Assert.That(DutyOf(rig, near), Is.Not.EqualTo(Duty.Claim), "too hurt to channel");
+        Assert.That(DutyOf(rig, other), Is.EqualTo(Duty.Claim), "the next nearest takes over");
+    }
+
+    [Test]
+    public void A_dead_claimer_is_replaced()
+    {
+        var rig = new Rig(bots: false);
+        rig.RunTo(CrownAt + 2);
+        Unit claimer = rig.Session.Team1.Single(u => DutyOf(rig, u) == Duty.Claim);
+        rig.World.Combat.Deal(null, claimer, DamageType.True, 1e6f);
+        rig.Step();
+        rig.Step();
+        Assert.That(rig.Session.Team1.Count(u => u != claimer && DutyOf(rig, u) == Duty.Claim), Is.EqualTo(1));
+        Assert.That(DutyOf(rig, claimer), Is.EqualTo(Duty.Lane), "the dead have no duty but the default");
+    }
+
+    [Test]
+    public void Once_anyone_wears_it_everyone_goes_back_to_the_lanes()
+    {
+        foreach (TeamId wearer in new[] { TeamId.Team1, TeamId.Team2 })
+        {
+            var rig = new Rig(bots: false);
+            rig.RunTo(CrownAt + 2);
+            Unit taker = rig.Session.Team(wearer)[0];
+            taker.Position = rig.World.Crown!.Dais;
+            rig.World.Commands.Enqueue(HollowCrown.Sim.Commands.Command.Claim(taker.Id));
+            rig.RunTo(rig.World.Tick + 4 * Second);
+            Assert.That(rig.World.Crown.Status, Is.EqualTo(CrownStatus.Carried));
+            foreach (Unit u in rig.Session.Team1) Assert.That(DutyOf(rig, u), Is.EqualTo(Duty.Lane), $"{wearer} wears it: {u}");
+        }
+    }
+
+    [Test]
+    public void Planning_allocates_nothing()
+    {
+        var rig = new Rig(bots: false);
+        rig.RunTo(CrownAt + 5);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 60; i++) rig.Driver.Think();
+        Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0));
+    }
+
+    // ---------------- Bots that follow the plan ----------------
+
+    [Test]
+    public void Hard_bots_go_and_take_the_crown()
+    {
+        var rig = new Rig(BotProfile.Hard);
+        rig.RunTo(CrownAt);
+        float gathered = rig.Session.Team1.Concat(rig.Session.Team2).Count(u => Vec2.Distance(u.Position, rig.World.Crown!.Dais) < 15f);
+        Assert.That(gathered, Is.GreaterThanOrEqualTo(4), "they gathered for it");
+        rig.RunTo(CrownAt + 60 * Second);
+        Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.Carried), "someone took it within a minute");
+    }
+
+    [Test]
+    public void The_claimer_does_not_channel_with_an_enemy_Claimant_beside_it_and_does_once_it_is_gone()
+    {
+        var rig = new Rig(BotProfile.Hard, only: 0);
+        Unit me = rig.Session.Team1[0], foe = rig.Session.Team2[0];
+        Vec2 dais = rig.World.Crown!.Dais;
+        rig.RunTo(CrownAt - 2 * Second);
+        me.SkillPoints = 0;
+        me.Position = dais + new Vec2(-1, 0);
+        foe.Position = dais + new Vec2(1.5f, 0); // brainless: it never hits, but the bot cannot know that
+        rig.RunTo(CrownAt + 2 * Second);
+        Assert.That(rig.Brain1.DutyOf(me.Id), Is.EqualTo(Duty.Claim));
+        Assert.That(me.Order.Type, Is.Not.EqualTo(OrderType.Claim), "a hit would break the channel");
+
+        foe.Position = foe.RespawnPoint;
+        rig.RunTo(rig.World.Tick + 5 * Second);
+        Assert.That(rig.World.Crown.Status, Is.EqualTo(CrownStatus.Carried));
+        Assert.That(rig.World.Crown.Carrier, Is.EqualTo(me.Id));
+    }
+
+    [Test]
+    public void Bots_that_do_not_follow_the_plan_leave_it_lying()
+    {
+        Assert.That(BotProfile.Hard.FollowsPlan, Is.True);
+        Assert.That(BotProfile.Medium.FollowsPlan, Is.False, "objective timers are Hard's (§6.2)");
+        var rig = new Rig(BotProfile.Medium);
+        rig.RunTo(CrownAt + 60 * Second);
+        Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.OnGround));
+    }
+}

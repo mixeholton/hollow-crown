@@ -213,5 +213,9 @@ namespace HollowCrown.Sim.Bots
         public TeamPerception Perception { get; internal set; } = null!;
         public Items.Shop? Shop { get; internal set; }
         public Commands.CommandQueue Commands { get; internal set; } = null!;
+        /// <summary>What every player knows from the screen: objective timers and who wears the crown.</summary>
+        public MatchNews News { get; internal set; } = null!;
+        /// <summary>Its team brain's plan: <see cref="TeamBrain.DutyOf"/> its own Claimant.</summary>
+        public TeamBrain Team { get; internal set; } = null!;
     }
 }

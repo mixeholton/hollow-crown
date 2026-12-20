@@ -42,7 +42,7 @@ namespace HollowCrown.Sim.Bots
             Profile = profile ?? BotProfile.Medium;
             _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
-                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Hold(seat));
+                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(Profile), new Claim(Profile), new Hold(seat));
         }
 
         public void Think(BotContext context)
@@ -166,6 +166,56 @@ namespace HollowCrown.Sim.Bots
             }
 
             public override void Execute(BotContext context, int target) => _bot.Engage(context, target);
+        }
+
+        /// <summary>1 if the profile takes team duties and the team brain gives this Claimant <paramref name="duty"/> (or, for
+        /// <see cref="Duty.Contest"/>, the claim, which is contesting too).</summary>
+        private static float Has(BotContext c, BotProfile profile, Duty duty)
+        {
+            if (!profile.FollowsPlan) return 0f;
+            Duty mine = c.Team.DutyOf(c.Me.Id);
+            return mine == duty || (duty == Duty.Contest && mine == Duty.Claim) ? 1f : 0f;
+        }
+
+        /// <summary>
+        /// Goes to the Hollow Crown when the team brain says so. Worth more than holding the lane and less than most
+        /// fights, so it fights what it meets on the way and at the dais.
+        /// </summary>
+        private sealed class Contest : UtilityAction
+        {
+            public Contest(BotProfile profile) : base("contest the crown", 0.45f,
+                new Consideration("told to", (c, t) => Has(c, profile, Duty.Contest), ResponseCurve.Linear()))
+            {
+            }
+
+            public override void Execute(BotContext context, int target) =>
+                BotSkills.MoveTo(context.Commands, context.Me, context.News.CrownPosition);
+        }
+
+        /// <summary>
+        /// Channels on the crown when it is this Claimant's job, it lies on the ground and no enemy Claimant is close
+        /// enough to break the channel (any hit does). Healthy enough to live through it, too.
+        /// </summary>
+        private sealed class Claim : UtilityAction
+        {
+            public Claim(BotProfile profile) : base("claim the crown", 0.9f,
+                new Consideration("told to", (c, t) => c.News.CrownStatus == Objectives.CrownStatus.OnGround ? Has(c, profile, Duty.Claim) : 0f, ResponseCurve.Linear()),
+                new Consideration("room to channel", ClosestEnemyClaimant, ResponseCurve.Logistic(12f, 0.5f)),
+                new Consideration("my health", MyHealth, ResponseCurve.Logistic(12f, 0.3f)))
+            {
+            }
+
+            /// <summary>How far the nearest enemy Claimant in sight is, over 8 m (1 if none).</summary>
+            private static float ClosestEnemyClaimant(BotContext c, int target)
+            {
+                int nearest = BotSkills.NearestEnemyClaimant(c.Perception, c.Me.Team, c.Me.Position, 8f);
+                return nearest < 0 ? 1f : Vec2.Distance(c.Me.Position, c.Perception[nearest].Position) / 8f;
+            }
+
+            public override void Execute(BotContext context, int target)
+            {
+                if (context.Me.Order.Type != OrderType.Claim) context.Commands.Enqueue(Command.Claim(context.Me.Id));
+            }
         }
 
         /// <summary>The fallback: stand behind the lane's front Levy.</summary>

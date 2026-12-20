@@ -100,7 +100,11 @@ namespace HollowCrown.Sim.Bots
         private readonly IReadOnlyList<IBot> _bots;
         private readonly PerceptionHistory _team1;
         private readonly PerceptionHistory _team2;
+        private readonly TeamBrain _brain1;
+        private readonly TeamBrain _brain2;
         private readonly BotContext _context = new BotContext();
+
+        public MatchNews News { get; } = new MatchNews();
 
         public BotDriver(World world, IReadOnlyList<IBot> bots)
         {
@@ -110,7 +114,10 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < bots.Count; i++) depth = Math.Max(depth, bots[i].ReactionTicks);
             _team1 = new PerceptionHistory(TeamId.Team1, world.Units.Capacity, depth);
             _team2 = new PerceptionHistory(TeamId.Team2, world.Units.Capacity, depth);
+            _brain1 = new TeamBrain(TeamId.Team1, world.Units.Capacity);
+            _brain2 = new TeamBrain(TeamId.Team2, world.Units.Capacity);
             _context.Commands = world.Commands;
+            _context.News = News;
         }
 
         /// <summary>A team's live perception.</summary>
@@ -118,14 +125,20 @@ namespace HollowCrown.Sim.Bots
 
         public PerceptionHistory History(TeamId team) => team == TeamId.Team1 ? _team1 : _team2;
 
+        public TeamBrain Brain(TeamId team) => team == TeamId.Team1 ? _brain1 : _brain2;
+
         /// <summary>
-        /// Call once before each <see cref="Match.Step"/>. Each bot gets its team's perception as it was
-        /// <see cref="IBot.ReactionTicks"/> ago; its own Claimant it always sees as it is.
+        /// Call once before each <see cref="Match.Step"/>. Refreshes the news and both team brains' plans, then each
+        /// bot gets its team's perception as it was <see cref="IBot.ReactionTicks"/> ago (its own Claimant it always
+        /// sees as it is) and its team brain.
         /// </summary>
         public void Think()
         {
             _team1.Update(_world);
             _team2.Update(_world);
+            News.Update(_world);
+            _brain1.Plan(_world.Tick, _team1.Live, News);
+            _brain2.Plan(_world.Tick, _team2.Live, News);
             _context.Tick = _world.Tick;
             _context.Shop = _world.Shop;
             for (int i = 0; i < _bots.Count; i++)
@@ -133,6 +146,7 @@ namespace HollowCrown.Sim.Bots
                 if (!_world.Units.TryGet(_bots[i].Unit, out Unit? me)) continue;
                 _context.Me = me;
                 _context.Perception = History(me.Team).Ago(_bots[i].ReactionTicks);
+                _context.Team = Brain(me.Team);
                 _bots[i].Think(_context);
             }
         }
