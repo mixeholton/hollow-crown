@@ -122,9 +122,13 @@ hollow-crown/
   steering. Characters get **RVO-lite** avoidance against minions only. **[Guessing]** Measure before reaching
   for flow fields.
 - **Spatial queries:** uniform grid hash (cell ≈ 4 m) for range checks, area effects and target acquisition.
-- **Fog of war:** server-side visibility grid per team (cell 0.5 to 1 m), recomputed at 10 Hz with
-  shadowcasting against walls and brush. **[Certain] The server sends a unit to a client only if that
-  client's team can see it**, which makes maphacks impossible by construction.
+- **Fog of war:** server-side visibility grid per team (1 m cells), recomputed at 10 Hz (`Vision/VisionGrid`,
+  `VisionSystem`). Each living unit reveals the cells within its sight range that an integer Bresenham line from
+  its own cell reaches without crossing a wall; brush you are not standing in is opaque and its cells unseen, and
+  from inside a patch you see out. Chosen over shadowcasting for exactness and simplicity (~1 ms per update for
+  120 observers). Brains, attack orders, commands and unit-targeted casts respect it: you cannot target what your
+  team cannot see, and a target lost in the fog ends the attack. **[Certain] The server sends a unit to a client
+  only if that client's team can see it**, which makes maphacks impossible by construction.
 
 ### 2.3 View layer (Unity)
 

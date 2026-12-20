@@ -33,6 +33,7 @@ namespace HollowCrown.Sim.Structures
                 u.AutoAttack.ProjectileSpeed = d.ProjectileSpeed;
                 u.RestoreFullHealth();
                 u.GoldBounty = d.Gold;
+                u.SightRange = d.Sight;
 
                 BrainKind kind = throne ? BrainKind.Throne : (d.Attacks ? BrainKind.Bulwark : BrainKind.None);
                 u.Brain.AssignStructure(kind, throne ? null : map.FindLane(p.Lane), p.Tier, d.AttackDamage, d.DamagePerMinute);

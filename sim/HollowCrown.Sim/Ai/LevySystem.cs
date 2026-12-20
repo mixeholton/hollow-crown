@@ -76,11 +76,11 @@ namespace HollowCrown.Sim.Ai
         private static Unit? CurrentTarget(World world, Unit unit)
         {
             if (unit.Order.Type != OrderType.Attack) return null;
-            if (!world.Units.TryGet(unit.Order.Target, out Unit? target) || !IsHostile(unit, target)) return null;
+            if (!world.Units.TryGet(unit.Order.Target, out Unit? target) || !Targeting.IsHostile(world, unit, target)) return null;
             return unit.EdgeDistanceTo(target) <= LeashRange ? target : null;
         }
 
-        private static bool IsHostile(Unit unit, Unit other) => Targeting.IsHostile(unit, other);
+        
 
         private Unit? FindTarget(World world, Unit unit, bool callForHelpOnly)
         {
@@ -93,7 +93,7 @@ namespace HollowCrown.Sim.Ai
             for (int i = 0; i < nearby.Count; i++) // slot order, so a full tie goes to the lower slot
             {
                 Unit other = nearby[i];
-                if (!IsHostile(unit, other)) continue;
+                if (!Targeting.IsHostile(world, unit, other)) continue;
                 int rank = Rank(world, unit, other);
                 if (callForHelpOnly && rank != RankCallForHelp) continue;
                 float distance = unit.EdgeDistanceTo(other);

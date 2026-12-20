@@ -5,6 +5,7 @@ using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Pathing;
 using HollowCrown.Sim.Spatial;
+using HollowCrown.Sim.Vision;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
@@ -38,6 +39,21 @@ namespace HollowCrown.Sim
         }
 
         public UnitPool Units { get; }
+
+        /// <summary>Fog of war, built from the map (<see cref="VisionGrid.Build"/>). Null means everyone sees everything.</summary>
+        public VisionGrid? Vision { get; set; }
+
+        /// <summary>
+        /// True if <paramref name="team"/> can see <paramref name="unit"/>: always for its own units, for neutral
+        /// observers and without fog; otherwise as of the last vision update.
+        /// </summary>
+        public bool CanSee(TeamId team, Unit unit)
+        {
+            if (Vision == null || unit.Team == team) return true;
+            if (team == TeamId.Team1) return (unit.VisibleMask & Unit.VisibleToTeam1) != 0;
+            if (team == TeamId.Team2) return (unit.VisibleMask & Unit.VisibleToTeam2) != 0;
+            return true;
+        }
 
         /// <summary>Range queries over <see cref="Units"/>; always current (it rebuilds after any unit moves).</summary>
         public SpatialIndex Spatial { get; }

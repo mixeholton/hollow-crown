@@ -28,6 +28,8 @@ namespace HollowCrown.Sim.Levies
         public float Experience;
         /// <summary>Multiplier on damage dealt to structures.</summary>
         public float StructureDamage = 1f;
+        /// <summary>Fog-of-war sight range in metres.</summary>
+        public float Sight;
     }
 
     /// <summary>When waves leave each base and what is in them.</summary>
@@ -122,6 +124,7 @@ namespace HollowCrown.Sim.Levies
                 GoldPerMinute = NonNegative(r, "goldPerMinute"),
                 Experience = NonNegative(r, "experience"),
                 StructureDamage = r.OptionalFloat("structureDamage", 1f),
+                Sight = NonNegative(r, "sight"),
             };
             if (!(d.StructureDamage >= 0f)) r.Error("structureDamage must not be negative");
             if (!(d.WindupFraction > 0f) || d.WindupFraction >= 1f) r.Error("windup must be between 0 and 1");

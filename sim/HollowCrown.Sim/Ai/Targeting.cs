@@ -8,8 +8,13 @@ namespace HollowCrown.Sim.Ai
         /// <summary>How long an attack on an allied Claimant counts as a call for help (2 s).</summary>
         public const int CallForHelpTicks = 60;
 
-        /// <summary>Alive, not dead, attackable, on the other team, and not neutral (brains leave monsters alone).</summary>
-        public static bool IsHostile(Unit unit, Unit other) =>
+        /// <summary>
+        /// Alive, not dead, attackable, on the other team, not neutral (brains leave monsters alone) and visible to
+        /// <paramref name="unit"/>'s team (brains do not see through the fog).
+        /// </summary>
+        public static bool IsHostile(World world, Unit unit, Unit other) => IsEnemy(unit, other) && world.CanSee(unit.Team, other);
+
+        private static bool IsEnemy(Unit unit, Unit other) =>
             other.IsAlive && !other.IsDead && other.Health > 0f && !other.IsInvulnerable &&
             other.Team != unit.Team && other.Team != TeamId.Neutral;
 

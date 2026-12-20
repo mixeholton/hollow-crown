@@ -37,7 +37,7 @@ namespace HollowCrown.Sim.Ai
                 float range = unit.Stats.Get(StatId.AttackRange);
                 Unit? current = null;
                 if (unit.Order.Type == OrderType.Attack && world.Units.TryGet(unit.Order.Target, out Unit? t) &&
-                    Targeting.IsHostile(unit, t) && t.Role != UnitRole.Structure && unit.EdgeDistanceTo(t) <= range)
+                    Targeting.IsHostile(world, unit, t) && t.Role != UnitRole.Structure && unit.EdgeDistanceTo(t) <= range)
                     current = t;
 
                 bool lost = current == null && unit.Order.Type == OrderType.Attack;
@@ -66,7 +66,7 @@ namespace HollowCrown.Sim.Ai
             for (int i = 0; i < nearby.Count; i++)
             {
                 Unit other = nearby[i];
-                if (!Targeting.IsHostile(unit, other) || other.Role == UnitRole.Structure) continue;
+                if (!Targeting.IsHostile(world, unit, other) || other.Role == UnitRole.Structure) continue;
                 int rank = Rank(world, unit, other, range);
                 if (callForHelpOnly && rank != RankCallForHelp) continue;
                 float distance = unit.EdgeDistanceTo(other);

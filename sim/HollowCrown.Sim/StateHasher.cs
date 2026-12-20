@@ -59,6 +59,8 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Brain.FootprintBlocked ? 1 : 0);
                 WriteInt(unit.IsInvulnerable ? 1 : 0);
                 WriteFloat(unit.StructureDamageMultiplier);
+                WriteFloat(unit.SightRange);
+                WriteInt(unit.VisibleMask);
                 WriteVec2(unit.RespawnPoint);
                 WriteLong(unit.RespawnAtTick);
                 WriteInt(unit.DeathProcessed ? 1 : 0);

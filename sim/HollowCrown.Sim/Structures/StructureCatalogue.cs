@@ -17,6 +17,8 @@ namespace HollowCrown.Sim.Structures
         public float AttackRange;
         public float ProjectileSpeed;
         public int Gold;
+        /// <summary>Fog-of-war sight range in metres.</summary>
+        public float Sight;
 
         public bool Attacks => AttackDamage > 0f;
     }
@@ -72,6 +74,7 @@ namespace HollowCrown.Sim.Structures
                     AttackRange = s.OptionalFloat("attackRange", 0f),
                     ProjectileSpeed = s.OptionalFloat("projectileSpeed", 0f),
                     Gold = s.OptionalInt("gold", 0),
+                    Sight = s.OptionalFloat("sight", 0f),
                 };
                 if (!(d.Radius > 0f)) s.Error("radius must be positive");
                 if (!(d.MaxHealth > 0f)) s.Error("health must be positive");

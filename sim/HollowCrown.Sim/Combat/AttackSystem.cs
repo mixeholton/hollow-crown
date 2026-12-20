@@ -33,7 +33,8 @@ namespace HollowCrown.Sim.Combat
                     continue;
                 }
 
-                if (!world.Units.TryGet(unit.Order.Target, out Unit? target) || target.Health <= 0f || target.IsDead)
+                if (!world.Units.TryGet(unit.Order.Target, out Unit? target) || target.Health <= 0f || target.IsDead ||
+                    !world.CanSee(unit.Team, target))
                 {
                     timer.CancelWindup();
                     unit.Order = UnitOrder.None;

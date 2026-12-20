@@ -41,6 +41,14 @@ namespace HollowCrown.Sim.Units
         /// <summary>Multiplies all damage this unit deals to structures (Levies: below 1; siege Levies: above 1).</summary>
         public float StructureDamageMultiplier { get; set; } = 1f;
 
+        /// <summary>How far this unit reveals the fog of war for its team, in metres. 0 reveals nothing.</summary>
+        public float SightRange { get; set; }
+
+        public const byte VisibleToTeam1 = 1, VisibleToTeam2 = 2;
+
+        /// <summary>Which teams saw this unit at the last vision update (bit per team). Kept by the vision system.</summary>
+        public byte VisibleMask { get; internal set; }
+
         /// <summary>What happens on death; see <see cref="UnitRole"/>.</summary>
         public UnitRole Role { get; set; }
 
@@ -176,6 +184,8 @@ namespace HollowCrown.Sim.Units
             Brain.Clear();
             IsInvulnerable = false;
             StructureDamageMultiplier = 1f;
+            SightRange = 0f;
+            VisibleMask = 0;
             Gold = 0;
             Experience = 0f;
             SkillPoints = 0;
