@@ -618,6 +618,11 @@ starting points for playtests.
   victim owes more than it has, it dies outright through shields; otherwise a heavy blow. Four seconds after his
   last blow the Sentence fades by 15% of max health a second; death wipes it.
 
+- **Quill** (`Glyph` effect): Q Glyph of Fire (burns in 2.2 m for 3 s), W Glyph of Binding (slows), E Blot
+  (skillshot + silence), R Final Edict (big delayed blast). Writing a glyph over one of his own of a kind it
+  combines with erases both and casts the combo at their midpoint: Fire + Binding = a 3 m blast with a 1.25 s
+  stun. Glyphs of one kind, or of another scribe, never mix. Combos are listed on both glyphs.
+
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).
 

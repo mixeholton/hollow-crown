@@ -19,6 +19,7 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("Oath", r => OathEffect.Read(r, registry));
             registry.Register("HideInLevy", r => HideInLevyEffect.Read(r, registry));
             registry.Register("Execute", r => ExecuteEffect.Read(r, registry));
+            registry.Register("Glyph", r => GlyphEffect.Read(r, registry));
         }
     }
 }

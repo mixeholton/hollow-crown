@@ -25,6 +25,8 @@ namespace HollowCrown.Sim.Areas
         public long EndTick { get; internal set; }
         /// <summary>Effects run on each unit inside at every pulse (shared, immutable ability data).</summary>
         public IEffect[] OnPulse { get; internal set; } = System.Array.Empty<IEffect>();
+        /// <summary>Quill's glyph kind (a hash of its name), or 0 for a plain area (docs/BLUEPRINT.md §13).</summary>
+        public int GlyphKind { get; internal set; }
 
         internal GroundArea() { }
     }
