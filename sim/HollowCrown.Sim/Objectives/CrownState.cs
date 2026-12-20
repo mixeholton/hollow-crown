@@ -17,8 +17,9 @@ namespace HollowCrown.Sim.Objectives
     /// <summary>Where the Hollow Crown is and who wears it. One per match; hashed.</summary>
     public sealed class CrownState
     {
-        internal CrownState(CrownRules rules, Vec2 dais, ModifierSource source)
+        internal CrownState(CrownRules rules, Vec2 dais, ModifierSource source, ModifierSource auraSource)
         {
+            AuraSource = auraSource;
             Rules = rules;
             Dais = dais;
             Position = dais;
@@ -33,6 +34,8 @@ namespace HollowCrown.Sim.Objectives
         public long ChannelTicks { get; }
         /// <summary>The source of every modifier the crown adds, so dropping it removes them exactly.</summary>
         public ModifierSource Source { get; }
+        /// <summary>The source of the team aura's modifiers on the Crowned team's Claimants and Levies.</summary>
+        public ModifierSource AuraSource { get; }
 
         public CrownStatus Status { get; internal set; }
         /// <summary>On the ground: where it lies. Carried: where it was picked up (the carrier's position is the truth).</summary>

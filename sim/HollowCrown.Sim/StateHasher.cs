@@ -70,6 +70,7 @@ namespace HollowCrown.Sim
                 WriteVec2(unit.RespawnPoint);
                 WriteLong(unit.RespawnAtTick);
                 WriteLong(unit.ClaimStartTick);
+                WriteInt(unit.HasCrownAura ? 1 : 0);
                 WriteInt(unit.DeathProcessed ? 1 : 0);
                 WriteInt(unit.Gold);
                 WriteFloat(unit.Experience);

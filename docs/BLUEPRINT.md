@@ -554,7 +554,9 @@ is dropped and must be given again) by any damage from an enemy or a monster, by
 displacement, or by any other order. Several Claimants may channel at once; the first to finish wins (ties go to
 the lower unit slot, a known bias). Picking up a dropped crown takes the same channel as the first claim
 (**[Guessing]** an instant pick-up would make the drop a coin flip). The Crowned one moves 10% slower and is seen by
-both teams on every vision update; the crown leaves with its slow when they die. The team aura is task Crown (b).
+both teams on every vision update; the crown leaves with its slow when they die. While the crown is worn, the
+wearer's team has the aura map wide: +10% attack damage and ability power for its living Claimants (the wearer
+included) and +15% move speed for its Levies (**[Guessing]** starting numbers). It ends the tick the wearer dies.
 
 **[Likely]** This turns the late game into a readable fight over one object that everybody can see, ties the
 name to the gameplay, and is not a copy of any existing MOBA objective. **[Guessing]** All numbers are

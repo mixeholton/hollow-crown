@@ -16,6 +16,10 @@ namespace HollowCrown.Sim.Objectives
         public float ClaimRange;
         /// <summary>Move speed change of the Crowned one, as an additive percentage (-0.1 = 10% slower).</summary>
         public float CarrierMoveSpeed;
+        /// <summary>While the Crowned one lives: attack damage and ability power of every allied Claimant, additive percent.</summary>
+        public float AuraClaimantPower;
+        /// <summary>While the Crowned one lives: move speed of every allied Levy, additive percent.</summary>
+        public float AuraLevyMoveSpeed;
 
         public static CrownRules Load(string json)
         {
@@ -39,10 +43,13 @@ namespace HollowCrown.Sim.Objectives
                 ChannelSeconds = r.RequireFloat("channelSeconds"),
                 ClaimRange = r.RequireFloat("claimRange"),
                 CarrierMoveSpeed = r.OptionalFloat("carrierMoveSpeed", 0f),
+                AuraClaimantPower = r.OptionalFloat("auraClaimantPower", 0f),
+                AuraLevyMoveSpeed = r.OptionalFloat("auraLevyMoveSpeed", 0f),
             };
             if (!(rules.SpawnSeconds >= 0f)) r.Error("spawnSeconds must not be negative");
             if (!(rules.ChannelSeconds > 0f) || !(rules.ClaimRange > 0f)) r.Error("channelSeconds and claimRange must be positive");
             if (!(rules.CarrierMoveSpeed > -1f) || rules.CarrierMoveSpeed > 0f) r.Error("carrierMoveSpeed must be in (-1, 0]");
+            if (!(rules.AuraClaimantPower >= 0f) || !(rules.AuraLevyMoveSpeed >= 0f)) r.Error("aura values must not be negative");
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
             return rules;

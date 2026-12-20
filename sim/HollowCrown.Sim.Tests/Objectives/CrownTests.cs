@@ -31,7 +31,8 @@ public class CrownTests
 
     /// <summary>The content numbers, but the crown appears after one second so tests stay quick.</summary>
     private static CrownRules QuickRules() => CrownRules.Load("""
-        { "schema": 1, "spawnSeconds": 1, "channelSeconds": 3, "claimRange": 2.5, "carrierMoveSpeed": -0.1 }
+        { "schema": 1, "spawnSeconds": 1, "channelSeconds": 3, "claimRange": 2.5, "carrierMoveSpeed": -0.1,
+          "auraClaimantPower": 0.1, "auraLevyMoveSpeed": 0.15 }
         """);
 
     private static Vec2 V(float x, float y) => new Vec2(x, y);
@@ -94,11 +95,12 @@ public class CrownTests
     public void Bad_crown_content_reports_every_error()
     {
         string all = string.Join("\n", Assert.Throws<ContentException>(() => CrownRules.Load("""
-            { "schema": 1, "spawnSeconds": -1, "channelSeconds": 0, "claimRange": 2, "carrierMoveSpeed": 0.5, "glitter": 1 }
+            { "schema": 1, "spawnSeconds": -1, "channelSeconds": 0, "claimRange": 2, "carrierMoveSpeed": 0.5, "auraLevyMoveSpeed": -1, "glitter": 1 }
             """))!.Errors);
         Assert.That(all, Does.Contain("spawnSeconds must not be negative"));
         Assert.That(all, Does.Contain("must be positive"));
         Assert.That(all, Does.Contain("carrierMoveSpeed"));
+        Assert.That(all, Does.Contain("aura values must not be negative"));
         Assert.That(all, Does.Contain("glitter"));
     }
 
@@ -260,5 +262,57 @@ public class CrownTests
         ulong first = Play();
         ulong second = Play();
         Assert.That(second, Is.EqualTo(first));
+    }
+
+    // ---------------- The aura ----------------
+
+    private Unit Levy(TeamId team, Vec2 at)
+    {
+        Unit u = _world.Units.Spawn(team, at, 0.4f);
+        u.Role = UnitRole.Expendable;
+        u.Stats.SetBase(StatId.MaxHealth, 500);
+        u.Stats.SetBase(StatId.MoveSpeed, 4);
+        u.RestoreFullHealth();
+        u.Brain.AssignLevy(new Lane("l", new[] { at, at + V(1, 0) }), team);
+        return u;
+    }
+
+    [Test]
+    public void The_Crowned_team_hits_harder_and_its_Levies_walk_faster_while_the_crown_is_worn()
+    {
+        RunTo(Ticks(1));
+        Unit wearer = Claimant(TeamId.Team1, Crown.Dais + V(-1, 0));
+        Unit ally = Claimant(TeamId.Team1, V(20, 55));
+        ally.Stats.SetBase(StatId.AbilityPower, 20);
+        Unit levy = Levy(TeamId.Team1, V(30, 20));
+        Unit monsterLike = Claimant(TeamId.Team1, V(25, 55));
+        monsterLike.Role = UnitRole.Expendable; // neither Claimant nor Levy
+        Unit enemy = Claimant(TeamId.Team2, V(140, 55));
+        Unit enemyLevy = Levy(TeamId.Team2, V(130, 90));
+
+        ClaimFromHere(wearer);
+        Run((int)Crown.ChannelTicks);
+        Assert.That(Crown.Carrier, Is.EqualTo(wearer.Id));
+
+        Assert.That(wearer.Stats.Get(StatId.AttackDamage), Is.EqualTo(11f).Within(1e-4f), "the wearer too");
+        Assert.That(ally.Stats.Get(StatId.AttackDamage), Is.EqualTo(11f).Within(1e-4f), "map wide");
+        Assert.That(ally.Stats.Get(StatId.AbilityPower), Is.EqualTo(22f).Within(1e-4f));
+        Assert.That(levy.Stats.Get(StatId.MoveSpeed), Is.EqualTo(4.6f).Within(1e-4f));
+        Assert.That(monsterLike.Stats.Get(StatId.AttackDamage), Is.EqualTo(10f));
+        Assert.That(enemy.Stats.Get(StatId.AttackDamage), Is.EqualTo(10f), "not the enemy");
+        Assert.That(enemyLevy.Stats.Get(StatId.MoveSpeed), Is.EqualTo(4f));
+
+        _world.Combat.Deal(enemy, ally, DamageType.True, 1e6f);
+        Run(2);
+        Assert.That(ally.Stats.Get(StatId.AttackDamage), Is.EqualTo(10f), "the dead lose it");
+        RunTo(ally.RespawnAtTick + 2);
+        Assert.That(ally.IsDead, Is.False);
+        Assert.That(ally.Stats.Get(StatId.AttackDamage), Is.EqualTo(11f).Within(1e-4f), "back once, not twice");
+
+        _world.Combat.Deal(enemy, wearer, DamageType.True, 1e6f);
+        _match.Step();
+        Assert.That(ally.Stats.Get(StatId.AttackDamage), Is.EqualTo(10f), "the crown falls: the aura ends");
+        Assert.That(levy.Stats.Get(StatId.MoveSpeed), Is.EqualTo(4f));
+        Assert.That(wearer.Stats.Get(StatId.MoveSpeed), Is.EqualTo(5f));
     }
 }

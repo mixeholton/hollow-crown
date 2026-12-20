@@ -3,5 +3,7 @@
   "spawnSeconds": 1200,
   "channelSeconds": 3,
   "claimRange": 2.5,
-  "carrierMoveSpeed": -0.10
+  "carrierMoveSpeed": -0.10,
+  "auraClaimantPower": 0.10,
+  "auraLevyMoveSpeed": 0.15
 }

@@ -76,6 +76,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Tick the current crown channel began; 0 when not channelling (docs/BLUEPRINT.md §13).</summary>
         public long ClaimStartTick { get; internal set; }
 
+        /// <summary>True while this unit carries the Crowned team's aura modifiers.</summary>
+        public bool HasCrownAura { get; internal set; }
+
         /// <summary>Experience shared by the killer's nearby Claimants when this unit dies.</summary>
         public float ExperienceBounty { get; set; }
 
@@ -202,6 +205,7 @@ namespace HollowCrown.Sim.Units
             RespawnPoint = respawnPoint;
             RespawnAtTick = 0;
             ClaimStartTick = 0;
+            HasCrownAura = false;
         }
 
         /// <summary>
