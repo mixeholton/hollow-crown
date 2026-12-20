@@ -85,6 +85,18 @@ namespace HollowCrown.Sim.Units
         /// <summary>Kesh's hiding inside an allied Levy, if he is in one.</summary>
         public HiddenState Hidden { get; } = new HiddenState();
 
+        /// <summary>
+        /// Fraction of the health this unit takes from enemies that it adds to their Sentence (Mordaunt's passive,
+        /// docs/BLUEPRINT.md §13); 0 for everyone else.
+        /// </summary>
+        public float SentenceRatio { get; set; }
+
+        /// <summary>This unit's Sentence: health owed to <see cref="SentencedBy"/>. Above its health, it can be executed.</summary>
+        public float Sentence { get; internal set; }
+        public UnitId SentencedBy { get; internal set; }
+        /// <summary>When the Sentence last grew; it starts to fade <see cref="Abilities.SentenceSystem.FadeDelaySeconds"/> later.</summary>
+        public long SentencedAtTick { get; internal set; }
+
         /// <summary>The Claimant's Regalia (six slots); empty for everyone else.</summary>
         public Items.Inventory Regalia { get; } = new Items.Inventory();
 
@@ -222,6 +234,8 @@ namespace HollowCrown.Sim.Units
             RecallStartTick = 0;
             Oath.Clear();
             Hidden.Clear();
+            SentenceRatio = 0f;
+            ClearSentence();
             HasCrownAura = false;
         }
 
@@ -229,8 +243,16 @@ namespace HollowCrown.Sim.Units
         /// Drops everything a unit was doing or carrying from fights: order, wind-up, dash or knockback, statuses with
         /// their stat changes, shields. Used on death.
         /// </summary>
+        internal void ClearSentence()
+        {
+            Sentence = 0f;
+            SentencedBy = UnitId.None;
+            SentencedAtTick = 0;
+        }
+
         internal void ClearCombatState()
         {
+            ClearSentence();
             Order = UnitOrder.None;
             Casting.Clear();
             Displacement.Clear();

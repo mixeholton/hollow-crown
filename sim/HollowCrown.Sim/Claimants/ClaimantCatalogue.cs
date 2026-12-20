@@ -23,6 +23,8 @@ namespace HollowCrown.Sim.Claimants
         public float[] PerLevel = System.Array.Empty<float>();
         /// <summary>Abilities in slot order (0 to 3, slot 3 the ultimate). May be shorter while a kit is unwritten.</summary>
         public AbilityDefinition[] Abilities = System.Array.Empty<AbilityDefinition>();
+        /// <summary>Mordaunt's passive: the share of health he takes that becomes Sentence. 0 for the others.</summary>
+        public float SentenceRatio;
     }
 
     /// <summary>All Claimants. Strict loading against an ability library; every error at once.</summary>
@@ -86,6 +88,18 @@ namespace HollowCrown.Sim.Claimants
                 if (d.ProjectileSpeed < 0f) c.Error("projectileSpeed must not be negative");
                 ReadStats(c, d);
                 ReadAbilities(c, d, abilities);
+                ObjectReader? passive = c.OptionalObject("passive");
+                if (passive != null)
+                {
+                    string type = passive.RequireString("type");
+                    if (type == "Sentence")
+                    {
+                        d.SentenceRatio = passive.RequireFloat("ratio");
+                        if (!(d.SentenceRatio > 0f)) passive.Error("ratio must be positive");
+                    }
+                    else passive.Error($"unknown passive '{type}' (known: Sentence)");
+                    passive.ReportUnknownProperties();
+                }
                 c.ReportUnknownProperties();
                 if (d.Id.Length == 0) continue;
                 if (!ids.Add(d.Id)) c.Error($"duplicate claimant id '{d.Id}'");

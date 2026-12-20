@@ -59,6 +59,14 @@ namespace HollowCrown.Sim.Combat
             float absorbed = target.Shields.Absorb(mitigated);
             float healthLost = Math.Min(target.Health, mitigated - absorbed);
             target.Health -= healthLost;
+            if (source != null && source.SentenceRatio > 0f && healthLost > 0f && source.Team != target.Team)
+            {
+                // Mordaunt's Sentence: one Headsman per victim; a new one starts the count again.
+                if (target.SentencedBy != source.Id) target.Sentence = 0f;
+                target.SentencedBy = source.Id;
+                target.Sentence += healthLost * source.SentenceRatio;
+                target.SentencedAtTick = Tick;
+            }
 
             bool killed = healthLost > 0f && target.Health <= 0f;
             if (killed)

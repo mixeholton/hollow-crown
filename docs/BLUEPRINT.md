@@ -612,6 +612,12 @@ starting points for playtests.
   silence). Inside he moves with the host, the enemy cannot see him, and no damage, effect, attack command or
   bot targeting reaches him.
 
+- **Mordaunt** (passive `Sentence` in claimants.json, `Execute` effect, `Abilities/SentenceSystem`): every point
+  of health he takes from an enemy is added to its Sentence (shield damage does not count; one Headsman per
+  victim). Q Cleave, W Shackle (skillshot root), E March to the Block (move and attack speed), R Execution: if the
+  victim owes more than it has, it dies outright through shields; otherwise a heavy blow. Four seconds after his
+  last blow the Sentence fades by 15% of max health a second; death wipes it.
+
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).
 

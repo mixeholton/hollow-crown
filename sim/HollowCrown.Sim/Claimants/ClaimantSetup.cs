@@ -16,6 +16,7 @@ namespace HollowCrown.Sim.Claimants
                 u.Stats.SetBase(definition.Stats[i], definition.Base[i], definition.PerLevel[i]);
             u.AutoAttack.ProjectileSpeed = definition.ProjectileSpeed;
             u.SightRange = definition.Sight;
+            u.SentenceRatio = definition.SentenceRatio;
             for (int s = 0; s < definition.Abilities.Length; s++) u.Abilities.Assign(s, definition.Abilities[s]);
             u.SkillPoints = 1;
             u.RespawnPoint = at;
