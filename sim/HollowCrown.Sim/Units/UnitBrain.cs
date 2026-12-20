@@ -13,6 +13,16 @@ namespace HollowCrown.Sim.Units
         Bulwark,
         /// <summary>A team's base. Never attacks; destroying it wins the match.</summary>
         Throne,
+        /// <summary>A neutral camp monster: fights back, leashes, resets (<see cref="Ai.MonsterSystem"/>).</summary>
+        Monster,
+    }
+
+    public enum BrainMode : byte
+    {
+        Idle,
+        Fighting,
+        /// <summary>Walking home after a leash; takes no damage and heals fully on arrival.</summary>
+        Returning,
     }
 
     /// <summary>
@@ -40,6 +50,14 @@ namespace HollowCrown.Sim.Units
         public float DamagePerMinute { get; private set; }
         /// <summary>True while a structure's footprint is shut in the navigation grid.</summary>
         public bool FootprintBlocked { get; internal set; }
+
+        /// <summary>A monster's spot in its camp.</summary>
+        public Vec2 Home { get; private set; }
+        /// <summary>A monster's camp (index into <see cref="World.Camps"/>).</summary>
+        public int Group { get; private set; }
+        public BrainMode Mode { get; internal set; }
+        /// <summary>Attacks before this tick are forgotten (set when a monster resets).</summary>
+        public long CalmSinceTick { get; internal set; }
 
         public int RouteLength => Lane?.Waypoints.Length ?? 0;
 
@@ -76,8 +94,21 @@ namespace HollowCrown.Sim.Units
             FootprintBlocked = false;
         }
 
+        public void AssignMonster(int camp, Vec2 home, long tick)
+        {
+            Clear();
+            Kind = BrainKind.Monster;
+            Group = camp;
+            Home = home;
+            CalmSinceTick = tick;
+        }
+
         public void Clear()
         {
+            Home = Vec2.Zero;
+            Group = 0;
+            Mode = BrainMode.Idle;
+            CalmSinceTick = 0;
             Tier = 0;
             DamageBase = 0f;
             DamagePerMinute = 0f;

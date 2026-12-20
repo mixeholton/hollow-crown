@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "monsters": [
+    { "id": "monster.wolf_alpha", "radius": 0.6, "health": 1100, "healthPerMinute": 30, "armor": 15, "resist": 10,
+      "damage": 35, "damagePerMinute": 1.5, "attackSpeed": 0.8, "attackRange": 1.0, "moveSpeed": 4.0, "gold": 55, "experience": 110 },
+    { "id": "monster.wolf", "radius": 0.45, "health": 420, "healthPerMinute": 12, "armor": 10, "resist": 5,
+      "damage": 16, "damagePerMinute": 0.6, "attackSpeed": 0.9, "attackRange": 0.8, "moveSpeed": 4.0, "gold": 18, "experience": 35 },
+    { "id": "monster.stone_golem", "radius": 1.1, "health": 1900, "healthPerMinute": 55, "armor": 30, "resist": 15,
+      "damage": 60, "damagePerMinute": 2.5, "attackSpeed": 0.55, "attackRange": 1.2, "moveSpeed": 3.0, "gold": 95, "experience": 170 },
+    { "id": "monster.raven", "radius": 0.4, "health": 300, "healthPerMinute": 9, "armor": 5, "resist": 5,
+      "damage": 14, "damagePerMinute": 0.5, "attackSpeed": 1.0, "attackRange": 4.5, "projectileSpeed": 18, "moveSpeed": 4.5, "gold": 14, "experience": 28 },
+    { "id": "monster.bog_boar", "radius": 0.9, "health": 1500, "healthPerMinute": 45, "armor": 20, "resist": 10,
+      "damage": 50, "damagePerMinute": 2, "attackSpeed": 0.7, "attackRange": 1.0, "moveSpeed": 3.5, "gold": 80, "experience": 150 }
+  ],
+  "camps": [
+    { "id": "hollow.wolf_pack", "members": [
+      { "monster": "monster.wolf_alpha", "offset": [0, 0] },
+      { "monster": "monster.wolf", "offset": [1.6, 1.0] },
+      { "monster": "monster.wolf", "offset": [1.6, -1.0] } ] },
+    { "id": "hollow.stone_golem", "members": [ { "monster": "monster.stone_golem", "offset": [0, 0] } ] },
+    { "id": "hollow.raven_flock", "members": [
+      { "monster": "monster.raven", "offset": [0, 0] },
+      { "monster": "monster.raven", "offset": [1.0, 0.8] },
+      { "monster": "monster.raven", "offset": [1.0, -0.8] },
+      { "monster": "monster.raven", "offset": [-0.8, 0] } ] },
+    { "id": "hollow.bog_boar", "members": [ { "monster": "monster.bog_boar", "offset": [0, 0] } ] }
+  ]
+}

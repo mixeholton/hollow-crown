@@ -494,7 +494,7 @@ Grim, but with wit; readable bright team colours on top of a muted world.
 | Tower | **Bulwark** |
 | Lane minions | **Levies** (conscript soldiers each house raises) |
 | Jungle | **The Hollows** |
-| Jungle camps | **Poachers**, **Ravens**, **Boar Pens**, **Wolfwardens** |
+| Jungle camps | **Wolfwardens** (wolf pack), **Stone Golems**, **Ravens**, **Boar Pens** (content/monsters/camps.json) |
 | Items | **Regalia** |
 | Map | **The Hollow Court** (three roads: **King's Road** in the middle, **the Moat** and **the Orchard** on the sides) |
 | Big objective | **The Hollow Crown** (see below) |
@@ -522,6 +522,14 @@ grid until they fall. Footmen and Bowmen deal half damage to structures; the Man
 waves are what take Bulwarks. Acceptance (tested): with no Claimants, Levy-only lanes stay contained for 15
 minutes (no structure falls before 8:00, both Thrones stand, each team keeps ≥ 6 of 10 structures, Levy counts
 never differ by more than 30).
+
+### Jungle rules (sim: `Jungle/CampSystem`, `Ai/MonsterSystem`)
+
+Eight neutral camps (four kinds, mirrored west/east with their layouts turned 180° on the east) first spawn at 1:30
+and respawn 2 to 2.5 minutes after the last member dies; monsters grow per minute. A camp is peaceful until hurt;
+then every member attacks whoever hurt the camp most recently and sticks to that target while it is valid. Past
+8 m from home (or a target 12 m from it) a monster walks home taking no damage, heals fully and forgets the fight.
+Levies and Bulwarks never attack monsters; Claimants earn the gold and experience.
 
 ### Signature mechanic: the Hollow Crown itself
 

@@ -40,6 +40,9 @@ namespace HollowCrown.Sim
 
         public UnitPool Units { get; }
 
+        /// <summary>The map's jungle camps, in map order (empty without a jungle). Filled by <see cref="Jungle.CampSystem.Setup"/>.</summary>
+        public List<Jungle.CampState> Camps { get; } = new List<Jungle.CampState>();
+
         /// <summary>Fog of war, built from the map (<see cref="VisionGrid.Build"/>). Null means everyone sees everything.</summary>
         public VisionGrid? Vision { get; set; }
 

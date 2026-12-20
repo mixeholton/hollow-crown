@@ -57,6 +57,10 @@ namespace HollowCrown.Sim
                 WriteLong(unit.Brain.NextScanTick);
                 WriteInt(unit.Brain.Tier);
                 WriteInt(unit.Brain.FootprintBlocked ? 1 : 0);
+                WriteVec2(unit.Brain.Home);
+                WriteInt(unit.Brain.Group);
+                WriteInt((int)unit.Brain.Mode);
+                WriteLong(unit.Brain.CalmSinceTick);
                 WriteInt(unit.IsInvulnerable ? 1 : 0);
                 WriteFloat(unit.StructureDamageMultiplier);
                 WriteFloat(unit.SightRange);
@@ -119,6 +123,18 @@ namespace HollowCrown.Sim
                 }
             }
 
+            WriteInt(world.Camps.Count);
+            for (int c = 0; c < world.Camps.Count; c++)
+            {
+                Jungle.CampState camp = world.Camps[c];
+                WriteInt(camp.IdHash);
+                WriteLong(camp.NextSpawnTick);
+                for (int m = 0; m < camp.Members.Length; m++)
+                {
+                    WriteInt(camp.Members[m].Index);
+                    WriteInt(camp.Members[m].Generation);
+                }
+            }
             WriteProjectiles(world.Projectiles);
             WriteAreas(world.Areas);
         }
