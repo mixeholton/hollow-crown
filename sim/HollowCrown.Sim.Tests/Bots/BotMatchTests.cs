@@ -11,7 +11,7 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Tests.Bots;
 
 /// <summary>
-/// Whole matches played by Dummy bots (docs/BLUEPRINT.md §6). The full matches are slow in Debug, so they carry the
+/// Whole matches played by bots, Dummy and utility (docs/BLUEPRINT.md §6). The full matches are slow in Debug, so they carry the
 /// FullMatch category: the default test run skips them and tools/verify.sh runs them in Release.
 /// </summary>
 public class BotMatchTests
@@ -19,18 +19,27 @@ public class BotMatchTests
     public const string FullMatch = "FullMatch";
     private const long Minute = 1800;
 
-    private static (MatchSession Session, IBot[] Bots) Seat(int size, ulong seed)
+    /// <summary>A standard match of <paramref name="size"/> a side with a bot in every seat (Dummies unless told).</summary>
+    internal static (MatchSession Session, IBot[] Bots) Seat(int size, ulong seed, BotMatch.Factory? factory = null) =>
+        Seat(MatchConfig.Standard(size, seed), factory);
+
+    internal static (MatchSession Session, IBot[] Bots) Seat(MatchConfig config, BotMatch.Factory? factory = null)
     {
         GameContent content = MatchFactoryTests.Content();
-        MatchConfig config = MatchConfig.Standard(size, seed);
         MatchSession s = MatchFactory.Create(content, config);
-        return (s, BotMatch.Dummies(s, content, config));
+        return (s, BotMatch.Seat(s, content, config, factory ?? ((u, seat, phase) => new DummyBot(u, seat, phase))));
     }
 
-    [Test]
-    public void In_the_first_ninety_seconds_every_bot_shops_learns_and_walks_out()
+    internal static readonly BotMatch.Factory Utility = (u, seat, phase) => new UtilityBot(u, seat, phase);
+
+    private static readonly object[] Kinds = { new object[] { "dummy" }, new object[] { "utility" } };
+
+    private static BotMatch.Factory? Kind(string kind) => kind == "utility" ? Utility : null;
+
+    [TestCaseSource(nameof(Kinds))]
+    public void In_the_first_ninety_seconds_every_bot_shops_learns_and_walks_out(string kind)
     {
-        var (s, bots) = Seat(5, seed: 4);
+        var (s, bots) = Seat(5, seed: 4, Kind(kind));
         BotMatch.Run(s, bots, 90 * 30);
         foreach (Unit u in s.Team1.Concat(s.Team2))
         {
@@ -40,15 +49,15 @@ public class BotMatchTests
         }
     }
 
-    [Test]
-    public void A_bot_will_not_fight_under_an_enemy_Bulwark_without_a_Levy_to_tank() => UnderTheTower(withLevy: false);
+    [TestCaseSource(nameof(Kinds))]
+    public void A_bot_will_not_fight_under_an_enemy_Bulwark_without_a_Levy_to_tank(string kind) => UnderTheTower(kind, withLevy: false);
 
-    [Test]
-    public void With_an_allied_Levy_taking_the_shots_it_will() => UnderTheTower(withLevy: true);
+    [TestCaseSource(nameof(Kinds))]
+    public void With_an_allied_Levy_taking_the_shots_it_will(string kind) => UnderTheTower(kind, withLevy: true);
 
-    private static void UnderTheTower(bool withLevy)
+    private static void UnderTheTower(string kind, bool withLevy)
     {
-        var (s, bots) = Seat(1, seed: 4);
+        var (s, bots) = Seat(1, seed: 4, Kind(kind));
         World world = s.World;
         Unit me = s.Team1[0];
         Unit tower = All(world).Where(u => u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2)
@@ -59,7 +68,7 @@ public class BotMatchTests
         Unit bait = world.Units.Spawn(TeamId.Team2, tower.Position + away * (reach - 1f), 0.5f); // a weak enemy under the tower
         bait.Stats.SetBase(StatId.MaxHealth, 5000);
         bait.RestoreFullHealth();
-        bait.Role = UnitRole.Claimant;
+        bait.Role = UnitRole.Expendable; // sturdy so the allied Levy cannot kill it first; not a Claimant, so the odds do not decide
         me.Position = tower.Position + away * (reach + 3f); // the bait is in its aggro range, the tower is not
         if (withLevy)
         {
@@ -86,12 +95,13 @@ public class BotMatchTests
     }
 
     [Category(FullMatch)]
-    [TestCase(1)]
-    [TestCase(3)]
-    [TestCase(5)]
-    public void Dummy_bots_play_a_whole_match_to_a_winner(int size)
+    [TestCase(1, "dummy")]
+    [TestCase(3, "dummy")]
+    [TestCase(5, "dummy")]
+    [TestCase(5, "utility")]
+    public void Bots_play_a_whole_match_to_a_winner(int size, string kind)
     {
-        var (s, bots) = Seat(size, seed: 3);
+        var (s, bots) = Seat(size, seed: 3, Kind(kind));
         World world = s.World;
         long allocated = 0;
         var driver = new BotDriver(world, bots);
@@ -105,19 +115,68 @@ public class BotMatchTests
         }
 
         int levels = s.Team1.Concat(s.Team2).Sum(u => u.Stats.Level);
-        TestContext.Progress.WriteLine($"{size}v{size}: {world.Result} at {world.EndTick / 1800.0:F1} min, average level {levels / (2.0 * size):F1}");
+        TestContext.Progress.WriteLine($"{kind} {size}v{size}: {world.Result} at {world.EndTick / 1800.0:F1} min, average level {levels / (2.0 * size):F1}");
         Assert.That(world.Result, Is.EqualTo(MatchResult.Team1Won).Or.EqualTo(MatchResult.Team2Won), "a Throne fell inside 45 minutes");
         Assert.That(world.EndTick, Is.GreaterThan(10 * Minute), "not a walkover");
         Assert.That(allocated, Is.EqualTo(0), "bots and sim allocate nothing once the match is running");
     }
 
-    [Category(FullMatch)]
+    /// <summary>
+    /// Three ways to split the ten Claimants into two line-ups of one per role (Solo, Jungle, Mid, Carry, Support).
+    /// </summary>
+    private static readonly string[][][] Splits =
+    {
+        new[] { new[] { "brakka", "mordaunt", "vesper", "ilse", "sorrel" }, new[] { "grael", "kesh", "quill", "rook", "wren" } },
+        new[] { new[] { "brakka", "kesh", "vesper", "rook", "wren" }, new[] { "grael", "mordaunt", "quill", "ilse", "sorrel" } },
+        new[] { new[] { "grael", "mordaunt", "vesper", "ilse", "wren" }, new[] { "brakka", "kesh", "quill", "rook", "sorrel" } },
+    };
+
+    public const string BotLadder = "BotLadder";
+
+    /// <summary>
+    /// Utility bots against Dummies, 5v5, twelve matches (about 90 s in Release; run by name, not by verify.sh).
+    /// For each split, each brain plays each line-up on each side of the map, so neither a line-up's strength nor
+    /// the map's side decides the count. (Seeds would not vary a match: nothing in combat is random.) The yardstick
+    /// for tuning the tiers: on 2026-12-20 the utility bot won 7 of 12, no better than a coin.
+    /// </summary>
+    [Category(BotLadder)]
+    [Explicit("twelve full matches; run by name when tuning bots")]
     [Test]
-    public void A_bot_match_replays_exactly()
+    public void Utility_bots_against_Dummies()
+    {
+        int wins = 0, games = 0;
+        foreach (string[][] split in Splits)
+        foreach (bool swapped in new[] { false, true })
+        foreach (TeamId utilitySide in new[] { TeamId.Team1, TeamId.Team2 })
+        {
+            string[] one = split[swapped ? 1 : 0], two = split[swapped ? 0 : 1];
+            var config = new MatchConfig
+            {
+                Seed = 3,
+                Team1 = one.Select(n => "claimant." + n).ToArray(),
+                Team2 = two.Select(n => "claimant." + n).ToArray(),
+            };
+            BotMatch.Factory mixed = (u, seat, phase) =>
+                u.Team == utilitySide ? new UtilityBot(u, seat, phase) : new DummyBot(u, seat, phase);
+            var (s, bots) = Seat(config, mixed);
+            MatchResult r = BotMatch.Run(s, bots, 45 * Minute);
+            bool won = r == (utilitySide == TeamId.Team1 ? MatchResult.Team1Won : MatchResult.Team2Won);
+            string mine = string.Join(",", utilitySide == TeamId.Team1 ? one : two);
+            TestContext.Progress.WriteLine($"utility as {utilitySide} with {mine}: {(won ? "won" : "lost")} at {s.World.EndTick / 1800.0:F1} min");
+            games++;
+            if (won) wins++;
+        }
+        TestContext.Progress.WriteLine($"utility won {wins} of {games}");
+        Assert.That(wins * 2, Is.GreaterThanOrEqualTo(games), "the utility bot is no worse than the Dummy");
+    }
+
+    [Category(FullMatch)]
+    [TestCaseSource(nameof(Kinds))]
+    public void A_bot_match_replays_exactly(string kind)
     {
         (MatchResult, long, ulong) Play()
         {
-            var (s, bots) = Seat(1, seed: 9);
+            var (s, bots) = Seat(1, seed: 9, Kind(kind));
             MatchResult r = BotMatch.Run(s, bots, 45 * Minute);
             return (r, s.World.EndTick, new StateHasher().Hash(s.World));
         }

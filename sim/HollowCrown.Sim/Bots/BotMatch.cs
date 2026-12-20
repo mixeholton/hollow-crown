@@ -11,11 +11,22 @@ namespace HollowCrown.Sim.Bots
     /// <summary>Puts bots in every seat of a match and plays it out headless.</summary>
     public static class BotMatch
     {
+        /// <summary>Makes the bot for one seat; <paramref name="phase"/> staggers when bots think.</summary>
+        public delegate IBot Factory(Unit unit, LaneSeat seat, int phase);
+
+        /// <summary>A <see cref="DummyBot"/> for every Claimant.</summary>
+        public static IBot[] Dummies(MatchSession session, GameContent content, MatchConfig config) =>
+            Seat(session, content, config, (u, seat, phase) => new DummyBot(u, seat, phase));
+
+        /// <summary>A <see cref="UtilityBot"/> for every Claimant.</summary>
+        public static IBot[] Utilities(MatchSession session, GameContent content, MatchConfig config) =>
+            Seat(session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase));
+
         /// <summary>
-        /// A <see cref="DummyBot"/> for every Claimant. Lanes go by role, the same for both teams so each Claimant
-        /// meets its opposite: Solo the top lane, Jungle and Mid the middle, Carry and Support the bottom.
+        /// A bot for every Claimant, made by <paramref name="factory"/>. Lanes go by role, the same for both teams so
+        /// each Claimant meets its opposite: Solo the top lane, Jungle and Mid the middle, Carry and Support the bottom.
         /// </summary>
-        public static IBot[] Dummies(MatchSession session, GameContent content, MatchConfig config)
+        public static IBot[] Seat(MatchSession session, GameContent content, MatchConfig config, Factory factory)
         {
             MapDefinition map = content.Map;
             Lane top = map.Lanes[0], middle = map.Lanes[0], bottom = map.Lanes[0];
@@ -40,7 +51,7 @@ namespace HollowCrown.Sim.Bots
                 {
                     ClaimantRole role = content.Claimants.Get(picks[i]).Role;
                     Lane lane = role == ClaimantRole.Solo ? top : role == ClaimantRole.Carry || role == ClaimantRole.Support ? bottom : middle;
-                    bots.Add(new DummyBot(units[i], lane, fountain, enemyThrone, phase: bots.Count));
+                    bots.Add(factory(units[i], new LaneSeat(team, lane, fountain, enemyThrone), bots.Count));
                 }
             }
             return bots.ToArray();

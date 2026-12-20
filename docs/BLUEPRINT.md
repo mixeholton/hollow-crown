@@ -321,6 +321,23 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   take objective, group up) scores 0 to 1 from curves over inputs (health %, enemy health %, gold, cooldowns,
   wave state, distance to tower, numbers advantage). Highest score wins, with a small commitment bonus to avoid
   dithering. Reference: Dave Mark's GDC talks on infinite-axis utility AI.
+  *As built (M4, `Bots/Utility/`):* a `ResponseCurve` (polynomial or logistic, Dave Mark's m/k/b/c parameters,
+  input and output clamped to 0..1, NaN scores 0) turns one `Consideration`'s input into a score. A
+  `UtilityAction` multiplies its considerations and its weight, each first lifted by Mark's compensation
+  s + (1 − s)·(1 − 1/n)·s so that more considerations do not by themselves sink a score; any zero vetoes it.
+  A targeted action is scored once per candidate in the perception. `UtilityReasoner` runs the best
+  (action, target) pair; the one it is already doing, on the same target, gets ×1.25; ties go to the action
+  listed first; 0 bytes a think. `UtilityBot` weighs four actions: heal (in the fountain, until about 98%), retreat
+  (logistic around 30% health; recalls, or walks when an enemy Claimant is within 8 m, and drops a recall when
+  one walks up), fight each foe within 8 m that no enemy Bulwark covers (nearness, kind: Claimant 1, Levy 0.45,
+  structure 0.35, how wounded it is, the odds as the share of visible Claimant health within 10 m on its side,
+  its own health), and hold the lane (a flat 0.15). Shopping and learning are not decisions: as the Dummy.
+  **Measured, not assumed:** against Dummies over twelve 5v5 matches (three line-up splits, each brain on each
+  line-up and each side) it won 7: no better than a coin. Two lessons from the first weights, which won 1 of 4:
+  odds must guard every target, not only Claimants (else an outnumbered bot farms Levies while it dies), and a
+  wounded Levy must not outrank a Claimant trading with it. The ladder test (`BotLadder`, run by name) is the
+  yardstick for the tiers. **[Certain]** Nothing in combat is random, so a bot match is the same for every seed:
+  only line-ups, sides and bots vary it.
 - **Execution:** short state machines per action (e.g. Retreat → path to tower → recall when safe).
 - **Team brain:** a lightweight coordinator assigns lanes, calls objectives and groups for fights.
 

@@ -1,0 +1,206 @@
+using System.Linq;
+using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Bots;
+
+/// <summary>
+/// The utility bot on the real map (docs/BLUEPRINT.md §6.1): what it weighs that the Dummy's fixed rules do not.
+/// Each test puts Team 1's Claimant mid-map, away from every Bulwark, with enemies placed by hand.
+/// </summary>
+public class UtilityBotTests
+{
+    private MatchSession _s = null!;
+    private World _world = null!;
+    private Unit _me = null!;
+    private UtilityBot _bot = null!;
+    private BotDriver _driver = null!;
+    private Vec2 _centre;
+
+    [SetUp]
+    public void SetUp()
+    {
+        var (s, bots) = BotMatchTests.Seat(1, seed: 4, BotMatchTests.Utility);
+        _s = s;
+        _world = s.World;
+        _me = s.Team1[0];
+        _bot = (UtilityBot)bots.First(b => b.Unit == _me.Id);
+        _driver = new BotDriver(_world, new IBot[] { _bot });
+        _s.Team2[0].Position = s.Team2[0].RespawnPoint; // the enemy Claimant stays home unless a test moves it
+        BotSkillsAside();
+        _centre = MatchFactoryTests.Content().Map.Centre;
+        _me.Position = _centre;
+        Assert.That(_world.Navigation!.IsOpen(_me.Position), Is.True, "the test spot is open ground");
+    }
+
+    /// <summary>Skill points and shopping happen on every think; spend them first so tests see only decisions.</summary>
+    private void BotSkillsAside() => _me.SkillPoints = 0;
+
+    private Unit Enemy(Vec2 offset, UnitRole role, float health, float max = 1000f)
+    {
+        Unit u = _world.Units.Spawn(TeamId.Team2, _me.Position + offset, 0.5f);
+        u.Role = role;
+        u.Stats.SetBase(StatId.MaxHealth, max);
+        u.RestoreFullHealth();
+        if (health < max) _world.Combat.Deal(null, u, DamageType.True, max - health);
+        return u;
+    }
+
+    private void Hurt(Unit u, float share) =>
+        _world.Combat.Deal(null, u, DamageType.True, u.Stats.Get(StatId.MaxHealth) * share);
+
+    /// <summary>Plays <paramref name="seconds"/> with only the bot thinking.</summary>
+    private void Play(float seconds)
+    {
+        for (int i = 0; i < seconds * 30; i++)
+        {
+            _driver.Think();
+            _s.Match.Step();
+        }
+    }
+
+    [Test]
+    public void It_finishes_a_wounded_Levy_before_a_fresh_one_that_stands_nearer()
+    {
+        Unit fresh = Enemy(new Vec2(2.5f, 0), UnitRole.Expendable, 1000f);
+        Unit wounded = Enemy(new Vec2(0, 4f), UnitRole.Expendable, 150f);
+        Play(0.5f);
+        Assert.That(_me.Order.Target, Is.EqualTo(wounded.Id), "the Dummy would hit the nearest");
+        Assert.That(fresh.Health, Is.EqualTo(1000f));
+    }
+
+    [Test]
+    public void It_trades_with_a_Claimant_rather_than_farm_a_wounded_Levy_beside_it()
+    {
+        Unit foe = Enemy(new Vec2(4f, 0), UnitRole.Claimant, _me.Health, _me.Stats.Get(StatId.MaxHealth));
+        Enemy(new Vec2(0, 4f), UnitRole.Expendable, 100f);
+        Play(0.5f);
+        Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(foe.Id));
+    }
+
+    [Test]
+    public void It_takes_an_even_fight_with_a_Claimant()
+    {
+        Unit foe = Enemy(new Vec2(4f, 0), UnitRole.Claimant, _me.Health, _me.Stats.Get(StatId.MaxHealth));
+        Play(0.5f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("fight"));
+        Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(foe.Id));
+    }
+
+    [Test]
+    public void It_will_not_take_one_against_three()
+    {
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        Unit a = Enemy(new Vec2(4f, 0), UnitRole.Claimant, max, max);
+        Unit b = Enemy(new Vec2(4.5f, 1f), UnitRole.Claimant, max, max);
+        Unit c = Enemy(new Vec2(4.5f, -1f), UnitRole.Claimant, max, max);
+        Unit levy = Enemy(new Vec2(2.5f, 0f), UnitRole.Expendable, 100f);
+        Play(0.5f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.Not.EqualTo("fight"), "the Dummy would charge in");
+        Assert.That(new[] { a.Id, b.Id, c.Id, levy.Id }, Has.No.Member(_me.Order.Target),
+            "not even the easy Levy: the three would kill it while it farms");
+    }
+
+    [Test]
+    public void With_friends_beside_it_one_against_three_becomes_three_against_three()
+    {
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        Unit a = Enemy(new Vec2(4f, 0), UnitRole.Claimant, max, max);
+        Enemy(new Vec2(4.5f, 1f), UnitRole.Claimant, max, max);
+        Enemy(new Vec2(4.5f, -1f), UnitRole.Claimant, max, max);
+        foreach (float y in new[] { 1f, -1f })
+        {
+            Unit friend = _world.Units.Spawn(TeamId.Team1, _me.Position + new Vec2(0, y), 0.5f);
+            friend.Role = UnitRole.Claimant;
+            friend.Stats.SetBase(StatId.MaxHealth, max);
+            friend.RestoreFullHealth();
+        }
+        Play(0.5f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("fight"));
+        Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(a.Id), "the nearest of an even three");
+    }
+
+    [Test]
+    public void It_goes_for_a_Claimant_it_can_finish_even_when_outnumbered()
+    {
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        Unit dying = Enemy(new Vec2(3f, 0), UnitRole.Claimant, max * 0.05f, max);
+        Enemy(new Vec2(6f, 1f), UnitRole.Claimant, max * 0.5f, max);
+        Play(0.5f);
+        Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(dying.Id), "the odds count health, and the kill is worth it");
+    }
+
+    [Test]
+    public void Low_and_alone_it_recalls_and_with_a_Claimant_near_it_walks_home()
+    {
+        Hurt(_me, 0.85f);
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("retreat"));
+        Assert.That(_me.Order.Type, Is.EqualTo(OrderType.Recall));
+
+        Enemy(new Vec2(5f, 0), UnitRole.Claimant, 100f); // walks up mid-channel
+        Play(0.3f);
+        Assert.That(_me.Order.Type, Is.EqualTo(OrderType.Move), "it gives up a recall the first hit would break anyway");
+        Assert.That(Vec2.Distance(_me.Order.Point, _me.RespawnPoint), Is.LessThan(5f), "and walks home");
+    }
+
+    [Test]
+    public void It_heals_in_the_fountain_until_nearly_whole_then_heads_out()
+    {
+        _me.Position = _me.RespawnPoint;
+        Hurt(_me, 0.6f);
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("heal"));
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        for (int i = 0; i < 30 * 30 && _bot.Reasoner.Current?.Name == "heal"; i++)
+        {
+            _driver.Think();
+            _s.Match.Step();
+        }
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("hold the lane"));
+        Assert.That(_me.Health / max, Is.GreaterThan(0.97f), "it waited to be nearly whole");
+    }
+
+    [Test]
+    public void A_retreat_that_reaches_the_fountain_turns_into_healing_not_a_recall()
+    {
+        Hurt(_me, 0.8f);
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("retreat"), "committed: the bonus is on retreating");
+        _me.Position = _me.RespawnPoint; // as if it had walked in
+        _world.Commands.Enqueue(HollowCrown.Sim.Commands.Command.Stop(_me.Id));
+        _s.Match.Step();
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("heal"));
+        Assert.That(_me.Order.Type, Is.Not.EqualTo(OrderType.Recall));
+    }
+
+    [Test]
+    public void At_full_health_with_nothing_to_fight_it_holds_the_lane()
+    {
+        Unit far = Enemy(new Vec2(-7f, -7f), UnitRole.Expendable, 100f); // in sight, out of reach, toward home
+        Assert.That(BotSkills.Covered(_driver.Perception(TeamId.Team1), TeamId.Team1, far.Position), Is.False, "no tower decides this");
+        Play(0.3f);
+        Assert.That(Enumerable.Range(0, _driver.Perception(TeamId.Team1).Count)
+            .Any(i => _driver.Perception(TeamId.Team1)[i].Id == far.Id && _driver.Perception(TeamId.Team1)[i].Visible), Is.True, "it can see it");
+        Assert.That(_me.Order.Target, Is.Not.EqualTo(far.Id));
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("hold the lane"));
+        Assert.That(_me.Order.Type, Is.EqualTo(OrderType.Move));
+    }
+
+    [Test]
+    public void Dead_it_forgets_what_it_was_doing()
+    {
+        Enemy(new Vec2(3f, 0), UnitRole.Expendable, 500f);
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current, Is.Not.Null);
+        _world.Combat.Deal(null, _me, DamageType.True, 1e6f);
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current, Is.Null);
+    }
+}
