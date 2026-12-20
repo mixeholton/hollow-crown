@@ -633,7 +633,14 @@ starting points for playtests.
   Q Piercing Arrow (skillshot through 3), W Slip the Line (3 tethers: she leaps 5 m straight away, otherwise a small
   slow), E Reel In (3 tethers: the target is hauled to her as a knockback, stopping when their bodies meet,
   otherwise light damage), R Grand Hunt (+40-60% attack speed and +2 m range for 6 s). A reel spends all the
-  tethers; a fallback spends none.
+  tethers; a fallback spends none. Rooted, Slip the Line does nothing and spends nothing.
+- **Rook, the Siege Engineer** (`Deploy` effect; a stance on Rook herself, not a summoned unit): R Deploy toggles
+  a ballista. Setting up: rooted at once, +5 m attack range and +20/30/40% attack damage, but no shot may start
+  for 0.75 s. Deployed: rooted (move orders and her own dash do nothing), firing at 10 m. Packing: the bonuses go
+  at once and she can neither move nor shoot for 1.25 s; pressing again then does nothing. Death packs it.
+  Two fields carry it all (`BallistaDeployed`, `BallistaReadyTick`, read by `CanMove`/`CanAttack`); no system.
+  Q Bolt (skillshot with a 1.5 m knockback), W Caltrops (a 2.5 m slowing field), E Recoil (a fixed 4 m dash: her
+  way out, which only works packed). A knockback still moves a deployed ballista: forced movement wins.
 
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).

@@ -71,6 +71,9 @@ namespace HollowCrown.Sim
                 WriteLong(unit.RespawnAtTick);
                 WriteLong(unit.ClaimStartTick);
                 WriteLong(unit.RecallStartTick);
+                WriteInt(unit.BallistaDeployed ? 1 : 0);
+                WriteLong(unit.BallistaReadyTick);
+                WriteInt(unit.BallistaSource.Value);
                 WriteInt(unit.TetherLimit);
                 WriteLong(unit.TetherTicks);
                 WriteInt(unit.Tethers);

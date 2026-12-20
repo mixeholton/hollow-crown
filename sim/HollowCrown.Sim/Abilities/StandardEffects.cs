@@ -22,6 +22,7 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("Execute", r => ExecuteEffect.Read(r, registry));
             registry.Register("Glyph", r => GlyphEffect.Read(r, registry));
             registry.Register("Reel", r => ReelEffect.Read(r, registry));
+            registry.Register("Deploy", DeployEffect.Read);
         }
     }
 }

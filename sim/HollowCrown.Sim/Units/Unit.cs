@@ -97,6 +97,23 @@ namespace HollowCrown.Sim.Units
         /// <summary>When the Sentence last grew; it starts to fade <see cref="Abilities.SentenceSystem.FadeDelaySeconds"/> later.</summary>
         public long SentencedAtTick { get; internal set; }
 
+        /// <summary>
+        /// Rook's ballista (<see cref="Abilities.DeployEffect"/>): while deployed she is rooted and carries the
+        /// <see cref="BallistaSource"/> bonuses; she cannot attack before <see cref="BallistaReadyTick"/> (setting up)
+        /// and, once packed, cannot move before it either (packing up).
+        /// </summary>
+        public bool BallistaDeployed { get; internal set; }
+        public long BallistaReadyTick { get; internal set; }
+        public ModifierSource BallistaSource { get; internal set; }
+
+        internal void PackBallista(long readyTick)
+        {
+            if (BallistaDeployed) Stats.RemoveSource(BallistaSource);
+            BallistaDeployed = false;
+            BallistaReadyTick = readyTick;
+            BallistaSource = default;
+        }
+
         /// <summary>Ilse's passive: the most tethers her attacks hold on one target (0: no passive), and how long they last.</summary>
         public int TetherLimit { get; set; }
         public long TetherTicks { get; set; }
@@ -263,6 +280,9 @@ namespace HollowCrown.Sim.Units
             Hidden.Clear();
             SentenceRatio = 0f;
             ClearSentence();
+            BallistaDeployed = false;
+            BallistaReadyTick = 0;
+            BallistaSource = default;
             TetherLimit = 0;
             TetherTicks = 0;
             ClearTethers();
@@ -282,6 +302,7 @@ namespace HollowCrown.Sim.Units
 
         internal void ClearCombatState()
         {
+            PackBallista(0);
             ClearSentence();
             ClearTethers();
             Order = UnitOrder.None;
@@ -322,12 +343,16 @@ namespace HollowCrown.Sim.Units
         /// <summary>Sets health to the MaxHealth stat (spawn, respawn, fountain).</summary>
         public void RestoreFullHealth() => Health = Stats.Get(StatId.MaxHealth);
 
-        /// <summary>Not stunned, rooted or knocked up on <paramref name="tick"/>: may walk and dash.</summary>
+        /// <summary>
+        /// Not stunned, rooted or knocked up on <paramref name="tick"/>, nor set up as or packing a ballista: may walk
+        /// and dash.
+        /// </summary>
         public bool CanMove(long tick) =>
+            !BallistaDeployed && tick >= BallistaReadyTick &&
             !Statuses.Has(StatusKind.Stun, tick) && !Statuses.Has(StatusKind.Root, tick) && !Statuses.Has(StatusKind.KnockUp, tick);
 
-        /// <summary>Not stunned or knocked up on <paramref name="tick"/>: may auto-attack.</summary>
-        public bool CanAttack(long tick) => !Statuses.Has(StatusKind.Stun, tick) && !Statuses.Has(StatusKind.KnockUp, tick);
+        /// <summary>Not stunned or knocked up on <paramref name="tick"/>, nor setting up or packing a ballista: may auto-attack.</summary>
+        public bool CanAttack(long tick) => tick >= BallistaReadyTick && !Statuses.Has(StatusKind.Stun, tick) && !Statuses.Has(StatusKind.KnockUp, tick);
 
         /// <summary>Not stunned, silenced or knocked up on <paramref name="tick"/>: may cast abilities.</summary>
         public bool CanCast(long tick) =>

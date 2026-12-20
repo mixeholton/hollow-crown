@@ -167,6 +167,19 @@ public class IlseTests
     }
 
     [Test]
+    public void Rooted_she_cannot_slip_and_keeps_her_tethers()
+    {
+        Unit prey = Spawn(TeamId.Team2, V(14, 10));
+        Thread(prey, 3);
+        _ilse.ApplyStatus(StatusKind.Root, _world.NewModifierSource(), prey.Id, _world.Tick, SimInfo.SecondsToTicks(3));
+        Vec2 start = _ilse.Position;
+        Cast(SlipTheLine, prey);
+
+        Assert.That((_ilse.Position - start).Length, Is.LessThan(0.05f));
+        Assert.That(prey.TethersFrom(_ilse, _world.Tick), Is.EqualTo(3), "nothing spent on a leap that never happened");
+    }
+
+    [Test]
     public void Slip_the_Line_without_tethers_slows_instead()
     {
         Unit prey = Spawn(TeamId.Team2, V(14, 10));

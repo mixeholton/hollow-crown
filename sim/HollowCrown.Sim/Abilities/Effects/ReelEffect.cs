@@ -37,6 +37,7 @@ namespace HollowCrown.Sim.Abilities
                 return;
             }
 
+            if (Pull == ReelPull.Self && !ctx.Caster.CanMove(ctx.World.Tick)) return; // rooted: no leap, nothing spent
             target.ClearTethers();
             Vec2 apart = target.Position - ctx.Caster.Position;
             float gap = apart.Length;
