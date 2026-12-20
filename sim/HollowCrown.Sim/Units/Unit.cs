@@ -91,6 +91,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Dash or knockback in progress, if any.</summary>
         public Displacement Displacement { get; } = new Displacement();
 
+        /// <summary>The route being walked when the map has navigation; see <see cref="UnitPath"/>.</summary>
+        public UnitPath Path { get; } = new UnitPath();
+
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
 
@@ -108,6 +111,7 @@ namespace HollowCrown.Sim.Units
             Shields.Clear();
             AutoAttack.Reset();
             Displacement.Clear();
+            Path.Clear();
             Statuses.Clear();
             Resource = 0f;
             Abilities.Clear();
@@ -129,6 +133,7 @@ namespace HollowCrown.Sim.Units
             Shields.Clear();
             AutoAttack.Reset();
             Displacement.Clear();
+            Path.Clear();
             Statuses.Clear();
             Resource = 0f;
             Abilities.Clear();
@@ -161,6 +166,7 @@ namespace HollowCrown.Sim.Units
             Order = UnitOrder.None;
             Casting.Clear();
             Displacement.Clear();
+            Path.Clear();
             AutoAttack.CancelWindup();
             for (int i = 0; i < Statuses.Count; i++)
                 if (Statuses.At(i).Kind == StatusKind.StatModifier) Stats.RemoveSource(Statuses.At(i).Source);

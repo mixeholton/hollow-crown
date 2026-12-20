@@ -116,7 +116,9 @@ hollow-crown/
   a triangle navmesh: overlapping walls and run-time terrain (wall-raising abilities) are just cell flips, it is
   trivially deterministic and allocation-free, and long searches on the Hollow Court cost ~0.05 ms. The cost is
   ≤5% longer paths around corners (cell size); the interface (`NavGrid.TryFindPath`) is narrow enough to swap in
-  a navmesh later. Unity never bakes the sim's navigation. Minions follow lane waypoints with local separation
+  a navmesh later. Unity never bakes the sim's navigation. Moves plan once per destination; chases walk straight
+  while in sight and otherwise re-plan at most 5×/s. **Dashes and knockbacks stop at walls**; projectiles and areas
+  fly over them. Minions follow lane waypoints with local separation
   steering. Characters get **RVO-lite** avoidance against minions only. **[Guessing]** Measure before reaching
   for flow fields.
 - **Spatial queries:** uniform grid hash (cell ≈ 4 m) for range checks, area effects and target acquisition.

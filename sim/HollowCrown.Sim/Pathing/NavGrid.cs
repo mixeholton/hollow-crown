@@ -58,6 +58,9 @@ namespace HollowCrown.Sim.Pathing
         /// <summary>Minimum distance kept between a unit's centre and any wall.</summary>
         public float Clearance { get; }
 
+        /// <summary>Bumped by every terrain change, so paths planned before it can be told apart. Part of the state hash.</summary>
+        public int Revision { get; private set; }
+
         /// <summary>Cells expanded by the last search (for profiling and tests).</summary>
         public int LastExpanded { get; private set; }
 
@@ -133,6 +136,26 @@ namespace HollowCrown.Sim.Pathing
             for (int row = 0; row < Rows; row++)
             for (int col = 0; col < Columns; col++)
                 if (Geometry.Contains(polygon, CellCentre(col, row))) _blocked[row * Columns + col] = blocked;
+            Revision++;
+        }
+
+        /// <summary>
+        /// The furthest point along the straight move from <paramref name="from"/> by <paramref name="delta"/> that
+        /// stays on open cells, sampled every quarter cell. Returns false if the move had to stop short.
+        /// </summary>
+        public bool TryMoveStraight(Vec2 from, Vec2 delta, out Vec2 reached)
+        {
+            reached = from;
+            float length = delta.Length;
+            if (length <= 0f) return true;
+            int samples = Math.Max(1, (int)Math.Ceiling(length / (CellSize * 0.25f)));
+            for (int i = 1; i <= samples; i++)
+            {
+                Vec2 p = i == samples ? from + delta : from + delta * ((float)i / samples);
+                if (!IsOpen(p)) return false;
+                reached = p;
+            }
+            return true;
         }
 
         /// <summary>The open cell centre nearest to <paramref name="p"/>, searching outward up to 8 m.</summary>

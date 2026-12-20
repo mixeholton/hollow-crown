@@ -33,6 +33,7 @@ namespace HollowCrown.Sim
             WriteULong(world.Rng.State);
             WriteULong(world.Rng.Increment);
             WriteInt(world.LastModifierSource);
+            WriteInt(world.Navigation?.Revision ?? -1);
             WriteInt(world.Units.Count);
 
             foreach (Unit unit in world.Units)
@@ -82,6 +83,14 @@ namespace HollowCrown.Sim
                 WriteVec2(unit.Displacement.Direction);
                 WriteFloat(unit.Displacement.Speed);
                 WriteFloat(unit.Displacement.Remaining);
+                WriteInt(unit.Path.IsValid ? 1 : 0);
+                WriteInt(unit.Path.IsComplete ? 1 : 0);
+                WriteVec2(unit.Path.Goal);
+                WriteInt(unit.Path.Count);
+                WriteInt(unit.Path.Next);
+                WriteLong(unit.Path.RepathAtTick);
+                WriteInt(unit.Path.NavRevision);
+                for (int i = 0; i < unit.Path.Count; i++) WriteVec2(unit.Path[i]);
                 WriteStatuses(unit.Statuses);
                 WriteStats(unit.Stats);
                 WriteFloat(unit.Health);

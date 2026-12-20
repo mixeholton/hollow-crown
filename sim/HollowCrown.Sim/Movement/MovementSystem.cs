@@ -1,34 +1,58 @@
 using System;
+using System.Collections.Generic;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Pathing;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Movement
 {
     /// <summary>
-    /// Carries out move orders (walk straight to a point and stop exactly on it) and attack orders (walk toward the
-    /// target until it is in attack range). Speed is the MoveSpeed stat less the strongest slow; stunned, rooted and
-    /// knocked-up units keep their order but do not walk. A dash or knockback in progress replaces
-    /// the unit's own movement for that tick; its order is kept and resumes afterwards. Pathing, walls and
-    /// avoidance come in M3.
+    /// Carries out move orders (walk to a point and stop exactly on it), attack orders (walk toward the target until
+    /// it is in attack range) and casts (walk until the aim is in range). Speed is the MoveSpeed stat less the
+    /// strongest slow; stunned, rooted and knocked-up units keep their order but do not walk. A dash or knockback in
+    /// progress replaces the unit's own movement for that tick; its order is kept and resumes afterwards.
+    /// <para>
+    /// With <see cref="World.Navigation"/> set, units walk planned paths around walls: a move plans once per
+    /// destination (and again after a terrain change), a chase walks straight while it can see its goal and otherwise
+    /// plans at most every <see cref="ChaseRepathTicks"/> ticks. Dashes and knockbacks stop at the last open point
+    /// before a wall. A unit found on shut ground (new terrain raised on it) is moved to the nearest open point;
+    /// structures never move. Without navigation the field is open and units walk straight lines.
+    /// </para>
     /// </summary>
     public sealed class MovementSystem : ISimSystem
     {
+        /// <summary>A chase plans again no sooner than this (0.2 s), unless its path ran out or the terrain changed.</summary>
+        public const int ChaseRepathTicks = 6;
+        /// <summary>After a failed search the same goal is not searched again for this long (0.5 s).</summary>
+        public const int UnreachableRetryTicks = 15;
+        /// <summary>A chase plans again when its goal has moved further than this from the planned goal.</summary>
+        public const float GoalDrift = 0.5f;
+
         private const float StepSeconds = (float)SimInfo.SecondsPerTick;
+
+        private readonly List<Vec2> _corners = new List<Vec2>(256);
 
         public SimPhase Phase => SimPhase.Movement;
         public string Name => "movement";
 
         public void Tick(World world)
         {
+            NavGrid? nav = world.Navigation;
             foreach (Unit unit in world.Units)
             {
                 if (unit.IsDead) continue;
 
+                if (nav != null && unit.Role != UnitRole.Structure && !nav.IsOpen(unit.Position))
+                {
+                    if (nav.TryNearestOpen(unit.Position, out Vec2 open)) unit.Position = open;
+                    unit.Path.Clear();
+                }
+
                 if (unit.Displacement.IsActive)
                 {
-                    unit.Position += unit.Displacement.Step(StepSeconds);
+                    Displace(nav, unit);
                     continue;
                 }
 
@@ -37,40 +61,66 @@ namespace HollowCrown.Sim.Movement
                 switch (unit.Order.Type)
                 {
                     case OrderType.Move:
-                        MoveToPoint(world, unit);
+                        MoveToPoint(world, nav, unit);
                         break;
                     case OrderType.Attack:
-                        ChaseIntoRange(world, unit);
+                        ChaseIntoRange(world, nav, unit);
                         break;
                     case OrderType.Cast:
-                        WalkIntoCastRange(world, unit);
+                        WalkIntoCastRange(world, nav, unit);
                         break;
                 }
             }
         }
 
-        private static void MoveToPoint(World world, Unit unit)
+        /// <summary>Steps a dash or knockback; a wall in the way ends it at the last open point.</summary>
+        private static void Displace(NavGrid? nav, Unit unit)
+        {
+            Vec2 delta = unit.Displacement.Step(StepSeconds);
+            unit.Path.Clear(); // the unit is off its route; plan again afterwards
+            if (nav == null)
+            {
+                unit.Position += delta;
+                return;
+            }
+            bool clear = nav.TryMoveStraight(unit.Position, delta, out Vec2 reached);
+            unit.Position = reached;
+            if (!clear) unit.Displacement.Clear();
+        }
+
+        private void MoveToPoint(World world, NavGrid? nav, Unit unit)
         {
             float step = unit.MoveSpeed(world.Tick) * StepSeconds;
             if (step <= 0f) return;
+            Vec2 goal = unit.Order.Point;
 
-            Vec2 toTarget = unit.Order.Point - unit.Position;
-            float distance = toTarget.Length;
-            if (distance <= step)
+            if (nav == null)
             {
-                unit.Position = unit.Order.Point;
-                unit.Order = UnitOrder.None;
-                if (distance > 0f) unit.Facing = toTarget * (1f / distance);
+                if (StepStraight(unit, goal, step))
+                {
+                    unit.Position = goal;
+                    unit.Order = UnitOrder.None;
+                }
                 return;
             }
 
-            Vec2 direction = toTarget * (1f / distance);
-            unit.Position += direction * step;
-            unit.Facing = direction;
+            UnitPath path = unit.Path;
+            bool planned = path.IsValid && path.Goal == goal && path.NavRevision == nav.Revision && path.HasCorner;
+            if (!planned && !Plan(world, nav, unit, goal, 0))
+            {
+                unit.Order = UnitOrder.None; // nowhere to go
+                return;
+            }
+
+            if (WalkPath(unit, step) && path.IsComplete)
+            {
+                unit.Order = UnitOrder.None;
+                path.Clear();
+            }
         }
 
         /// <summary>Walks toward a cast's aim until it is in the ability's range. Stands still during a wind-up.</summary>
-        private static void WalkIntoCastRange(World world, Unit unit)
+        private void WalkIntoCastRange(World world, NavGrid? nav, Unit unit)
         {
             if (unit.Casting.IsActive) return;
             UnitOrder order = unit.Order;
@@ -80,28 +130,97 @@ namespace HollowCrown.Sim.Movement
 
             float gap = CastRules.RangeGap(unit, ability, point, target);
             if (gap <= 0f) return;
-
-            float step = Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap);
-            if (step <= 0f) return;
-            Vec2 direction = (point - unit.Position).Normalized;
-            unit.Position += direction * step;
-            unit.Facing = direction;
+            Approach(world, nav, unit, point, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
         }
 
         /// <summary>Walks toward an attack target until its edge is within attack range, never further.</summary>
-        private static void ChaseIntoRange(World world, Unit unit)
+        private void ChaseIntoRange(World world, NavGrid? nav, Unit unit)
         {
             if (!world.Units.TryGet(unit.Order.Target, out Unit? target)) return;
 
             float gap = unit.EdgeDistanceTo(target) - unit.Stats.Get(StatId.AttackRange);
             if (gap <= 0f) return;
+            Approach(world, nav, unit, target.Position, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
+        }
 
-            float step = Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap);
-            if (step <= 0f) return;
+        /// <summary>
+        /// Moves up to <paramref name="distance"/> toward a goal that may move: straight while in sight, otherwise
+        /// along a rationed path. A path is never shorter than the straight line, so walking the straight-line gap
+        /// along it cannot overshoot range.
+        /// </summary>
+        private void Approach(World world, NavGrid? nav, Unit unit, Vec2 goal, float distance)
+        {
+            if (distance <= 0f) return;
+            if (nav == null || nav.HasLineOfSight(unit.Position, goal))
+            {
+                unit.Path.Clear();
+                StepStraight(unit, goal, distance);
+                return;
+            }
 
-            Vec2 direction = (target.Position - unit.Position).Normalized;
-            unit.Position += direction * step;
+            UnitPath path = unit.Path;
+            long tick = world.Tick;
+            bool stale = path.NavRevision != nav.Revision;
+            bool due = tick >= path.RepathAtTick;
+            bool replan = path.IsValid
+                ? stale || !path.HasCorner || (due && Vec2.Distance(path.Goal, goal) > GoalDrift)
+                : stale || due;
+            if (replan && !Plan(world, nav, unit, goal, tick + ChaseRepathTicks)) return;
+            if (path.HasCorner) WalkPath(unit, distance);
+        }
+
+        private bool Plan(World world, NavGrid nav, Unit unit, Vec2 goal, long repathAtTick)
+        {
+            if (nav.TryFindPath(unit.Position, goal, _corners))
+            {
+                unit.Path.Set(goal, _corners, repathAtTick, nav.Revision);
+                return true;
+            }
+            unit.Path.SetUnreachable(goal, world.Tick + UnreachableRetryTicks, nav.Revision);
+            return false;
+        }
+
+        /// <summary>Steps up to <paramref name="distance"/> straight at <paramref name="goal"/>; true if it got there.</summary>
+        private static bool StepStraight(Unit unit, Vec2 goal, float distance)
+        {
+            Vec2 toGoal = goal - unit.Position;
+            float length = toGoal.Length;
+            if (length <= 0f) return true;
+            Vec2 direction = toGoal * (1f / length);
             unit.Facing = direction;
+            if (length <= distance)
+            {
+                unit.Position = goal;
+                return true;
+            }
+            unit.Position += direction * distance;
+            return false;
+        }
+
+        /// <summary>Walks up to <paramref name="distance"/> through the path's corners, carrying leftover distance round
+        /// each corner so speed is exact. True once the last corner is reached.</summary>
+        private static bool WalkPath(Unit unit, float distance)
+        {
+            UnitPath path = unit.Path;
+            while (distance > 0f && path.HasCorner)
+            {
+                Vec2 corner = path.CurrentCorner;
+                Vec2 toCorner = corner - unit.Position;
+                float length = toCorner.Length;
+                if (length > 0f) unit.Facing = toCorner * (1f / length);
+                if (length <= distance)
+                {
+                    unit.Position = corner;
+                    distance -= length;
+                    path.Advance();
+                }
+                else
+                {
+                    unit.Position += unit.Facing * distance;
+                    distance = 0f;
+                }
+            }
+            return !path.HasCorner;
         }
     }
 }

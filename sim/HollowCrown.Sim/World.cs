@@ -3,6 +3,7 @@ using HollowCrown.Sim.Areas;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Pathing;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
@@ -35,6 +36,12 @@ namespace HollowCrown.Sim
         }
 
         public UnitPool Units { get; }
+
+        /// <summary>
+        /// Where units can walk, built from the map (<see cref="NavGrid.Build(Maps.MapDefinition, float, float)"/>).
+        /// Null means an open field with no walls, as in unit tests. Set before the first tick.
+        /// </summary>
+        public NavGrid? Navigation { get; set; }
 
         /// <summary>Everything in flight.</summary>
         public ProjectilePool Projectiles { get; }
