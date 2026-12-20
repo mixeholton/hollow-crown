@@ -15,6 +15,8 @@ namespace HollowCrown.Sim.Economy
         public float PassiveGoldFromSeconds;
         /// <summary>How long a recall must channel, unhurt and free to act, before the Claimant is sent home.</summary>
         public float RecallSeconds;
+        /// <summary>Share of max health and resource a Claimant in its own fountain regains each second.</summary>
+        public float FountainRestorePerSecond;
 
         public static EconomyRules Load(string json)
         {
@@ -38,10 +40,13 @@ namespace HollowCrown.Sim.Economy
                 PassiveGoldPerSecond = r.OptionalInt("passiveGoldPerSecond", 0),
                 PassiveGoldFromSeconds = r.OptionalFloat("passiveGoldFromSeconds", 0f),
                 RecallSeconds = r.RequireFloat("recallSeconds"),
+                FountainRestorePerSecond = r.RequireFloat("fountainRestorePerSecond"),
             };
             if (rules.StartingGold < 0 || rules.PassiveGoldPerSecond < 0 || !(rules.PassiveGoldFromSeconds >= 0f))
                 r.Error("gold values must not be negative");
             if (!(rules.RecallSeconds > 0f)) r.Error("recallSeconds must be positive");
+            if (!(rules.FountainRestorePerSecond > 0f) || rules.FountainRestorePerSecond > 1f)
+                r.Error("fountainRestorePerSecond must be above 0 and at most 1");
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
             return rules;

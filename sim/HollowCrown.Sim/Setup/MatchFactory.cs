@@ -128,7 +128,8 @@ namespace HollowCrown.Sim.Setup
             new AreaSystem(),
             // Economy: abilities settle first, so this tick's oath, vow and execution kills are paid for.
             new HideSystem(), new OathSystem(), new SentenceSystem(), new VowSystem(), new RecallSystem(content.Economy),
-            new EconomySystem(), new IncomeSystem(content.Economy), new CrownSystem(),
+            new EconomySystem(), new IncomeSystem(content.Economy), new FountainSystem(content.Economy, content.Map),
+            new CrownSystem(),
             new VisionSystem(),
             new TerrainSystem(), new DeathSystem(), new StructureRulesSystem(), new CampSystem(),
             new LevyWaveSystem(content.Map, content.Levies),

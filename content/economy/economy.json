@@ -3,5 +3,6 @@
   "startingGold": 500,
   "passiveGoldPerSecond": 2,
   "passiveGoldFromSeconds": 90,
-  "recallSeconds": 8
+  "recallSeconds": 8,
+  "fountainRestorePerSecond": 0.2
 }
