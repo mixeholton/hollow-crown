@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "structures": [
+    { "id": "bulwark.tier1", "radius": 1.2, "health": 3000, "armor": 40, "resist": 40,
+      "damage": 150, "damagePerMinute": 4, "attackSpeed": 0.8, "attackRange": 8, "projectileSpeed": 25, "gold": 250 },
+    { "id": "bulwark.tier2", "radius": 1.2, "health": 3300, "armor": 45, "resist": 45,
+      "damage": 165, "damagePerMinute": 4, "attackSpeed": 0.8, "attackRange": 8, "projectileSpeed": 25, "gold": 250 },
+    { "id": "bulwark.tier3", "radius": 1.2, "health": 3600, "armor": 50, "resist": 50,
+      "damage": 180, "damagePerMinute": 4, "attackSpeed": 0.8, "attackRange": 8, "projectileSpeed": 25, "gold": 250 },
+    { "id": "throne", "radius": 3, "health": 5000, "armor": 0, "resist": 0, "gold": 0 }
+  ]
+}

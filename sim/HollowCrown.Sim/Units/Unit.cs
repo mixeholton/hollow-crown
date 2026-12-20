@@ -35,6 +35,12 @@ namespace HollowCrown.Sim.Units
         /// <summary>What drives a non-player unit (a Levy walking its lane, later Bulwarks and monsters).</summary>
         public UnitBrain Brain { get; } = new UnitBrain();
 
+        /// <summary>Takes no damage (a Bulwark whose outer tier still stands). Set by the structure rules.</summary>
+        public bool IsInvulnerable { get; internal set; }
+
+        /// <summary>Multiplies all damage this unit deals to structures (Levies: below 1; siege Levies: above 1).</summary>
+        public float StructureDamageMultiplier { get; set; } = 1f;
+
         /// <summary>What happens on death; see <see cref="UnitRole"/>.</summary>
         public UnitRole Role { get; set; }
 
@@ -168,6 +174,8 @@ namespace HollowCrown.Sim.Units
             LastAttacker = UnitId.None;
             LastAttackedAtTick = 0;
             Brain.Clear();
+            IsInvulnerable = false;
+            StructureDamageMultiplier = 1f;
             Gold = 0;
             Experience = 0f;
             SkillPoints = 0;

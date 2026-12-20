@@ -25,7 +25,7 @@ namespace HollowCrown.Sim.Ai
         public const float AcquireRange = 7f;
         public const float LeashRange = 10f;
         public const int ScanTicks = 8;
-        public const int CallForHelpTicks = 60;
+        public const int CallForHelpTicks = Targeting.CallForHelpTicks;
         public const float WaypointReach = 1.5f;
 
         private const int RankCallForHelp = 0, RankExpendable = 1, RankClaimant = 2, RankStructure = 3, RankNone = int.MaxValue;
@@ -80,8 +80,7 @@ namespace HollowCrown.Sim.Ai
             return unit.EdgeDistanceTo(target) <= LeashRange ? target : null;
         }
 
-        private static bool IsHostile(Unit unit, Unit other) =>
-            other.IsAlive && !other.IsDead && other.Health > 0f && other.Team != unit.Team && other.Team != TeamId.Neutral;
+        private static bool IsHostile(Unit unit, Unit other) => Targeting.IsHostile(unit, other);
 
         private Unit? FindTarget(World world, Unit unit, bool callForHelpOnly)
         {
@@ -113,22 +112,9 @@ namespace HollowCrown.Sim.Ai
             switch (enemy.Role)
             {
                 case UnitRole.Structure: return RankStructure;
-                case UnitRole.Claimant: return HasHurtAnAllyNearby(world, unit, enemy) ? RankCallForHelp : RankClaimant;
+                case UnitRole.Claimant: return Targeting.HasHurtAnAllyNearby(world, unit, enemy, AcquireRange) ? RankCallForHelp : RankClaimant;
                 default: return RankExpendable;
             }
-        }
-
-        /// <summary>True if <paramref name="enemy"/> recently damaged an allied Claimant within reach of this Levy.</summary>
-        private static bool HasHurtAnAllyNearby(World world, Unit levy, Unit enemy)
-        {
-            // A second query would clobber the caller's list, so look at allies directly; Claimants are few.
-            foreach (Unit ally in world.Units)
-            {
-                if (ally.Role != UnitRole.Claimant || ally.Team != levy.Team || ally.IsDead) continue;
-                if (ally.LastAttacker != enemy.Id || world.Tick - ally.LastAttackedAtTick > CallForHelpTicks) continue;
-                if (levy.EdgeDistanceTo(ally) <= AcquireRange) return true;
-            }
-            return false;
         }
 
         private static void FollowLane(Unit unit, UnitBrain brain)

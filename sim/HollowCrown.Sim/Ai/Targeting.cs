@@ -1,0 +1,31 @@
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Ai
+{
+    /// <summary>Rules shared by every brain that picks fights.</summary>
+    public static class Targeting
+    {
+        /// <summary>How long an attack on an allied Claimant counts as a call for help (2 s).</summary>
+        public const int CallForHelpTicks = 60;
+
+        /// <summary>Alive, not dead, attackable, on the other team, and not neutral (brains leave monsters alone).</summary>
+        public static bool IsHostile(Unit unit, Unit other) =>
+            other.IsAlive && !other.IsDead && other.Health > 0f && !other.IsInvulnerable &&
+            other.Team != unit.Team && other.Team != TeamId.Neutral;
+
+        /// <summary>
+        /// True if <paramref name="enemy"/> damaged an allied Claimant of <paramref name="self"/> in the last
+        /// <see cref="CallForHelpTicks"/> ticks and that ally's body is within <paramref name="reach"/> of self's body.
+        /// </summary>
+        public static bool HasHurtAnAllyNearby(World world, Unit self, Unit enemy, float reach)
+        {
+            foreach (Unit ally in world.Units) // Claimants are few; a query here would clobber the caller's list
+            {
+                if (ally.Role != UnitRole.Claimant || ally.Team != self.Team || ally.IsDead) continue;
+                if (ally.LastAttacker != enemy.Id || world.Tick - ally.LastAttackedAtTick > CallForHelpTicks) continue;
+                if (self.EdgeDistanceTo(ally) <= reach) return true;
+            }
+            return false;
+        }
+    }
+}

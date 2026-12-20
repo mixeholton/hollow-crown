@@ -20,7 +20,9 @@ namespace HollowCrown.Sim.Pathing
 
         private const float Sqrt2 = 1.41421356f;
 
-        private readonly bool[] _blocked;
+        private readonly bool[] _blocked;   // walls (never change) or at least one obstacle
+        private readonly bool[] _walls;     // shut by the map itself
+        private readonly int[] _obstacles;  // run-time obstacle layers per cell
 
         // A* working memory, sized once. Stamps avoid clearing arrays between searches.
         private readonly float[] _g;
@@ -42,6 +44,8 @@ namespace HollowCrown.Sim.Pathing
             Clearance = clearance;
             int n = columns * rows;
             _blocked = new bool[n];
+            _walls = new bool[n];
+            _obstacles = new int[n];
             _g = new float[n];
             _f = new float[n];
             _parent = new int[n];
@@ -100,6 +104,7 @@ namespace HollowCrown.Sim.Pathing
                     blocked = Geometry.Contains(walls[w], c) || NearEdges(c, walls[w], clearance);
                 }
                 grid._blocked[row * columns + col] = blocked;
+                grid._walls[row * columns + col] = blocked;
             }
             return grid;
         }
@@ -130,12 +135,23 @@ namespace HollowCrown.Sim.Pathing
         /// <summary>True if a unit's centre may stand at <paramref name="p"/>.</summary>
         public bool IsOpen(Vec2 p) => TryCell(p, out int cell) && !_blocked[cell];
 
-        /// <summary>Marks every cell whose centre lies in the polygon as blocked (or open again). For run-time terrain.</summary>
+        /// <summary>
+        /// Run-time terrain and footprints. <paramref name="blocked"/> = true adds one obstacle layer to every cell whose
+        /// centre lies in the polygon; false removes one layer. A cell is shut while it has any layer or is part of a
+        /// map wall, so overlapping obstacles and walls are never opened by removing another obstacle. Remove exactly
+        /// the polygons you added.
+        /// </summary>
         public void SetBlocked(Vec2[] polygon, bool blocked)
         {
             for (int row = 0; row < Rows; row++)
             for (int col = 0; col < Columns; col++)
-                if (Geometry.Contains(polygon, CellCentre(col, row))) _blocked[row * Columns + col] = blocked;
+            {
+                if (!Geometry.Contains(polygon, CellCentre(col, row))) continue;
+                int cell = row * Columns + col;
+                if (blocked) _obstacles[cell]++;
+                else if (_obstacles[cell] > 0) _obstacles[cell]--;
+                _blocked[cell] = _walls[cell] || _obstacles[cell] > 0;
+            }
             Revision++;
         }
 

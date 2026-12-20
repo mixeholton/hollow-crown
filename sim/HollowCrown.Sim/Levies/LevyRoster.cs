@@ -26,6 +26,8 @@ namespace HollowCrown.Sim.Levies
         public float Gold;
         public float GoldPerMinute;
         public float Experience;
+        /// <summary>Multiplier on damage dealt to structures.</summary>
+        public float StructureDamage = 1f;
     }
 
     /// <summary>When waves leave each base and what is in them.</summary>
@@ -119,7 +121,9 @@ namespace HollowCrown.Sim.Levies
                 Gold = NonNegative(r, "gold"),
                 GoldPerMinute = NonNegative(r, "goldPerMinute"),
                 Experience = NonNegative(r, "experience"),
+                StructureDamage = r.OptionalFloat("structureDamage", 1f),
             };
+            if (!(d.StructureDamage >= 0f)) r.Error("structureDamage must not be negative");
             if (!(d.WindupFraction > 0f) || d.WindupFraction >= 1f) r.Error("windup must be between 0 and 1");
             if (d.ProjectileSpeed < 0f) r.Error("projectileSpeed must not be negative");
             r.ReportUnknownProperties();

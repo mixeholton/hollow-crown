@@ -24,12 +24,13 @@ namespace HollowCrown.Sim.Combat
         /// <summary>Deals damage. <paramref name="source"/> is null when the attacker has died since launching it.</summary>
         public DamageResult Deal(Unit? source, Unit target, DamageType type, float amount)
         {
-            if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount))
+            if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount) || target.IsInvulnerable)
                 return DamageResult.None;
 
             var damage = new DamageInfo { Source = source, Target = target, Type = type, Amount = amount };
 
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].BeforeMitigation(ref damage);
+            if (source != null && target.Role == UnitRole.Structure) damage.Amount *= source.StructureDamageMultiplier;
             damage.Amount *= MitigationMultiplier(target, damage.Type);
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].AfterMitigation(ref damage);
 

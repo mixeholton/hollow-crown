@@ -9,6 +9,10 @@ namespace HollowCrown.Sim.Units
         None,
         /// <summary>Walks a lane toward the enemy base and fights what it meets (<see cref="Ai.LevySystem"/>).</summary>
         Levy,
+        /// <summary>A tower: shoots enemies in range by priority (<see cref="Ai.BulwarkSystem"/>).</summary>
+        Bulwark,
+        /// <summary>A team's base. Never attacks; destroying it wins the match.</summary>
+        Throne,
     }
 
     /// <summary>
@@ -28,6 +32,14 @@ namespace HollowCrown.Sim.Units
         public int Waypoint { get; internal set; }
         /// <summary>Next tick at which the brain looks around for targets.</summary>
         public long NextScanTick { get; internal set; }
+
+        /// <summary>A Bulwark's tier: 1 is the outermost. 0 for everything else.</summary>
+        public int Tier { get; private set; }
+        /// <summary>A structure's attack damage at minute 0 and its growth per minute.</summary>
+        public float DamageBase { get; private set; }
+        public float DamagePerMinute { get; private set; }
+        /// <summary>True while a structure's footprint is shut in the navigation grid.</summary>
+        public bool FootprintBlocked { get; internal set; }
 
         public int RouteLength => Lane?.Waypoints.Length ?? 0;
 
@@ -49,8 +61,27 @@ namespace HollowCrown.Sim.Units
             NextScanTick = firstScanTick;
         }
 
+        /// <summary>Makes the unit a Bulwark (lane and tier) or a Throne (no lane).</summary>
+        public void AssignStructure(BrainKind kind, Lane? lane, int tier, float damageBase, float damagePerMinute)
+        {
+            Kind = kind;
+            Lane = lane;
+            LaneHash = lane == null ? 0 : Fnv1a.Hash(lane.Id);
+            Reverse = false;
+            Waypoint = 0;
+            NextScanTick = 0;
+            Tier = tier;
+            DamageBase = damageBase;
+            DamagePerMinute = damagePerMinute;
+            FootprintBlocked = false;
+        }
+
         public void Clear()
         {
+            Tier = 0;
+            DamageBase = 0f;
+            DamagePerMinute = 0f;
+            FootprintBlocked = false;
             Kind = BrainKind.None;
             Lane = null;
             LaneHash = 0;

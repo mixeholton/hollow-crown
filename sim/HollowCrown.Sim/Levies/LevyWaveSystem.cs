@@ -91,6 +91,7 @@ namespace HollowCrown.Sim.Levies
             u.RestoreFullHealth();
             u.GoldBounty = (int)System.Math.Round(d.Gold + d.GoldPerMinute * minutes);
             u.ExperienceBounty = d.Experience;
+            u.StructureDamageMultiplier = d.StructureDamage;
             u.Brain.AssignLevy(lane, team, world.Tick + 1);
         }
     }

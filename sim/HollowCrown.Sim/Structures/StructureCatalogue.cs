@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using HollowCrown.Sim.Data;
+
+namespace HollowCrown.Sim.Structures
+{
+    /// <summary>One kind of structure, from content/structures/structures.json. A structure without damage never attacks.</summary>
+    public sealed class StructureDefinition
+    {
+        public string Id = "";
+        public float Radius;
+        public float MaxHealth;
+        public float Armor;
+        public float Resist;
+        public float AttackDamage;
+        public float DamagePerMinute;
+        public float AttackSpeed;
+        public float AttackRange;
+        public float ProjectileSpeed;
+        public int Gold;
+
+        public bool Attacks => AttackDamage > 0f;
+    }
+
+    /// <summary>
+    /// Structure stats by id: "bulwark.tier1" … "bulwark.tier3" and "throne". Strict loading; every error at once.
+    /// </summary>
+    public sealed class StructureCatalogue
+    {
+        public const int SchemaVersion = 1;
+
+        private readonly Dictionary<string, StructureDefinition> _byId;
+
+        private StructureCatalogue(Dictionary<string, StructureDefinition> byId) => _byId = byId;
+
+        public StructureDefinition Get(string id) =>
+            _byId.TryGetValue(id, out StructureDefinition? d) ? d : throw new KeyNotFoundException($"no structure '{id}'");
+
+        public bool TryGet(string id, out StructureDefinition? definition) => _byId.TryGetValue(id, out definition);
+
+        public static StructureCatalogue Load(string json)
+        {
+            JsonValue root;
+            try
+            {
+                root = JsonReader.Parse(json);
+            }
+            catch (JsonException e)
+            {
+                throw new ContentException(new[] { e.Message });
+            }
+
+            var errors = new List<string>();
+            var r = new ObjectReader(root, "structures", errors);
+            int schema = r.OptionalInt("schema", -1);
+            if (schema != SchemaVersion) r.Error($"schema must be {SchemaVersion} (found {schema})");
+
+            var byId = new Dictionary<string, StructureDefinition>();
+            IReadOnlyList<JsonValue> list = r.RequireArray("structures");
+            for (int i = 0; i < list.Count; i++)
+            {
+                ObjectReader s = r.Child(list[i], $"structures[{i}]");
+                var d = new StructureDefinition
+                {
+                    Id = s.RequireString("id"),
+                    Radius = s.RequireFloat("radius"),
+                    MaxHealth = s.RequireFloat("health"),
+                    Armor = s.OptionalFloat("armor", 0f),
+                    Resist = s.OptionalFloat("resist", 0f),
+                    AttackDamage = s.OptionalFloat("damage", 0f),
+                    DamagePerMinute = s.OptionalFloat("damagePerMinute", 0f),
+                    AttackSpeed = s.OptionalFloat("attackSpeed", 0f),
+                    AttackRange = s.OptionalFloat("attackRange", 0f),
+                    ProjectileSpeed = s.OptionalFloat("projectileSpeed", 0f),
+                    Gold = s.OptionalInt("gold", 0),
+                };
+                if (!(d.Radius > 0f)) s.Error("radius must be positive");
+                if (!(d.MaxHealth > 0f)) s.Error("health must be positive");
+                if (d.AttackDamage < 0f || d.DamagePerMinute < 0f || d.Gold < 0) s.Error("damage, damagePerMinute and gold must not be negative");
+                if (d.Attacks && (!(d.AttackSpeed > 0f) || !(d.AttackRange > 0f)))
+                    s.Error("a structure that deals damage needs a positive attackSpeed and attackRange");
+                if (d.ProjectileSpeed < 0f) s.Error("projectileSpeed must not be negative");
+                s.ReportUnknownProperties();
+
+                if (d.Id.Length == 0) continue;
+                if (byId.ContainsKey(d.Id)) s.Error($"duplicate structure id '{d.Id}'");
+                else byId.Add(d.Id, d);
+            }
+            r.ReportUnknownProperties();
+            if (!byId.ContainsKey("throne")) r.Error("a 'throne' structure is required");
+            if (errors.Count > 0) throw new ContentException(errors);
+            return new StructureCatalogue(byId);
+        }
+    }
+}

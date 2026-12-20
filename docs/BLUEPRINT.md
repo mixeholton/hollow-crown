@@ -507,6 +507,18 @@ chase it walks on along the lane and never turns back for a waypoint it is alrea
 numbers are first guesses for playtests; the order (defend Claimants, fight Levies, then heroes, then towers) is
 what makes "don't hit a Claimant inside their Levies" a lesson players learn.
 
+### Bulwark and Throne rules (sim: `Ai/BulwarkSystem`, `Structures/StructureRulesSystem`)
+
+A Bulwark shoots enemies within 8 m (body to body), a Levy before a Claimant, and keeps its target while it stays
+in range. An enemy Claimant who hurts an allied Claimant inside its range takes over at once. Structures and
+neutrals are never targeted; damage grows 4 per minute. Bulwarks fall in order, outermost first (an inner one is
+invulnerable while an outer one stands on its lane), and a Throne is invulnerable until one of its team's lanes
+has lost every Bulwark. Brains never pick invulnerable targets. Structures shut their footprint in the walking
+grid until they fall. Footmen and Bowmen deal half damage to structures; the Mangonel deals 1.5×, so siege
+waves are what take Bulwarks. Acceptance (tested): with no Claimants, Levy-only lanes stay contained for 15
+minutes (no structure falls before 8:00, both Thrones stand, each team keeps ≥ 6 of 10 structures, Levy counts
+never differ by more than 30).
+
 ### Signature mechanic: the Hollow Crown itself
 
 At minute 20 the crown appears on the dais in the centre of the map. A Claimant who channels on it for 3 s

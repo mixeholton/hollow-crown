@@ -1,0 +1,68 @@
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Structures
+{
+    /// <summary>
+    /// Keeps structures honest (docs/BLUEPRINT.md §13): Bulwarks fall in order, outermost first, so a Bulwark is
+    /// invulnerable while a lower-tier Bulwark of its team still stands on its lane; a Throne is invulnerable until
+    /// one of its team's lanes has lost every Bulwark. A fallen structure's footprint opens again for walking.
+    /// Runs in Cleanup, after the tick's deaths.
+    /// </summary>
+    public sealed class StructureRulesSystem : ISimSystem
+    {
+        private readonly Core.Vec2[] _footprint = new Core.Vec2[4];
+
+        public SimPhase Phase => SimPhase.Cleanup;
+        public string Name => "structure rules";
+
+        public void Tick(World world)
+        {
+            foreach (Unit unit in world.Units)
+            {
+                if (!unit.IsDead || !unit.Brain.FootprintBlocked || world.Navigation == null) continue;
+                world.Navigation.SetBlocked(StructureSetup.Footprint(world.Navigation, unit, _footprint), false);
+                unit.Brain.FootprintBlocked = false;
+            }
+            UpdateProtection(world);
+        }
+
+        public static void UpdateProtection(World world)
+        {
+            foreach (Unit unit in world.Units)
+            {
+                BrainKind kind = unit.Brain.Kind;
+                if (unit.Role != UnitRole.Structure || unit.IsDead) continue;
+                if (kind == BrainKind.Bulwark) unit.IsInvulnerable = HasStandingOuterBulwark(world, unit);
+                else if (kind == BrainKind.Throne) unit.IsInvulnerable = !HasBrokenLane(world, unit.Team);
+            }
+        }
+
+        private static bool HasStandingOuterBulwark(World world, Unit bulwark)
+        {
+            foreach (Unit other in world.Units)
+            {
+                if (other.Brain.Kind != BrainKind.Bulwark || other.IsDead || other.Team != bulwark.Team) continue;
+                if (other.Brain.LaneHash == bulwark.Brain.LaneHash && other.Brain.Tier < bulwark.Brain.Tier) return true;
+            }
+            return false;
+        }
+
+        /// <summary>True if some lane that has Bulwarks of <paramref name="team"/> has none of them standing.</summary>
+        private static bool HasBrokenLane(World world, TeamId team)
+        {
+            foreach (Unit lane in world.Units)
+            {
+                if (lane.Brain.Kind != BrainKind.Bulwark || lane.Team != team) continue;
+                bool anyStanding = false;
+                foreach (Unit other in world.Units)
+                    if (other.Brain.Kind == BrainKind.Bulwark && other.Team == team && !other.IsDead && other.Brain.LaneHash == lane.Brain.LaneHash)
+                    {
+                        anyStanding = true;
+                        break;
+                    }
+                if (!anyStanding) return true;
+            }
+            return false;
+        }
+    }
+}
