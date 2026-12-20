@@ -88,7 +88,7 @@ namespace HollowCrown.Net
     /// deltas against an acknowledged snapshot come later. One instance is reused: capturing, writing and reading
     /// never allocate.
     /// </summary>
-    public sealed class Snapshot
+    public sealed partial class Snapshot
     {
         public const int MaxUnits = CommandCodec.UnitIndexLimit;
         public const int MaxClaimants = 5;
@@ -158,6 +158,7 @@ namespace HollowCrown.Net
         public void Capture(World world, TeamId team, WireContent content)
         {
             if (team != TeamId.Team1 && team != TeamId.Team2) throw new ArgumentOutOfRangeException(nameof(team));
+            IsValid = true;
             long tick = world.Tick;
             Tick = (uint)tick;
             Team = team;
@@ -288,83 +289,18 @@ namespace HollowCrown.Net
         {
             w.WriteBits((uint)MessageType.Snapshot, 8);
             w.WriteVarUInt(Tick);
-            w.WriteRanged((int)Team, 1, 2);
-            w.WriteRanged((int)Result, 0, 3);
-            w.WriteRanged((int)CrownStatus, 0, 2);
-            w.WriteBool(CrownSeen);
-            if (CrownStatus != CrownStatus.Absent && CrownSeen) WritePoint(w, CrownPosition);
-            w.WriteBool(!CrownCarrier.IsNone);
-            if (!CrownCarrier.IsNone) WriteId(w, CrownCarrier);
-
+            WriteState(w);
             w.WriteRanged(Count, 0, MaxUnits);
-            for (int i = 0; i < Count; i++)
-            {
-                ref readonly UnitView v = ref _units[i];
-                WriteId(w, v.Id);
-                w.WriteVarUInt((uint)v.Archetype);
-                w.WriteRanged((int)v.Team, 0, 2);
-                w.WriteRanged((int)v.Role, 0, 2);
-                WritePoint(w, v.Position);
-                w.WriteBits((uint)v.Facing, Quantize.AngleBits);
-                w.WriteBool(v.IsDead);
-                if (!v.IsDead) w.WriteVarUInt((uint)v.Health);
-                w.WriteVarUInt((uint)v.MaxHealth);
-                w.WriteVarUInt((uint)v.Shield);
-                if (v.Role == UnitRole.Claimant)
-                {
-                    w.WriteVarUInt((uint)v.Resource);
-                    w.WriteVarUInt((uint)v.MaxResource);
-                    w.WriteVarUInt((uint)v.Level);
-                }
-                w.WriteBits((uint)v.Statuses, ShownStatuses.Length);
-                w.WriteRanged(v.CastSlot, -1, CommandCodec.MaxCastSlot);
-                w.WriteBool(v.Hidden);
-            }
-
+            for (int i = 0; i < Count; i++) WriteUnit(w, in _units[i]);
             w.WriteRanged(ProjectileCount, 0, MaxProjectiles);
-            for (int i = 0; i < ProjectileCount; i++)
-            {
-                ref readonly ProjectileView v = ref _projectiles[i];
-                w.WriteRanged(v.Slot, 0, MaxProjectiles - 1);
-                w.WriteRanged((int)v.Kind, 0, 1);
-                w.WriteRanged((int)v.Team, 0, 2);
-                w.WriteVarUInt((uint)v.Ability);
-                w.WriteRanged(v.Rank, 0, MaxAbilityRank);
-                WriteOptionalId(w, v.Source);
-                WritePoint(w, v.Position);
-                if (v.Kind == ProjectileKind.Line) w.WriteBits((uint)v.Heading, Quantize.AngleBits);
-                else WriteOptionalId(w, v.Target);
-            }
-
+            for (int i = 0; i < ProjectileCount; i++) WriteShot(w, in _projectiles[i]);
             w.WriteRanged(AreaCount, 0, MaxAreas);
-            for (int i = 0; i < AreaCount; i++)
-            {
-                ref readonly AreaView v = ref _areas[i];
-                w.WriteRanged(v.Slot, 0, MaxAreas - 1);
-                w.WriteRanged((int)v.Team, 0, 2);
-                w.WriteVarUInt((uint)v.Ability);
-                w.WriteRanged(v.Rank, 0, MaxAbilityRank);
-                WriteOptionalId(w, v.Source);
-                WritePoint(w, v.Center);
-                w.WriteVarUInt((uint)v.RadiusCm);
-                w.WriteVarUInt((uint)v.TicksLeft);
-            }
-
+            for (int i = 0; i < AreaCount; i++) WriteArea(w, in _areas[i]);
             w.WriteRanged(PrivateCount, 0, MaxClaimants);
             for (int i = 0; i < PrivateCount; i++)
             {
-                ClaimantPrivate p = _private[i];
-                w.WriteRanged(p.View, 0, MaxUnits - 1);
-                w.WriteVarUInt((uint)p.Gold);
-                w.WriteVarUInt((uint)p.Experience);
-                w.WriteVarUInt((uint)p.SkillPoints);
-                w.WriteVarUInt((uint)p.RespawnTicks);
-                for (int a = 0; a < AbilitySlots.Count; a++)
-                {
-                    w.WriteRanged(p.Ranks[a], 0, MaxRank);
-                    w.WriteVarUInt((uint)p.CooldownTicks[a]);
-                }
-                for (int r = 0; r < Inventory.Slots; r++) w.WriteVarUInt((uint)p.Regalia[r]);
+                w.WriteRanged(_private[i].View, 0, MaxUnits - 1);
+                WritePrivate(w, _private[i]);
             }
             return !w.Overflowed;
         }
@@ -376,113 +312,233 @@ namespace HollowCrown.Net
         /// </summary>
         public bool TryRead(BitReader r, WireContent content)
         {
-            Count = 0;
-            ProjectileCount = 0;
-            AreaCount = 0;
-            PrivateCount = 0;
+            Invalidate();
             if (r.ReadBits(8) != (uint)MessageType.Snapshot) return false;
             uint tick = r.ReadVarUInt();
-            var team = (TeamId)r.ReadRanged(1, 2);
-            int result = r.ReadRanged(0, 3);
-            var crownStatus = (CrownStatus)r.ReadRanged(0, 2);
-            bool crownSeen = r.ReadBool();
-            Vec2 crownPosition = crownStatus != CrownStatus.Absent && crownSeen ? ReadPoint(r) : Vec2.Zero;
-            UnitId carrier = r.ReadBool() ? ReadId(r) : UnitId.None;
-            int count = r.ReadRanged(0, MaxUnits);
-            if (r.IsBad) return false;
+            if (!ReadState(r, tick)) return false;
 
-            int lastIndex = -1;
+            int count = r.ReadRanged(0, MaxUnits);
+            int last = -1;
             for (int i = 0; i < count; i++)
             {
-                ref UnitView v = ref _units[i];
-                v.Id = ReadId(r);
-                if (v.Id.Index <= lastIndex) return false;
-                lastIndex = v.Id.Index;
-                if (!ReadInt(r, out v.Archetype) || v.Archetype >= content.ArchetypeCount) return false;
-                v.Team = (TeamId)r.ReadRanged(0, 2);
-                v.Role = (UnitRole)r.ReadRanged(0, 2);
-                v.Position = ReadPoint(r);
-                v.Facing = (int)r.ReadBits(Quantize.AngleBits);
-                v.IsDead = r.ReadBool();
-                v.Health = 0;
-                if (!v.IsDead && !ReadInt(r, out v.Health)) return false;
-                if (!ReadInt(r, out v.MaxHealth) || !ReadInt(r, out v.Shield)) return false;
-                v.Resource = v.MaxResource = v.Level = 0;
-                if (v.Role == UnitRole.Claimant &&
-                    (!ReadInt(r, out v.Resource) || !ReadInt(r, out v.MaxResource) || !ReadInt(r, out v.Level))) return false;
-                v.Statuses = (int)r.ReadBits(ShownStatuses.Length);
-                v.CastSlot = r.ReadRanged(-1, CommandCodec.MaxCastSlot);
-                v.Hidden = r.ReadBool();
+                if (!ReadUnit(r, content, ref _units[i]) || _units[i].Id.Index <= last) return false;
+                last = _units[i].Id.Index;
             }
-
             int projectileCount = r.ReadRanged(0, MaxProjectiles);
-            int lastSlot = -1;
+            last = -1;
             for (int i = 0; i < projectileCount; i++)
             {
-                ref ProjectileView v = ref _projectiles[i];
-                v.Slot = r.ReadRanged(0, MaxProjectiles - 1);
-                if (v.Slot <= lastSlot) return false;
-                lastSlot = v.Slot;
-                v.Kind = (ProjectileKind)r.ReadRanged(0, 1);
-                v.Team = (TeamId)r.ReadRanged(0, 2);
-                if (!ReadInt(r, out v.Ability) || v.Ability >= content.AbilityCount) return false;
-                v.Rank = r.ReadRanged(0, MaxAbilityRank);
-                v.Source = ReadOptionalId(r);
-                v.Position = ReadPoint(r);
-                v.Heading = 0;
-                v.Target = UnitId.None;
-                if (v.Kind == ProjectileKind.Line) v.Heading = (int)r.ReadBits(Quantize.AngleBits);
-                else v.Target = ReadOptionalId(r);
+                if (!ReadShot(r, content, ref _projectiles[i]) || _projectiles[i].Slot <= last) return false;
+                last = _projectiles[i].Slot;
             }
-
             int areaCount = r.ReadRanged(0, MaxAreas);
-            lastSlot = -1;
+            last = -1;
             for (int i = 0; i < areaCount; i++)
             {
-                ref AreaView v = ref _areas[i];
-                v.Slot = r.ReadRanged(0, MaxAreas - 1);
-                if (v.Slot <= lastSlot) return false;
-                lastSlot = v.Slot;
-                v.Team = (TeamId)r.ReadRanged(0, 2);
-                if (!ReadInt(r, out v.Ability) || v.Ability >= content.AbilityCount) return false;
-                v.Rank = r.ReadRanged(0, MaxAbilityRank);
-                v.Source = ReadOptionalId(r);
-                v.Center = ReadPoint(r);
-                if (!ReadInt(r, out v.RadiusCm) || !ReadInt(r, out v.TicksLeft)) return false;
+                if (!ReadArea(r, content, ref _areas[i]) || _areas[i].Slot <= last) return false;
+                last = _areas[i].Slot;
             }
-
             int privateCount = r.ReadRanged(0, MaxClaimants);
             for (int i = 0; i < privateCount; i++)
             {
                 ClaimantPrivate p = _private[i];
                 p.View = r.ReadRanged(0, MaxUnits - 1);
-                if (r.IsBad || p.View >= count || _units[p.View].Role != UnitRole.Claimant || _units[p.View].Team != team) return false;
-                for (int j = 0; j < i; j++)
-                    if (_private[j].View == p.View) return false;
-                if (!ReadInt(r, out p.Gold) || !ReadInt(r, out p.Experience) || !ReadInt(r, out p.SkillPoints) ||
-                    !ReadInt(r, out p.RespawnTicks)) return false;
-                for (int a = 0; a < AbilitySlots.Count; a++)
-                {
-                    p.Ranks[a] = r.ReadRanged(0, MaxRank);
-                    if (!ReadInt(r, out p.CooldownTicks[a])) return false;
-                }
-                for (int s = 0; s < Inventory.Slots; s++)
-                    if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
+                if (r.IsBad || !PrivateFits(p.View, i, count) || !ReadPrivate(r, content, p)) return false;
             }
+            return Finish(r, count, projectileCount, areaCount, privateCount);
+        }
+
+        /// <summary>Whether this holds a whole snapshot: false after a refused read, until the next good capture or read.</summary>
+        public bool IsValid { get; private set; }
+
+        private void Invalidate()
+        {
+            IsValid = false;
+            Count = ProjectileCount = AreaCount = PrivateCount = 0;
+        }
+
+        // The fields read before the lists are kept here until the whole message has been read and checked.
+        private uint _readTick;
+        private TeamId _readTeam;
+        private MatchResult _readResult;
+        private CrownStatus _readCrownStatus;
+        private bool _readCrownSeen;
+        private Vec2 _readCrownPosition;
+        private UnitId _readCarrier;
+
+        /// <summary>Team, result and the Crown: sent whole in full snapshots and deltas alike (a few bytes).</summary>
+        private void WriteState(BitWriter w)
+        {
+            w.WriteRanged((int)Team, 1, 2);
+            w.WriteRanged((int)Result, 0, 3);
+            w.WriteRanged((int)CrownStatus, 0, 2);
+            w.WriteBool(CrownSeen);
+            if (CrownStatus != CrownStatus.Absent && CrownSeen) WritePoint(w, CrownPosition);
+            WriteOptionalId(w, CrownCarrier);
+        }
+
+        private bool ReadState(BitReader r, uint tick)
+        {
+            _readTick = tick;
+            _readTeam = (TeamId)r.ReadRanged(1, 2);
+            _readResult = (MatchResult)r.ReadRanged(0, 3);
+            _readCrownStatus = (CrownStatus)r.ReadRanged(0, 2);
+            _readCrownSeen = r.ReadBool();
+            _readCrownPosition = _readCrownStatus != CrownStatus.Absent && _readCrownSeen ? ReadPoint(r) : Vec2.Zero;
+            _readCarrier = ReadOptionalId(r);
+            return !r.IsBad;
+        }
+
+        /// <summary>A private block must point at a Claimant of the viewing team, and at a different one each time.</summary>
+        private bool PrivateFits(int view, int i, int count)
+        {
+            if (view >= count || _units[view].Role != UnitRole.Claimant || _units[view].Team != _readTeam) return false;
+            for (int j = 0; j < i; j++)
+                if (_private[j].View == view) return false;
+            return true;
+        }
+
+        /// <summary>Checks the padding and, only then, makes what was read the snapshot.</summary>
+        private bool Finish(BitReader r, int count, int projectileCount, int areaCount, int privateCount)
+        {
             // Only the last byte's zero padding may remain.
             if (r.IsBad || r.BitsLeft >= 8 || r.ReadBits(r.BitsLeft) != 0) return false;
-
-            Tick = tick;
-            Team = team;
-            Result = (MatchResult)result;
-            CrownStatus = crownStatus;
-            CrownSeen = crownSeen;
-            CrownPosition = crownPosition;
-            CrownCarrier = carrier;
+            Tick = _readTick;
+            Team = _readTeam;
+            Result = _readResult;
+            CrownStatus = _readCrownStatus;
+            CrownSeen = _readCrownSeen;
+            CrownPosition = _readCrownPosition;
+            CrownCarrier = _readCarrier;
             Count = count;
             ProjectileCount = projectileCount;
             AreaCount = areaCount;
             PrivateCount = privateCount;
+            IsValid = true;
+            return true;
+        }
+
+        private static void WriteUnit(BitWriter w, in UnitView v)
+        {
+            WriteId(w, v.Id);
+            w.WriteVarUInt((uint)v.Archetype);
+            w.WriteRanged((int)v.Team, 0, 2);
+            w.WriteRanged((int)v.Role, 0, 2);
+            WritePoint(w, v.Position);
+            w.WriteBits((uint)v.Facing, Quantize.AngleBits);
+            w.WriteBool(v.IsDead);
+            if (!v.IsDead) w.WriteVarUInt((uint)v.Health);
+            w.WriteVarUInt((uint)v.MaxHealth);
+            w.WriteVarUInt((uint)v.Shield);
+            if (v.Role == UnitRole.Claimant)
+            {
+                w.WriteVarUInt((uint)v.Resource);
+                w.WriteVarUInt((uint)v.MaxResource);
+                w.WriteVarUInt((uint)v.Level);
+            }
+            w.WriteBits((uint)v.Statuses, ShownStatuses.Length);
+            w.WriteRanged(v.CastSlot, -1, CommandCodec.MaxCastSlot);
+            w.WriteBool(v.Hidden);
+        }
+
+        private static bool ReadUnit(BitReader r, WireContent content, ref UnitView v)
+        {
+            v.Id = ReadId(r);
+            if (!ReadInt(r, out v.Archetype) || v.Archetype >= content.ArchetypeCount) return false;
+            v.Team = (TeamId)r.ReadRanged(0, 2);
+            v.Role = (UnitRole)r.ReadRanged(0, 2);
+            v.Position = ReadPoint(r);
+            v.Facing = (int)r.ReadBits(Quantize.AngleBits);
+            v.IsDead = r.ReadBool();
+            v.Health = 0;
+            if (!v.IsDead && !ReadInt(r, out v.Health)) return false;
+            if (!ReadInt(r, out v.MaxHealth) || !ReadInt(r, out v.Shield)) return false;
+            v.Resource = v.MaxResource = v.Level = 0;
+            if (v.Role == UnitRole.Claimant &&
+                (!ReadInt(r, out v.Resource) || !ReadInt(r, out v.MaxResource) || !ReadInt(r, out v.Level))) return false;
+            v.Statuses = (int)r.ReadBits(ShownStatuses.Length);
+            v.CastSlot = r.ReadRanged(-1, CommandCodec.MaxCastSlot);
+            v.Hidden = r.ReadBool();
+            return !r.IsBad;
+        }
+
+        private static void WriteShot(BitWriter w, in ProjectileView v)
+        {
+            w.WriteRanged(v.Slot, 0, MaxProjectiles - 1);
+            w.WriteRanged((int)v.Kind, 0, 1);
+            w.WriteRanged((int)v.Team, 0, 2);
+            w.WriteVarUInt((uint)v.Ability);
+            w.WriteRanged(v.Rank, 0, MaxAbilityRank);
+            WriteOptionalId(w, v.Source);
+            WritePoint(w, v.Position);
+            if (v.Kind == ProjectileKind.Line) w.WriteBits((uint)v.Heading, Quantize.AngleBits);
+            else WriteOptionalId(w, v.Target);
+        }
+
+        private static bool ReadShot(BitReader r, WireContent content, ref ProjectileView v)
+        {
+            v.Slot = r.ReadRanged(0, MaxProjectiles - 1);
+            v.Kind = (ProjectileKind)r.ReadRanged(0, 1);
+            v.Team = (TeamId)r.ReadRanged(0, 2);
+            if (!ReadInt(r, out v.Ability) || v.Ability >= content.AbilityCount) return false;
+            v.Rank = r.ReadRanged(0, MaxAbilityRank);
+            v.Source = ReadOptionalId(r);
+            v.Position = ReadPoint(r);
+            v.Heading = 0;
+            v.Target = UnitId.None;
+            if (v.Kind == ProjectileKind.Line) v.Heading = (int)r.ReadBits(Quantize.AngleBits);
+            else v.Target = ReadOptionalId(r);
+            return !r.IsBad;
+        }
+
+        private static void WriteArea(BitWriter w, in AreaView v)
+        {
+            w.WriteRanged(v.Slot, 0, MaxAreas - 1);
+            w.WriteRanged((int)v.Team, 0, 2);
+            w.WriteVarUInt((uint)v.Ability);
+            w.WriteRanged(v.Rank, 0, MaxAbilityRank);
+            WriteOptionalId(w, v.Source);
+            WritePoint(w, v.Center);
+            w.WriteVarUInt((uint)v.RadiusCm);
+            w.WriteVarUInt((uint)v.TicksLeft);
+        }
+
+        private static bool ReadArea(BitReader r, WireContent content, ref AreaView v)
+        {
+            v.Slot = r.ReadRanged(0, MaxAreas - 1);
+            v.Team = (TeamId)r.ReadRanged(0, 2);
+            if (!ReadInt(r, out v.Ability) || v.Ability >= content.AbilityCount) return false;
+            v.Rank = r.ReadRanged(0, MaxAbilityRank);
+            v.Source = ReadOptionalId(r);
+            v.Center = ReadPoint(r);
+            return ReadInt(r, out v.RadiusCm) && ReadInt(r, out v.TicksLeft);
+        }
+
+        private static void WritePrivate(BitWriter w, ClaimantPrivate p)
+        {
+            w.WriteVarUInt((uint)p.Gold);
+            w.WriteVarUInt((uint)p.Experience);
+            w.WriteVarUInt((uint)p.SkillPoints);
+            w.WriteVarUInt((uint)p.RespawnTicks);
+            for (int a = 0; a < AbilitySlots.Count; a++)
+            {
+                w.WriteRanged(p.Ranks[a], 0, MaxRank);
+                w.WriteVarUInt((uint)p.CooldownTicks[a]);
+            }
+            for (int r = 0; r < Inventory.Slots; r++) w.WriteVarUInt((uint)p.Regalia[r]);
+        }
+
+        private static bool ReadPrivate(BitReader r, WireContent content, ClaimantPrivate p)
+        {
+            if (!ReadInt(r, out p.Gold) || !ReadInt(r, out p.Experience) || !ReadInt(r, out p.SkillPoints) ||
+                !ReadInt(r, out p.RespawnTicks)) return false;
+            for (int a = 0; a < AbilitySlots.Count; a++)
+            {
+                p.Ranks[a] = r.ReadRanged(0, MaxRank);
+                if (!ReadInt(r, out p.CooldownTicks[a])) return false;
+            }
+            for (int s = 0; s < Inventory.Slots; s++)
+                if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
             return true;
         }
 

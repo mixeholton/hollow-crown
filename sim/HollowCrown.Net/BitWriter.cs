@@ -70,6 +70,27 @@ namespace HollowCrown.Net
             WriteBits(value, 8);
         }
 
+        /// <summary>
+        /// An unsigned number in groups of <paramref name="group"/> bits, each followed by a "more follows" bit: a
+        /// tighter var int for numbers that are usually tiny (gaps between slots, per-tick changes).
+        /// </summary>
+        public void WriteVarBits(uint value, int group)
+        {
+            if (group < 1 || group > 16) throw new ArgumentOutOfRangeException(nameof(group));
+            uint mask = (1u << group) - 1;
+            while (value > mask)
+            {
+                WriteBits(value & mask, group);
+                WriteBool(true);
+                value >>= group;
+            }
+            WriteBits(value, group);
+            WriteBool(false);
+        }
+
+        /// <summary>A signed change, zig-zagged (0, −1, 1, −2, …) into <see cref="WriteVarBits"/>.</summary>
+        public void WriteSigned(int value, int group) => WriteVarBits((uint)((value << 1) ^ (value >> 31)), group);
+
         /// <summary>A float as the nearest step of 1/<paramref name="scale"/> in [<paramref name="min"/>, <paramref name="max"/>], clamped.</summary>
         public void WriteQuantized(float value, float min, float max, int scale)
         {

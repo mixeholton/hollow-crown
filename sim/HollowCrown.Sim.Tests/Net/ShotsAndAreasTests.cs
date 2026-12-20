@@ -33,11 +33,12 @@ public class ShotsAndAreasTests
     [OneTimeSetUp]
     public void PlayToABusyTick()
     {
-        var (session, bots) = BotMatchTests.Seat(5, seed: 4, BotMatchTests.Utility);
-        BotMatch.Run(session, bots, 10 * 1800);
+        var live = new LiveMatch(4);
+        var session = live.Session;
+        live.To(10 * 1800);
         World world = session.World;
         for (int i = 0; i < 5 * 1800 && !(HasLine(world) && world.Areas.Count > 0); i++)
-            BotMatch.Run(session, bots, world.Tick + 1);
+            live.To(world.Tick + 1);
         Assert.That(HasLine(world) && world.Areas.Count > 0, Is.True, "a skillshot and an area at once between 10:00 and 15:00");
         _match = session;
     }

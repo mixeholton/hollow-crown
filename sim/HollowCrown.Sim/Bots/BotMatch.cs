@@ -59,7 +59,11 @@ namespace HollowCrown.Sim.Bots
             return bots.ToArray();
         }
 
-        /// <summary>Steps until a Throne falls or <paramref name="maxTicks"/> pass; each bot thinks before each tick.</summary>
+        /// <summary>
+        /// Steps until a Throne falls or <paramref name="maxTicks"/> pass; each bot thinks before each tick. Not
+        /// resumable: every call builds a new <see cref="BotDriver"/>, so the teams forget what they had seen and
+        /// planned. To step a match a little at a time, keep one driver and call Think then Step yourself.
+        /// </summary>
         public static MatchResult Run(MatchSession session, IReadOnlyList<IBot> bots, long maxTicks)
         {
             var driver = new BotDriver(session.World, bots);

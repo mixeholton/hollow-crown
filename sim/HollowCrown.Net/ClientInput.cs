@@ -10,6 +10,8 @@ namespace HollowCrown.Net
         None = 0,
         ClientInput = 1,
         Snapshot = 2,
+        /// <summary>A snapshot as changes from one the client acknowledged.</summary>
+        Delta = 3,
     }
 
     /// <summary>

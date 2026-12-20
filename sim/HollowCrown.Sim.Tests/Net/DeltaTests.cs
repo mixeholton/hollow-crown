@@ -1,0 +1,613 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HollowCrown.Net;
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Areas;
+using HollowCrown.Sim.Claimants;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Items;
+using HollowCrown.Sim.Maps;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Tests.Bots;
+using HollowCrown.Sim.Tests.Claimants;
+using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Net;
+
+/// <summary>Delta snapshots against an acknowledged baseline (docs/BLUEPRINT.md §3).</summary>
+public class DeltaTests
+{
+    private static GameContent Content => MatchFactoryTests.Content();
+    private static WireContent? _wire;
+    private static WireContent Wire => _wire ??= new WireContent(Content);
+    private static readonly TeamId[] Teams = { TeamId.Team1, TeamId.Team2 };
+
+    /// <summary>
+    /// What one client of each team would get, playing a Medium 5v5 with the server's snapshot history and the
+    /// client's own, the client acknowledging <paramref name="lag"/> ticks late. Every decoded snapshot is checked
+    /// against the server's; returns the bytes sent per team per tick, and fills <paramref name="full"/>, if given,
+    /// with what a full snapshot would have cost instead.
+    /// </summary>
+    private static List<int>[] Play(long ticks, int lag, int seed = 4, List<int>[]? full = null)
+    {
+        var live = new LiveMatch((ulong)seed);
+        var session = live.Session;
+        World world = session.World;
+        var server = new[] { new SnapshotHistory(), new SnapshotHistory() };
+        var client = new[] { new SnapshotHistory(), new SnapshotHistory() };
+        var received = new uint[] { 0, 0 };
+        var bytes = new[] { new List<int>(), new List<int>() };
+        var buffer = new byte[64 * 1024];
+        var writer = new BitWriter(buffer);
+        var fullWriter = new BitWriter(new byte[64 * 1024]);
+        while (world.Tick < ticks && !world.IsOver)
+        {
+            live.To(world.Tick + 1);
+            uint tick = (uint)world.Tick;
+            for (int t = 0; t < 2; t++)
+            {
+                Snapshot sent = server[t].Capture(world, Teams[t], Wire);
+                // The client's acknowledgement of what it had `lag` ticks ago reaches the server now.
+                uint acked = received[t] > 0 && tick > (uint)lag ? Math.Min(received[t], tick - (uint)lag) : 0;
+                writer.Reset();
+                Assert.That(server[t].Write(writer, tick, acked, out bool delta), Is.True);
+                Assert.That(client[t].TryReceive(buffer, writer.ByteCount, Wire, out Snapshot? got), Is.True, $"tick {tick} team {t + 1} delta {delta}");
+                if (!got!.ContentEquals(sent)) Assert.Fail($"tick {tick} team {t + 1}: the decoded snapshot differs (delta {delta} against {acked})");
+                received[t] = tick;
+                bytes[t].Add(writer.ByteCount);
+                if (full == null) continue;
+                fullWriter.Reset();
+                sent.Write(fullWriter);
+                full[t].Add(fullWriter.ByteCount);
+            }
+        }
+        return bytes;
+    }
+
+    [TestCase(1)]
+    [TestCase(6)]
+    [TestCase(40)]
+    public void Three_minutes_of_deltas_decode_to_exactly_the_snapshots_sent(int lag)
+    {
+        List<int>[] bytes = Play(3 * 1800, lag);
+        double perSecond = bytes.Average(b => b.Average()) * 30 / 1024.0;
+        TestContext.Out.WriteLine($"lag {lag}: {perSecond:0.00} KiB/s per client over the first 3 minutes");
+        Assert.That(bytes[0], Has.Count.EqualTo(3 * 1800));
+    }
+
+    [Test, Category(BotMatchTests.FullMatch)]
+    public void A_whole_5v5_runs_under_the_bandwidth_target_at_200_ms()
+    {
+        // Lag 6 ticks: the acknowledgement of a snapshot arrives 200 ms after it was sent.
+        var full = new[] { new List<int>(), new List<int>() };
+        List<int>[] bytes = Play(60 * 1800, lag: 6, full: full);
+        for (int t = 0; t < 2; t++)
+        {
+            List<int> b = bytes[t];
+            double mean = b.Average() * 30 / 1000.0;
+            var seconds = Enumerable.Range(0, b.Count / 30).Select(k => b.Skip(k * 30).Take(30).Sum() / 1000.0).OrderBy(x => x).ToList();
+            double p95 = seconds[(int)(seconds.Count * 0.95)], peak = seconds[^1];
+            TestContext.Out.WriteLine($"team {t + 1}: {b.Count / 1800.0:0.0} min, mean {mean:0.00} kB/s, p95 second {p95:0.00} kB/s, " +
+                $"worst second {peak:0.00} kB/s, largest message {b.Max()} bytes; full snapshots {full[t].Average():0} bytes on average, {full[t].Max()} at most");
+            Assert.That(mean, Is.LessThan(12), "BLUEPRINT §3 target: under 12 kB/s per client at 5v5");
+        }
+    }
+
+    [Test]
+    public void A_delta_is_a_small_part_of_a_full_snapshot()
+    {
+        var live = new LiveMatch(4);
+        var session = live.Session;
+        live.To(3 * 1800);
+        var before = new Snapshot();
+        before.Capture(session.World, TeamId.Team1, Wire);
+        live.To(session.World.Tick + 1);
+        var now = new Snapshot();
+        now.Capture(session.World, TeamId.Team1, Wire);
+        var w = new BitWriter(new byte[64 * 1024]);
+        now.Write(w);
+        int full = w.ByteCount;
+        w.Reset();
+        now.WriteDelta(w, before);
+        TestContext.Out.WriteLine($"3:00, one tick on: full {full} bytes, delta {w.ByteCount}");
+        Assert.That(w.ByteCount, Is.LessThan(full / 3));
+    }
+
+    // ---------------- Hand-made worlds ----------------
+
+    /// <summary>A world with no fog and two Team 1 Claimants at slots 0 and 1.</summary>
+    private static (World World, Unit A, Unit B) Pair()
+    {
+        var world = new World(8, seed: 1);
+        Unit a = Body(world, new Vec2(10, 10));
+        Unit b = Body(world, new Vec2(20, 20));
+        return (world, a, b);
+    }
+
+    private static Unit Body(World world, Vec2 at)
+    {
+        Unit u = world.Units.Spawn(TeamId.Team1, at, 0.5f);
+        u.Role = UnitRole.Claimant;
+        u.Stats.SetBase(StatId.MaxHealth, 500);
+        u.RestoreFullHealth();
+        return u;
+    }
+
+    private static Snapshot Snap(World world)
+    {
+        var s = new Snapshot();
+        s.Capture(world, TeamId.Team1, Wire);
+        return s;
+    }
+
+    /// <summary>Snapshots at ticks 10 and 13 (no systems run: the tick is moved by stepping an empty match).</summary>
+    private static (Snapshot Before, Snapshot After) BeforeAndAfter(World world, Action change)
+    {
+        var match = new Match(world, Array.Empty<ISimSystem>());
+        while (world.Tick < 10) match.Step();
+        Snapshot before = Snap(world);
+        change();
+        while (world.Tick < 13) match.Step();
+        return (before, Snap(world));
+    }
+
+    private static bool RoundTrip(Snapshot before, Snapshot after, out Snapshot back, out int bytes)
+    {
+        var buffer = new byte[4096];
+        var w = new BitWriter(buffer);
+        Assert.That(after.WriteDelta(w, before), Is.True);
+        bytes = w.ByteCount;
+        back = new Snapshot();
+        return back.TryReadDelta(new BitReader(buffer, w.ByteCount), before, Wire);
+    }
+
+    [Test]
+    public void Nothing_changed_costs_a_few_bytes()
+    {
+        var (world, _, _) = Pair();
+        var (before, after) = BeforeAndAfter(world, () => { });
+        Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
+        Assert.That(back.ContentEquals(after), Is.True);
+        // Header, state and empty lists take 8 bytes; each Claimant's private block still costs 18 bits unchanged
+        // (its unit's place, "has a baseline", an empty mask): 5 a team is about 340 bytes a second.
+        Assert.That(bytes, Is.LessThanOrEqualTo(13));
+    }
+
+    [Test]
+    public void A_step_a_shield_a_death_a_new_unit_and_a_reused_slot_all_come_back_exactly()
+    {
+        var (world, a, b) = Pair();
+        var (before, after) = BeforeAndAfter(world, () =>
+        {
+            a.Position += new Vec2(0.17f, -0.05f);
+            a.Stats.SetBase(StatId.MaxHealth, 640.5f);
+            a.Shields.Add(world.NewModifierSource(), 80);
+            world.Units.Despawn(b.Id);
+            Body(world, new Vec2(30, 30)); // takes slot 1 again, a new generation
+            Body(world, new Vec2(40, 40)); // slot 2, new
+        });
+        Assert.That(after.Count, Is.EqualTo(3));
+        Assert.That(after[1].Id, Is.Not.EqualTo(before[1].Id), "slot 1 was reused");
+        Assert.That(RoundTrip(before, after, out Snapshot back, out _), Is.True);
+        Assert.That(back.ContentEquals(after), Is.True);
+    }
+
+    [Test]
+    public void A_unit_that_left_is_listed_gone()
+    {
+        var (world, a, b) = Pair();
+        var (before, after) = BeforeAndAfter(world, () => world.Units.Despawn(a.Id));
+        Assert.That(RoundTrip(before, after, out Snapshot back, out _), Is.True);
+        Assert.That(back.Count, Is.EqualTo(1));
+        Assert.That(back[0].Id, Is.EqualTo(b.Id));
+        Assert.That(back.ContentEquals(after), Is.True);
+    }
+
+    [Test]
+    public void An_area_that_only_counts_down_costs_nothing()
+    {
+        var (world, a, _) = Pair();
+        var (before, after) = BeforeAndAfter(world, () => { });
+        Assert.That(RoundTrip(before, after, out _, out int empty), Is.True);
+
+        (world, a, _) = Pair();
+        Assert.That(world.Areas.Spawn(a, new Vec2(12, 12), 3, Affects.Enemies, 2, 0, 0, 15, 300, Array.Empty<IEffect>(), ability: Wire.Ability(1)), Is.True);
+        (before, after) = BeforeAndAfter(world, () => { });
+        Assert.That((before.AreaCount, after.Area(0).TicksLeft), Is.EqualTo((1, before.Area(0).TicksLeft - 3)));
+        Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
+        Assert.That(back.ContentEquals(after), Is.True);
+        Assert.That(bytes, Is.EqualTo(empty));
+    }
+
+    [Test]
+    public void Hiding_in_a_Levy_and_coming_out_come_back_exactly()
+    {
+        var world = new World(32, seed: 8);
+        var match = new Match(world, new ISimSystem[] { new CommandSystem(), new CastingSystem(), new HideSystem() });
+        Unit kesh = ClaimantSetup.Spawn(world, ClaimantCatalogueTests.Roster().Get("claimant.kesh"), TeamId.Team1, new Vec2(10, 12));
+        for (int slot = 0; slot < 3; slot++) kesh.Abilities.Learn(slot);
+        Unit host = world.Units.Spawn(TeamId.Team1, new Vec2(11, 10), 0.4f);
+        host.Role = UnitRole.Expendable;
+        host.Stats.SetBase(StatId.MaxHealth, 400);
+        host.RestoreFullHealth();
+        host.Brain.AssignLevy(new Lane("road", new[] { new Vec2(5, 10), new Vec2(55, 10) }), TeamId.Team1);
+        match.Step();
+        var before = new Snapshot();
+        before.Capture(world, TeamId.Team1, Wire);
+        world.Commands.Enqueue(Command.Cast(kesh.Id, 2, host.Position, host.Id));
+        match.Step();
+        Assert.That(kesh.Hidden.IsActive, Is.True, "inside");
+        var inside = new Snapshot();
+        inside.Capture(world, TeamId.Team1, Wire);
+        Assert.That(RoundTrip(before, inside, out Snapshot back, out _), Is.True);
+        Assert.That(back.ContentEquals(inside), Is.True);
+        Assert.That(back[0].Hidden, Is.True);
+
+        world.Commands.Enqueue(Command.Move(kesh.Id, new Vec2(20, 20))); // any order bursts him out
+        match.Step();
+        Assert.That(kesh.Hidden.IsActive, Is.False, "out");
+        var outside = new Snapshot();
+        outside.Capture(world, TeamId.Team1, Wire);
+        Assert.That(RoundTrip(inside, outside, out back, out _), Is.True);
+        Assert.That(back.ContentEquals(outside), Is.True);
+        Assert.That(back[0].Hidden, Is.False);
+    }
+
+    [Test]
+    public void Cooldowns_respawn_and_areas_count_down_without_being_sent()
+    {
+        var live = new LiveMatch(4);
+        var session = live.Session;
+        live.To(3 * 1800);
+        var before = new Snapshot();
+        before.Capture(session.World, TeamId.Team1, Wire);
+        Assert.That(Enumerable.Range(0, before.PrivateCount).Any(i => before.Private(i).CooldownTicks.Any(c => c > 10)), Is.True,
+            "something is on cooldown at 3:00");
+        var after = new Snapshot();
+        live.To(session.World.Tick + 5);
+        after.Capture(session.World, TeamId.Team1, Wire);
+        Assert.That(RoundTrip(before, after, out Snapshot back, out _), Is.True);
+        Assert.That(back.ContentEquals(after), Is.True);
+    }
+
+    // ---------------- Wrong baselines and bad input ----------------
+
+    [Test]
+    public void A_delta_needs_the_baseline_it_was_written_against()
+    {
+        var (world, a, _) = Pair();
+        var otherTeam = new Snapshot();
+        var (before, after) = BeforeAndAfter(world, () =>
+        {
+            otherTeam.Capture(world, TeamId.Team2, Wire); // the baseline's tick, the other team
+            a.Position += new Vec2(1, 0);
+        });
+        Assert.That(otherTeam.Tick, Is.EqualTo(before.Tick));
+        var buffer = new byte[4096];
+        var w = new BitWriter(buffer);
+        after.WriteDelta(w, before);
+        var back = new Snapshot();
+        Assert.That(back.TryReadDelta(new BitReader(buffer, w.ByteCount), after, Wire), Is.False, "the wrong tick");
+        Assert.That(back.TryReadDelta(new BitReader(buffer, w.ByteCount), otherTeam, Wire), Is.False, "the other team's");
+        var refused = new Snapshot();
+        refused.TryRead(new BitReader(Array.Empty<byte>(), 0), Wire);
+        Assert.That(back.TryReadDelta(new BitReader(buffer, w.ByteCount), refused, Wire), Is.False, "a snapshot that never decoded");
+        Assert.That(back.TryRead(new BitReader(buffer, w.ByteCount), Wire), Is.False, "a delta is not a full snapshot");
+        Assert.That(back.IsValid, Is.False);
+        Assert.Throws<ArgumentException>(() => after.WriteDelta(w, after));
+        Assert.Throws<ArgumentException>(() => before.WriteDelta(w, after), "the baseline must be older");
+        Assert.Throws<ArgumentException>(() => after.WriteDelta(w, otherTeam));
+        Assert.Throws<ArgumentException>(() => after.TryReadDelta(new BitReader(buffer, w.ByteCount), after, Wire));
+    }
+
+    [Test]
+    public void A_delta_cut_short_or_with_any_bit_flipped_never_throws_and_never_gives_a_malformed_snapshot()
+    {
+        var live = new LiveMatch(4);
+        var session = live.Session;
+        live.To(3 * 1800);
+        var before = new Snapshot();
+        before.Capture(session.World, TeamId.Team2, Wire);
+        live.To(session.World.Tick + 6);
+        var after = new Snapshot();
+        after.Capture(session.World, TeamId.Team2, Wire);
+        var buffer = new byte[64 * 1024];
+        var w = new BitWriter(buffer);
+        after.WriteDelta(w, before);
+        int bytes = w.ByteCount;
+        var back = new Snapshot();
+        for (int cut = 0; cut < bytes; cut++)
+            Assert.That(back.TryReadDelta(new BitReader(buffer, cut), before, Wire), Is.False, $"cut to {cut} of {bytes}");
+        int accepted = 0;
+        for (int bit = 0; bit < bytes * 8; bit++)
+        {
+            buffer[bit >> 3] ^= (byte)(1 << (bit & 7));
+            if (back.TryReadDelta(new BitReader(buffer, bytes), before, Wire))
+            {
+                accepted++;
+                for (int i = 1; i < back.Count; i++) Assert.That(back[i].Id.Index, Is.GreaterThan(back[i - 1].Id.Index));
+                for (int i = 0; i < back.Count; i++) Assert.That(back[i].Health >= 0 && back[i].Position.IsFinite, Is.True);
+                for (int i = 0; i < back.PrivateCount; i++) Assert.That(back[back.Private(i).View].Team, Is.EqualTo(TeamId.Team2));
+            }
+            buffer[bit >> 3] ^= (byte)(1 << (bit & 7));
+        }
+        TestContext.Out.WriteLine($"{bytes} bytes; {accepted} of {bytes * 8} single-bit flips still decode");
+        Assert.That(back.TryReadDelta(new BitReader(buffer, bytes), before, Wire), Is.True);
+        Assert.That(back.ContentEquals(after), Is.True);
+    }
+
+    [Test]
+    public void Random_bytes_after_a_delta_header_never_throw()
+    {
+        var (world, _, _) = Pair();
+        var (before, _) = BeforeAndAfter(world, () => { });
+        var rng = new Pcg32(3, 3);
+        var buffer = new byte[512];
+        var back = new Snapshot();
+        for (int round = 0; round < 20_000; round++)
+        {
+            int length = 3 + rng.NextInt(buffer.Length - 3);
+            for (int i = 0; i < length; i++) buffer[i] = (byte)rng.NextUInt();
+            var w = new BitWriter(buffer);
+            w.WriteBits((uint)MessageType.Delta, 8);
+            w.WriteVarUInt(13);
+            w.WriteVarUInt(3); // the right baseline, so the fuzz reaches the lists
+            back.TryReadDelta(new BitReader(buffer, length), before, Wire);
+        }
+    }
+
+    /// <summary>
+    /// A delta against <paramref name="before"/> (two units, slots 0 and 1, tick 10) to tick 13, with the unit lists
+    /// written by hand: <paramref name="units"/> writes the gone list and the changed list. Shots, areas and private
+    /// blocks are left as they were.
+    /// </summary>
+    private static bool Forged(Snapshot before, Action<BitWriter> units, Action<BitWriter>? privates = null)
+    {
+        var buffer = new byte[512];
+        var w = new BitWriter(buffer);
+        w.WriteBits((uint)MessageType.Delta, 8);
+        w.WriteVarUInt(13);
+        w.WriteVarUInt(3);
+        w.WriteRanged(1, 1, 2); // team 1
+        w.WriteRanged(0, 0, 3);
+        w.WriteRanged(0, 0, 2); // no crown
+        w.WriteBool(true);
+        w.WriteBool(false);
+        units(w);
+        w.WriteVarBits(0, 4); // shots: none gone,
+        w.WriteVarBits(0, 4); // none changed
+        w.WriteVarBits(0, 4); // areas likewise
+        w.WriteVarBits(0, 4);
+        w.WriteRanged(before.PrivateCount, 0, Snapshot.MaxClaimants);
+        for (int i = 0; i < before.PrivateCount; i++)
+        {
+            w.WriteRanged(before.Private(i).View, 0, Snapshot.MaxUnits - 1);
+            w.WriteBool(true);
+            if (i == 0 && privates != null) privates(w); // the first block's mask and payload, by hand
+            else w.WriteBits(0, 7); // nothing changed
+        }
+        return new Snapshot().TryReadDelta(new BitReader(buffer, w.ByteCount), before, Wire);
+    }
+
+    // The wire format's own numbers: gap and count groups of 4 bits, unit mask of 11 bits (bit 0 position, bit 2
+    // life), steps in groups of 5, amounts in groups of 6.
+    private static void None(BitWriter w) => w.WriteVarBits(0, 4);
+    private static void Gone(BitWriter w, params int[] slots)
+    {
+        w.WriteVarBits((uint)slots.Length, 4);
+        int last = -1;
+        foreach (int s in slots)
+        {
+            w.WriteVarBits((uint)(s - last - 1), 4);
+            last = s;
+        }
+    }
+    private static void Changed(BitWriter w, int slot, int mask, Action<BitWriter> payload)
+    {
+        w.WriteVarBits(1, 4);
+        w.WriteVarBits((uint)slot, 4);
+        w.WriteBool(false); // a change, not a new unit
+        w.WriteBits((uint)mask, 11);
+        payload(w);
+    }
+
+    [Test]
+    public void Forged_unit_changes_are_refused()
+    {
+        var (world, a, _) = Pair();
+        a.Position = new Vec2(10, 10);
+        var (before, _) = BeforeAndAfter(world, () => { });
+        Assert.That(Forged(before, w => { None(w); Changed(w, 0, 1, p => { p.WriteSigned(1, 5); p.WriteSigned(0, 5); }); }), Is.True,
+            "the forger itself writes a good delta: one step east");
+        Assert.That(Forged(before, w => { Gone(w, 3); None(w); }), Is.False, "gone from a slot the baseline has nothing in");
+        Assert.That(Forged(before, w => { None(w); Changed(w, 4, 1, p => { p.WriteSigned(1, 5); p.WriteSigned(0, 5); }); }), Is.False,
+            "a change to a unit the baseline does not have");
+        Assert.That(Forged(before, w => { Gone(w, 0); Changed(w, 0, 1, p => { p.WriteSigned(1, 5); p.WriteSigned(0, 5); }); }), Is.False,
+            "gone and changed at once");
+        Assert.That(Forged(before, w => { None(w); Changed(w, 0, 0, _ => { }); }), Is.False, "an empty change");
+        Assert.That(Forged(before, w => { None(w); Changed(w, 0, 1, p => { p.WriteSigned(-1_000_000, 5); p.WriteSigned(0, 5); }); }), Is.False,
+            "a step off the wire range");
+        Assert.That(Forged(before, w => { None(w); Changed(w, 0, 1, p => { p.WriteSigned(1_000_000, 5); p.WriteSigned(0, 5); }); }), Is.False,
+            "a step off the far end");
+        Assert.That(Forged(before, w => { None(w); Changed(w, 0, 1 << 2, p => { p.WriteBool(false); p.WriteSigned(-501, 6); }); }), Is.False,
+            "health below zero");
+        Assert.That(Forged(before, w => { Gone(w, 0, 0); None(w); }), Is.False, "the same slot gone twice can't be written: gaps only rise");
+
+        // Private mask bit 6 is Regalia: one var int per inventory slot, 0 for empty.
+        void Regalia(BitWriter p, int id)
+        {
+            p.WriteBits(1 << 6, 7);
+            for (int slot = 0; slot < Inventory.Slots; slot++) p.WriteVarUInt(slot == 0 ? (uint)id : 0);
+        }
+        Assert.That(Forged(before, None2, p => Regalia(p, Wire.RegaliaCount)), Is.True, "the last Regalia there is");
+        Assert.That(Forged(before, None2, p => Regalia(p, Wire.RegaliaCount + 1)), Is.False, "a Regalia we do not have");
+    }
+
+    private static void None2(BitWriter w)
+    {
+        None(w);
+        None(w);
+    }
+
+    [Test]
+    public void A_baseline_of_the_other_team_is_refused_even_when_no_Claimant_gives_it_away()
+    {
+        var world = new World(8, seed: 1);
+        Unit levy = world.Units.Spawn(TeamId.Team1, new Vec2(10, 10), 0.4f); // no Claimants: no private blocks
+        levy.Role = UnitRole.Expendable;
+        levy.Stats.SetBase(StatId.MaxHealth, 300);
+        levy.RestoreFullHealth();
+        var otherTeam = new Snapshot();
+        var (before, after) = BeforeAndAfter(world, () =>
+        {
+            otherTeam.Capture(world, TeamId.Team2, Wire);
+            levy.Position += new Vec2(1, 0);
+        });
+        Assert.That((otherTeam.Count, otherTeam.Tick, before.PrivateCount), Is.EqualTo((1, before.Tick, 0)), "no fog: Team 2 sees the Levy too");
+        var buffer = new byte[4096];
+        var w = new BitWriter(buffer);
+        after.WriteDelta(w, before);
+        var back = new Snapshot();
+        Assert.That(back.TryReadDelta(new BitReader(buffer, w.ByteCount), before, Wire), Is.True);
+        Assert.That(back.TryReadDelta(new BitReader(buffer, w.ByteCount), otherTeam, Wire), Is.False);
+    }
+
+    // ---------------- The history ----------------
+
+    [Test]
+    public void The_server_sends_a_full_snapshot_until_an_acknowledged_one_is_still_kept()
+    {
+        var (world, a, _) = Pair();
+        var match = new Match(world, Array.Empty<ISimSystem>());
+        var server = new SnapshotHistory(capacity: 8);
+        var w = new BitWriter(new byte[4096]);
+        match.Step();
+        server.Capture(world, TeamId.Team1, Wire);
+        Assert.That(server.Write(w, 1, ackedTick: 0, out bool delta) && !delta, Is.True, "nothing acknowledged yet");
+        for (int i = 0; i < 10; i++)
+        {
+            match.Step();
+            server.Capture(world, TeamId.Team1, Wire);
+        }
+        uint now = (uint)world.Tick;
+        w.Reset();
+        Assert.That(server.Write(w, now, now - 3, out delta) && delta, Is.True);
+        w.Reset();
+        Assert.That(server.Write(w, now, now - 8, out delta) && !delta, Is.True, "older than the ring holds");
+        w.Reset();
+        Assert.That(server.Write(w, now, now, out delta) && !delta, Is.True, "not older than now");
+        Assert.Throws<InvalidOperationException>(() => server.Write(w, now + 1, now, out _));
+        Assert.That(server.TryGet(now - 7, out _), Is.True);
+        Assert.That(server.TryGet(now - 8, out _), Is.False, "overwritten");
+    }
+
+    [Test]
+    public void A_baseline_further_back_than_the_ring_is_never_used_even_if_its_slot_was_never_overwritten()
+    {
+        var (world, _, _) = Pair();
+        var match = new Match(world, Array.Empty<ISimSystem>());
+        var server = new SnapshotHistory(capacity: 8);
+        match.Step();
+        server.Capture(world, TeamId.Team1, Wire); // tick 1, slot 1
+        for (int i = 0; i < 10; i++) match.Step(); // ticks not captured: the server was paused
+        server.Capture(world, TeamId.Team1, Wire); // tick 11, slot 3
+        Assert.That(server.TryGet(1, out _), Is.True, "slot 1 still holds tick 1");
+        var w = new BitWriter(new byte[4096]);
+        Assert.That(server.Write(w, 11, ackedTick: 1, out bool delta) && !delta, Is.True,
+            "a client's ring of the same size no longer has tick 1, so it gets a full snapshot");
+    }
+
+    [Test]
+    public void A_client_keeps_what_it_had_when_a_message_is_bad_and_refuses_deltas_on_what_it_never_got()
+    {
+        var (world, a, _) = Pair();
+        var match = new Match(world, Array.Empty<ISimSystem>());
+        var server = new SnapshotHistory();
+        var client = new SnapshotHistory();
+        var buffer = new byte[4096];
+        var w = new BitWriter(buffer);
+        for (int i = 0; i < 5; i++)
+        {
+            match.Step();
+            server.Capture(world, TeamId.Team1, Wire);
+        }
+        server.Write(w, 5, 0, out _);
+        Assert.That(client.TryReceive(buffer, w.ByteCount, Wire, out Snapshot? got) && got!.Tick == 5, Is.True);
+
+        Assert.That(client.TryReceive(buffer, w.ByteCount - 1, Wire, out _), Is.False, "cut short");
+        Assert.That(client.TryGet(5, out Snapshot kept) && kept.ContentEquals(server.TryGet(5, out Snapshot s5) ? s5 : null!), Is.True,
+            "a bad message destroys nothing");
+
+        a.Position += new Vec2(2, 0);
+        match.Step();
+        server.Capture(world, TeamId.Team1, Wire);
+        w.Reset();
+        server.Write(w, 6, 4, out bool delta); // against tick 4, which this client never received
+        Assert.That(delta, Is.True);
+        Assert.That(client.TryReceive(buffer, w.ByteCount, Wire, out _), Is.False);
+        w.Reset();
+        server.Write(w, 6, 5, out _);
+        Assert.That(client.TryReceive(buffer, w.ByteCount, Wire, out got) && got!.Tick == 6, Is.True);
+        Assert.That(got!.ContentEquals(server.TryGet(6, out Snapshot s6) ? s6 : null!), Is.True);
+        Assert.That(client.TryReceive(buffer, 0, Wire, out _), Is.False);
+        Assert.That(client.TryReceive(new byte[] { 99, 1 }, 2, Wire, out _), Is.False, "unknown type");
+    }
+
+    [Test]
+    public void A_snapshot_that_arrives_late_never_replaces_a_newer_one()
+    {
+        var (world, a, _) = Pair();
+        var match = new Match(world, Array.Empty<ISimSystem>());
+        var server = new SnapshotHistory();
+        var client = new SnapshotHistory(capacity: 8);
+        var buffer = new byte[4096];
+        var w = new BitWriter(buffer);
+        byte[] late = Array.Empty<byte>();
+        for (int i = 0; i < 10; i++)
+        {
+            a.Position += new Vec2(1, 0);
+            match.Step();
+            server.Capture(world, TeamId.Team1, Wire);
+            w.Reset();
+            server.Write(w, (uint)world.Tick, 0, out _);
+            if (world.Tick == 2) late = buffer.AsSpan(0, w.ByteCount).ToArray(); // held up in the network
+            else Assert.That(client.TryReceive(buffer, w.ByteCount, Wire, out _), Is.True);
+        }
+
+        Assert.That(client.TryReceive(late, late.Length, Wire, out _), Is.False, "tick 2 would land where tick 10 is");
+        Assert.That(client.TryGet(10, out Snapshot kept) && kept.ContentEquals(server.TryGet(10, out Snapshot s10) ? s10 : null!), Is.True);
+        Assert.That(client.TryReceive(buffer, w.ByteCount, Wire, out _), Is.False, "tick 10 again: nothing new");
+        Assert.That(client.TryGet(10, out _), Is.True);
+    }
+
+    [Test]
+    public void Capturing_and_sending_deltas_allocate_nothing()
+    {
+        var live = new LiveMatch(4);
+        var session = live.Session;
+        World world = session.World;
+        var server = new SnapshotHistory();
+        var client = new SnapshotHistory();
+        var buffer = new byte[64 * 1024];
+        var w = new BitWriter(buffer);
+        live.To(60);
+        void Tick()
+        {
+            uint tick = (uint)world.Tick;
+            server.Capture(world, TeamId.Team1, Wire);
+            w.Reset();
+            server.Write(w, tick, tick - 3, out _);
+            client.TryReceive(buffer, w.ByteCount, Wire, out _);
+        }
+        var match = new Match(world, Array.Empty<ISimSystem>()); // steps the tick only, so the bots' own costs stay out
+        for (int i = 0; i < 10; i++) { match.Step(); Tick(); }
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++) { match.Step(); Tick(); }
+        Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+    }
+}

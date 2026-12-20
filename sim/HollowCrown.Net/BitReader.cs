@@ -79,6 +79,31 @@ namespace HollowCrown.Net
             return 0;
         }
 
+        public uint ReadVarBits(int group)
+        {
+            if (group < 1 || group > 16) throw new ArgumentOutOfRangeException(nameof(group));
+            uint value = 0;
+            for (int shift = 0; shift < 32; shift += group)
+            {
+                uint part = ReadBits(group);
+                if (shift + group > 32 && (part >> (32 - shift)) != 0)
+                {
+                    IsBad = true; // more than 32 bits
+                    return 0;
+                }
+                value |= part << shift;
+                if (!ReadBool()) return IsBad ? 0 : value;
+            }
+            IsBad = true;
+            return 0;
+        }
+
+        public int ReadSigned(int group)
+        {
+            uint z = ReadVarBits(group);
+            return (int)(z >> 1) ^ -(int)(z & 1);
+        }
+
         public float ReadQuantized(float min, float max, int scale)
         {
             int steps = Quantize.Steps(min, max, scale);

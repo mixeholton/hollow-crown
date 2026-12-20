@@ -169,6 +169,110 @@ public class BitPackingTests
         Assert.That(reader.IsBad, Is.True);
     }
 
+    [TestCase(1)]
+    [TestCase(4)]
+    [TestCase(5)]
+    [TestCase(6)]
+    [TestCase(16)]
+    public void Var_bits_come_back_exactly_in_every_group(int group)
+    {
+        uint[] values = { 0, 1, (1u << group) - 1, 1u << group, 12345, int.MaxValue, uint.MaxValue - 1, uint.MaxValue };
+        int[] signed = { 0, -1, 1, -(1 << group), 1 << group, int.MinValue, int.MaxValue };
+        var buffer = new byte[256];
+        var writer = new BitWriter(buffer);
+        foreach (uint v in values) writer.WriteVarBits(v, group);
+        foreach (int v in signed) writer.WriteSigned(v, group);
+        var reader = new BitReader(buffer, writer.ByteCount);
+        foreach (uint v in values) Assert.That(reader.ReadVarBits(group), Is.EqualTo(v));
+        foreach (int v in signed) Assert.That(reader.ReadSigned(group), Is.EqualTo(v));
+        Assert.That(reader.IsBad, Is.False);
+    }
+
+    [TestCase(0u, 5)]
+    [TestCase(15u, 5)]
+    [TestCase(16u, 10)]
+    [TestCase(255u, 10)]
+    [TestCase(256u, 15)]
+    public void Var_bits_cost_a_group_and_a_flag_per_step(uint value, int bits)
+    {
+        var writer = new BitWriter(new byte[8]);
+        writer.WriteVarBits(value, 4);
+        Assert.That(writer.BitCount, Is.EqualTo(bits));
+    }
+
+    [TestCase(0, 0u)]
+    [TestCase(-1, 1u)]
+    [TestCase(1, 2u)]
+    [TestCase(-2, 3u)]
+    public void Small_signed_changes_zig_zag_to_small_numbers(int value, uint zigzag)
+    {
+        var buffer = new byte[8];
+        var writer = new BitWriter(buffer);
+        writer.WriteSigned(value, 4);
+        var reader = new BitReader(buffer, writer.ByteCount);
+        Assert.That(reader.ReadVarBits(4), Is.EqualTo(zigzag));
+    }
+
+    [Test]
+    public void Var_bits_longer_than_32_bits_are_bad()
+    {
+        // Group 5: seven groups reach bit 35, so the seventh may hold only its low two bits.
+        var buffer = new byte[16];
+        var writer = new BitWriter(buffer);
+        for (int i = 0; i < 6; i++)
+        {
+            writer.WriteBits(31, 5);
+            writer.WriteBool(true);
+        }
+        writer.WriteBits(4, 5); // bit 32
+        writer.WriteBool(false);
+        var reader = new BitReader(buffer, writer.ByteCount);
+        reader.ReadVarBits(5);
+        Assert.That(reader.IsBad, Is.True);
+
+        // Group 4: eight groups fill 32 bits; a ninth is too long.
+        writer = new BitWriter(buffer);
+        for (int i = 0; i < 9; i++)
+        {
+            writer.WriteBits(0, 4);
+            writer.WriteBool(true);
+        }
+        reader = new BitReader(buffer, writer.ByteCount);
+        reader.ReadVarBits(4);
+        Assert.That(reader.IsBad, Is.True);
+
+        // Group 11: the third group starts at bit 22 and may hold only ten bits.
+        writer = new BitWriter(buffer);
+        writer.WriteBits(0x7FF, 11);
+        writer.WriteBool(true);
+        writer.WriteBits(0x7FF, 11);
+        writer.WriteBool(true);
+        writer.WriteBits(0x400, 11);
+        writer.WriteBool(false);
+        reader = new BitReader(buffer, writer.ByteCount);
+        reader.ReadVarBits(11);
+        Assert.That(reader.IsBad, Is.True);
+    }
+
+    [Test]
+    public void A_cut_var_bits_is_bad_and_reads_zero()
+    {
+        var buffer = new byte[8];
+        var writer = new BitWriter(buffer);
+        writer.WriteVarBits(uint.MaxValue, 4);
+        var reader = new BitReader(buffer, 2);
+        Assert.That(reader.ReadVarBits(4), Is.EqualTo(0u));
+        Assert.That(reader.IsBad, Is.True);
+    }
+
+    [TestCase(0)]
+    [TestCase(17)]
+    public void Var_bit_groups_outside_1_to_16_are_refused(int group)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BitWriter(new byte[8]).WriteVarBits(1, group));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BitReader(new byte[8], 8).ReadVarBits(group));
+    }
+
     [Test]
     public void Coordinates_travel_within_half_a_centimetre()
     {

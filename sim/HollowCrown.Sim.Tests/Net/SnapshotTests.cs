@@ -32,8 +32,9 @@ public class SnapshotTests
     [OneTimeSetUp]
     public void PlayThreeMinutes()
     {
-        var (session, bots) = BotMatchTests.Seat(5, seed: 4, BotMatchTests.Utility);
-        BotMatch.Run(session, bots, 3 * 1800);
+        var live = new LiveMatch(4);
+        var session = live.Session;
+        live.To(3 * 1800);
         _match = session;
     }
 
@@ -181,14 +182,15 @@ public class SnapshotTests
     [Test]
     public void Casts_statuses_and_shields_are_shown()
     {
-        var (session, bots) = BotMatchTests.Seat(5, seed: 4, BotMatchTests.Utility);
+        var live = new LiveMatch(4);
+        var session = live.Session;
         World world = session.World;
-        BotMatch.Run(session, bots, 10 * 1800);
+        live.To(10 * 1800);
         Unit? caster = null;
         // Only four abilities have a wind-up, all ultimates (level 6), so wait for one of them past 10:00.
         for (int i = 0; i < 5 * 1800 && caster == null; i++)
         {
-            BotMatch.Run(session, bots, world.Tick + 1);
+            live.To(world.Tick + 1);
             caster = session.Team1.Concat(session.Team2).FirstOrDefault(u => u.Casting.IsActive);
         }
         Assert.That(caster, Is.Not.Null, "some Claimant winds up an ultimate between 10:00 and 15:00");
