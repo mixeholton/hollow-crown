@@ -18,9 +18,9 @@ namespace HollowCrown.Sim.Bots
         public static IBot[] Dummies(MatchSession session, GameContent content, MatchConfig config) =>
             Seat(session, content, config, (u, seat, phase) => new DummyBot(u, seat, phase));
 
-        /// <summary>A <see cref="UtilityBot"/> for every Claimant.</summary>
-        public static IBot[] Utilities(MatchSession session, GameContent content, MatchConfig config) =>
-            Seat(session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase));
+        /// <summary>A <see cref="UtilityBot"/> of <paramref name="profile"/> (Medium if none) for every Claimant.</summary>
+        public static IBot[] Utilities(MatchSession session, GameContent content, MatchConfig config, BotProfile? profile = null) =>
+            Seat(session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase, profile));
 
         /// <summary>
         /// A bot for every Claimant, made by <paramref name="factory"/>. Lanes go by role, the same for both teams so
@@ -98,22 +98,30 @@ namespace HollowCrown.Sim.Bots
     {
         private readonly World _world;
         private readonly IReadOnlyList<IBot> _bots;
-        private readonly TeamPerception _team1;
-        private readonly TeamPerception _team2;
+        private readonly PerceptionHistory _team1;
+        private readonly PerceptionHistory _team2;
         private readonly BotContext _context = new BotContext();
 
         public BotDriver(World world, IReadOnlyList<IBot> bots)
         {
             _world = world;
             _bots = bots;
-            _team1 = new TeamPerception(TeamId.Team1, world.Units.Capacity);
-            _team2 = new TeamPerception(TeamId.Team2, world.Units.Capacity);
+            int depth = 0;
+            for (int i = 0; i < bots.Count; i++) depth = Math.Max(depth, bots[i].ReactionTicks);
+            _team1 = new PerceptionHistory(TeamId.Team1, world.Units.Capacity, depth);
+            _team2 = new PerceptionHistory(TeamId.Team2, world.Units.Capacity, depth);
             _context.Commands = world.Commands;
         }
 
-        public TeamPerception Perception(TeamId team) => team == TeamId.Team1 ? _team1 : _team2;
+        /// <summary>A team's live perception.</summary>
+        public TeamPerception Perception(TeamId team) => History(team).Live;
 
-        /// <summary>Call once before each <see cref="Match.Step"/>.</summary>
+        public PerceptionHistory History(TeamId team) => team == TeamId.Team1 ? _team1 : _team2;
+
+        /// <summary>
+        /// Call once before each <see cref="Match.Step"/>. Each bot gets its team's perception as it was
+        /// <see cref="IBot.ReactionTicks"/> ago; its own Claimant it always sees as it is.
+        /// </summary>
         public void Think()
         {
             _team1.Update(_world);
@@ -124,7 +132,7 @@ namespace HollowCrown.Sim.Bots
             {
                 if (!_world.Units.TryGet(_bots[i].Unit, out Unit? me)) continue;
                 _context.Me = me;
-                _context.Perception = Perception(me.Team);
+                _context.Perception = History(me.Team).Ago(_bots[i].ReactionTicks);
                 _bots[i].Think(_context);
             }
         }

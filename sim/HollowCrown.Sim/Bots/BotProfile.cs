@@ -1,0 +1,61 @@
+using System;
+
+namespace HollowCrown.Sim.Bots
+{
+    public enum BotTier : byte
+    {
+        Easy,
+        Medium,
+        Hard,
+    }
+
+    /// <summary>
+    /// How well a bot plays (docs/BLUEPRINT.md §6.2). Reaction is a delay on what it perceives, never on what it
+    /// does, so a slow bot still moves like a player: it just acts on an older picture of the fight.
+    /// </summary>
+    public sealed class BotProfile
+    {
+        // Measured, not assumed (docs/BLUEPRINT.md §6.2): the blueprint's human reaction times (400/250/150 ms) made
+        // no difference, because these bots react to nothing (no dodging, no kiting). Easy and Medium are as slow
+        // as they must be to lose the ladder; Hard is not yet measurably stronger than Medium.
+
+        /// <summary>800 ms; does not last-hit, four seconds between casts. Loses 3 in 4 to Medium and to Hard.</summary>
+        public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 24, 4f, 0.3f, 0f);
+        /// <summary>500 ms; some last-hitting, 2.5 s between casts.</summary>
+        public static readonly BotProfile Medium = new BotProfile(BotTier.Medium, 15, 2.5f, 0.3f, 0.35f);
+        /// <summary>167 ms (150 rounded up to whole ticks); chains casts and goes hardest for the most wounded.</summary>
+        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.7f);
+
+        public static BotProfile For(BotTier tier) =>
+            tier == BotTier.Easy ? Easy : tier == BotTier.Medium ? Medium : Hard;
+
+        public BotTier Tier { get; }
+        /// <summary>How many ticks old the perception it thinks with is.</summary>
+        public int ReactionTicks { get; }
+        /// <summary>The least time between two casts: no combos when long.</summary>
+        public float ComboGapSeconds { get; }
+        /// <summary>The health share around which it gives up and goes home.</summary>
+        public float RetreatAt { get; }
+        /// <summary>
+        /// 0..1: how much a wounded target outranks a healthy one. 0 never prefers the wounded (no last-hitting);
+        /// higher focuses the team on whatever is lowest.
+        /// </summary>
+        public float Focus { get; }
+
+        public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus)
+        {
+            if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
+            if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
+                throw new ArgumentOutOfRangeException(nameof(comboGapSeconds), comboGapSeconds, "0 or more");
+            if (!(retreatAt >= 0f && retreatAt < 1f)) throw new ArgumentOutOfRangeException(nameof(retreatAt), retreatAt, "a share in 0..1");
+            if (!(focus >= 0f && focus <= 1f)) throw new ArgumentOutOfRangeException(nameof(focus), focus, "0..1");
+            Tier = tier;
+            ReactionTicks = reactionTicks;
+            ComboGapSeconds = comboGapSeconds;
+            RetreatAt = retreatAt;
+            Focus = focus;
+        }
+
+        public override string ToString() => Tier.ToString();
+    }
+}

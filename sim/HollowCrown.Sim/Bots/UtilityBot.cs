@@ -1,3 +1,4 @@
+using System;
 using HollowCrown.Sim.Bots.Utility;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
@@ -24,17 +25,24 @@ namespace HollowCrown.Sim.Bots
         private readonly LaneSeat _seat;
         private readonly int _phase;
         private readonly UtilityReasoner _reasoner;
+        private readonly int _comboGapTicks;
+        private long _lastCastTick = long.MinValue / 2;
 
         public UnitId Unit { get; }
+        public BotProfile Profile { get; }
+        public int ReactionTicks => Profile.ReactionTicks;
         public UtilityReasoner Reasoner => _reasoner;
 
-        public UtilityBot(Unit me, LaneSeat seat, int phase)
+        /// <param name="profile">How well it plays; Medium if none.</param>
+        public UtilityBot(Unit me, LaneSeat seat, int phase, BotProfile? profile = null)
         {
             Unit = me.Id;
             _seat = seat;
             _phase = phase % ThinkEveryTicks;
+            Profile = profile ?? BotProfile.Medium;
+            _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
-                new Heal(seat), new Retreat(seat), new Fight(), new Hold(seat));
+                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Hold(seat));
         }
 
         public void Think(BotContext context)
@@ -57,6 +65,13 @@ namespace HollowCrown.Sim.Bots
         // ---------------- Inputs ----------------
 
         private static float MyHealth(BotContext c, int target) => BotSkills.HealthShare(c.Me);
+
+        /// <summary>Fights at <paramref name="target"/>, casting only if the profile's gap since the last cast has passed.</summary>
+        private void Engage(BotContext context, int target)
+        {
+            bool mayCast = context.Tick - _lastCastTick >= _comboGapTicks;
+            if (BotSkills.Engage(context, context.Me, context.Perception[target], mayCast)) _lastCastTick = context.Tick;
+        }
 
         /// <summary>
         /// The share of the visible Claimant health within <see cref="SkirmishRadius"/> of the target that is on
@@ -100,9 +115,9 @@ namespace HollowCrown.Sim.Bots
         {
             private readonly LaneSeat _seat;
 
-            public Retreat(LaneSeat seat) : base("retreat", 1f,
+            public Retreat(LaneSeat seat, BotProfile profile) : base("retreat", 1f,
                 new Consideration("away from home", (c, t) => seat.AtFountain(c.Me) ? 0f : 1f, ResponseCurve.Linear()),
-                new Consideration("my health", MyHealth, ResponseCurve.Logistic(-15f, 0.3f)))
+                new Consideration("my health", MyHealth, ResponseCurve.Logistic(-15f, profile.RetreatAt)))
             {
                 _seat = seat;
             }
@@ -118,18 +133,22 @@ namespace HollowCrown.Sim.Bots
 
         /// <summary>
         /// Fights one enemy in sight: scored per target by distance, kind (Claimants over Levies over structures),
-        /// how wounded it is, the odds around it and the bot's own health. Never what an enemy Bulwark covers with no
-        /// allied Levy to take the shots.
+        /// how wounded it is (as much as the profile's focus says), the odds around it and the bot's own health
+        /// (judged against where the profile retreats). Never what an enemy Bulwark covers with no allied Levy to
+        /// take the shots.
         /// </summary>
         private sealed class Fight : UtilityAction
         {
-            public Fight() : base("fight", 1f,
+            private readonly UtilityBot _bot;
+
+            public Fight(UtilityBot bot) : base("fight", 1f,
                 new Consideration("near", (c, t) => Vec2.Distance(c.Me.Position, c.Perception[t].Position) / AggroRange, ResponseCurve.Linear(-0.6f, 1f)),
                 new Consideration("kind", (c, t) => Kind(c.Perception[t]), ResponseCurve.Linear()),
-                new Consideration("their health", (c, t) => BotSkills.HealthShare(c.Perception[t]), ResponseCurve.Linear(-0.5f, 1f)),
+                new Consideration("their health", (c, t) => BotSkills.HealthShare(c.Perception[t]), ResponseCurve.Linear(-bot.Profile.Focus, 1f)),
                 new Consideration("odds", Odds, ResponseCurve.Logistic(14f, 0.4f)),
-                new Consideration("my health", MyHealth, ResponseCurve.Logistic(12f, 0.25f)))
+                new Consideration("my health", MyHealth, ResponseCurve.Logistic(12f, bot.Profile.RetreatAt - 0.05f)))
             {
+                _bot = bot;
             }
 
             private static float Kind(in Sighting u) =>
@@ -146,8 +165,7 @@ namespace HollowCrown.Sim.Bots
                 return !BotSkills.Covered(context.Perception, context.Me.Team, u.Position);
             }
 
-            public override void Execute(BotContext context, int target) =>
-                BotSkills.Engage(context, context.Me, context.Perception[target]);
+            public override void Execute(BotContext context, int target) => _bot.Engage(context, target);
         }
 
         /// <summary>The fallback: stand behind the lane's front Levy.</summary>

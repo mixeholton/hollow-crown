@@ -128,13 +128,17 @@ namespace HollowCrown.Sim.Bots
             return false;
         }
 
-        /// <summary>Casts at <paramref name="target"/> if it can, else attacks it (leaving a cast in progress alone).</summary>
-        public static void Engage(BotContext context, Unit me, in Sighting target)
+        /// <summary>
+        /// Casts at <paramref name="target"/> if it may and can, else attacks it (leaving a cast in progress alone).
+        /// True if it cast.
+        /// </summary>
+        public static bool Engage(BotContext context, Unit me, in Sighting target, bool mayCast = true)
         {
-            if (TryCast(context, me, target)) return;
-            if (me.Casting.IsActive || me.Order.Type == OrderType.Cast) return; // let the cast finish
+            if (mayCast && TryCast(context, me, target)) return true;
+            if (me.Casting.IsActive || me.Order.Type == OrderType.Cast) return false; // let the cast finish
             if (me.Order.Type != OrderType.Attack || me.Order.Target != target.Id)
                 context.Commands.Enqueue(Command.Attack(me.Id, target.Id));
+            return false;
         }
 
         /// <summary>Moves to <paramref name="point"/> unless already there or already on the way.</summary>

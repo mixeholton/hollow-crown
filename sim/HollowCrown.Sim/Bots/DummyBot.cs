@@ -16,6 +16,8 @@ namespace HollowCrown.Sim.Bots
     public interface IBot
     {
         UnitId Unit { get; }
+        /// <summary>How many ticks old the perception it is given is: its reaction time (docs/BLUEPRINT.md §6.2).</summary>
+        int ReactionTicks { get; }
         void Think(BotContext context);
     }
 
@@ -39,6 +41,8 @@ namespace HollowCrown.Sim.Bots
         private readonly int _phase;
 
         public UnitId Unit { get; }
+        /// <summary>None: the Dummy sees the present.</summary>
+        public int ReactionTicks => 0;
 
         public DummyBot(Unit me, LaneSeat seat, int phase)
         {

@@ -137,6 +137,7 @@ public class UtilityTests
     {
         public Action<BotContext>? Run;
         public UnitId Unit { get; }
+        public int ReactionTicks => 0;
         public Probe(UnitId unit) { Unit = unit; }
         public void Think(BotContext context) => Run?.Invoke(context);
     }

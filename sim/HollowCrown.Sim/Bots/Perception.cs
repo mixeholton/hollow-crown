@@ -1,3 +1,4 @@
+using System;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Stats;
@@ -66,15 +67,31 @@ namespace HollowCrown.Sim.Bots
         public long Tick { get; private set; }
         public Sighting this[int index] => _now[index];
 
-        public TeamPerception(TeamId team, int unitCapacity)
+        public TeamPerception(TeamId team, int unitCapacity) : this(team, unitCapacity, memory: true)
+        {
+        }
+
+        /// <summary>A frame that only ever holds copies (<see cref="CopyFrom"/>) needs no memory of its own.</summary>
+        private TeamPerception(TeamId team, int unitCapacity, bool memory)
         {
             Team = team;
             _now = new Sighting[unitCapacity];
-            _memoryGeneration = new int[unitCapacity];
-            _memoryPosition = new Vec2[unitCapacity];
-            _memoryTick = new long[unitCapacity];
-            _memoryHealth = new float[unitCapacity];
-            _memoryFallen = new bool[unitCapacity];
+            int m = memory ? unitCapacity : 0;
+            _memoryGeneration = new int[m];
+            _memoryPosition = new Vec2[m];
+            _memoryTick = new long[m];
+            _memoryHealth = new float[m];
+            _memoryFallen = new bool[m];
+        }
+
+        internal static TeamPerception Frame(TeamId team, int unitCapacity) => new TeamPerception(team, unitCapacity, memory: false);
+
+        /// <summary>Becomes a copy of what <paramref name="other"/> holds now (not its memory).</summary>
+        internal void CopyFrom(TeamPerception other)
+        {
+            Array.Copy(other._now, _now, other.Count);
+            Count = other.Count;
+            Tick = other.Tick;
         }
 
         public void Update(World world)
@@ -130,6 +147,59 @@ namespace HollowCrown.Sim.Bots
         }
 
         private void Add(in Sighting s) => _now[Count++] = s;
+    }
+
+    /// <summary>
+    /// A team's perception as it was over the last <c>depth</c> ticks, so a bot can think with an older picture:
+    /// reaction time as a delay on perception (docs/BLUEPRINT.md §6.2). Frames are fixed arrays reused in a ring;
+    /// updating allocates nothing.
+    /// </summary>
+    public sealed class PerceptionHistory
+    {
+        private readonly TeamPerception[] _frames;
+        private int _next;
+        private int _filled;
+
+        public TeamPerception Live { get; }
+        /// <summary>The oldest delay it can serve, in ticks.</summary>
+        public int Depth { get; }
+
+        public PerceptionHistory(TeamId team, int unitCapacity, int depth)
+        {
+            if (depth < 0) throw new ArgumentOutOfRangeException(nameof(depth), depth, "0 or more");
+            Depth = depth;
+            Live = new TeamPerception(team, unitCapacity);
+            _frames = new TeamPerception[depth + 1];
+            for (int i = 0; i < _frames.Length; i++) _frames[i] = TeamPerception.Frame(team, unitCapacity);
+        }
+
+        /// <summary>Refreshes the live perception and keeps a copy of it. Call once a tick.</summary>
+        public void Update(World world)
+        {
+            Live.Update(world);
+            if (Depth == 0) return;
+            _frames[_next].CopyFrom(Live);
+            _next = (_next + 1) % _frames.Length;
+            if (_filled < _frames.Length) _filled++;
+        }
+
+        /// <summary>
+        /// The newest frame at least <paramref name="ticks"/> old; early in a match, before there is one, the
+        /// oldest it has. 0 is the live perception.
+        /// </summary>
+        public TeamPerception Ago(int ticks)
+        {
+            if (ticks < 0 || ticks > Depth) throw new ArgumentOutOfRangeException(nameof(ticks), ticks, $"0..{Depth}");
+            if (ticks == 0 || _filled == 0) return Live;
+            long wanted = Live.Tick - ticks;
+            TeamPerception oldest = _frames[(_next - _filled + _frames.Length) % _frames.Length];
+            for (int back = 1; back <= _filled; back++) // newest first
+            {
+                TeamPerception frame = _frames[(_next - back + _frames.Length) % _frames.Length];
+                if (frame.Tick <= wanted) return frame;
+            }
+            return oldest;
+        }
     }
 
     /// <summary>

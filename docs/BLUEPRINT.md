@@ -346,11 +346,31 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
 | Tier | Behaviour | Purpose |
 |---|---|---|
 | Dummy | Holds a lane, fights what it sees, casts what is ready, shops, recalls when low | Smoke tests, tutorial |
-| Easy | Last-hits poorly, slow reactions (400 ms), no combos | New players |
-| Medium | Trades, retreats, basic combos, 250 ms reactions | Co-op vs AI |
+| Easy | Last-hits poorly, slow reactions (planned 400 ms; built 800, see below), no combos | New players |
+| Medium | Trades, retreats, basic combos, planned 250 ms reactions (built 500) | Co-op vs AI |
 | Hard | Wave management, objective timers, focus fire, 150 ms reactions | Practice, balance data |
 
 Reaction time is an **artificial delay on perception**, not on execution, so bots feel human.
+
+**Tiers as built (M4, `Bots/BotProfile`, `PerceptionHistory`):** a `BotProfile` holds the reaction (ticks of
+delay on the team's perception), the least time between casts, the health share it retreats at, and a focus 0..1
+(how much a wounded target outranks a healthy one: 0 is no last-hitting). `PerceptionHistory` keeps a ring of
+copied frames per team; `BotDriver` sizes it to the slowest bot and hands each bot the newest frame at least its
+reaction old (its own Claimant it always sees live). 0 bytes a tick.
+
+| Tier | Reaction | Between casts | Focus | Ladder (12 balanced 5v5s each) |
+|---|---|---|---|---|
+| Easy | 24 ticks (800 ms) | 4 s | 0 | loses 9 of 12 to Hard, 10 of 12 to Medium |
+| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | beats the Dummy 8 of 12 (at the first Medium values) |
+| Hard | 5 ticks (167 ms) | none | 0.7 | beats Medium only 6 of 12: **not yet apart** |
+
+**[Certain] The table's first numbers (400/250/150 ms) made no difference:** Hard beat that Easy 6 of 12. Taking
+Easy's traits one at a time onto Hard, none mattered at that size (each won 6 to 8 of 12 against plain Hard), but at
+the extremes they do: a 2 s reaction won 2 of 12, never casting 3 of 12. **[Likely]** The reason is that these
+bots react to nothing (no dodging, kiting or interrupting), so seeing late costs little; human reaction times
+will matter once they do. Until then Easy and Medium are as slow as they must be to lose. Twelve matches of a
+chaotic game separate only big gaps (9 of 12 happens by chance about 7% of the time), so treat 6 to 8 of 12 as
+equal. All tiers retreat at 30%: retreating at 20% (bravery) neither helped nor hurt.
 
 **Dummy as built (M3, `Bots/DummyBot`, `Bots/BotMatch`):** thinks 5×/s, staggered. It spends one skill point a
 think (ultimate first, else the lowest basic; from M4 it reads only its team's perception), buys the dearest regalia it can afford at the shop or while dead,

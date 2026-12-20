@@ -11,10 +11,14 @@ namespace HollowCrown.Sim.Tests.Bots;
 
 /// <summary>
 /// The utility bot on the real map (docs/BLUEPRINT.md §6.1): what it weighs that the Dummy's fixed rules do not.
+/// Tier differences (reaction, combos, last-hitting) are in <see cref="TierTests"/>.
 /// Each test puts Team 1's Claimant mid-map, away from every Bulwark, with enemies placed by hand.
 /// </summary>
 public class UtilityBotTests
 {
+    /// <summary>Medium's judgement with no reaction delay and no pause between casts: these tests are about what it decides, not how fast.</summary>
+    internal static readonly BotProfile Instant = new BotProfile(BotTier.Medium, 0, 0f, BotProfile.Medium.RetreatAt, BotProfile.Medium.Focus);
+
     private MatchSession _s = null!;
     private World _world = null!;
     private Unit _me = null!;
@@ -25,7 +29,7 @@ public class UtilityBotTests
     [SetUp]
     public void SetUp()
     {
-        var (s, bots) = BotMatchTests.Seat(1, seed: 4, BotMatchTests.Utility);
+        var (s, bots) = BotMatchTests.Seat(1, seed: 4, (u, seat, phase) => new UtilityBot(u, seat, phase, Instant));
         _s = s;
         _world = s.World;
         _me = s.Team1[0];

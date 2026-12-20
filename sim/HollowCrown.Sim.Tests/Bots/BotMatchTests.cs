@@ -131,23 +131,26 @@ public class BotMatchTests
         new[] { new[] { "grael", "mordaunt", "vesper", "ilse", "wren" }, new[] { "brakka", "kesh", "quill", "rook", "sorrel" } },
     };
 
-    public const string BotLadder = "BotLadder";
+    /// <summary>A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard").</summary>
+    internal static BotMatch.Factory Brain(string name)
+    {
+        if (name == "dummy") return (u, seat, phase) => new DummyBot(u, seat, phase);
+        BotProfile profile = BotProfile.For((BotTier)Enum.Parse(typeof(BotTier), name, ignoreCase: true));
+        return (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
+    }
 
     /// <summary>
-    /// Utility bots against Dummies, 5v5, twelve matches (about 90 s in Release; run by name, not by verify.sh).
-    /// For each split, each brain plays each line-up on each side of the map, so neither a line-up's strength nor
-    /// the map's side decides the count. (Seeds would not vary a match: nothing in combat is random.) The yardstick
-    /// for tuning the tiers: on 2026-12-20 the utility bot won 7 of 12, no better than a coin.
+    /// <paramref name="first"/> against <paramref name="second"/>, 5v5, over every split, line-up and side: the
+    /// number of matches <paramref name="first"/> wins. Neither a line-up's strength nor the map's side decides the
+    /// count. (Seeds would not vary a match: nothing in combat is random.)
     /// </summary>
-    [Category(BotLadder)]
-    [Explicit("twelve full matches; run by name when tuning bots")]
-    [Test]
-    public void Utility_bots_against_Dummies()
+    internal static (int Wins, int Games) Ladder(string first, string second, string[][][] splits)
     {
+        BotMatch.Factory a = Brain(first), b = Brain(second);
         int wins = 0, games = 0;
-        foreach (string[][] split in Splits)
+        foreach (string[][] split in splits)
         foreach (bool swapped in new[] { false, true })
-        foreach (TeamId utilitySide in new[] { TeamId.Team1, TeamId.Team2 })
+        foreach (TeamId firstSide in new[] { TeamId.Team1, TeamId.Team2 })
         {
             string[] one = split[swapped ? 1 : 0], two = split[swapped ? 0 : 1];
             var config = new MatchConfig
@@ -156,18 +159,35 @@ public class BotMatchTests
                 Team1 = one.Select(n => "claimant." + n).ToArray(),
                 Team2 = two.Select(n => "claimant." + n).ToArray(),
             };
-            BotMatch.Factory mixed = (u, seat, phase) =>
-                u.Team == utilitySide ? new UtilityBot(u, seat, phase) : new DummyBot(u, seat, phase);
-            var (s, bots) = Seat(config, mixed);
+            var (s, bots) = Seat(config, (u, seat, phase) => u.Team == firstSide ? a(u, seat, phase) : b(u, seat, phase));
             MatchResult r = BotMatch.Run(s, bots, 45 * Minute);
-            bool won = r == (utilitySide == TeamId.Team1 ? MatchResult.Team1Won : MatchResult.Team2Won);
-            string mine = string.Join(",", utilitySide == TeamId.Team1 ? one : two);
-            TestContext.Progress.WriteLine($"utility as {utilitySide} with {mine}: {(won ? "won" : "lost")} at {s.World.EndTick / 1800.0:F1} min");
+            bool won = r == (firstSide == TeamId.Team1 ? MatchResult.Team1Won : MatchResult.Team2Won);
+            string mine = string.Join(",", firstSide == TeamId.Team1 ? one : two);
+            TestContext.Progress.WriteLine($"{first} as {firstSide} with {mine}: {(won ? "won" : r == MatchResult.Ongoing ? "unfinished" : "lost")} at {s.World.EndTick / 1800.0:F1} min");
             games++;
             if (won) wins++;
         }
-        TestContext.Progress.WriteLine($"utility won {wins} of {games}");
-        Assert.That(wins * 2, Is.GreaterThanOrEqualTo(games), "the utility bot is no worse than the Dummy");
+        TestContext.Progress.WriteLine($"{first} beat {second} {wins} of {games}");
+        return (wins, games);
+    }
+
+    public const string BotLadder = "BotLadder";
+
+    /// <summary>
+    /// Twelve full 5v5 matches per pairing (about 90 s in Release; run by name, not by verify.sh): the yardstick
+    /// for tuning bots. Each asserts only that the first is no worse than the second. On 2026-12-20: Medium beat
+    /// the Dummy 8 of 12, Hard beat Easy 9, Medium beat Easy 10, Hard beat Medium 6 (not yet apart).
+    /// </summary>
+    [Category(BotLadder)]
+    [Explicit("twelve full matches; run by name when tuning bots")]
+    [TestCase("medium", "dummy")]
+    [TestCase("hard", "easy")]
+    [TestCase("hard", "medium")]
+    [TestCase("medium", "easy")]
+    public void Ladder_over_twelve_matches(string first, string second)
+    {
+        var (wins, games) = Ladder(first, second, Splits);
+        Assert.That(wins * 2, Is.GreaterThanOrEqualTo(games), $"{first} is no worse than {second}");
     }
 
     [Category(FullMatch)]
