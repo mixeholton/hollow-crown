@@ -1,0 +1,191 @@
+using System;
+using System.IO;
+using System.Linq;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Data;
+using HollowCrown.Sim.Maps;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Maps;
+
+public class MapLoaderTests
+{
+    /// <summary>A small fair map: 40 × 20, one lane, one wall per side.</summary>
+    private const string Small = """
+    {
+      "schema": 1, "id": "test_small", "size": [40, 20], "symmetry": "Point",
+      "boundary": [[0, 0], [40, 0], [40, 20], [0, 20]],
+      "walls": [ [[10, 12], [14, 12], [14, 16], [10, 16]], [[30, 8], [26, 8], [26, 4], [30, 4]] ],
+      "brush": [ [[16, 2], [18, 2], [18, 4], [16, 4]], [[24, 18], [22, 18], [22, 16], [24, 16]] ],
+      "lanes": [ { "id": "mid", "waypoints": [[3, 10], [37, 10]] } ],
+      "spawns": [ { "team": "Team1", "position": [1, 10], "radius": 1 }, { "team": "Team2", "position": [39, 10], "radius": 1 } ],
+      "structures": [
+        { "kind": "Throne", "team": "Team1", "position": [2, 10] },
+        { "kind": "Throne", "team": "Team2", "position": [38, 10] },
+        { "kind": "Bulwark", "team": "Team1", "lane": "mid", "tier": 1, "position": [12, 10] },
+        { "kind": "Bulwark", "team": "Team2", "lane": "mid", "tier": 1, "position": [28, 10] }
+      ],
+      "camps": [
+        { "id": "west_wolves", "monster": "hollow.wolf_pack", "position": [10, 4], "firstSpawn": 90, "respawn": 120 },
+        { "id": "east_wolves", "monster": "hollow.wolf_pack", "position": [30, 16], "firstSpawn": 90, "respawn": 120 }
+      ],
+      "objectives": [ { "kind": "Crown", "position": [20, 10] } ]
+    }
+    """;
+
+    private static string ContentPath(string relative)
+    {
+        // Walk up from the test binaries to the repository root (the folder holding content/).
+        var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "content"))) dir = dir.Parent;
+        Assert.That(dir, Is.Not.Null, "could not find the repository's content folder");
+        return Path.Combine(dir!.FullName, "content", relative);
+    }
+
+    private static string[] ErrorsFor(string json) => Assert.Throws<ContentException>(() => MapLoader.Load(json))!.Errors.ToArray();
+
+    // ---------------- The real map ----------------
+
+    [Test]
+    public void The_Hollow_Court_loads_and_passes_every_check_including_symmetry()
+    {
+        MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
+
+        Assert.That(map.Id, Is.EqualTo("hollow_court"));
+        Assert.That(map.Symmetry, Is.EqualTo(MapSymmetry.Point));
+        Assert.That(map.Lanes.Select(l => l.Id), Is.EquivalentTo(new[] { "kings_road", "moat", "orchard" }));
+        Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark), Is.EqualTo(18), "3 per lane per team");
+        Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Throne), Is.EqualTo(2));
+        Assert.That(map.Camps, Has.Count.EqualTo(8));
+        Assert.That(map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position, Is.EqualTo(map.Centre), "the dais is in the centre");
+        Assert.That(map.Objectives.Count(o => o.Kind == ObjectiveKind.Gaoler), Is.EqualTo(2), "a mirrored pair of pits");
+    }
+
+    [Test]
+    public void The_Hollow_Court_lanes_join_the_two_bases()
+    {
+        MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
+        Vec2 west = map.Spawns.Single(s => s.Team == TeamId.Team1).Position;
+        Vec2 east = map.Spawns.Single(s => s.Team == TeamId.Team2).Position;
+        foreach (Lane lane in map.Lanes)
+        {
+            Assert.That(Vec2.Distance(lane.Waypoints[0], west), Is.LessThan(15f), $"{lane.Id} starts at the west base");
+            Assert.That(Vec2.Distance(lane.Waypoints[^1], east), Is.LessThan(15f), $"{lane.Id} ends at the east base");
+        }
+    }
+
+    // ---------------- A small map and what it accepts ----------------
+
+    [Test]
+    public void A_valid_small_map_loads_with_walkability_and_counter_clockwise_polygons()
+    {
+        MapDefinition map = MapLoader.Load(Small);
+
+        Assert.That(map.IsWalkable(new Vec2(5, 5)), Is.True);
+        Assert.That(map.IsWalkable(new Vec2(12, 14)), Is.False, "inside a wall");
+        Assert.That(map.IsWalkable(new Vec2(-1, 5)), Is.False, "outside the boundary");
+        Assert.That(map.Walls.All(w => Geometry.SignedArea2(w) > 0f), Is.True, "the clockwise wall was turned around");
+        Assert.That(map.Mirror(new Vec2(10, 4)), Is.EqualTo(new Vec2(30, 16)));
+    }
+
+    // ---------------- Errors ----------------
+
+    [TestCase("[[10, 12], [14, 12], [14, 16], [10, 16]]", "[[10, 12], [14, 16], [14, 12], [10, 16]]", "crosses itself")]
+    [TestCase("[[10, 12], [14, 12], [14, 16], [10, 16]]", "[[10, 12], [14, 12], [14, 26], [10, 16]]", "outside the boundary")]
+    [TestCase("[[10, 12], [14, 12], [14, 16], [10, 16]]", "[[10, 8], [14, 8], [14, 16], [10, 16]]", "runs through walls")]
+    [TestCase("\"position\": [12, 10]", "\"position\": [12, 14]", "not walkable")]
+    [TestCase("\"position\": [12, 10]", "\"position\": [12, 2]", "from its lane")]
+    [TestCase("\"lane\": \"mid\", \"tier\": 1, \"position\": [12, 10]", "\"lane\": \"top\", \"tier\": 1, \"position\": [12, 10]", "unknown lane")]
+    [TestCase("{ \"kind\": \"Throne\", \"team\": \"Team2\", \"position\": [38, 10] },", "", "exactly one Throne")]
+    [TestCase("\"id\": \"east_wolves\"", "\"id\": \"west_wolves\"", "duplicate id")]
+    [TestCase("\"schema\": 1", "\"schema\": 2", "schema must be 1")]
+    [TestCase("\"size\": [40, 20]", "\"size\": [40]", "size must be [x, y]")]
+    [TestCase("\"symmetry\": \"Point\"", "\"symmetry\": \"Point\", \"weather\": \"rain\"", "weather")]
+    [TestCase("\"kind\": \"Crown\"", "\"kind\": \"Dragon\"", "Dragon")]
+    public void Mistakes_are_reported(string find, string replace, string expected)
+    {
+        Assert.That(Small.Contains(find, StringComparison.Ordinal), Is.True, "test setup: text to replace");
+        string[] errors = ErrorsFor(Small.Replace(find, replace));
+        Assert.That(errors, Has.Some.Contains(expected), string.Join("\n", errors));
+    }
+
+    [TestCase("\"position\": [28, 10]", "\"position\": [29, 10]", "no mirrored structure")]
+    [TestCase("[[30, 8], [26, 8], [26, 4], [30, 4]]", "[[31, 8], [26, 8], [26, 4], [31, 4]]", "no mirrored wall")]
+    [TestCase("\"position\": [20, 10]", "\"position\": [21, 10]", "no mirrored Crown")]
+    [TestCase("\"position\": [30, 16], \"firstSpawn\": 90", "\"position\": [30, 16], \"firstSpawn\": 60", "no mirrored camp")]
+    [TestCase("{ \"team\": \"Team2\", \"position\": [39, 10], \"radius\": 1 }", "{ \"team\": \"Team2\", \"position\": [39, 10], \"radius\": 2 }", "no mirrored spawn")]
+    public void An_unfair_map_fails_the_symmetry_check(string find, string replace, string expected)
+    {
+        Assert.That(Small.Contains(find, StringComparison.Ordinal), Is.True, "test setup: text to replace");
+        string[] errors = ErrorsFor(Small.Replace(find, replace));
+        Assert.That(errors, Has.Some.Contains(expected), string.Join("\n", errors));
+    }
+
+    [Test]
+    public void Symmetry_is_only_checked_when_asked_for()
+    {
+        Assert.DoesNotThrow(() => MapLoader.Load(Small.Replace("\"symmetry\": \"Point\"", "\"symmetry\": \"None\"")
+                                                      .Replace("\"position\": [28, 10]", "\"position\": [29, 10]")));
+    }
+
+    [Test]
+    public void Every_problem_is_reported_at_once()
+    {
+        string broken = Small.Replace("\"radius\": 1 }, { \"team\": \"Team2\"", "\"radius\": 0 }, { \"team\": \"Team2\"")
+                             .Replace("\"firstSpawn\": 90, \"respawn\": 120 },", "\"firstSpawn\": 90, \"respawn\": 0 },")
+                             .Replace("\"tier\": 1, \"position\": [12, 10]", "\"tier\": 0, \"position\": [12, 10]");
+        Assert.That(ErrorsFor(broken), Has.Length.GreaterThanOrEqualTo(3));
+    }
+
+    [Test]
+    public void Broken_json_is_a_content_error_with_a_position()
+    {
+        string[] errors = ErrorsFor("{ \"schema\": 1, }");
+        Assert.That(errors.Single(), Does.Contain("line 1"));
+    }
+}
+
+public class GeometryTests
+{
+    private static readonly Vec2[] Square = { new(0, 0), new(4, 0), new(4, 4), new(0, 4) };
+
+    [Test]
+    public void Contains_tells_inside_from_outside()
+    {
+        Assert.That(Geometry.Contains(Square, new Vec2(2, 2)), Is.True);
+        Assert.That(Geometry.Contains(Square, new Vec2(5, 2)), Is.False);
+        Assert.That(Geometry.Contains(Square, new Vec2(2, -0.01f)), Is.False);
+    }
+
+    [Test]
+    public void Signed_area_is_positive_counter_clockwise()
+    {
+        Assert.That(Geometry.SignedArea2(Square), Is.EqualTo(32f));
+        Assert.That(Geometry.SignedArea2(Square.Reverse().ToArray()), Is.EqualTo(-32f));
+    }
+
+    [Test]
+    public void Segment_intersection_counts_crossing_and_touching_but_not_parallel_gaps()
+    {
+        Assert.That(Geometry.SegmentsIntersect(new(0, 0), new(4, 4), new(0, 4), new(4, 0)), Is.True, "crossing");
+        Assert.That(Geometry.SegmentsIntersect(new(0, 0), new(2, 0), new(2, 0), new(2, 3)), Is.True, "touching at an end");
+        Assert.That(Geometry.SegmentsIntersect(new(0, 0), new(4, 0), new(0, 1), new(4, 1)), Is.False, "parallel");
+        Assert.That(Geometry.SegmentsIntersect(new(0, 0), new(1, 0), new(2, 0), new(3, 0)), Is.False, "collinear with a gap");
+    }
+
+    [Test]
+    public void A_bow_tie_is_not_simple()
+    {
+        Assert.That(Geometry.IsSimple(Square), Is.True);
+        Assert.That(Geometry.IsSimple(new Vec2[] { new(0, 0), new(4, 4), new(4, 0), new(0, 4) }), Is.False);
+        Assert.That(Geometry.IsSimple(new Vec2[] { new(0, 0), new(0, 0), new(4, 4) }), Is.False, "repeated point");
+    }
+
+    [Test]
+    public void Distances_to_segments_and_polylines()
+    {
+        Assert.That(Geometry.DistanceToSegment(new(2, 3), new(0, 0), new(4, 0)), Is.EqualTo(3f));
+        Assert.That(Geometry.DistanceToSegment(new(7, 4), new(0, 0), new(4, 0)), Is.EqualTo(5f), "past the end");
+        Assert.That(Geometry.DistanceToPolyline(new(5, 2), new Vec2[] { new(0, 0), new(4, 0), new(4, 4) }), Is.EqualTo(1f));
+    }
+}

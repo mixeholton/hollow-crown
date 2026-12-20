@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "hollow_court",
+  "size": [160, 110],
+  "symmetry": "Point",
+  "boundary": [[0, 0], [160, 0], [160, 110], [0, 110]],
+  "walls": [
+    [[24, 64], [36, 64], [36, 72], [24, 72]],
+    [[42, 78], [56, 78], [56, 88], [42, 88]],
+    [[28, 82], [36, 82], [36, 92], [28, 92]],
+    [[62, 66], [74, 66], [74, 76], [62, 76]],
+    [[24, 38], [36, 38], [36, 46], [24, 46]],
+    [[44, 20], [58, 20], [58, 32], [44, 32]],
+    [[62, 36], [72, 36], [72, 46], [62, 46]],
+    [[136, 46], [124, 46], [124, 38], [136, 38]],
+    [[118, 32], [104, 32], [104, 22], [118, 22]],
+    [[132, 28], [124, 28], [124, 18], [132, 18]],
+    [[98, 44], [86, 44], [86, 34], [98, 34]],
+    [[136, 72], [124, 72], [124, 64], [136, 64]],
+    [[116, 90], [102, 90], [102, 78], [116, 78]],
+    [[98, 74], [88, 74], [88, 64], [98, 64]]
+  ],
+  "brush": [
+    [[46, 58], [52, 58], [52, 61], [46, 61]],
+    [[40, 92], [48, 92], [48, 95], [40, 95]],
+    [[17, 24], [20, 24], [20, 32], [17, 32]],
+    [[66, 49], [72, 49], [72, 52], [66, 52]],
+    [[114, 52], [108, 52], [108, 49], [114, 49]],
+    [[120, 18], [112, 18], [112, 15], [120, 15]],
+    [[143, 86], [140, 86], [140, 78], [143, 78]],
+    [[94, 61], [88, 61], [88, 58], [94, 58]]
+  ],
+  "lanes": [
+    {"id": "kings_road", "waypoints": [[14, 55], [146, 55]]},
+    {"id": "moat", "waypoints": [[14, 58], [15, 97], [145, 97], [146, 58]]},
+    {"id": "orchard", "waypoints": [[14, 52], [15, 13], [145, 13], [146, 52]]}
+  ],
+  "spawns": [
+    {"team": "Team1", "position": [4, 55], "radius": 4},
+    {"team": "Team2", "position": [156, 55], "radius": 4}
+  ],
+  "structures": [
+    {"kind": "Bulwark", "team": "Team1", "lane": "kings_road", "tier": 1, "position": [60, 55]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "kings_road", "tier": 1, "position": [100, 55]},
+    {"kind": "Bulwark", "team": "Team1", "lane": "kings_road", "tier": 2, "position": [42, 55]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "kings_road", "tier": 2, "position": [118, 55]},
+    {"kind": "Bulwark", "team": "Team1", "lane": "kings_road", "tier": 3, "position": [24, 55]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "kings_road", "tier": 3, "position": [136, 55]},
+    {"kind": "Bulwark", "team": "Team1", "lane": "moat", "tier": 1, "position": [60, 97]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "orchard", "tier": 1, "position": [100, 13]},
+    {"kind": "Bulwark", "team": "Team1", "lane": "moat", "tier": 2, "position": [32, 97]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "orchard", "tier": 2, "position": [128, 13]},
+    {"kind": "Bulwark", "team": "Team1", "lane": "moat", "tier": 3, "position": [15, 72]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "orchard", "tier": 3, "position": [145, 38]},
+    {"kind": "Bulwark", "team": "Team1", "lane": "orchard", "tier": 1, "position": [60, 13]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "moat", "tier": 1, "position": [100, 97]},
+    {"kind": "Bulwark", "team": "Team1", "lane": "orchard", "tier": 2, "position": [32, 13]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "moat", "tier": 2, "position": [128, 97]},
+    {"kind": "Bulwark", "team": "Team1", "lane": "orchard", "tier": 3, "position": [15, 38]},
+    {"kind": "Bulwark", "team": "Team2", "lane": "moat", "tier": 3, "position": [145, 72]},
+    {"kind": "Throne", "team": "Team1", "position": [10, 55]},
+    {"kind": "Throne", "team": "Team2", "position": [150, 55]}
+  ],
+  "camps": [
+    {"id": "west_wolves", "monster": "hollow.wolf_pack", "position": [30, 77], "firstSpawn": 90, "respawn": 120},
+    {"id": "east_wolves", "monster": "hollow.wolf_pack", "position": [130, 33], "firstSpawn": 90, "respawn": 120},
+    {"id": "west_golems", "monster": "hollow.stone_golem", "position": [48, 71], "firstSpawn": 90, "respawn": 150},
+    {"id": "east_golems", "monster": "hollow.stone_golem", "position": [112, 39], "firstSpawn": 90, "respawn": 150},
+    {"id": "west_ravens", "monster": "hollow.raven_flock", "position": [50, 40], "firstSpawn": 90, "respawn": 120},
+    {"id": "east_ravens", "monster": "hollow.raven_flock", "position": [110, 70], "firstSpawn": 90, "respawn": 120},
+    {"id": "west_boars", "monster": "hollow.bog_boar", "position": [30, 28], "firstSpawn": 90, "respawn": 150},
+    {"id": "east_boars", "monster": "hollow.bog_boar", "position": [130, 82], "firstSpawn": 90, "respawn": 150}
+  ],
+  "objectives": [
+    {"kind": "Crown", "position": [80, 55]},
+    {"kind": "Gaoler", "position": [80, 82]},
+    {"kind": "Gaoler", "position": [80, 28]}
+  ]
+}

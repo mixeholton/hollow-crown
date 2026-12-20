@@ -345,6 +345,11 @@ Reaction time is an **artificial delay on perception**, not on execution, so bot
   server load content identically. Loading reports **every** problem at once, each with the content id and field
   (missing fields, misspelled properties, unknown effect types, rank arrays of the wrong length, duplicate ids),
   and a library that loaded is safe to use.
+- **Maps** (`content/maps/*.json`) hold the boundary, walls, brush, lanes, spawns, structures, camps and objectives.
+  Designers draw **walls**, never the navigation mesh: the mesh is generated from the walls at load, so it can
+  never disagree with them. Maps marked `"symmetry": "Point"` must survive a 180° turn about the centre with the
+  teams swapped (every wall, brush patch, camp, objective, structure, spawn and lane); the loader rejects an
+  unfair map before anyone plays it.
 - Localisation keys from day one (Unity Localization package).
 - Audio: FMOD or Unity audio with mixer groups for ally, enemy, UI and ambience.
 
