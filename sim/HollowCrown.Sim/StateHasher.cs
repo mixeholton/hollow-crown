@@ -71,6 +71,12 @@ namespace HollowCrown.Sim
                 WriteLong(unit.RespawnAtTick);
                 WriteLong(unit.ClaimStartTick);
                 WriteLong(unit.RecallStartTick);
+                WriteInt(unit.TetherLimit);
+                WriteLong(unit.TetherTicks);
+                WriteInt(unit.Tethers);
+                WriteInt(unit.TetheredBy.Index);
+                WriteInt(unit.TetheredBy.Generation);
+                WriteLong(unit.TetheredUntilTick);
                 WriteFloat(unit.SentenceRatio);
                 WriteFloat(unit.Sentence);
                 WriteInt(unit.SentencedBy.Index);

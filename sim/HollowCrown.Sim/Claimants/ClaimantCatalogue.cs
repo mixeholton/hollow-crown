@@ -25,6 +25,9 @@ namespace HollowCrown.Sim.Claimants
         public AbilityDefinition[] Abilities = System.Array.Empty<AbilityDefinition>();
         /// <summary>Mordaunt's passive: the share of health he takes that becomes Sentence. 0 for the others.</summary>
         public float SentenceRatio;
+        /// <summary>Ilse's passive: most tethers on one target (0: none) and how long they last.</summary>
+        public int TetherLimit;
+        public float TetherSeconds;
     }
 
     /// <summary>All Claimants. Strict loading against an ability library; every error at once.</summary>
@@ -97,7 +100,14 @@ namespace HollowCrown.Sim.Claimants
                         d.SentenceRatio = passive.RequireFloat("ratio");
                         if (!(d.SentenceRatio > 0f)) passive.Error("ratio must be positive");
                     }
-                    else passive.Error($"unknown passive '{type}' (known: Sentence)");
+                    else if (type == "Tether")
+                    {
+                        float max = passive.RequireFloat("max");
+                        d.TetherLimit = (int)max;
+                        d.TetherSeconds = passive.RequireFloat("seconds");
+                        if (d.TetherLimit < 1 || d.TetherLimit != max || !(d.TetherSeconds > 0f)) passive.Error("max must be a whole number from 1 and seconds positive");
+                    }
+                    else passive.Error($"unknown passive '{type}' (known: Sentence, Tether)");
                     passive.ReportUnknownProperties();
                 }
                 c.ReportUnknownProperties();

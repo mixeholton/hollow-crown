@@ -70,7 +70,18 @@ namespace HollowCrown.Sim.Combat
             if (projectileSpeed > 0f)
                 world.Projectiles.SpawnHoming(unit, target, projectileSpeed, DamageType.Physical, damage);
             else
-                world.Combat.Deal(unit, target, DamageType.Physical, damage);
+                Hit(world, unit, target, damage);
+        }
+
+        /// <summary>
+        /// An auto-attack landing (melee at the end of its wind-up, ranged when its projectile arrives). Besides the
+        /// damage, an attacker with Ilse's Tether passive threads a tether to the enemy it hit (auto-attacks only target enemies; death cuts tethers).
+        /// </summary>
+        internal static void Hit(World world, Unit? source, Unit target, float damage)
+        {
+            world.Combat.Deal(source, target, DamageType.Physical, damage);
+            if (source != null && source.TetherLimit > 0)
+                target.AddTether(source, world.Tick);
         }
 
         /// <summary>Edge-to-edge distance is within the attacker's AttackRange stat.</summary>

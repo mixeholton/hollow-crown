@@ -627,6 +627,13 @@ starting points for playtests.
   Lantern (her team sees a 7 m circle for 6 s, through fog, whoever stands there), E Snuff (a 3.5 m darkness for
   4 s: enemies inside keep 30% of their sight), R Lights Out (an 8 m darkness around her: 10% sight, 20% slow,
   and a blast). Nearsight works like Slow (strongest counts) and scales the sight the vision system uses.
+- **Ilse, the Huntmistress** (passive `{"type":"Tether","max":3,"seconds":4}`, `Reel` effect): every auto-attack
+  that lands (melee or arrow, through `AttackSystem.Hit`) threads a tether to the target, up to 3, and refreshes all
+  of them for 4 s. A target holds one huntress's tethers at a time: a rival starts over at one. Death cuts them.
+  Q Piercing Arrow (skillshot through 3), W Slip the Line (3 tethers: she leaps 5 m straight away, otherwise a small
+  slow), E Reel In (3 tethers: the target is hauled to her as a knockback, stopping when their bodies meet,
+  otherwise light damage), R Grand Hunt (+40-60% attack speed and +2 m range for 6 s). A reel spends all the
+  tethers; a fallback spends none.
 
 Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).

@@ -52,7 +52,7 @@ namespace HollowCrown.Sim.Combat
             if (distance - target.Radius <= step)
             {
                 world.Units.TryGet(p.Source, out Unit? source);
-                world.Combat.Deal(source, target, p.DamageType, p.Amount);
+                AttackSystem.Hit(world, source, target, p.Amount); // homing projectiles are auto-attacks
                 world.Projectiles.Despawn(p);
                 return;
             }

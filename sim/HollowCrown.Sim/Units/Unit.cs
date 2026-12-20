@@ -97,6 +97,33 @@ namespace HollowCrown.Sim.Units
         /// <summary>When the Sentence last grew; it starts to fade <see cref="Abilities.SentenceSystem.FadeDelaySeconds"/> later.</summary>
         public long SentencedAtTick { get; internal set; }
 
+        /// <summary>Ilse's passive: the most tethers her attacks hold on one target (0: no passive), and how long they last.</summary>
+        public int TetherLimit { get; set; }
+        public long TetherTicks { get; set; }
+
+        /// <summary>Tethers threaded to this unit by <see cref="TetheredBy"/>; they all snap at <see cref="TetheredUntilTick"/>.</summary>
+        public int Tethers { get; internal set; }
+        public UnitId TetheredBy { get; internal set; }
+        public long TetheredUntilTick { get; internal set; }
+
+        /// <summary>How many live tethers <paramref name="huntress"/> holds on this unit on <paramref name="tick"/>.</summary>
+        public int TethersFrom(Unit huntress, long tick) => TetheredBy == huntress.Id && tick < TetheredUntilTick ? Tethers : 0;
+
+        internal void AddTether(Unit huntress, long tick)
+        {
+            int current = TethersFrom(huntress, tick);
+            Tethers = System.Math.Min(huntress.TetherLimit, current + 1);
+            TetheredBy = huntress.Id;
+            TetheredUntilTick = tick + huntress.TetherTicks;
+        }
+
+        internal void ClearTethers()
+        {
+            Tethers = 0;
+            TetheredBy = UnitId.None;
+            TetheredUntilTick = 0;
+        }
+
         /// <summary>The Claimant's Regalia (six slots); empty for everyone else.</summary>
         public Items.Inventory Regalia { get; } = new Items.Inventory();
 
@@ -236,6 +263,9 @@ namespace HollowCrown.Sim.Units
             Hidden.Clear();
             SentenceRatio = 0f;
             ClearSentence();
+            TetherLimit = 0;
+            TetherTicks = 0;
+            ClearTethers();
             HasCrownAura = false;
         }
 
@@ -253,6 +283,7 @@ namespace HollowCrown.Sim.Units
         internal void ClearCombatState()
         {
             ClearSentence();
+            ClearTethers();
             Order = UnitOrder.None;
             Casting.Clear();
             Displacement.Clear();
