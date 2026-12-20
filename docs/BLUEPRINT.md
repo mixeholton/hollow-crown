@@ -398,6 +398,17 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   tested and measured, and none makes Hard win more: every one takes bots out of lanes they then lose. Whatever
   makes Hard stronger has to come from fighting (focus, kiting, dodging, wave and tower judgement), not from
   objectives, until bots can defend while they take them.
+  **[Certain] Correction (found after coordinator d): the ladder was measuring Quill.** Grouping each line-up's
+  four games showed every one won on both sides or lost on both (Hard without the plan against Medium: 16 line-ups
+  2 of 2, 16 line-ups 0 of 2), and the team with Quill won 32 of 32. Medium against Medium: Quill 58 of 64, Vesper
+  6. A bot change showed up only when it flipped one of those games, so every measurement above is mostly "who
+  had Quill"; the losses (grouping, the Gaoler) are still losses, but the near-even results say little. Cause, by
+  zeroing one part of his kit at a time (Medium mirror, Quill's wins of 64): no fire-glyph damage 42, no combo 54,
+  no Blot 60, no ultimate 64. So the fire glyph's waveclear (six pulses of 20 over 3 s, every 5 s, at rank 1) and
+  the fire and binding combo carried him, and Vesper (one damaging basic spell) had nothing to answer with. Fix:
+  fire pulses 8–24 (was 20–60), combo 100–240 with a 1 s stun (was 150–350, 1.25 s), and Vesper's Snuff now burns
+  5–13 a quarter second. Medium mirror after it: Quill 34, Vesper 30, every Claimant 26–38 of 64. Every ladder
+  prints each Claimant's wins now, so a line-up that decides matches shows at once.
 
 ### 6.2 Difficulty tiers
 
@@ -750,12 +761,12 @@ starting points for playtests.
 
 - **Quill** (`Glyph` effect): Q Glyph of Fire (burns in 2.2 m for 3 s), W Glyph of Binding (slows), E Blot
   (skillshot + silence), R Final Edict (big delayed blast). Writing a glyph over one of his own of a kind it
-  combines with erases both and casts the combo at their midpoint: Fire + Binding = a 3 m blast with a 1.25 s
+  combines with erases both and casts the combo at their midpoint: Fire + Binding = a 3 m blast with a 1 s
   stun. Glyphs of one kind, or of another scribe, never mix. Combos are listed on both glyphs.
 
 - **Lady Vesper** (`Reveal` effect and `Vision/VisionSources`, `Nearsight` status): Q Wick Bolt (skillshot), W
   Lantern (her team sees a 7 m circle for 6 s, through fog, whoever stands there), E Snuff (a 3.5 m darkness for
-  4 s: enemies inside keep 30% of their sight), R Lights Out (an 8 m darkness around her: 10% sight, 20% slow,
+  4 s: enemies inside keep 30% of their sight and take a little magic damage each quarter second), R Lights Out (an 8 m darkness around her: 10% sight, 20% slow,
   and a blast). Nearsight works like Slow (strongest counts) and scales the sight the vision system uses.
 - **Ilse, the Huntmistress** (passive `{"type":"Tether","max":3,"seconds":4}`, `Reel` effect): every auto-attack
   that lands (melee or arrow, through `AttackSystem.Hit`) threads a tether to the target, up to 3, and refreshes all

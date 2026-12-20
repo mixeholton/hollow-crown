@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
@@ -168,8 +169,27 @@ public class BotMatchTests
         BotProfile profile = BotProfile.For((BotTier)Enum.Parse(typeof(BotTier), parts[0], ignoreCase: true));
         foreach (string extra in parts.Skip(1))
             profile = extra == "jungle" ? profile.Jungling() : extra == "gaoler" ? profile.TakingTheGaoler() : extra == "group" ? profile.Grouping()
+                : extra == "plan" || extra == "noplan" || extra.Contains('=') ? Knob(profile, extra)
                 : throw new ArgumentException($"unknown extra '{extra}'", nameof(name));
         return (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
+    }
+
+    /// <summary>
+    /// One of the profile's numbers changed, to tell which of a tier's differences wins it games: "react=15" (ticks),
+    /// "gap=2.5" (seconds), "focus=0.35", "retreat=0.3", "plan" or "noplan".
+    /// </summary>
+    private static BotProfile Knob(BotProfile p, string knob)
+    {
+        string[] kv = knob.Split('=');
+        float v = kv.Length == 2 ? float.Parse(kv[1], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+        int react = kv[0] == "react" ? (int)v : p.ReactionTicks;
+        float gap = kv[0] == "gap" ? v : p.ComboGapSeconds;
+        float focus = kv[0] == "focus" ? v : p.Focus;
+        float retreat = kv[0] == "retreat" ? v : p.RetreatAt;
+        bool plan = knob == "plan" || (knob != "noplan" && p.FollowsPlan);
+        if (kv.Length == 2 && kv[0] != "react" && kv[0] != "gap" && kv[0] != "focus" && kv[0] != "retreat")
+            throw new ArgumentException($"unknown knob '{knob}'", nameof(knob));
+        return new BotProfile(p.Tier, react, gap, retreat, focus, plan, p.TakesGaoler, p.Jungles, p.Groups);
     }
 
     /// <summary>
@@ -181,6 +201,7 @@ public class BotMatchTests
     {
         BotMatch.Factory a = Brain(first), b = Brain(second);
         int wins = 0, games = 0;
+        var byClaimant = new SortedDictionary<string, (int Won, int Played)>(); // per Claimant, on either side
         foreach (string[][] split in splits)
         foreach (bool swapped in new[] { false, true })
         foreach (TeamId firstSide in new[] { TeamId.Team1, TeamId.Team2 })
@@ -199,8 +220,16 @@ public class BotMatchTests
             TestContext.Progress.WriteLine($"{first} as {firstSide} with {mine}: {(won ? "won" : r == MatchResult.Ongoing ? "unfinished" : "lost")} at {s.World.EndTick / 1800.0:F1} min");
             games++;
             if (won) wins++;
+            TeamId winner = r == MatchResult.Team1Won ? TeamId.Team1 : r == MatchResult.Team2Won ? TeamId.Team2 : TeamId.Neutral;
+            foreach ((string[] names, TeamId side) in new[] { (one, TeamId.Team1), (two, TeamId.Team2) })
+            foreach (string n in names)
+            {
+                byClaimant.TryGetValue(n, out var tally);
+                byClaimant[n] = (tally.Won + (winner == side ? 1 : 0), tally.Played + 1);
+            }
         }
         TestContext.Progress.WriteLine($"{first} beat {second} {wins} of {games}");
+        TestContext.Progress.WriteLine("Claimants, won of played: " + string.Join(", ", byClaimant.Select(kv => $"{kv.Key} {kv.Value.Won}/{kv.Value.Played}")));
         return (wins, games);
     }
 
@@ -228,6 +257,7 @@ public class BotMatchTests
     [Category(BotLadder)]
     [Explicit("64 full matches; run by name when a twelve-match ladder is too close to call")]
     [TestCase("hard", "medium", TestName = "Wide_ladder_hard_v_medium")]
+    [TestCase("medium", "medium", TestName = "Wide_ladder_medium_v_medium")]
     [TestCase("hard", "easy", TestName = "Wide_ladder_hard_v_easy")]
     [TestCase("medium", "easy", TestName = "Wide_ladder_medium_v_easy")]
     [TestCase("hard+jungle", "medium", TestName = "Wide_ladder_hard_jungling_v_medium")]
@@ -236,6 +266,17 @@ public class BotMatchTests
     [TestCase("medium+group", "medium", TestName = "Wide_ladder_medium_grouping_v_medium")]
     [TestCase("hard+group+jungle", "medium", TestName = "Wide_ladder_hard_grouping_jungling_v_medium")]
     [TestCase("hard+group+gaoler", "medium", TestName = "Wide_ladder_hard_grouping_gaoler_v_medium")]
+    [TestCase("hard+react=15", "medium", TestName = "Wide_ladder_hard_slow_v_medium")]
+    [TestCase("hard+gap=2.5", "medium", TestName = "Wide_ladder_hard_gapped_v_medium")]
+    [TestCase("hard+focus=0.35", "medium", TestName = "Wide_ladder_hard_unfocused_v_medium")]
+    [TestCase("hard+noplan", "medium", TestName = "Wide_ladder_hard_planless_v_medium")]
+    [TestCase("medium+react=5", "medium", TestName = "Wide_ladder_medium_quick_v_medium")]
+    [TestCase("medium+gap=0", "medium", TestName = "Wide_ladder_medium_chaining_v_medium")]
+    [TestCase("medium+focus=0.7", "medium", TestName = "Wide_ladder_medium_focused_v_medium")]
+    [TestCase("medium+plan", "medium", TestName = "Wide_ladder_medium_planning_v_medium")]
+    [TestCase("hard+retreat=0.4", "medium", TestName = "Wide_ladder_hard_cautious_v_medium")]
+    [TestCase("hard+noplan+retreat=0.4", "medium", TestName = "Wide_ladder_hard_planless_cautious_v_medium")]
+    [TestCase("hard+noplan+focus=1", "medium", TestName = "Wide_ladder_hard_planless_fullfocus_v_medium")]
     public void Wide_ladder_over_every_split(string first, string second)
     {
         var (wins, games) = Ladder(first, second, AllSplits);

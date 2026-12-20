@@ -93,7 +93,7 @@ public class QuillTests
 
         Assert.That(Glyphs(), Is.EqualTo(0), "both glyphs are spent");
         Assert.That(middle.Statuses.Has(StatusKind.Stun, _world.Tick + 1), Is.True);
-        Assert.That(beforeCombo - middle.Health, Is.GreaterThanOrEqualTo(150f), "150 at once, against 20 a pulse from one glyph");
+        Assert.That(beforeCombo - middle.Health, Is.GreaterThanOrEqualTo(100f), "100 at once, against 8 a pulse from one glyph");
         Assert.That(outside.Health, Is.EqualTo(3000f));
     }
 
