@@ -321,12 +321,23 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
 
 | Tier | Behaviour | Purpose |
 |---|---|---|
-| Dummy | Follows lane, auto-attacks, never retreats | Smoke tests, tutorial |
+| Dummy | Holds a lane, fights what it sees, casts what is ready, shops, recalls when low | Smoke tests, tutorial |
 | Easy | Last-hits poorly, slow reactions (400 ms), no combos | New players |
 | Medium | Trades, retreats, basic combos, 250 ms reactions | Co-op vs AI |
 | Hard | Wave management, objective timers, focus fire, 150 ms reactions | Practice, balance data |
 
 Reaction time is an **artificial delay on perception**, not on execution, so bots feel human.
+
+**Dummy as built (M3, `Bots/DummyBot`, `Bots/BotMatch`):** thinks 5×/s, staggered. It spends one skill point a
+think (ultimate first, else the lowest basic), buys the dearest regalia it can afford at the shop or while dead,
+waits in the fountain until 95% health, and below 30% recalls (or walks home if an enemy Claimant is the
+nearest threat). Otherwise it fights the best enemy it can see within 8 m (Claimants, then Levies, then
+structures; never monsters) with the first ready ability that reaches, then auto-attacks. It never picks a
+target an enemy Bulwark covers unless an allied Levy stands in that Bulwark's reach. With nothing to fight it
+stands 2 m behind its lane's front Levy. Lanes go by role, the same for both teams. Known limits: its walking
+is not tower-aware (it can graze a Bulwark's reach on the way back), it ignores the Crown, the Gaoler and camps,
+and it never plants Rook's ballista. Seed 3 results: 1v1 ends at 17 min, 3v3 at 22, 5v5 at 28. A 5v5 with ten
+bots runs at about 0.16 ms a tick in Release (9 s for 28 minutes).
 
 ### 6.3 What bots test
 

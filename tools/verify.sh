@@ -13,7 +13,12 @@ step "sim build + tests"
 sln=$(find "$here" -maxdepth 3 \( -name '*.sln' -o -name '*.slnx' \) 2>/dev/null | head -1)
 if [ -z "$sln" ]; then skip "no .NET solution yet (M1)"
 elif ! command -v dotnet >/dev/null; then skip "dotnet not installed"; fail=1
-else dotnet test "$sln" --nologo -v q 2>&1 | tail -15; [ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
+else dotnet test "$sln" --nologo -v q --filter "TestCategory!=FullMatch" 2>&1 | tail -15; [ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
+fi
+
+step "full bot matches (Release: 1v1, 3v3, 5v5 to a winner, replay)"
+if [ -n "$sln" ] && command -v dotnet >/dev/null; then
+  dotnet test "$sln" -c Release --nologo -v q --filter "TestCategory=FullMatch" 2>&1 | tail -5; [ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
 fi
 
 step "bot soak"

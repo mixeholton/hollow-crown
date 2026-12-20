@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using HollowCrown.Sim.Claimants;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Maps;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Bots
+{
+    /// <summary>Puts bots in every seat of a match and plays it out headless.</summary>
+    public static class BotMatch
+    {
+        /// <summary>
+        /// A <see cref="DummyBot"/> for every Claimant. Lanes go by role, the same for both teams so each Claimant
+        /// meets its opposite: Solo the top lane, Jungle and Mid the middle, Carry and Support the bottom.
+        /// </summary>
+        public static IBot[] Dummies(MatchSession session, GameContent content, MatchConfig config)
+        {
+            MapDefinition map = content.Map;
+            Lane top = map.Lanes[0], middle = map.Lanes[0], bottom = map.Lanes[0];
+            float topY = float.MinValue, bottomY = float.MaxValue, middleGap = float.MaxValue;
+            for (int i = 0; i < map.Lanes.Count; i++)
+            {
+                float y = MeanY(map.Lanes[i]);
+                if (y > topY) { topY = y; top = map.Lanes[i]; }
+                if (y < bottomY) { bottomY = y; bottom = map.Lanes[i]; }
+                float gap = Math.Abs(y - map.Centre.Y);
+                if (gap < middleGap) { middleGap = gap; middle = map.Lanes[i]; }
+            }
+
+            var bots = new List<IBot>();
+            foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
+            {
+                IReadOnlyList<Unit> units = session.Team(team);
+                IReadOnlyList<string> picks = team == TeamId.Team1 ? config.Team1 : config.Team2;
+                TeamSpawn fountain = Spawn(map, team);
+                Vec2 enemyThrone = Throne(session.World, team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1);
+                for (int i = 0; i < units.Count; i++)
+                {
+                    ClaimantRole role = content.Claimants.Get(picks[i]).Role;
+                    Lane lane = role == ClaimantRole.Solo ? top : role == ClaimantRole.Carry || role == ClaimantRole.Support ? bottom : middle;
+                    bots.Add(new DummyBot(units[i], lane, fountain, enemyThrone, phase: bots.Count));
+                }
+            }
+            return bots.ToArray();
+        }
+
+        /// <summary>Steps until a Throne falls or <paramref name="maxTicks"/> pass; each bot thinks before each tick.</summary>
+        public static MatchResult Run(MatchSession session, IReadOnlyList<IBot> bots, long maxTicks)
+        {
+            World world = session.World;
+            while (!world.IsOver && world.Tick < maxTicks)
+            {
+                for (int i = 0; i < bots.Count; i++) bots[i].Think(world);
+                session.Match.Step();
+            }
+            return world.Result;
+        }
+
+        private static float MeanY(Lane lane)
+        {
+            float sum = 0f;
+            for (int i = 0; i < lane.Waypoints.Length; i++) sum += lane.Waypoints[i].Y;
+            return sum / lane.Waypoints.Length;
+        }
+
+        private static TeamSpawn Spawn(MapDefinition map, TeamId team)
+        {
+            for (int i = 0; i < map.Spawns.Count; i++) if (map.Spawns[i].Team == team) return map.Spawns[i];
+            throw new ArgumentException($"the map has no spawn for {team}");
+        }
+
+        private static Vec2 Throne(World world, TeamId team)
+        {
+            foreach (Unit u in world.Units) if (u.Brain.Kind == BrainKind.Throne && u.Team == team) return u.Position;
+            throw new ArgumentException($"{team} has no Throne");
+        }
+    }
+}
