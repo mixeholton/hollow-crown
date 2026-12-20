@@ -9,6 +9,15 @@ namespace HollowCrown.Sim.Ai
         public const int CallForHelpTicks = 60;
 
         /// <summary>
+        /// True if <paramref name="candidate"/> (rank, distance) beats the best so far: lower rank, then nearer body,
+        /// then the lower <see cref="Unit.TeamSerial"/>. Never slot order: the two teams' mirror-image units do not
+        /// hold mirror-image slots, and stacked Levies tie on distance all the time.
+        /// </summary>
+        public static bool Beats(int rank, float distance, Unit candidate, int bestRank, float bestDistance, Unit? best) =>
+            best == null || rank < bestRank ||
+            (rank == bestRank && (distance < bestDistance || (distance == bestDistance && candidate.TeamSerial < best.TeamSerial)));
+
+        /// <summary>
         /// Alive, not dead, attackable, on the other team, not neutral (brains leave monsters alone) and visible to
         /// <paramref name="unit"/>'s team (brains do not see through the fog).
         /// </summary>

@@ -21,6 +21,7 @@ namespace HollowCrown.Sim.Jungle
         public static void Setup(World world, MapDefinition map, MonsterCatalogue catalogue)
         {
             var errors = new List<string>();
+            bool reflected = map.Symmetry == MapSymmetry.Reflection;
             for (int i = 0; i < map.Camps.Count; i++)
             {
                 CampPlacement p = map.Camps[i];
@@ -31,7 +32,7 @@ namespace HollowCrown.Sim.Jungle
                 }
                 bool mirrored = p.Position.X > map.Centre.X;
                 world.Camps.Add(new CampState(p.Id, camp!, p.Position, mirrored,
-                    System.Math.Max(1, SimInfo.SecondsToTicks(p.FirstSpawnSeconds)), SimInfo.SecondsToTicks(p.RespawnSeconds)));
+                    System.Math.Max(1, SimInfo.SecondsToTicks(p.FirstSpawnSeconds)), SimInfo.SecondsToTicks(p.RespawnSeconds), reflected));
             }
             int pit = 0;
             for (int i = 0; i < map.Objectives.Count; i++)
@@ -45,7 +46,7 @@ namespace HollowCrown.Sim.Jungle
                     break;
                 }
                 world.Camps.Add(new CampState($"gaoler.{pit++}", gaoler!, o.Position, o.Position.X > map.Centre.X,
-                    System.Math.Max(1, SimInfo.SecondsToTicks(rules.FirstSpawnSeconds)), SimInfo.SecondsToTicks(rules.RespawnSeconds)));
+                    System.Math.Max(1, SimInfo.SecondsToTicks(rules.FirstSpawnSeconds)), SimInfo.SecondsToTicks(rules.RespawnSeconds), reflected));
             }
             if (errors.Count > 0) throw new ContentException(errors);
         }

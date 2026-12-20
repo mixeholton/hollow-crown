@@ -6,8 +6,10 @@ namespace HollowCrown.Sim.Jungle
     /// <summary>One camp on the map during a match: where it is, what spawns there, when, and who is alive. Hashed.</summary>
     public sealed class CampState
     {
-        internal CampState(string id, CampDefinition definition, Vec2 position, bool mirrored, long firstSpawnTick, long respawnTicks)
+        internal CampState(string id, CampDefinition definition, Vec2 position, bool mirrored, long firstSpawnTick, long respawnTicks,
+                           bool reflected = false)
         {
+            _reflected = reflected;
             Id = id;
             IdHash = Fnv1a.Hash(id);
             Definition = definition;
@@ -22,8 +24,12 @@ namespace HollowCrown.Sim.Jungle
         public int IdHash { get; }
         public CampDefinition Definition { get; }
         public Vec2 Position { get; }
-        /// <summary>True on the east half: member offsets are turned 180° so the jungle stays point-symmetric.</summary>
+        /// <summary>
+        /// True on the east half: member offsets are mirrored as the map is (turned 180°, or reflected across the centre
+        /// line) so the jungle stays symmetric.
+        /// </summary>
         public bool Mirrored { get; }
+        private readonly bool _reflected;
         public long RespawnTicks { get; }
 
         /// <summary>Tick of the next spawn; 0 while the camp is up (or cleared and not yet scheduled).</summary>
@@ -35,7 +41,8 @@ namespace HollowCrown.Sim.Jungle
         public Vec2 HomeOf(int member)
         {
             Vec2 offset = Definition.Members[member].Offset;
-            return Mirrored ? Position - offset : Position + offset;
+            if (!Mirrored) return Position + offset;
+            return _reflected ? new Vec2(Position.X - offset.X, Position.Y + offset.Y) : Position - offset;
         }
     }
 }

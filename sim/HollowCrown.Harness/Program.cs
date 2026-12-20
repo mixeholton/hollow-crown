@@ -14,7 +14,7 @@ namespace HollowCrown.Harness
     {
         public const string Usage =
             "usage: soak|balance [--matches N] [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--vs ...]\n" +
-            "            [--minutes M] [--parallel P] [--content DIR]";
+            "            [--minutes M] [--parallel P] [--mirror] [--content DIR]";
 
         public static int Main(string[] args)
         {
@@ -78,6 +78,11 @@ namespace HollowCrown.Harness
             for (int i = 1; i < args.Length; i++)
             {
                 string flag = args[i];
+                if (flag == "--mirror")
+                {
+                    o.Mirror = true;
+                    continue;
+                }
                 if (i + 1 >= args.Length) throw new ArgumentException($"{flag} needs a value");
                 string value = args[++i];
                 switch (flag)

@@ -10,6 +10,12 @@ namespace HollowCrown.Sim.Maps
         None,
         /// <summary>A 180° turn about the centre maps the map onto itself with the teams swapped.</summary>
         Point,
+        /// <summary>
+        /// A reflection across the vertical centre line maps the map onto itself with the teams swapped, and every lane
+        /// onto itself walked the other way. Fair when both teams send a role to the same lane (bots do, §6.1): the
+        /// two halves of every lane, and the jungle beside them, are equal.
+        /// </summary>
+        Reflection,
     }
 
     public enum StructureKind : byte { Bulwark, Throne }
@@ -153,8 +159,16 @@ namespace HollowCrown.Sim.Maps
             return true;
         }
 
-        /// <summary>The point a 180° turn about the centre takes <paramref name="p"/> to.</summary>
-        public Vec2 Mirror(Vec2 p) => new Vec2(Width - p.X, Height - p.Y);
+        /// <summary>
+        /// Where the map's symmetry takes <paramref name="p"/>: across the vertical centre line for
+        /// <see cref="MapSymmetry.Reflection"/>, otherwise a 180° turn about the centre.
+        /// </summary>
+        public Vec2 Mirror(Vec2 p) =>
+            Symmetry == MapSymmetry.Reflection ? new Vec2(Width - p.X, p.Y) : new Vec2(Width - p.X, Height - p.Y);
+
+        /// <summary>The same for an offset (a direction, not a place).</summary>
+        public Vec2 MirrorOffset(Vec2 offset) =>
+            Symmetry == MapSymmetry.Reflection ? new Vec2(-offset.X, offset.Y) : new Vec2(-offset.X, -offset.Y);
 
         public Lane? FindLane(string id)
         {

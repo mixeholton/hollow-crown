@@ -108,4 +108,23 @@ public class MovementSystemTests
 
         Assert.That(allocated, Is.Zero);
     }
+
+    [Test]
+    public void Two_fighters_closing_on_each_other_stop_at_mirror_image_points_whichever_moves_first()
+    {
+        // Each judges the gap from where the other stood when the tick began. Judged from where the earlier slot has
+        // just walked, the later one would take a shorter last step and the pair would stop off-centre.
+        Unit first = SpawnWalker(new Vec2(0, 0), speed: 3f);
+        Unit second = _world.Units.Spawn(TeamId.Team2, new Vec2(10.05f, 0), 0.5f);
+        second.Stats.SetBase(StatId.MoveSpeed, 3f);
+        foreach (Unit u in new[] { first, second }) u.Stats.SetBase(StatId.AttackRange, 1f);
+        first.Order = UnitOrder.AttackUnit(second.Id);
+        second.Order = UnitOrder.AttackUnit(first.Id);
+
+        for (int i = 0; i < 60; i++) _match.Step();
+
+        Assert.That(first.Position.X - 0f, Is.EqualTo(10.05f - second.Position.X).Within(1e-4f));
+        Assert.That(first.EdgeDistanceTo(second), Is.LessThanOrEqualTo(1f + 1e-4f), "in range");
+        Assert.That(first.EdgeDistanceTo(second), Is.GreaterThan(0.8f), "neither walked far past the range");
+    }
 }

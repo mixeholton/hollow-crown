@@ -14,6 +14,7 @@ namespace HollowCrown.Sim.Units
         private readonly int[] _freeSlots;
         private int _freeCount;
         private int _highWater;
+        private readonly int[] _spawnedPerTeam = new int[3]; // by TeamId: Neutral, Team1, Team2
 
         public UnitPool(int capacity)
         {
@@ -57,7 +58,7 @@ namespace HollowCrown.Sim.Units
             int index = _freeSlots[--_freeCount];
             int generation = ++_generations[index];
             Unit unit = _slots[index];
-            unit.Activate(new UnitId(index, generation), team, position, radius);
+            unit.Activate(new UnitId(index, generation), team, position, radius, ++_spawnedPerTeam[(int)team]);
             if (index >= _highWater) _highWater = index + 1;
             LayoutVersion++;
             return unit;

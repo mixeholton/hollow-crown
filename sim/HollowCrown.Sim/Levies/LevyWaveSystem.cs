@@ -10,8 +10,8 @@ namespace HollowCrown.Sim.Levies
     /// keeps no state of its own and replays and resyncs need nothing extra. Each Levy starts at its team's end of the
     /// lane with stats grown by whole minutes of match time and the kill bounties set; the Levy brain does the rest.
     /// Within a tick, lanes spawn in map order and the team that spawns first alternates by wave, so neither side
-    /// always gets the lower slots (slot order breaks ties in combat). Spawns that do not fit in the unit pool are
-    /// skipped and counted. Runs in Cleanup, so new Levies act from the next tick.
+    /// always gets the lower slots (same-tick hits still resolve in slot order). Spawns that do not fit in the unit
+    /// pool are skipped and counted. Runs in Cleanup, so new Levies act from the next tick.
     /// </summary>
     public sealed class LevyWaveSystem : ISimSystem
     {

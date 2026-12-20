@@ -430,8 +430,8 @@ reaction old (its own Claimant it always sees live). 0 bytes a tick.
 | Tier | Reaction | Between casts | Focus | Retreats at | Wide ladder (64 matches, balanced content) |
 |---|---|---|---|---|---|
 | Easy | 24 ticks (800 ms) | 4 s | 0 | 30% | loses 53 of 64 to Hard, 50 of 64 to Medium |
-| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | 30% | beats Easy 50 of 64 |
-| Hard | 5 ticks (167 ms) | none | 0.7 | 40% | **beats Medium 41 of 64**, Easy 53 |
+| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | 30% | beats Easy 49 of 64 (50 before the side-bias fix) |
+| Hard | 5 ticks (167 ms) | none | 0.7 | 40% | **beats Medium 42 of 64**, Easy 62 (41 and 53 before the side-bias fix) |
 
 **[Certain] How Hard got there (2026-12-20, after the Quill fix in §6.1):** Hard as it was (30% retreat, going for
 the crown) beat Medium 21 of 64; leaving the crown 35; retreating at 40% and going for the crown 34; both, 41.
@@ -502,6 +502,33 @@ afford, whatever its kit, so most Claimants end with the same three (Kingsbane, 
 about 50%); Hollow Veil 18 of 21 is flagged on few matches. **[Guessing]** Item balance needs bots that buy for
 their kit before this table means anything.
 
+**Map-side fairness (M4, fixed 2026-12-20).** **[Certain]** The 10-of-32 above was the sim, in seven places, each
+found by a probe that played the same Claimant and bot on both sides and compared every unit with its mirror twin
+tick by tick (now `MirrorMatchTests`):
+1. The map was point-symmetric while seats go to lanes by role, so a seat's lane was not its opposite's mirror:
+   the Hollow Court is now a reflection (`MapSymmetry.Reflection`; east walls, brush and camps redrawn).
+2. Fountain spots were turned for Team 2 on both axes; they now follow the map's symmetry (`MirrorOffset`).
+3. **Nav cells:** every integer map point (spawns, lane ends) sits on a cell boundary, and `Math.Floor` sends a
+   point and its mirror into non-mirror cells; on a boundary the cell on the map centre's side is taken, and a
+   sight line's end exactly on the centre line takes the cell facing the other end (the dais and both pits are on it).
+4. **A\* ties** (heap, lazy check, nearest open point) went to the lower cell index; they now go to the lower key in
+   the start's own frame (columns, and under a 180° turn rows, counted from the start's side), and the nearest open
+   point is the nearest by distance, not by ring of cells.
+5. **Chases and cast walks** judged the gap from where an earlier slot had already walked the target this tick;
+   both now aim at where the target stood when movement began.
+6. **Target ties** (Levies, Bulwarks) went to the lower pool slot, and the twins' slots differ (Levy waves alternate
+   which team spawns first); they go to the lower `Unit.TeamSerial`, the how-manieth unit of its team.
+7. **Bot think phases** were numbered across both teams, so every Team 2 bot thought a tick after its opposite; the
+   phase is now the seat within the team.
+Result: in the mirror (`balance --mirror`) Team 1 wins 16 of 32; in the ordinary report 17 of 32. A 1v1 mirror stays
+mirrored to the centimetre through the first Levy clash (tick 2600 with Medium Vesper, 2700 with Dummy Grael).
+**Still open, [Likely] harmless to the side:** two units landing killing blows on the same tick resolve in slot order
+(the lower slot's victim never swings back), and kill credit between two hits on one tick goes the same way; Levy
+waves alternate which team spawns first, so neither side owns the low slots. Fixing it means resolving a tick's hits
+simultaneously. Exposed by the fix: with both teams arriving exactly together, contesting bots stood on the dais
+for 40 s without a blow (the fight thinks little of an unhurt enemy), so a contester now attacks the nearest enemy
+Claimant within 8 m of the crown.
+
 ---
 
 ## 7. Multiplayer services
@@ -530,9 +557,12 @@ their kit before this table means anything.
   and a library that loaded is safe to use.
 - **Maps** (`content/maps/*.json`) hold the boundary, walls, brush, lanes, spawns, structures, camps and objectives.
   Designers draw **walls**, never the navigation mesh: the mesh is generated from the walls at load, so it can
-  never disagree with them. Maps marked `"symmetry": "Point"` must survive a 180° turn about the centre with the
-  teams swapped (every wall, brush patch, camp, objective, structure, spawn and lane); the loader rejects an
-  unfair map before anyone plays it.
+  never disagree with them. A map names its symmetry: `"Point"` (a 180° turn about the centre) or `"Reflection"`
+  (across the vertical centre line, top stays top: the Hollow Court, so each lane meets its own mirror and a seat's
+  lane is the same for both teams). The loader checks it with the teams swapped (every wall, brush patch, camp,
+  objective, structure, spawn and lane) and rejects an unfair map before anyone plays it. The two teams'
+  structures must also be **listed in matching order**, since they spawn in list order and target ties go to the
+  earlier spawn (§6.3, map-side fairness).
 - Localisation keys from day one (Unity Localization package).
 - Audio: FMOD or Unity audio with mixer groups for ally, enemy, UI and ambience.
 
@@ -677,7 +707,7 @@ Grim, but with wit; readable bright team colours on top of a muted world.
 A Levy walks its lane toward the enemy base. Every 8 ticks (and at once when its target is gone) it looks for
 enemies within 7 m and picks, in order: **(1)** an enemy Claimant who hurt an allied Claimant near it in the last
 2 s (call for help), **(2)** the nearest enemy Levy or other expendable unit, **(3)** the nearest enemy Claimant,
-**(4)** the nearest enemy structure. Ties: nearer body, then lower slot. It keeps its target until the target dies
+**(4)** the nearest enemy structure. Ties: nearer body, then the earlier spawn of its team (`Unit.TeamSerial`, never the pool slot: §6.3). It keeps its target until the target dies
 or is more than 10 m away; only a call for help makes it switch early. Neutral monsters are never targeted. After a
 chase it walks on along the lane and never turns back for a waypoint it is already past. **[Guessing]** These
 numbers are first guesses for playtests; the order (defend Claimants, fight Levies, then heroes, then towers) is

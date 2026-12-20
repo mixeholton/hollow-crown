@@ -122,7 +122,7 @@ public class JungleTests
         for (int m = 0; m < 3; m++)
         {
             Vec2 mirrored = map.Mirror(Member(west, m).Position);
-            Assert.That(Vec2.Distance(Member(east, m).Position, mirrored), Is.LessThan(1e-3f), "point-symmetric jungle");
+            Assert.That(Vec2.Distance(Member(east, m).Position, mirrored), Is.LessThan(1e-3f), "the east camp is the west one's mirror image");
             Assert.That(Member(west, m).Team, Is.EqualTo(TeamId.Neutral));
         }
     }

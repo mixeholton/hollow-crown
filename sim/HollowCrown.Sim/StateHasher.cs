@@ -44,6 +44,7 @@ namespace HollowCrown.Sim
             {
                 WriteInt(unit.Id.Index);
                 WriteInt(unit.Id.Generation);
+                WriteInt(unit.TeamSerial);
                 WriteInt((int)unit.Team);
                 WriteInt(unit.IsDead ? 1 : 0);
                 WriteInt(unit.Killer.Index);

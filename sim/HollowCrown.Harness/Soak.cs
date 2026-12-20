@@ -28,6 +28,11 @@ namespace HollowCrown.Harness
         public string Team2Bots { get; set; } = "medium";
         /// <summary>A match still going after this many minutes breaks the "every match ends" invariant.</summary>
         public double MaxMinutes { get; set; } = 60;
+        /// <summary>
+        /// Both teams field Team 1's line-up: the same Claimants on both sides, so only the map side can decide a
+        /// match (a check for side bias).
+        /// </summary>
+        public bool Mirror { get; set; }
         /// <summary>Matches played at once. More than one makes the tick timings noisier: use 1 for a clean profile.</summary>
         public int Parallel { get; set; } = Environment.ProcessorCount;
     }
@@ -130,6 +135,13 @@ namespace HollowCrown.Harness
 
         /// <summary>Match <paramref name="index"/>'s line-up: for five a side the role splits in turn, each split also swapped.</summary>
         public static MatchConfig Lineup(GameContent content, SoakOptions options, int index)
+        {
+            MatchConfig config = Split(content, options, index);
+            if (options.Mirror) config.Team2 = config.Team1.ToArray();
+            return config;
+        }
+
+        private static MatchConfig Split(GameContent content, SoakOptions options, int index)
         {
             ulong seed = options.Seed + (ulong)index;
             if (options.TeamSize != 5) return MatchConfig.Standard(options.TeamSize, seed);

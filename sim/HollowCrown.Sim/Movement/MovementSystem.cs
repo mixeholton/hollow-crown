@@ -33,6 +33,8 @@ namespace HollowCrown.Sim.Movement
         private const float StepSeconds = (float)SimInfo.SecondsPerTick;
 
         private readonly List<Vec2> _corners = new List<Vec2>(256);
+        /// <summary>Where every unit stood when this tick's movement began, by slot.</summary>
+        private Vec2[] _startOfTick = Array.Empty<Vec2>();
 
         public SimPhase Phase => SimPhase.Movement;
         public string Name => "movement";
@@ -40,6 +42,12 @@ namespace HollowCrown.Sim.Movement
         public void Tick(World world)
         {
             NavGrid? nav = world.Navigation;
+            // Chasers aim at where their targets stood when the tick began, not where an earlier slot has just
+            // walked them: otherwise the unit moving second always sees a closer target than the one moving first,
+            // and two mirror-image fighters stop mirroring each other (BLUEPRINT §8, map symmetry).
+            if (_startOfTick.Length != world.Units.Capacity) _startOfTick = new Vec2[world.Units.Capacity];
+            foreach (Unit unit in world.Units) _startOfTick[unit.Id.Index] = unit.Position;
+
             foreach (Unit unit in world.Units)
             {
                 if (unit.IsDead) continue;
@@ -130,6 +138,7 @@ namespace HollowCrown.Sim.Movement
             AbilityDefinition? ability = unit.Abilities[order.Slot].Definition;
             if (ability == null) return;
             if (!CastRules.TryResolveAim(world, unit, ability, order.Point, order.Target, out Vec2 point, out Unit? target)) return;
+            if (target != null) point = _startOfTick[target.Id.Index]; // as a chase does: where it stood when the tick began
 
             if (CastRules.InRange(unit, ability, point, target)) return;
             float gap = CastRules.RangeGap(unit, ability, point, target);
@@ -146,14 +155,16 @@ namespace HollowCrown.Sim.Movement
             Approach(world, nav, unit, crown.Position, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
         }
 
-        /// <summary>Walks toward an attack target until its edge is within attack range, never further.</summary>
+        /// <summary>Walks toward an attack target until its edge is within attack range, never further, judged from where
+        /// the target stood at the start of the tick.</summary>
         private void ChaseIntoRange(World world, NavGrid? nav, Unit unit)
         {
             if (!world.Units.TryGet(unit.Order.Target, out Unit? target)) return;
 
-            float gap = unit.EdgeDistanceTo(target) - unit.Stats.Get(StatId.AttackRange);
+            Vec2 targetAt = _startOfTick[target.Id.Index];
+            float gap = Vec2.Distance(unit.Position, targetAt) - unit.Radius - target.Radius - unit.Stats.Get(StatId.AttackRange);
             if (gap <= 0f) return;
-            Approach(world, nav, unit, target.Position, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
+            Approach(world, nav, unit, targetAt, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
         }
 
         /// <summary>

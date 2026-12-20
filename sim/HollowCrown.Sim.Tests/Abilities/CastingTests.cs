@@ -165,6 +165,28 @@ public class CastingTests
     }
 
     [Test]
+    public void Two_casters_walking_into_range_of_each_other_stop_at_mirror_image_points()
+    {
+        // Each judges the range from where the other stood when the tick began, as a chase does; judged from where
+        // the earlier slot has just walked, the later caster would take a shorter last step.
+        Unit west = Spawn(TeamId.Team1, Vec2.Zero), east = Spawn(TeamId.Team2, new Vec2(10.05f, 0));
+        foreach (Unit u in new[] { west, east })
+        {
+            u.Stats.SetBase(StatId.MaxResource, 100);
+            u.RestoreFullResource();
+            u.Abilities.Assign(Smite, _library.Get("test.smite"));
+            u.Abilities.Learn(Smite);
+        }
+        _world.Commands.Enqueue(Command.Cast(west.Id, Smite, default, east.Id));
+        _world.Commands.Enqueue(Command.Cast(east.Id, Smite, default, west.Id));
+
+        Run(40);
+
+        Assert.That(west.Casting.IsActive && east.Casting.IsActive, Is.True, "both reached range and began the wind-up");
+        Assert.That(west.Position.X, Is.EqualTo(10.05f - east.Position.X).Within(1e-4f));
+    }
+
+    [Test]
     public void Out_of_range_point_makes_the_caster_walk_but_direction_casts_never_walk()
     {
         Unit enemy = Spawn(TeamId.Team2, new Vec2(10, 0));

@@ -258,7 +258,7 @@ namespace HollowCrown.Sim.Maps
             foreach (ObjectivePlacement o in map.Objectives)
                 if (!map.IsWalkable(o.Position)) errors.Add($"objectives: {o.Kind} at {o.Position} is not walkable");
 
-            if (map.Symmetry == MapSymmetry.Point) ValidatePointSymmetry(map, errors);
+            if (map.Symmetry != MapSymmetry.None) ValidateSymmetry(map, errors);
         }
 
         private static void ValidateLanes(MapDefinition map, List<string> errors)
@@ -280,11 +280,12 @@ namespace HollowCrown.Sim.Maps
         }
 
         /// <summary>
-        /// Fairness: a 180° turn about the centre must map every wall, brush patch, camp and objective onto one of the
-        /// same kind, every Team1 structure and spawn onto the matching Team2 one, and every lane onto a lane walked
-        /// the other way.
+        /// Fairness: the map's symmetry (<see cref="MapDefinition.Mirror"/>: a 180° turn about the centre, or a reflection
+        /// across the vertical centre line) must map every wall, brush patch, camp and objective onto one of the same
+        /// kind, every Team1 structure and spawn onto the matching Team2 one, and every lane onto a lane walked the
+        /// other way (under a reflection, itself). The two teams' structures must also be listed in matching order.
         /// </summary>
-        private static void ValidatePointSymmetry(MapDefinition map, List<string> errors)
+        private static void ValidateSymmetry(MapDefinition map, List<string> errors)
         {
             for (int i = 0; i < map.Walls.Count; i++)
                 if (!HasMirroredPolygon(map, map.Walls[i], map.Walls)) errors.Add($"symmetry: walls[{i}] has no mirrored wall");
@@ -318,6 +319,22 @@ namespace HollowCrown.Sim.Maps
                     found = true;
                 }
                 if (!found) errors.Add($"symmetry: {s.Team} {s.Kind} {s.Lane} tier {s.Tier} at {s.Position} has no mirrored structure");
+            }
+
+            // Structures spawn in list order and target ties go to the earlier spawn (Unit.TeamSerial), so the k-th
+            // Team1 structure must be the mirror of the k-th Team2 one, not merely have a mirror somewhere.
+            var team1 = new List<StructurePlacement>();
+            var team2 = new List<StructurePlacement>();
+            foreach (StructurePlacement s in map.Structures)
+                (s.Team == TeamId.Team1 ? team1 : team2).Add(s);
+            for (int k = 0; k < Math.Min(team1.Count, team2.Count); k++)
+            {
+                StructurePlacement a = team1[k], b = team2[k];
+                bool twins = a.Kind == b.Kind && a.Tier == b.Tier && Near(map.Mirror(a.Position), b.Position) &&
+                             (a.Kind != StructureKind.Bulwark || LanesMirror(map, a.Lane, b.Lane));
+                if (!twins)
+                    errors.Add($"symmetry: structures out of order: Team1's #{k + 1} ({a.Kind} {a.Lane} tier {a.Tier} at {a.Position}) " +
+                               $"and Team2's #{k + 1} ({b.Kind} {b.Lane} tier {b.Tier} at {b.Position}) are not mirror images; list them in the same order");
             }
 
             foreach (CampPlacement c in map.Camps)

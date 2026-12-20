@@ -62,10 +62,9 @@ public class MatchFactoryTests
             }
             Assert.That(claimants.Select(u => u.Position).Distinct().Count(), Is.EqualTo(size), "nobody shares a spot");
         }
-        Vec2 centre = Content().Map.Centre;
         for (int i = 0; i < size; i++)
         {
-            Vec2 mirrored = centre * 2f - s.Team1[i].Position;
+            Vec2 mirrored = Content().Map.Mirror(s.Team1[i].Position);
             Assert.That(Vec2.Distance(s.Team2[i].Position, mirrored), Is.LessThan(1e-4f), "pick i of each team mirror each other");
         }
         int structures = 0;
@@ -75,6 +74,26 @@ public class MatchFactoryTests
         Assert.That(s.World.Shop, Is.Not.Null);
         Assert.That(s.World.MapWalls!.Count, Is.EqualTo(Content().Map.Walls.Count));
         Assert.That(s.World.Vision, Is.Not.Null);
+    }
+
+    [Test]
+    public void Every_unit_at_the_start_has_a_twin_on_the_other_team_with_its_spawn_number_at_its_mirror_image()
+    {
+        // Ties between targets go to the lower team serial, so serial k of Team 1 must be the mirror of serial k of
+        // Team 2: same role, mirrored position. Structures come from the map's list, Claimants from the seat order.
+        MatchSession s = MatchFactory.Create(Content(), MatchConfig.Standard(5));
+        var units = new List<Unit>();
+        foreach (Unit u in s.World.Units) units.Add(u);
+        List<Unit> team1 = units.Where(u => u.Team == TeamId.Team1).ToList();
+
+        Assert.That(team1, Has.Count.EqualTo(units.Count(u => u.Team == TeamId.Team2)));
+        foreach (Unit u in team1)
+        {
+            Unit twin = units.Single(o => o.Team == TeamId.Team2 && o.TeamSerial == u.TeamSerial);
+            Assert.That(twin.Role, Is.EqualTo(u.Role), $"serial {u.TeamSerial}");
+            Assert.That(Vec2.Distance(twin.Position, Content().Map.Mirror(u.Position)), Is.LessThan(1e-4f),
+                $"serial {u.TeamSerial}: {u.Role} at {u.Position} against {twin.Position}");
+        }
     }
 
     [Test]

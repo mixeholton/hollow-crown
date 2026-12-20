@@ -64,6 +64,24 @@ public class UnitPoolTests
     }
 
     [Test]
+    public void Each_team_counts_its_own_spawns_from_one_and_a_reused_slot_takes_the_next_number()
+    {
+        var pool = NewPool();
+        Unit a1 = pool.Spawn(TeamId.Team1, Vec2.Zero, 1f);
+        int a1Serial = a1.TeamSerial;
+        Unit b1 = pool.Spawn(TeamId.Team2, Vec2.Zero, 1f);
+        Unit a2 = pool.Spawn(TeamId.Team1, Vec2.Zero, 1f);
+        pool.Despawn(a1.Id);
+        Unit a3 = pool.Spawn(TeamId.Team1, Vec2.Zero, 1f);
+        Unit n1 = pool.Spawn(TeamId.Neutral, Vec2.Zero, 1f);
+
+        Assert.That(new[] { a1Serial, a2.TeamSerial, a3.TeamSerial }, Is.EqualTo(new[] { 1, 2, 3 }));
+        Assert.That(a3.Id.Index, Is.EqualTo(0), "a3 took a1's slot but not its number");
+        Assert.That(b1.TeamSerial, Is.EqualTo(1));
+        Assert.That(n1.TeamSerial, Is.EqualTo(1));
+    }
+
+    [Test]
     public void Default_id_is_none_and_never_found()
     {
         var pool = NewPool();

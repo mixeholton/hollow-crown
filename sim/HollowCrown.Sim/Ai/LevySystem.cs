@@ -15,7 +15,7 @@ namespace HollowCrown.Sim.Ai
     /// <item>the nearest enemy Claimant;</item>
     /// <item>the nearest enemy structure.</item>
     /// </list>
-    /// Ties go to the nearer body, then the lower slot. A Levy keeps its target until it dies or gets further than
+    /// Ties go to the nearer body, then the lower team serial (<see cref="Targeting.Beats"/>). A Levy keeps its target until it dies or gets further than
     /// <see cref="LeashRange"/>; only a call for help makes it switch early. Without a target it walks on along the
     /// lane, skipping waypoints it is already past (so a chase never makes it walk back), and stops at the last one.
     /// Neutral units (monsters) are never targeted.
@@ -90,14 +90,14 @@ namespace HollowCrown.Sim.Ai
             Unit? best = null;
             int bestRank = RankNone;
             float bestDistance = float.MaxValue;
-            for (int i = 0; i < nearby.Count; i++) // slot order, so a full tie goes to the lower slot
+            for (int i = 0; i < nearby.Count; i++)
             {
                 Unit other = nearby[i];
                 if (!Targeting.IsHostile(world, unit, other)) continue;
                 int rank = Rank(world, unit, other);
                 if (callForHelpOnly && rank != RankCallForHelp) continue;
                 float distance = unit.EdgeDistanceTo(other);
-                if (rank < bestRank || (rank == bestRank && distance < bestDistance))
+                if (Targeting.Beats(rank, distance, other, bestRank, bestDistance, best))
                 {
                     best = other;
                     bestRank = rank;

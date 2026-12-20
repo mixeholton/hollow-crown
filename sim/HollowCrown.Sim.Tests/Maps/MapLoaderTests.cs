@@ -52,7 +52,7 @@ public class MapLoaderTests
         MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
 
         Assert.That(map.Id, Is.EqualTo("hollow_court"));
-        Assert.That(map.Symmetry, Is.EqualTo(MapSymmetry.Point));
+        Assert.That(map.Symmetry, Is.EqualTo(MapSymmetry.Reflection), "both teams send a role to the same lane: its halves must match");
         Assert.That(map.Lanes.Select(l => l.Id), Is.EquivalentTo(new[] { "kings_road", "moat", "orchard" }));
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark), Is.EqualTo(18), "3 per lane per team");
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Throne), Is.EqualTo(2));
@@ -119,6 +119,67 @@ public class MapLoaderTests
         Assert.That(Small.Contains(find, StringComparison.Ordinal), Is.True, "test setup: text to replace");
         string[] errors = ErrorsFor(Small.Replace(find, replace));
         Assert.That(errors, Has.Some.Contains(expected), string.Join("\n", errors));
+    }
+
+    /// <summary>The small map reflected across its centre line instead of turned: wall, brush and camp east of the line mirror the west ones.</summary>
+    private static readonly string SmallReflected = Small
+        .Replace("\"symmetry\": \"Point\"", "\"symmetry\": \"Reflection\"")
+        .Replace("[[30, 8], [26, 8], [26, 4], [30, 4]]", "[[30, 12], [26, 12], [26, 16], [30, 16]]")
+        .Replace("[[24, 18], [22, 18], [22, 16], [24, 16]]", "[[24, 2], [22, 2], [22, 4], [24, 4]]")
+        .Replace("\"position\": [30, 16], \"firstSpawn\"", "\"position\": [30, 4], \"firstSpawn\"");
+
+    [Test]
+    public void A_reflected_map_passes_the_reflection_check_and_a_turned_one_does_not()
+    {
+        MapDefinition map = MapLoader.Load(SmallReflected);
+        Assert.That(map.Symmetry, Is.EqualTo(MapSymmetry.Reflection));
+        Assert.That(map.Mirror(new Vec2(10, 4)), Is.EqualTo(new Vec2(30, 4)), "across x = 20, y kept");
+        Assert.That(map.MirrorOffset(new Vec2(1, 2)), Is.EqualTo(new Vec2(-1, 2)));
+        Assert.That(MapLoader.Load(Small).Mirror(new Vec2(10, 4)), Is.EqualTo(new Vec2(30, 16)), "a turn moves y too");
+        Assert.That(MapLoader.Load(Small).MirrorOffset(new Vec2(1, 2)), Is.EqualTo(new Vec2(-1, -2)));
+
+        string[] errors = ErrorsFor(Small.Replace("\"symmetry\": \"Point\"", "\"symmetry\": \"Reflection\""));
+        Assert.That(errors, Has.Some.Contains("no mirrored wall"));
+        Assert.That(errors, Has.Some.Contains("no mirrored brush"));
+        Assert.That(errors, Has.Some.Contains("no mirrored camp"));
+    }
+
+    [TestCase("[[30, 12], [26, 12], [26, 16], [30, 16]]", "[[31, 12], [26, 12], [26, 16], [31, 16]]", "no mirrored wall")]
+    [TestCase("\"position\": [30, 4], \"firstSpawn\": 90", "\"position\": [30, 5], \"firstSpawn\": 90", "no mirrored camp")]
+    [TestCase("\"position\": [28, 10]", "\"position\": [29, 10]", "no mirrored structure")]
+    public void An_unfair_reflected_map_fails_the_check(string find, string replace, string expected)
+    {
+        Assert.That(SmallReflected.Contains(find, StringComparison.Ordinal), Is.True, "test setup: text to replace");
+        string[] errors = ErrorsFor(SmallReflected.Replace(find, replace));
+        Assert.That(errors, Has.Some.Contains(expected), string.Join("\n", errors));
+    }
+
+    [Test]
+    public void Structures_listed_out_of_mirror_order_fail_the_check_though_each_has_a_mirror()
+    {
+        // Swap Team 2's two structures: both still have mirrors, but Team 2's first spawn is no longer Team 1's
+        // first spawn's mirror, and ties between targets go to the earlier spawn.
+        const string throne = "{ \"kind\": \"Throne\", \"team\": \"Team2\", \"position\": [38, 10] }";
+        const string bulwark = "{ \"kind\": \"Bulwark\", \"team\": \"Team2\", \"lane\": \"mid\", \"tier\": 1, \"position\": [28, 10] }";
+        Assume.That(SmallReflected.Contains(throne, StringComparison.Ordinal) && SmallReflected.Contains(bulwark, StringComparison.Ordinal), Is.True);
+        string swapped = SmallReflected.Replace(throne, "@T").Replace(bulwark, throne).Replace("@T", bulwark);
+
+        string[] errors = ErrorsFor(swapped);
+
+        Assert.That(errors, Has.Some.Contains("structures out of order"), string.Join("\n", errors));
+        Assert.That(errors, Has.None.Contains("no mirrored structure"));
+    }
+
+    [Test]
+    public void Under_the_reflection_every_Hollow_Court_lane_is_its_own_mirror()
+    {
+        MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
+        foreach (Lane lane in map.Lanes)
+        {
+            Vec2[] w = lane.Waypoints;
+            for (int i = 0; i < w.Length; i++)
+                Assert.That(Vec2.Distance(map.Mirror(w[i]), w[w.Length - 1 - i]), Is.LessThan(1e-3f), $"{lane.Id} waypoint {i}");
+        }
     }
 
     [Test]

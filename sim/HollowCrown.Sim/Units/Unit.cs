@@ -217,10 +217,18 @@ namespace HollowCrown.Sim.Units
 
         internal Unit(UnitPool pool) => _pool = pool;
 
-        internal void Activate(UnitId id, TeamId team, Vec2 position, float radius)
+        /// <summary>
+        /// The how-manieth unit of its team this is (1 for the first spawned). Both teams spawn their Claimants,
+        /// structures and Levies in the same order, so a unit and its mirror image share a serial where they need not
+        /// share a slot: target ties go to the lower serial, never the lower slot, to keep the two sides even.
+        /// </summary>
+        public int TeamSerial { get; private set; }
+
+        internal void Activate(UnitId id, TeamId team, Vec2 position, float radius, int teamSerial)
         {
             Id = id;
             Team = team;
+            TeamSerial = teamSerial;
             Position = position;
             Radius = radius;
             Facing = DefaultFacing;

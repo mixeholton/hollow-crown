@@ -251,6 +251,120 @@ public class NavGridTests
     }
 
     [Test]
+    public void A_point_on_a_cell_boundary_and_its_mirror_image_are_judged_alike()
+    {
+        // Walls 0..4 and 16..20 mirror each other; the open strip between them ends on the cell boundaries at 4.5 and
+        // 15.5. Math.Floor alone puts 4.5 in the open cell to its right and 15.5 in the shut cell to its right.
+        NavGrid grid = Field(Rect(0, 0, 4, 20), Rect(16, 0, 20, 20));
+        Assume.That(grid.IsOpen(V(4.75f, 10)) && grid.IsOpen(V(15.25f, 10)), Is.True);
+        Assume.That(grid.IsOpen(V(4.25f, 10)) || grid.IsOpen(V(15.75f, 10)), Is.False);
+
+        Assert.That(grid.IsOpen(V(4.5f, 10)), Is.EqualTo(grid.IsOpen(V(15.5f, 10))));
+        Assert.That(grid.HasLineOfSight(V(4.5f, 10), V(15.5f, 10)), Is.EqualTo(grid.HasLineOfSight(V(15.5f, 10), V(4.5f, 10))));
+    }
+
+    [Test]
+    public void Line_of_sight_is_the_same_both_ways_from_a_point_on_the_centre_line()
+    {
+        // The wall's clearance shuts the cell just left of x = 10 and leaves the one to its right open.
+        NavGrid grid = Field(Rect(2, 2, 9.3f, 18));
+        Assume.That(grid.IsOpen(V(9.75f, 10)), Is.False);
+        Assume.That(grid.IsOpen(V(10.25f, 10)), Is.True);
+
+        Assert.That(grid.HasLineOfSight(V(10, 10), V(16, 10)), Is.True, "looking away from the wall");
+        Assert.That(grid.HasLineOfSight(V(16, 10), V(10, 10)), Is.True, "and back");
+    }
+
+    [Test]
+    public void The_nearest_open_point_is_the_nearest_by_distance_not_by_rings_of_cells()
+    {
+        // A block round p with a notch at one corner: the notch is 6 cells out on both axes (4.24 m), the open ground
+        // straight out is 8 cells away (4 m). Searching ring by ring would stop at the notch.
+        NavGrid grid = Field();
+        grid.SetBlocked(new[] { V(6.5f, 6.5f), V(14, 6.5f), V(14, 13), V(13, 13), V(13, 14), V(6.5f, 14) }, true);
+        Vec2 p = V(10.25f, 10.25f);
+        Assume.That(grid.IsOpen(V(13.25f, 13.25f)), Is.True);
+
+        Assert.That(grid.TryNearestOpen(p, out Vec2 open), Is.True);
+        Assert.That(Vec2.Distance(open, p), Is.EqualTo(4f).Within(1e-4f), $"{open}");
+    }
+
+    [Test]
+    public void Equally_near_open_points_are_chosen_alike_for_a_point_and_its_mirror_image()
+    {
+        // Blocks narrow in x and tall in y, mirror images across x = 10: from inside, left and right are equally near.
+        NavGrid grid = Field();
+        grid.SetBlocked(Rect(4, 7.25f, 6.5f, 13.25f), true);
+        grid.SetBlocked(Rect(13.5f, 7.25f, 16, 13.25f), true);
+        Vec2 p = V(5.25f, 10.25f), m = V(14.75f, 10.25f);
+
+        Assert.That(grid.TryNearestOpen(p, out Vec2 a), Is.True);
+        Assert.That(grid.TryNearestOpen(m, out Vec2 b), Is.True);
+        Assert.That(Vec2.Distance(a, p), Is.EqualTo(1.5f).Within(1e-4f));
+        Assert.That(b, Is.EqualTo(V(20 - a.X, a.Y)), $"{a} and {b}");
+    }
+
+    [Test]
+    public void A_detour_round_a_block_and_its_mirror_image_go_round_mirror_image_sides()
+    {
+        // Each block sits square across its walk, so going round left or right ties exactly: the tie must be broken
+        // the same way relative to each start, not by raw cell number.
+        NavGrid grid = Field(Rect(4.25f, 8, 8.25f, 12), Rect(11.75f, 8, 15.75f, 12));
+        var path = new List<Vec2>();
+        var mirrored = new List<Vec2>();
+
+        Assert.That(grid.TryFindPath(V(6.25f, 3), V(6.25f, 17), path), Is.True);
+        Assert.That(grid.TryFindPath(V(13.75f, 3), V(13.75f, 17), mirrored), Is.True);
+
+        Assert.That(mirrored, Has.Count.EqualTo(path.Count));
+        for (int i = 0; i < path.Count; i++)
+            Assert.That(Vec2.Distance(mirrored[i], V(20 - path[i].X, path[i].Y)), Is.LessThan(1e-4f), $"{string.Join(" ", path)} against {string.Join(" ", mirrored)}");
+    }
+
+    [Test]
+    public void On_the_Hollow_Court_every_point_on_the_half_metre_lattice_is_open_exactly_when_its_mirror_image_is()
+    {
+        // Every integer map coordinate (spawns, lane ends, camps) sits on a cell boundary.
+        MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
+        NavGrid grid = NavGrid.Build(map);
+        int mismatches = 0;
+        string first = "";
+        for (float x = 0f; x <= map.Width; x += 0.5f)
+        for (float y = 0f; y <= map.Height; y += 0.5f)
+        {
+            Vec2 p = V(x, y), m = map.Mirror(p);
+            if (grid.IsOpen(p) == grid.IsOpen(m)) continue;
+            if (mismatches++ == 0) first = $"{p} is {(grid.IsOpen(p) ? "open" : "shut")} but {m} is not";
+        }
+        Assert.That(mismatches, Is.Zero, first);
+    }
+
+    [Test]
+    public void On_the_Hollow_Court_a_path_and_its_mirror_image_are_the_same_walk()
+    {
+        MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
+        NavGrid grid = NavGrid.Build(map);
+        var path = new List<Vec2>(256);
+        var mirrored = new List<Vec2>(256);
+        var starts = new List<Vec2> { map.Spawns[0].Position };
+        foreach (Lane lane in map.Lanes) starts.Add(lane.Waypoints[0]);
+        var goals = new List<Vec2>();
+        foreach (CampPlacement camp in map.Camps) goals.Add(camp.Position);
+        foreach (ObjectivePlacement objective in map.Objectives) goals.Add(objective.Position);
+        foreach (Lane lane in map.Lanes) goals.AddRange(lane.Waypoints);
+
+        foreach (Vec2 start in starts)
+        foreach (Vec2 goal in goals)
+        {
+            Assert.That(grid.TryFindPath(start, goal, path), Is.True);
+            Assert.That(grid.TryFindPath(map.Mirror(start), map.Mirror(goal), mirrored), Is.True);
+            Assert.That(mirrored, Has.Count.EqualTo(path.Count), $"{start} -> {goal}: {string.Join(" ", path)} against {string.Join(" ", mirrored)}");
+            for (int i = 0; i < path.Count; i++)
+                Assert.That(Vec2.Distance(mirrored[i], map.Mirror(path[i])), Is.LessThan(1e-3f), $"{start} -> {goal}, corner {i}");
+        }
+    }
+
+    [Test]
     public void On_the_Hollow_Court_searches_allocate_nothing_and_stay_fast()
     {
         MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));

@@ -33,9 +33,11 @@ public class SoakTests
         var (o, content) = Program.Parse(new[]
         {
             "soak", "--matches", "3", "--size", "3", "--seed", "9", "--bots", "hard", "--vs", "easy",
-            "--minutes", "12.5", "--parallel", "2", "--content", "/x",
+            "--minutes", "12.5", "--parallel", "2", "--mirror", "--content", "/x",
         });
         Assert.That((o.Matches, o.TeamSize, o.Seed, o.Team1Bots, o.Team2Bots, o.MaxMinutes, o.Parallel), Is.EqualTo((3, 3, 9UL, "hard", "easy", 12.5, 2)));
+        Assert.That(o.Mirror, Is.True);
+        Assert.That(Program.Parse(new[] { "soak" }).Item1.Mirror, Is.False, "off unless asked for");
         Assert.That(content, Is.EqualTo("/x"));
     }
 
@@ -68,6 +70,16 @@ public class SoakTests
             Assert.That(all[i + 1].Team1, Is.EqualTo(all[i].Team2), "each split is also played swapped");
         foreach (string id in Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i].Id))
             Assert.That(all.Count(c => c.Team1.Contains(id)), Is.EqualTo(16), $"{id} plays on each side equally");
+    }
+
+    [Test]
+    public void A_mirror_soak_fields_team_one_s_line_up_on_both_sides_and_still_changes_it_each_match()
+    {
+        var options = new SoakOptions { Mirror = true };
+        MatchConfig[] all = Enumerable.Range(0, 4).Select(i => Soak.Lineup(Content, options, i)).ToArray();
+        foreach (MatchConfig c in all) Assert.That(c.Team2, Is.EqualTo(c.Team1));
+        Assert.That(all.Select(c => string.Join(",", c.Team1)).Distinct().Count(), Is.EqualTo(4));
+        Assert.That(all[1].Team1, Is.EqualTo(Soak.Lineup(Content, new SoakOptions(), 1).Team1), "the same seats as an ordinary soak's Team 1");
     }
 
     [Test]

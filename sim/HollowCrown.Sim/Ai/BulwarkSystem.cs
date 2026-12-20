@@ -70,7 +70,7 @@ namespace HollowCrown.Sim.Ai
                 int rank = Rank(world, unit, other, range);
                 if (callForHelpOnly && rank != RankCallForHelp) continue;
                 float distance = unit.EdgeDistanceTo(other);
-                if (rank < bestRank || (rank == bestRank && distance < bestDistance))
+                if (Targeting.Beats(rank, distance, other, bestRank, bestDistance, best))
                 {
                     best = other;
                     bestRank = rank;

@@ -99,6 +99,24 @@ public class LevySystemTests
     }
 
     [Test]
+    public void Between_two_enemies_equally_near_a_Levy_takes_the_one_spawned_first_whatever_its_slot()
+    {
+        // The pool hands a freed slot out again, so the later spawn gets the lower slot: slot order and spawn order
+        // disagree, as they do between the two teams' mirror-image Levies in a match.
+        Unit filler = Unit(TeamId.Team2, V(50, 50));
+        Unit first = Unit(TeamId.Team2, V(0, 4));
+        _world.Units.Despawn(filler.Id);
+        Unit second = Unit(TeamId.Team2, V(0, 4));
+        Assume.That(second.Id.Index, Is.LessThan(first.Id.Index));
+        Assume.That(first.TeamSerial, Is.LessThan(second.TeamSerial));
+        Unit levy = Levy(TeamId.Team1, V(0, 0));
+
+        _match.Step();
+
+        Assert.That(TargetOf(levy), Is.EqualTo(first.Id));
+    }
+
+    [Test]
     public void Nothing_in_reach_means_walking_on()
     {
         Unit levy = Levy(TeamId.Team1, V(0, 0));

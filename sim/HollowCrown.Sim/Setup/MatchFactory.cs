@@ -147,11 +147,13 @@ namespace HollowCrown.Sim.Setup
                 }
             if (!found) throw new ArgumentException($"the map has no spawn for {team}");
 
-            // The court is point-symmetric, so Team 2's spots are Team 1's turned half a circle: same paths for both.
-            float turn = team == TeamId.Team1 ? 1f : -1f;
+            // Team 2's spots are Team 1's under the map's symmetry, so each seat has its mirror image's walk out.
             var units = new Unit[picks.Count];
             for (int i = 0; i < picks.Count; i++)
-                units[i] = ClaimantSetup.Spawn(world, content.Claimants.Get(picks[i]), team, fountain + FountainSpots[i] * turn);
+            {
+                Vec2 spot = team == TeamId.Team1 ? FountainSpots[i] : map.MirrorOffset(FountainSpots[i]);
+                units[i] = ClaimantSetup.Spawn(world, content.Claimants.Get(picks[i]), team, fountain + spot);
+            }
             return units;
         }
     }

@@ -35,6 +35,8 @@ namespace HollowCrown.Sim.Pathing
         private readonly int[] _rawPath;
         private int _heapCount;
         private int _stamp;
+        private bool _flipColumns;
+        private bool _flipRows;
 
         private NavGrid(int columns, int rows, float cellSize, float clearance)
         {
@@ -65,11 +67,22 @@ namespace HollowCrown.Sim.Pathing
         /// <summary>Bumped by every terrain change, so paths planned before it can be told apart. Part of the state hash.</summary>
         public int Revision { get; private set; }
 
+        /// <summary>
+        /// True when the map's mirror image also turns rows over (a 180° turn); false for a reflection across the
+        /// vertical centre line, which only turns columns over. Ties in a search are broken in the start's own frame
+        /// (<see cref="TieKey"/>), so a search and its mirror image make the same choices.
+        /// </summary>
+        public bool MirrorsRows { get; private set; }
+
         /// <summary>Cells expanded by the last search (for profiling and tests).</summary>
         public int LastExpanded { get; private set; }
 
-        public static NavGrid Build(MapDefinition map, float cellSize = DefaultCellSize, float clearance = DefaultClearance) =>
-            Build(map.Width, map.Height, map.Boundary, map.Walls, cellSize, clearance);
+        public static NavGrid Build(MapDefinition map, float cellSize = DefaultCellSize, float clearance = DefaultClearance)
+        {
+            NavGrid grid = Build(map.Width, map.Height, map.Boundary, map.Walls, cellSize, clearance);
+            grid.MirrorsRows = map.Symmetry == MapSymmetry.Point;
+            return grid;
+        }
 
         public static NavGrid Build(float width, float height, Vec2[] boundary, IReadOnlyList<Vec2[]> walls,
             float cellSize = DefaultCellSize, float clearance = DefaultClearance)
@@ -122,15 +135,68 @@ namespace HollowCrown.Sim.Pathing
 
         private Vec2 CellCentre(int cell) => CellCentre(cell % Columns, cell / Columns);
 
+        /// <summary>
+        /// The column holding x (in cells). A point exactly on a boundary between two columns goes to the one on the
+        /// map centre's side, so a point and its mirror image always land in mirror-image cells; Math.Floor alone would
+        /// send both to the right-hand cell, and every integer map coordinate sits on a boundary.
+        /// </summary>
+        private int ColumnOf(float x)
+        {
+            float cells = x / CellSize;
+            return cells < Columns * 0.5f ? (int)Math.Floor(cells) : (int)Math.Ceiling(cells) - 1;
+        }
+
+        /// <summary>
+        /// <see cref="ColumnOf"/>, except that a point exactly on the centre line takes the column on the side of
+        /// <paramref name="other"/>: a sight line to the Crown's dais from either base then crosses mirror-image cells.
+        /// </summary>
+        private int ColumnFacing(float x, float other)
+        {
+            if (Columns % 2 != 0 || x / CellSize != Columns * 0.5f || other == x) return ColumnOf(x);
+            return other > x ? Columns / 2 : Columns / 2 - 1;
+        }
+
+        private int RowFacing(float y, float other)
+        {
+            if (Rows % 2 != 0 || y / CellSize != Rows * 0.5f || other == y) return RowOf(y);
+            return other > y ? Rows / 2 : Rows / 2 - 1;
+        }
+
+        /// <summary>The row holding y, by the same centre-side rule as <see cref="ColumnOf"/>.</summary>
+        private int RowOf(float y)
+        {
+            float cells = y / CellSize;
+            return cells < Rows * 0.5f ? (int)Math.Floor(cells) : (int)Math.Ceiling(cells) - 1;
+        }
+
         private bool TryCell(Vec2 p, out int cell)
         {
-            int col = (int)Math.Floor(p.X / CellSize), row = (int)Math.Floor(p.Y / CellSize);
+            int col = ColumnOf(p.X), row = RowOf(p.Y);
             cell = row * Columns + col;
             return col >= 0 && row >= 0 && col < Columns && row < Rows;
         }
 
         private bool IsOpenCell(int col, int row) =>
             col >= 0 && row >= 0 && col < Columns && row < Rows && !_blocked[row * Columns + col];
+
+        /// <summary>
+        /// Sets the frame ties are broken in: columns (and, under a 180° turn, rows) are counted from the side of the
+        /// map that <paramref name="col"/>, <paramref name="row"/> is on. A search from a point and one from its mirror
+        /// image then rank every pair of cells the same way, where raw cell indexes would rank them oppositely.
+        /// </summary>
+        private void SetTieFrame(int col, int row)
+        {
+            _flipColumns = col >= Columns / 2;
+            _flipRows = MirrorsRows && row >= Rows / 2;
+        }
+
+        private int TieKey(int cell)
+        {
+            int col = cell % Columns, row = cell / Columns;
+            if (_flipColumns) col = Columns - 1 - col;
+            if (_flipRows) row = Rows - 1 - row;
+            return row * Columns + col;
+        }
 
         /// <summary>True if a unit's centre may stand at <paramref name="p"/>.</summary>
         public bool IsOpen(Vec2 p) => TryCell(p, out int cell) && !_blocked[cell];
@@ -188,14 +254,28 @@ namespace HollowCrown.Sim.Pathing
         /// <summary>The open cell centre nearest to <paramref name="p"/>, searching outward up to 8 m.</summary>
         public bool TryNearestOpen(Vec2 p, out Vec2 open)
         {
+            SetTieFrame(ColumnOf(p.X), RowOf(p.Y));
+            return NearestOpen(p, out open);
+        }
+
+        /// <summary>
+        /// <see cref="TryNearestOpen"/> with ties broken in the frame already set. Rings are searched until no cell
+        /// further out can be nearer, so the answer is the true nearest centre and a point and its mirror image get
+        /// mirror-image answers (a point on the centre line sits in the left-hand cell, so its rings are lopsided).
+        /// </summary>
+        private bool NearestOpen(Vec2 p, out Vec2 open)
+        {
             open = p;
             if (IsOpen(p)) return true;
-            int col = (int)Math.Floor(p.X / CellSize), row = (int)Math.Floor(p.Y / CellSize);
+            int col = ColumnOf(p.X), row = RowOf(p.Y);
             int maxRing = (int)Math.Ceiling(8f / CellSize);
-            for (int ring = 1; ring <= maxRing; ring++)
+            float best = float.MaxValue;
+            int bestKey = int.MaxValue;
+            for (int ring = 1; ring <= maxRing + 1; ring++)
             {
-                float best = float.MaxValue;
-                bool found = false;
+                // Every centre on this ring is at least (ring - ½) cells away.
+                float nearest = (ring - 0.5f) * CellSize;
+                if (nearest * nearest > best) break;
                 for (int dy = -ring; dy <= ring; dy++)
                 for (int dx = -ring; dx <= ring; dx++)
                 {
@@ -203,11 +283,12 @@ namespace HollowCrown.Sim.Pathing
                     if (!IsOpenCell(col + dx, row + dy)) continue;
                     Vec2 c = CellCentre(col + dx, row + dy);
                     float d = Vec2.DistanceSquared(c, p);
-                    if (d < best) { best = d; open = c; found = true; }
+                    if (ring > maxRing && d > 64f) continue; // the extra ring only settles ties within 8 m
+                    int key = TieKey((row + dy) * Columns + col + dx);
+                    if (d < best || (d == best && key < bestKey)) { best = d; bestKey = key; open = c; }
                 }
-                if (found) return true;
             }
-            return false;
+            return best < float.MaxValue;
         }
 
         // ------------------------------------------------------------------ line of sight
@@ -219,8 +300,8 @@ namespace HollowCrown.Sim.Pathing
         public bool HasLineOfSight(Vec2 a, Vec2 b)
         {
             float ax = a.X / CellSize, ay = a.Y / CellSize, bx = b.X / CellSize, by = b.Y / CellSize;
-            int col = (int)Math.Floor(ax), row = (int)Math.Floor(ay);
-            int endCol = (int)Math.Floor(bx), endRow = (int)Math.Floor(by);
+            int col = ColumnFacing(a.X, b.X), row = RowFacing(a.Y, b.Y);
+            int endCol = ColumnFacing(b.X, a.X), endRow = RowFacing(b.Y, a.Y);
             if (!IsOpenCell(col, row) || !IsOpenCell(endCol, endRow)) return false;
 
             float dx = bx - ax, dy = by - ay;
@@ -260,7 +341,9 @@ namespace HollowCrown.Sim.Pathing
         {
             path.Clear();
             LastExpanded = 0;
-            if (!TryNearestOpen(start, out Vec2 from) || !TryNearestOpen(goal, out Vec2 to)) return false;
+            // Every tie in this search, the goal's nearest open point included, is broken in the start's frame.
+            SetTieFrame(ColumnOf(start.X), RowOf(start.Y));
+            if (!NearestOpen(start, out Vec2 from) || !NearestOpen(goal, out Vec2 to)) return false;
 
             if (HasLineOfSight(from, to))
             {
@@ -329,7 +412,7 @@ namespace HollowCrown.Sim.Pathing
                         int n = (row + dy) * Columns + col + dx;
                         if (_closedStamp[n] != _stamp) continue;
                         float g = _g[n] + (dx != 0 && dy != 0 ? Sqrt2 : 1f);
-                        if (g < best || (g == best && n < _parent[cell])) { best = g; _parent[cell] = n; }
+                        if (g < best || (g == best && TieKey(n) < TieKey(_parent[cell]))) { best = g; _parent[cell] = n; }
                     }
                     _g[cell] = best;
                 }
@@ -370,12 +453,13 @@ namespace HollowCrown.Sim.Pathing
         /// <summary>Straight-line distance in cells: admissible for any-angle paths, so the search stays near-optimal.</summary>
         private float Heuristic(int cell, Vec2 goalPoint) => Vec2.Distance(CellCentre(cell), goalPoint) / CellSize;
 
-        // Binary min-heap on f; ties go to the larger g (deeper node), then the lower cell index, for determinism.
+        // Binary min-heap on f; ties go to the larger g (deeper node), then the lower tie key, for determinism and
+        // mirror fairness.
         private bool Less(int a, int b)
         {
             if (_f[a] != _f[b]) return _f[a] < _f[b];
             if (_g[a] != _g[b]) return _g[a] > _g[b];
-            return a < b;
+            return TieKey(a) < TieKey(b);
         }
 
         private void Push(int cell, float f)

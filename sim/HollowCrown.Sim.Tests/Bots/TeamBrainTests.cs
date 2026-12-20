@@ -197,6 +197,24 @@ public class TeamBrainTests
     }
 
     [Test]
+    public void A_contesting_bot_attacks_an_enemy_Claimant_on_the_dais_even_at_full_health()
+    {
+        // A focused bot's ordinary fight thinks little of an unhurt enemy; clearing the dais must not depend on it.
+        var rig = new Rig(Contesting, only: 0);
+        Unit me = rig.Session.Team1[0], foe = rig.Session.Team2[0];
+        Vec2 dais = rig.World.Crown!.Dais;
+        rig.RunTo(CrownAt - 2 * Second);
+        me.Position = dais + new Vec2(-3, 0);
+        foe.Position = dais + new Vec2(2, 0);
+        foe.RestoreFullHealth();
+        rig.RunTo(CrownAt + 1 * Second);
+
+        Assert.That(rig.Brain1.DutyOf(me.Id), Is.EqualTo(Duty.Claim));
+        Assert.That(me.Order.Type, Is.EqualTo(OrderType.Attack).Or.EqualTo(OrderType.Cast), "it goes for the foe");
+        Assert.That(me.Order.Type == OrderType.Attack ? me.Order.Target : foe.Id, Is.EqualTo(foe.Id));
+    }
+
+    [Test]
     public void The_claimer_does_not_channel_with_an_enemy_Claimant_beside_it_and_does_once_it_is_gone()
     {
         var rig = new Rig(Contesting, only: 0);

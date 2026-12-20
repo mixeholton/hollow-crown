@@ -44,7 +44,7 @@ namespace HollowCrown.Sim.Bots
             Profile = profile ?? BotProfile.Medium;
             _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
-                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(Profile), new Claim(Profile), new TakeGaoler(Profile),
+                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(this), new Claim(Profile), new TakeGaoler(Profile),
                 new ClearCamp(this, seat, Profile), new PushTogether(seat, Profile), new Hold(seat));
         }
 
@@ -190,18 +190,31 @@ namespace HollowCrown.Sim.Bots
         }
 
         /// <summary>
-        /// Goes to the Hollow Crown when the team brain says so. Worth more than holding the lane and less than most
-        /// fights, so it fights what it meets on the way and at the dais.
+        /// Goes to the Hollow Crown when the team brain says so, and clears the dais: an enemy Claimant within
+        /// <see cref="DaisReach"/> of the crown is attacked whatever its health, since nobody can channel the claim
+        /// beside it. Worth more than holding the lane and less than most fights, so it fights what it meets on the way.
+        /// (The ordinary fight alone would not do: a focused bot thinks little of an enemy at full health, and two
+        /// even teams once stood on the dais together for 40 s.)
         /// </summary>
         private sealed class Contest : UtilityAction
         {
-            public Contest(BotProfile profile) : base("contest the crown", 0.45f,
-                new Consideration("told to", (c, t) => profile.ContestsCrown ? Has(c, profile, Duty.Contest) : 0f, ResponseCurve.Linear()))
+            /// <summary>How near the crown an enemy Claimant must be cleared off (the claim's "room to channel" scale).</summary>
+            public const float DaisReach = 8f;
+
+            private readonly UtilityBot _bot;
+
+            public Contest(UtilityBot bot) : base("contest the crown", 0.45f,
+                new Consideration("told to", (c, t) => bot.Profile.ContestsCrown ? Has(c, bot.Profile, Duty.Contest) : 0f, ResponseCurve.Linear()))
             {
+                _bot = bot;
             }
 
-            public override void Execute(BotContext context, int target) =>
-                BotSkills.MoveTo(context.Commands, context.Me, context.News.CrownPosition);
+            public override void Execute(BotContext context, int target)
+            {
+                int foe = BotSkills.NearestEnemyClaimant(context.Perception, context.Me.Team, context.News.CrownPosition, DaisReach);
+                if (foe >= 0) _bot.Engage(context, foe);
+                else BotSkills.MoveTo(context.Commands, context.Me, context.News.CrownPosition);
+            }
         }
 
         /// <summary>
