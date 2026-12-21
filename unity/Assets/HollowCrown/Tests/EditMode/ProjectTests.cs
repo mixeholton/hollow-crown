@@ -23,7 +23,7 @@ namespace HollowCrown.Tests
         [Test]
         public void The_sim_and_the_wire_compile_in_Unity_without_UnityEngine()
         {
-            foreach (System.Type type in new[] { typeof(World), typeof(HollowCrown.Net.Snapshot) })
+            foreach (System.Type type in new[] { typeof(World), typeof(HollowCrown.Net.Snapshot), typeof(HollowCrown.Client.ClientSession) })
             {
                 string[] references = type.Assembly.GetReferencedAssemblies().Select(a => a.Name).ToArray();
                 Assert.That(references, Has.None.StartsWith("UnityEngine"), type.Assembly.GetName().Name);
@@ -41,6 +41,7 @@ namespace HollowCrown.Tests
             string manifest = File.ReadAllText(Path.Combine(Root, "unity", "Packages", "manifest.json"));
             Assert.That(manifest, Does.Contain("\"com.hollowcrown.sim\": \"file:../../sim/HollowCrown.Sim\""));
             Assert.That(manifest, Does.Contain("\"com.hollowcrown.net\": \"file:../../sim/HollowCrown.Net\""));
+            Assert.That(manifest, Does.Contain("\"com.hollowcrown.client\": \"file:../../sim/HollowCrown.Client\""));
             foreach (string unwanted in new[]
                      {
                          "com.unity.purchasing", "com.unity.analytics", "com.unity.collab-proxy", "com.unity.ai.navigation",

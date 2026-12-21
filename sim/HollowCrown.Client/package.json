@@ -1,0 +1,12 @@
+{
+  "name": "com.hollowcrown.client",
+  "version": "0.6.0",
+  "displayName": "Hollow Crown Client",
+  "description": "The client side of the wire (docs/BLUEPRINT.md §3): session, match view, interpolation, the frame loop (ClientLink) and the LiteNetLib transport. No UnityEngine.",
+  "unity": "6000.7",
+  "dependencies": {
+    "com.hollowcrown.sim": "0.6.0",
+    "com.hollowcrown.net": "0.6.0",
+    "com.revenantx.litenetlib": "2.1.5"
+  }
+}

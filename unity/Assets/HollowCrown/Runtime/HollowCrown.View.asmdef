@@ -3,7 +3,8 @@
   "rootNamespace": "HollowCrown.View",
   "references": [
     "HollowCrown.Sim",
-    "HollowCrown.Net"
+    "HollowCrown.Net",
+    "HollowCrown.Client"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

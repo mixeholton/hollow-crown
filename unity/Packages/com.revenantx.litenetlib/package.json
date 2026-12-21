@@ -1,0 +1,8 @@
+{
+  "name": "com.revenantx.litenetlib",
+  "version": "2.1.5",
+  "displayName": "LiteNetLib",
+  "description": "LiteNetLib 2.1.5 (MIT), the netstandard2.1 build from its NuGet package, unchanged: the UDP library the server and the headless clients use (sim/*/csproj pin the same version). See README.md.",
+  "unity": "6000.7",
+  "license": "MIT"
+}

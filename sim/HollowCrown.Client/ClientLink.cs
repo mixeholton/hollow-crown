@@ -1,0 +1,64 @@
+using System;
+using HollowCrown.Net;
+using HollowCrown.Sim.Setup;
+
+namespace HollowCrown.Client
+{
+    /// <summary>
+    /// A player's client, frame by frame, whatever draws it (the Unity client, M6; a test): its session, the match as
+    /// its team knows it (<see cref="ClientMatchView"/>), and what to draw this frame (<see cref="InterpolationClock"/>
+    /// and <see cref="SnapshotInterpolator"/>). The caller polls the transport, then calls <see cref="Frame"/> with
+    /// its frame time; inputs go out at the tick rate however fast the frames come. No allocation per frame.
+    /// </summary>
+    public sealed class ClientLink
+    {
+        private double _nextInput = double.NegativeInfinity;
+
+        public ClientLink(GameContent content, ClientSession session, double delaySeconds = InterpolationClock.DefaultDelaySeconds)
+        {
+            Session = session ?? throw new ArgumentNullException(nameof(session));
+            View = new ClientMatchView(content, session.Wire, session.Team);
+            Clock = new InterpolationClock(delaySeconds);
+        }
+
+        public ClientSession Session { get; }
+        public ClientMatchView View { get; }
+        public InterpolationClock Clock { get; }
+        public SnapshotInterpolator Interpolator { get; } = new SnapshotInterpolator();
+
+        /// <summary>The newest snapshot's tick the link has taken in (0 before the first).</summary>
+        public uint LatestTick { get; private set; }
+        /// <summary>Newer snapshots taken in: one per frame at most, the newest of those that arrived since the last.</summary>
+        public int Snapshots { get; private set; }
+        public int InputsSent { get; private set; }
+        /// <summary>The tick this frame draws (0 before the first snapshot).</summary>
+        public double RenderTick { get; private set; }
+        /// <summary>Something to draw this frame: <see cref="Interpolator"/> holds it.</summary>
+        public bool Drawn { get; private set; }
+
+        /// <summary>One frame at local time <paramref name="now"/> (seconds): true when there is something to draw.</summary>
+        public bool Frame(double now)
+        {
+            Drawn = false;
+            if (Session.State != ClientState.Joined) return false;
+            Snapshot? latest = Session.Latest;
+            if (latest != null && (Snapshots == 0 || latest.Tick > LatestTick))
+            {
+                Clock.OnSnapshot(latest.Tick, now);
+                View.Update(latest);
+                LatestTick = latest.Tick;
+                Snapshots++;
+            }
+            if (now >= _nextInput)
+            {
+                if (Session.SendInput()) InputsSent++;
+                // On the tick grid while frames keep up; after a hitch, from now (no burst to catch up).
+                _nextInput = now - _nextInput > InterpolationClock.TickSeconds ? now + InterpolationClock.TickSeconds : _nextInput + InterpolationClock.TickSeconds;
+            }
+            if (Snapshots == 0) return false;
+            RenderTick = Clock.RenderTick(now);
+            Drawn = Interpolator.Update(Session.History, LatestTick, RenderTick);
+            return Drawn;
+        }
+    }
+}

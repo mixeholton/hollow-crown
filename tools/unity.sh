@@ -25,6 +25,8 @@ case "${1:-test}" in
     echo "UNITY SHOT: PASS"
     ;;
   test)
+    # The client tests join the real server, run as its own process: build it first.
+    dotnet build "$root/sim/HollowCrown.Server" -c Release -v q --nologo > "$logs/server-build.log" 2>&1 || { tail -20 "$logs/server-build.log"; echo "UNITY: FAIL (server build)"; exit 1; }
     results="$logs/editmode-results.xml"
     rm -f "$results"
     set +e

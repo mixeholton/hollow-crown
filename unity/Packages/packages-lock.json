@@ -1,5 +1,15 @@
 {
   "dependencies": {
+    "com.hollowcrown.client": {
+      "version": "file:../../sim/HollowCrown.Client",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.hollowcrown.sim": "0.6.0",
+        "com.hollowcrown.net": "0.6.0",
+        "com.revenantx.litenetlib": "2.1.5"
+      }
+    },
     "com.hollowcrown.net": {
       "version": "file:../../sim/HollowCrown.Net",
       "depth": 0,
@@ -12,6 +22,12 @@
       "version": "file:../../sim/HollowCrown.Sim",
       "depth": 0,
       "source": "local",
+      "dependencies": {}
+    },
+    "com.revenantx.litenetlib": {
+      "version": "file:com.revenantx.litenetlib",
+      "depth": 0,
+      "source": "embedded",
       "dependencies": {}
     },
     "com.unity.burst": {

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using HollowCrown.Client;
 using HollowCrown.Server;
@@ -32,12 +33,15 @@ internal sealed class Loopback : IServerTransport
             if (!Up) return;
             _loop.Sent++;
             if (!reliable && _loop.Lost()) return;
-            _loop._toServer.Add((Peer, data.AsSpan(0, count).ToArray()));
+            // Pooled, so a client's sends cost nothing here and its own allocation can be measured.
+            byte[] copy = ArrayPool<byte>.Shared.Rent(count);
+            Buffer.BlockCopy(data, 0, copy, 0, count);
+            _loop._toServer.Add((Peer, copy, count));
         }
     }
 
     private readonly List<Link> _links = new List<Link>();
-    private readonly List<(int Peer, byte[] Data)> _toServer = new List<(int, byte[])>();
+    private readonly List<(int Peer, byte[] Data, int Count)> _toServer = new List<(int, byte[], int)>();
     private readonly List<(int Peer, byte[] Data, bool Reliable)> _toClients = new List<(int, byte[], bool)>();
     private readonly List<(int Peer, byte[]? Data)> _hangUps = new List<(int, byte[]?)>();
     private readonly Pcg32 _random = new Pcg32(11, 5);
@@ -89,9 +93,10 @@ internal sealed class Loopback : IServerTransport
             }
             var toServer = _toServer.ToArray();
             _toServer.Clear();
-            foreach (var (peer, data) in toServer)
+            foreach (var (peer, data, count) in toServer)
             {
-                Server!.OnReceived(peer, data, data.Length);
+                Server!.OnReceived(peer, data, count);
+                ArrayPool<byte>.Shared.Return(data);
                 any = true;
             }
             var toClients = _toClients.ToArray();

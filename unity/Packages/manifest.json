@@ -1,11 +1,10 @@
 {
   "dependencies": {
+    "com.hollowcrown.client": "file:../../sim/HollowCrown.Client",
     "com.hollowcrown.net": "file:../../sim/HollowCrown.Net",
     "com.hollowcrown.sim": "file:../../sim/HollowCrown.Sim",
     "com.unity.ide.rider": "3.1.2",
     "com.unity.ide.visualstudio": "2.0.29",
-    "com.unity.render-pipelines.universal": "17.7.0",
-    "com.unity.test-framework": "1.9.0",
     "com.unity.modules.animation": "1.0.0",
     "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.imageconversion": "1.0.0",
@@ -13,6 +12,8 @@
     "com.unity.modules.jsonserialize": "1.0.0",
     "com.unity.modules.particlesystem": "1.0.0",
     "com.unity.modules.ui": "1.0.0",
-    "com.unity.modules.uielements": "1.0.0"
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.render-pipelines.universal": "17.7.0",
+    "com.unity.test-framework": "1.9.0"
   }
 }

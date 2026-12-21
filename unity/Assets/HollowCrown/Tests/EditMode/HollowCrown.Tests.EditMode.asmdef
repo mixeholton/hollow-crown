@@ -8,7 +8,8 @@
     "HollowCrown.Net",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime",
-    "HollowCrown.View"
+    "HollowCrown.View",
+    "HollowCrown.Client"
   ],
   "includePlatforms": [
     "Editor"
