@@ -50,8 +50,7 @@ namespace HollowCrown.Server
             public TeamId Team;
             public int Pick;
             public UnitId Claimant;
-            /// <summary>The last input frame applied; frames are numbered from 1.</summary>
-            public ushort LastFrame;
+            public int Seat;
             public uint Acked;
             public long LastFullTick = -1_000_000; // long ago: the first snapshot goes at once
             public int CommandsThisTick;
@@ -81,6 +80,12 @@ namespace HollowCrown.Server
         private readonly SeatBot[]? _bots;
         private readonly List<Peer> _peers = new List<Peer>();
         private readonly Peer?[] _seats;
+        // Per seat, kept across connections: the token that takes it back (0 until first claimed), the last input frame
+        // applied (frames are numbered from 1, and go on across reconnects), and the tick its client dropped (−1: none
+        // waiting; its bot is quiet until the grace passes).
+        private readonly ulong[] _tokens;
+        private readonly ushort[] _lastFrame;
+        private readonly long[] _awaySince;
         private readonly SnapshotHistory _team1 = new SnapshotHistory();
         private readonly SnapshotHistory _team2 = new SnapshotHistory();
         private readonly byte[] _buffer = new byte[64 * 1024];
@@ -102,7 +107,12 @@ namespace HollowCrown.Server
             _wire = new WireContent(content);
             _writer = new BitWriter(_buffer);
             TeamSize = _session.Team1.Count;
+            if (_options.ReconnectGraceTicks < 0) throw new ArgumentOutOfRangeException(nameof(options), "ReconnectGraceTicks");
             _seats = new Peer?[2 * TeamSize];
+            _tokens = new ulong[2 * TeamSize];
+            _lastFrame = new ushort[2 * TeamSize];
+            _awaySince = new long[2 * TeamSize];
+            for (int i = 0; i < _awaySince.Length; i++) _awaySince[i] = -1;
             if (_options.RecordReplay) _recorder = new ReplayRecorder(_session, content, config, "server");
             if (_options.Bots != null)
             {
@@ -130,6 +140,9 @@ namespace HollowCrown.Server
             Peer? p = _seats[Seat(team, pick)];
             return p == null ? -1 : p.Id;
         }
+
+        /// <summary>True while a seat's client is gone and the seat waits for it (its Claimant idle, its bot quiet).</summary>
+        public bool IsAwaited(TeamId team, int pick) => _awaySince[Seat(team, pick)] >= 0;
 
         public bool TryGetStats(int peer, out PeerStats stats)
         {
@@ -184,6 +197,8 @@ namespace HollowCrown.Server
         public bool Tick()
         {
             if (World.IsOver) return false;
+            for (int seat = 0; seat < _awaySince.Length; seat++)
+                if (_awaySince[seat] >= 0 && World.Tick - _awaySince[seat] >= _options.ReconnectGraceTicks) Release(seat);
             _driver?.Think();
             if (_recorder != null) _recorder.Step();
             else _session.Match.Step();
@@ -220,42 +235,81 @@ namespace HollowCrown.Server
             else if (_hello.Fingerprint != _wire.Fingerprint) reason = RefusalReason.Content;
             else if (World.IsOver) reason = RefusalReason.MatchOver;
             else if (_hello.Pick >= TeamSize) reason = RefusalReason.NoSuchSeat;
-            else if (_seats[Seat(_hello.Team, _hello.Pick)] != null) reason = RefusalReason.SeatTaken;
+            // A seat once claimed is its holder's: only its token takes it, even while the old connection lingers
+            // (a dropped link is noticed only when it times out). A token for a seat never claimed is as wrong.
+            else if (_hello.Token != _tokens[Seat(_hello.Team, _hello.Pick)]) reason = RefusalReason.SeatTaken;
             if (reason != RefusalReason.None)
             {
                 Refused++;
-                _refusal.Reason = reason;
-                _writer.Reset();
-                _refusal.Write(_writer);
-                _transport.Disconnect(p.Id, _buffer, _writer.ByteCount);
-                _peers.Remove(p);
+                Turn(p, reason);
                 return;
             }
 
             int seat = Seat(_hello.Team, _hello.Pick);
+            Peer? stale = _seats[seat];
+            if (stale != null) Turn(stale, RefusalReason.Replaced); // forgotten: its later time-out finds nothing
+            if (_tokens[seat] == 0) _tokens[seat] = NewToken();
             _seats[seat] = p;
+            _awaySince[seat] = -1;
             if (_bots != null) _bots[seat].Held = true;
             _driver?.SetHeld(_session.Team(_hello.Team)[_hello.Pick].Id, true);
             p.Seated = true;
+            p.Seat = seat;
             p.Team = _hello.Team;
             p.Pick = _hello.Pick;
             p.Claimant = _session.Team(p.Team)[p.Pick].Id;
+            // A new connection has acknowledged nothing, so its first snapshot is a full one, sent at once.
             _welcome.Team = p.Team;
             _welcome.Pick = p.Pick;
             _welcome.Claimant = p.Claimant;
             _welcome.Tick = (uint)World.Tick;
+            _welcome.Token = _tokens[seat];
+            _welcome.LastFrame = _lastFrame[seat];
             _writer.Reset();
             _welcome.Write(_writer);
             Send(p, reliable: true);
         }
 
+        /// <summary>Sends a refusal on the disconnect and forgets the connection.</summary>
+        private void Turn(Peer p, RefusalReason reason)
+        {
+            _refusal.Reason = reason;
+            _writer.Reset();
+            _refusal.Write(_writer);
+            _transport.Disconnect(p.Id, _buffer, _writer.ByteCount);
+            _peers.Remove(p);
+        }
+
+        /// <summary>A seat's client dropped: its Claimant stops and waits for it (or the bot plays at once, with no grace).</summary>
         private void Unseat(Peer p)
         {
-            int seat = Seat(p.Team, p.Pick);
-            _seats[seat] = null;
-            if (_bots != null) _bots[seat].Held = false;
-            _driver?.SetHeld(p.Claimant, false);
+            _seats[p.Seat] = null;
             p.Seated = false;
+            World.Commands.Enqueue(Command.Stop(p.Claimant)); // recorded like any order; a full queue skips it
+            _awaySince[p.Seat] = World.Tick;
+            if (_options.ReconnectGraceTicks == 0) Release(p.Seat);
+        }
+
+        /// <summary>The wait is over: the seat's bot plays it (and the team brain plans with it) until its client comes back.</summary>
+        private void Release(int seat)
+        {
+            _awaySince[seat] = -1;
+            if (_bots != null) _bots[seat].Held = false;
+            UnitId claimant = seat < TeamSize ? _session.Team1[seat].Id : _session.Team2[seat - TeamSize].Id;
+            _driver?.SetHeld(claimant, false);
+        }
+
+        /// <summary>Not from the match's stream: tokens must not be guessable from the seed, and the sim never sees them.</summary>
+        private static ulong NewToken()
+        {
+            Span<byte> bytes = stackalloc byte[8];
+            ulong token;
+            do
+            {
+                System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
+                token = BitConverter.ToUInt64(bytes);
+            } while (token == 0);
+            return token;
         }
 
         /// <summary>Counts a message out of place; an input before the welcome is counted against the connection.</summary>
@@ -284,7 +338,7 @@ namespace HollowCrown.Server
             for (int f = 0; f < _input.FrameCount; f++)
             {
                 ushort frame = _input.FrameSequence(f);
-                if (!Newer(frame, p.LastFrame))
+                if (!Newer(frame, _lastFrame[p.Seat]))
                 {
                     p.Stats.FramesRepeated++;
                     continue;
@@ -299,7 +353,7 @@ namespace HollowCrown.Server
                 for (int i = start; i < start + length; i++)
                     if (!queue.Enqueue(in _input[i])) p.Stats.CommandsDropped++;
                 p.CommandsThisTick += length;
-                p.LastFrame = frame;
+                _lastFrame[p.Seat] = frame;
                 p.Stats.FramesApplied++;
             }
         }
@@ -313,7 +367,7 @@ namespace HollowCrown.Server
             for (int f = 0; f < _input.FrameCount; f++)
             {
                 ushort frame = _input.FrameSequence(f);
-                if (Newer(frame, p.LastFrame)) return frame == (ushort)(p.LastFrame + 1);
+                if (Newer(frame, _lastFrame[p.Seat])) return frame == (ushort)(_lastFrame[p.Seat] + 1);
             }
             return true;
         }
@@ -350,7 +404,7 @@ namespace HollowCrown.Server
                 // Until a delta is possible, a full snapshot now and then, and always the last one.
                 if (!canDelta && !World.IsOver && World.Tick - p.LastFullTick < _options.FullSnapshotEveryTicks) continue;
                 _writer.Reset();
-                history.Write(_writer, tick, p.Acked, out bool delta, p.LastFrame);
+                history.Write(_writer, tick, p.Acked, out bool delta, _lastFrame[p.Seat]);
                 // The last snapshot goes reliable too: no later one would make up for losing it.
                 bool reliable = !delta || World.IsOver || _writer.ByteCount > _transport.MaxUnreliableBytes(p.Id);
                 if (delta) p.Stats.Deltas++;

@@ -67,7 +67,11 @@ namespace HollowCrown.Client
         private readonly Command[] _open = new Command[ClientInput.MaxCommandsPerFrame];
         private int _openCount;
 
-        public ClientSession(WireContent wire, IClientTransport transport, TeamId team, int pick)
+        /// <summary>
+        /// A session for one seat. <paramref name="token"/> is the seat's token from an earlier session's welcome, to
+        /// take the seat back (after a crash or a restart); 0 for a first join.
+        /// </summary>
+        public ClientSession(WireContent wire, IClientTransport transport, TeamId team, int pick, ulong token = 0)
         {
             _wire = wire ?? throw new ArgumentNullException(nameof(wire));
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
@@ -75,6 +79,7 @@ namespace HollowCrown.Client
             if (pick < 0) throw new ArgumentOutOfRangeException(nameof(pick));
             Team = team;
             Pick = pick;
+            Token = token;
             _writer = new BitWriter(_buffer);
             for (int i = 0; i < MaxPendingFrames; i++) _pending[i] = new Command[ClientInput.MaxCommandsPerFrame];
         }
@@ -85,6 +90,8 @@ namespace HollowCrown.Client
         public int Pick { get; }
         /// <summary>The Claimant this client plays, once joined.</summary>
         public UnitId Claimant { get; private set; }
+        /// <summary>The seat's token: given in the welcome, and what takes the seat back after a drop. 0 until then for a first join.</summary>
+        public ulong Token { get; private set; }
         /// <summary>The server's tick when it welcomed us.</summary>
         public uint JoinedAtTick { get; private set; }
         public RefusalReason Refusal { get; private set; }
@@ -112,7 +119,7 @@ namespace HollowCrown.Client
         public void OnConnected()
         {
             if (State != ClientState.Connecting) return;
-            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick };
+            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token };
             _writer.Reset();
             hello.Write(_writer);
             Send(reliable: true);
@@ -166,6 +173,10 @@ namespace HollowCrown.Client
             }
             Claimant = _welcome.Claimant;
             JoinedAtTick = _welcome.Tick;
+            Token = _welcome.Token;
+            // Nothing is pending before the first welcome: frames go on from the seat's last one taken (0 on a first
+            // join; a new session coming back with the token numbers after what its seat played).
+            AcknowledgedFrame = Sequence = _welcome.LastFrame;
             State = ClientState.Joined;
         }
 

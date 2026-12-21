@@ -1,3 +1,4 @@
+using System;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
@@ -7,7 +8,7 @@ namespace HollowCrown.Net
     public static class Protocol
     {
         /// <summary>2: unreliable inputs with frames repeated until acknowledged; snapshots carry the input acknowledgement.</summary>
-        public const uint Version = 2;
+        public const uint Version = 3;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;
@@ -27,11 +28,14 @@ namespace HollowCrown.Net
         /// <summary>Someone connected holds it.</summary>
         SeatTaken = 5,
         MatchOver = 6,
+        /// <summary>The seat's holder came back on another connection (with the seat's token): this one is stale.</summary>
+        Replaced = 7,
     }
 
     /// <summary>
-    /// A client's first message: its protocol version, its content fingerprint and the seat it asks for (a team and
-    /// a pick index). Seats will come from the matchmaker's ticket later (§9); for now a client names one.
+    /// A client's first message: its protocol version, its content fingerprint, the seat it asks for (a team and
+    /// a pick index) and, coming back to a seat it held, that seat's token from its welcome (0 for a first join).
+    /// Seats will come from the matchmaker's ticket later (§9); for now a client names one.
     /// </summary>
     public sealed class Hello
     {
@@ -41,15 +45,18 @@ namespace HollowCrown.Net
         public ulong Fingerprint { get; set; }
         public TeamId Team { get; set; } = TeamId.Team1;
         public int Pick { get; set; }
+        /// <summary>The seat's token from an earlier welcome, or 0.</summary>
+        public ulong Token { get; set; }
 
         public bool Write(BitWriter w)
         {
             w.WriteBits((uint)MessageType.Hello, 8);
             w.WriteVarUInt(Version);
-            w.WriteBits((uint)Fingerprint, 32);
-            w.WriteBits((uint)(Fingerprint >> 32), 32);
+            Handshake.Write64(w, Fingerprint);
             w.WriteRanged((int)Team, 1, 2);
             w.WriteRanged(Pick, 0, MatchFactory.MaxTeamSize - 1);
+            w.WriteBool(Token != 0);
+            if (Token != 0) Handshake.Write64(w, Token);
             return !w.Overflowed;
         }
 
@@ -58,19 +65,25 @@ namespace HollowCrown.Net
         {
             if (r.ReadBits(8) != (uint)MessageType.Hello) return false;
             uint version = r.ReadVarUInt();
-            ulong low = r.ReadBits(32), high = r.ReadBits(32);
+            ulong fingerprint = Handshake.Read64(r);
             int team = r.ReadRanged(1, 2);
             int pick = r.ReadRanged(0, MatchFactory.MaxTeamSize - 1);
+            ulong token = r.ReadBool() ? Handshake.Read64(r) : 0;
             if (!Handshake.Ends(r)) return false;
             Version = version;
-            Fingerprint = low | high << 32;
+            Fingerprint = fingerprint;
             Team = (TeamId)team;
             Pick = pick;
+            Token = token;
             return true;
         }
     }
 
-    /// <summary>The server's yes: the seat, the Claimant it plays, and the tick the match stands at.</summary>
+    /// <summary>
+    /// The server's yes: the seat, the Claimant it plays, the tick the match stands at, the seat's token (never 0:
+    /// the hello that comes back to this seat must carry it) and the seat's last input frame applied (0 on a first
+    /// join), from which the client numbers its next frames.
+    /// </summary>
     public sealed class Welcome
     {
         public const int MaxBytes = 32;
@@ -79,14 +92,19 @@ namespace HollowCrown.Net
         public int Pick { get; set; }
         public UnitId Claimant { get; set; }
         public uint Tick { get; set; }
+        public ulong Token { get; set; }
+        public ushort LastFrame { get; set; }
 
         public bool Write(BitWriter w)
         {
+            if (Token == 0) throw new InvalidOperationException("a welcome gives the seat's token");
             w.WriteBits((uint)MessageType.Welcome, 8);
             w.WriteRanged((int)Team, 1, 2);
             w.WriteRanged(Pick, 0, MatchFactory.MaxTeamSize - 1);
             CommandCodec.WriteUnit(w, Claimant);
             w.WriteVarUInt(Tick);
+            Handshake.Write64(w, Token);
+            w.WriteBits(LastFrame, 16);
             return !w.Overflowed;
         }
 
@@ -97,11 +115,15 @@ namespace HollowCrown.Net
             int pick = r.ReadRanged(0, MatchFactory.MaxTeamSize - 1);
             UnitId claimant = CommandCodec.ReadUnit(r);
             uint tick = r.ReadVarUInt();
-            if (claimant.IsNone || !Handshake.Ends(r)) return false;
+            ulong token = Handshake.Read64(r);
+            ushort lastFrame = (ushort)r.ReadBits(16);
+            if (claimant.IsNone || token == 0 || !Handshake.Ends(r)) return false;
             Team = (TeamId)team;
             Pick = pick;
             Claimant = claimant;
             Tick = tick;
+            Token = token;
+            LastFrame = lastFrame;
             return true;
         }
     }
@@ -116,14 +138,14 @@ namespace HollowCrown.Net
         public bool Write(BitWriter w)
         {
             w.WriteBits((uint)MessageType.Refusal, 8);
-            w.WriteRanged((int)Reason, 1, (int)RefusalReason.MatchOver);
+            w.WriteRanged((int)Reason, 1, (int)RefusalReason.Replaced);
             return !w.Overflowed;
         }
 
         public bool TryRead(BitReader r)
         {
             if (r.ReadBits(8) != (uint)MessageType.Refusal) return false;
-            int reason = r.ReadRanged(1, (int)RefusalReason.MatchOver);
+            int reason = r.ReadRanged(1, (int)RefusalReason.Replaced);
             if (!Handshake.Ends(r)) return false;
             Reason = (RefusalReason)reason;
             return true;
@@ -134,5 +156,17 @@ namespace HollowCrown.Net
     {
         /// <summary>True if nothing went wrong and only the last byte's zero padding is left.</summary>
         internal static bool Ends(BitReader r) => !r.IsBad && r.BitsLeft < 8 && r.ReadBits(r.BitsLeft) == 0 && !r.IsBad;
+
+        internal static void Write64(BitWriter w, ulong value)
+        {
+            w.WriteBits((uint)value, 32);
+            w.WriteBits((uint)(value >> 32), 32);
+        }
+
+        internal static ulong Read64(BitReader r)
+        {
+            ulong low = r.ReadBits(32), high = r.ReadBits(32);
+            return low | high << 32;
+        }
     }
 }

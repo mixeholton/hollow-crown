@@ -105,8 +105,9 @@ public class RelayBotTests
         Assert.That(m.Bots.Unsent, Is.GreaterThan(0), "the Team 2 bot still thinks; nobody carries its commands");
         Assert.That(m.Bots.Relayed + m.Bots.Unsent, Is.EqualTo(m.Bots.Issued));
         UnitId theirs = m.Server.Session.Team2[0].Id;
-        Assert.That(m.Server.Recording!.Commands.Count(c => c.Command.Unit == theirs), Is.Zero);
-        Assert.That(m.Server.Recording.Commands.Count, Is.EqualTo(m.Bots.Relayed));
+        Assert.That(m.Server.Recording!.Commands.Where(c => c.Command.Unit == theirs).Select(c => c.Command.Type), Is.EqualTo(new[] { CommandType.Stop }),
+            "only the server's stop when its client left");
+        Assert.That(m.Server.Recording.Commands.Count, Is.EqualTo(m.Bots.Relayed + 1));
     }
 
     [Test]

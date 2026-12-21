@@ -16,6 +16,13 @@ namespace HollowCrown.Server
         /// </summary>
         public int FullSnapshotEveryTicks { get; set; } = 15;
 
+        /// <summary>
+        /// Ticks a seat's Claimant stands idle after its client drops (stopped, its bot quiet), waiting for the client
+        /// to come back with the seat's token, before the bot plays it: 60 s. The token takes the seat back at any
+        /// time; nobody else can take it. 0: the bot plays at once.
+        /// </summary>
+        public int ReconnectGraceTicks { get; set; } = 1800;
+
         /// <summary>Commands one connection may queue per tick; a frame that would pass it waits for a later tick (a tick's first frame always goes).</summary>
         public int MaxCommandsPerTick { get; set; } = 16;
     }

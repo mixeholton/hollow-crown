@@ -127,7 +127,7 @@ public class ClientSessionTests
         byte[] WelcomeFor(TeamId team, int pick)
         {
             var w = new BitWriter(buffer);
-            new Welcome { Team = team, Pick = pick, Claimant = new UnitId(3, 1), Tick = 9 }.Write(w);
+            new Welcome { Team = team, Pick = pick, Claimant = new UnitId(3, 1), Tick = 9, Token = 1 }.Write(w);
             return buffer.AsSpan(0, w.ByteCount).ToArray();
         }
         var client = new ClientSession(wire, new Sink(), TeamId.Team1, 2);
@@ -313,7 +313,7 @@ public class ClientSessionTests
         client.OnConnected();
         var buffer = new byte[64];
         var w = new BitWriter(buffer);
-        new Welcome { Team = TeamId.Team1, Pick = 0, Claimant = new UnitId(2, 1), Tick = 0 }.Write(w);
+        new Welcome { Team = TeamId.Team1, Pick = 0, Claimant = new UnitId(2, 1), Tick = 0, Token = 1 }.Write(w);
         client.OnReceived(buffer, w.ByteCount);
         client.Queue(Command.Move(UnitId.None, new Vec2(10, 20)));
         client.Queue(Command.Recall(UnitId.None));
@@ -375,7 +375,7 @@ public class ClientSessionTests
         client.OnConnected();
         var buffer = new byte[64];
         var w = new BitWriter(buffer);
-        new Welcome { Team = TeamId.Team1, Pick = 0, Claimant = new UnitId(2, 1), Tick = 0 }.Write(w);
+        new Welcome { Team = TeamId.Team1, Pick = 0, Claimant = new UnitId(2, 1), Tick = 0, Token = 1 }.Write(w);
         client.OnReceived(buffer, w.ByteCount);
         for (int i = 0; i < ClientSession.MaxPendingFrames; i++)
         {
@@ -454,18 +454,58 @@ public class ClientSessionTests
     }
 
     [Test]
-    public void Leaving_frees_the_seat_for_a_bot_and_the_session_is_over()
+    public void Leaving_ends_the_session_and_the_seat_waits_for_its_holder()
     {
         var (server, loop) = Start(size: 1, new ServerOptions());
         ClientSession client = loop.Join(TeamId.Team1, 0);
         loop.Pump();
         UnitId mine = client.Claimant;
+        Assert.That(client.Token, Is.Not.Zero, "the welcome gave the seat's token");
         Assert.That(server.Driver!.Brain(TeamId.Team1).IsHeld(mine), Is.True);
         Tick(server, loop, client);
         loop.Leave(client);
         Assert.That(client.State, Is.EqualTo(ClientState.Disconnected));
-        Assert.That(server.PeerAt(TeamId.Team1, 0), Is.EqualTo(-1));
-        Assert.That(server.Driver.Brain(TeamId.Team1).IsHeld(mine), Is.False);
+        Assert.That((server.PeerAt(TeamId.Team1, 0), server.IsAwaited(TeamId.Team1, 0)), Is.EqualTo((-1, true)));
+        Assert.That(server.Driver.Brain(TeamId.Team1).IsHeld(mine), Is.True, "60 s before the bot plays it");
         Assert.That(client.SendInput(), Is.False);
+    }
+
+    [Test]
+    public void A_new_session_with_the_token_takes_the_seat_back_sees_the_match_at_once_and_numbers_its_frames_on()
+    {
+        var (server, loop) = Start(size: 3);
+        ClientSession first = loop.Join(TeamId.Team1, 2);
+        loop.Pump();
+        for (int t = 0; t < 30; t++)
+        {
+            if (t % 10 == 0) first.Queue(Command.Stop(UnitId.None));
+            Tick(server, loop, first);
+        }
+        Assert.That((first.Sequence, first.AcknowledgedFrame), Is.EqualTo(((ushort)3, (ushort)3)));
+        loop.Leave(first);
+        for (int t = 0; t < 20; t++) server.Tick();
+
+        ClientSession back = loop.Join(TeamId.Team1, 2, token: first.Token);
+        loop.Pump();
+        Assert.That((back.State, back.Claimant, back.Token, back.Sequence, back.AcknowledgedFrame),
+            Is.EqualTo((ClientState.Joined, first.Claimant, first.Token, (ushort)3, (ushort)3)), "its frames go on after the seat's last");
+        back.Queue(Command.Recall(UnitId.None));
+        long before = server.World.Tick;
+        Tick(server, loop, back);
+        Assert.That(back.Latest!.ContentEquals(Seen(server, TeamId.Team1)), Is.True, "level with the match on its first tick");
+        Assert.That((back.Stats.FullSnapshots, back.Stats.Deltas), Is.EqualTo((1, 0)));
+        Assert.That((back.Sequence, back.AcknowledgedFrame, back.Unacknowledged), Is.EqualTo(((ushort)4, (ushort)4, 0)));
+        Assert.That(server.Recording!.Commands.Where(c => c.Tick > before && c.Command.Unit == back.Claimant).Select(c => c.Command.Type),
+            Is.EqualTo(new[] { CommandType.Recall }), "taken, not mistaken for an old frame");
+        Tick(server, loop, back);
+        Assert.That(back.Stats.Deltas, Is.EqualTo(1));
+
+        ClientSession stranger = loop.Join(TeamId.Team1, 2);
+        loop.Pump();
+        Assert.That((stranger.State, stranger.Refusal), Is.EqualTo((ClientState.Refused, RefusalReason.SeatTaken)));
+        ClientSession again = loop.Join(TeamId.Team1, 2, token: first.Token);
+        loop.Pump();
+        Assert.That((again.State, back.State, back.Refusal), Is.EqualTo((ClientState.Joined, ClientState.Refused, RefusalReason.Replaced)),
+            "the token wins over a connection still up: that one is told why it was dropped");
     }
 }

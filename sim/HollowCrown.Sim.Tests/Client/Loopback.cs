@@ -53,10 +53,10 @@ internal sealed class Loopback : IServerTransport
     private bool Lost() => LossPercent > 0 && _random.NextInt(100) < LossPercent;
 
     /// <summary>A client on this loopback, connected at the next pump.</summary>
-    public ClientSession Join(TeamId team, int pick, WireContent? wire = null)
+    public ClientSession Join(TeamId team, int pick, WireContent? wire = null, ulong token = 0)
     {
         var link = new Link(this, peer: 100 + _links.Count);
-        link.Session = new ClientSession(wire ?? Server!.Wire, link, team, pick);
+        link.Session = new ClientSession(wire ?? Server!.Wire, link, team, pick, token);
         _links.Add(link);
         return link.Session;
     }
