@@ -30,7 +30,7 @@ namespace HollowCrown.Server
     /// inputs become orders for the Claimant they own (a message names no unit, so it can steer no other), bots play
     /// the seats nobody holds, the match steps (recorded, so it can be replayed exactly), and every seated client gets
     /// its team's snapshot: a delta against the newest one it acknowledged, else a full one now and then until it
-    /// does. Deltas go over the unreliable channel; full snapshots, and deltas too big for one datagram, go reliable.
+    /// does. Deltas go over the unreliable channel; full snapshots, deltas too big for one datagram, and the last tick's go reliable.
     /// Single-threaded: the host polls the transport, then calls <see cref="Tick"/>, 30 times a second.
     /// </summary>
     public sealed class MatchServer
@@ -319,7 +319,8 @@ namespace HollowCrown.Server
                 if (!canDelta && !World.IsOver && World.Tick - p.LastFullTick < _options.FullSnapshotEveryTicks) continue;
                 _writer.Reset();
                 history.Write(_writer, tick, p.Acked, out bool delta);
-                bool reliable = !delta || _writer.ByteCount > _transport.MaxUnreliableBytes(p.Id);
+                // The last snapshot goes reliable too: no later one would make up for losing it.
+                bool reliable = !delta || World.IsOver || _writer.ByteCount > _transport.MaxUnreliableBytes(p.Id);
                 if (delta) p.Stats.Deltas++;
                 else
                 {

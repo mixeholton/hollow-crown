@@ -285,6 +285,45 @@ public class MatchServerTests
     }
 
     [Test]
+    public void The_snapshot_of_the_last_tick_goes_reliable_so_every_client_learns_the_match_is_over()
+    {
+        var (server, transport) = Start();
+        var client = new TestClient(server, transport, 1);
+        client.Hello(TeamId.Team1, 0);
+        for (int i = 0; i < 10; i++)
+        {
+            client.Pump();
+            client.Send();
+            server.Tick();
+        }
+        // Bring Team 2's Throne down: its Orchard Bulwarks first (outermost in), then the Throne.
+        for (int tier = 1; tier <= 3; tier++)
+            foreach (Unit u in server.World.Units)
+                if (u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2 && u.Brain.Lane!.Id == "orchard" && u.Brain.Tier == tier)
+                {
+                    server.World.Combat.Deal(null, u, Sim.Combat.DamageType.True, 1e7f);
+                    client.Pump();
+                    client.Send();
+                    server.Tick();
+                }
+        Unit throne = null!;
+        foreach (Unit u in server.World.Units)
+            if (u.Brain.Kind == BrainKind.Throne && u.Team == TeamId.Team2) throne = u;
+        server.World.Combat.Deal(null, throne, Sim.Combat.DamageType.True, 1e7f);
+        client.Pump();
+        client.Send();
+        transport.Sent.Clear();
+        client.Rewind();
+        Assert.That(server.Tick(), Is.False, "that tick ends it");
+        Assert.That(server.World.Result, Is.EqualTo(MatchResult.Team1Won));
+        var (_, last, reliable) = transport.Sent.Single();
+        Assert.That((MessageType)last[0], Is.EqualTo(MessageType.Delta), "acknowledged, so a delta");
+        Assert.That(reliable, Is.True, "but reliable: a lost last snapshot would never be followed by another");
+        client.Pump();
+        Assert.That(client.Newest, Is.EqualTo((uint)server.World.Tick));
+    }
+
+    [Test]
     public void A_delta_too_big_for_one_datagram_goes_reliable()
     {
         var (server, transport) = Start();

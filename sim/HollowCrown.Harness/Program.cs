@@ -16,11 +16,17 @@ namespace HollowCrown.Harness
             "usage: soak|balance [--matches N] [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--vs ...]\n" +
             "            [--minutes M] [--parallel P] [--mirror] [--content DIR]\n" +
             "       replay record --out FILE [--size --seed --bots --vs --minutes --content]\n" +
-            "       replay check FILE... [--content DIR]   |   replay rerecord FILE... [--content DIR]";
+            "       replay check FILE... [--content DIR]   |   replay rerecord FILE... [--content DIR]\n" + Chaos.Usage;
 
         public static int Main(string[] args)
         {
             if (args.Length > 0 && args[0] == "replay") return ReplayCommands.Run(args);
+            if (args.Length > 0 && args[0] == "chaos")
+                return Chaos.Command(args, dir =>
+                {
+                    string root = dir ?? FindContent();
+                    return GameContent.Load(relative => File.ReadAllText(Path.Combine(root, relative)));
+                });
             SoakOptions options;
             string? contentDir;
             try
@@ -69,7 +75,7 @@ namespace HollowCrown.Harness
 
         public static (SoakOptions, string?) Parse(string[] args)
         {
-            if (args.Length == 0 || (args[0] != "soak" && args[0] != "balance")) throw new ArgumentException("the commands are 'soak', 'balance' and 'replay'");
+            if (args.Length == 0 || (args[0] != "soak" && args[0] != "balance")) throw new ArgumentException("the commands are 'soak', 'balance', 'replay' and 'chaos'");
             var o = new SoakOptions { Command = args[0] };
             if (o.Command == "balance")
             {
