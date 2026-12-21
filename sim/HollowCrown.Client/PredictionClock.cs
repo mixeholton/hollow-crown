@@ -10,8 +10,10 @@ namespace HollowCrown.Client
     /// the tick it was applied on (a later one if snapshots were lost in between). A frame that arrives during a tick
     /// is applied on the next, so a sample, from the send to the tick it applied on, is never less than the true lead
     /// and at most a tick more, by where in a tick the frame arrived; jitter and loss only add to it. The least of the
-    /// recent samples is taken: the one that arrived closest before a tick, least held up. Fixed arrays: nothing
-    /// allocates.
+    /// recent samples is taken: the one that arrived closest before a tick, least held up. Before the
+    /// first sample, a snapshot that does not acknowledge a waiting frame says something too: that frame applies later
+    /// than it, so the lead is at least that long. Without that, a first order over a slow line would be walked for a
+    /// hundred milliseconds and then stand until the server answered. Fixed arrays: nothing allocates.
     /// </summary>
     public sealed class PredictionClock
     {
@@ -34,6 +36,8 @@ namespace HollowCrown.Client
         private readonly double[] _samples = new double[Samples];
         private int _sampleNext, _sampleCount;
         private int _snaps;
+        /// <summary>The least of the samples, and before there are any, what the oldest waiting frame says it is at least.</summary>
+        private double _least = DefaultLeadTicks, _waiting;
 
         public PredictionClock(InterpolationClock clock)
         {
@@ -42,7 +46,7 @@ namespace HollowCrown.Client
         }
 
         /// <summary>Ticks from the clock's server time to the server time a frame sent now arrives at.</summary>
-        public double Lead { get; private set; } = DefaultLeadTicks;
+        public double Lead => Math.Max(_least, _waiting);
         /// <summary>Samples behind <see cref="Lead"/> (none: the default).</summary>
         public int SampleCount => _sampleCount;
 
@@ -96,10 +100,10 @@ namespace HollowCrown.Client
                 if (_sampleCount < Samples) _sampleCount++;
                 sampled = true;
             }
+            _waiting = _sentCount > 0 && _sampleCount == 0 ? Math.Min(tick + 1 - _sentAt[_sentFirst], MaxLeadTicks) : 0;
             if (!sampled) return;
-            double least = double.MaxValue;
-            for (int i = 0; i < _sampleCount; i++) least = Math.Min(least, _samples[i]);
-            Lead = least;
+            _least = double.MaxValue;
+            for (int i = 0; i < _sampleCount; i++) _least = Math.Min(_least, _samples[i]);
         }
 
         /// <summary>Forgets every frame and sample: a session joined again.</summary>
@@ -113,7 +117,8 @@ namespace HollowCrown.Client
         {
             _sentCount = 0;
             _sampleCount = _sampleNext = 0;
-            Lead = DefaultLeadTicks;
+            _least = DefaultLeadTicks;
+            _waiting = 0;
         }
     }
 }

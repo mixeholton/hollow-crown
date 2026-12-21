@@ -181,7 +181,9 @@ namespace HollowCrown.Client
             return _gone[index];
         }
 
-        public void Update(SnapshotInterpolator interpolator)
+        /// <param name="interpolator">Every unit's place and facing this frame.</param>
+        /// <param name="own">The player's own Claimant's instead, once it has one.</param>
+        public void Update(SnapshotInterpolator interpolator, OwnMotion? own = null)
         {
             if (interpolator == null) throw new ArgumentNullException(nameof(interpolator));
             Count = 0;
@@ -206,6 +208,12 @@ namespace HollowCrown.Client
                 u.Hidden = v.Hidden;
                 u.Invulnerable = v.Invulnerable;
                 u.Snapped = i.Snapped;
+                if (own != null && own.Id == i.Id)
+                {
+                    u.Position = own.Position;
+                    u.Facing = own.Facing;
+                    u.Snapped = own.Snapped;
+                }
 
                 int slot = i.Id.Index;
                 _drawn[slot] = true;

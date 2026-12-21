@@ -9,11 +9,13 @@ namespace HollowCrown.Client
     /// its team knows it (<see cref="ClientMatchView"/>), and what to draw this frame (<see cref="InterpolationClock"/>
     /// and <see cref="SnapshotInterpolator"/>). The caller polls the transport, then calls <see cref="Frame"/> with
     /// its frame time; inputs go out at the tick rate however fast the frames come. The <see cref="Prediction"/> clock
-    /// learns from the frames it sends when the server applies what is sent now. No allocation per frame.
+    /// learns from the frames it sends when the server applies what is sent now, and <see cref="Own"/> draws the
+    /// player's own Claimant there. No allocation per frame.
     /// </summary>
     public sealed class ClientLink
     {
         private double _nextInput = double.NegativeInfinity;
+        private int _reconnects;
 
         public ClientLink(GameContent content, ClientSession session, double delaySeconds = InterpolationClock.DefaultDelaySeconds)
         {
@@ -21,6 +23,7 @@ namespace HollowCrown.Client
             View = new ClientMatchView(content, session.Wire, session.Team);
             Clock = new InterpolationClock(delaySeconds);
             Prediction = new PredictionClock(Clock);
+            Own = new OwnMotion(content, Prediction);
         }
 
         public ClientSession Session { get; }
@@ -28,6 +31,8 @@ namespace HollowCrown.Client
         public InterpolationClock Clock { get; }
         /// <summary>When a frame sent now applies on the server, and the tick the own Claimant is predicted for.</summary>
         public PredictionClock Prediction { get; }
+        /// <summary>Where the player's own Claimant is drawn: predicted, not interpolated.</summary>
+        public OwnMotion Own { get; }
         public SnapshotInterpolator Interpolator { get; } = new SnapshotInterpolator();
 
         /// <summary>The newest snapshot's tick the link has taken in (0 before the first).</summary>
@@ -45,12 +50,22 @@ namespace HollowCrown.Client
         {
             Drawn = false;
             if (Session.State != ClientState.Joined) return false;
-            Snapshot? latest = Session.Latest;
-            if (latest != null && (Snapshots == 0 || latest.Tick > LatestTick))
+            if (Session.Stats.Reconnects != _reconnects)
             {
-                Clock.OnSnapshot(latest.Tick, now);
+                // Back after a drop: which of the old frames the server has, and how far off it is, start over.
+                _reconnects = Session.Stats.Reconnects;
+                Prediction.Reset();
+                Own.Reset();
+            }
+            Snapshot? latest = Session.Latest;
+            bool newer = latest != null && (Snapshots == 0 || latest.Tick > LatestTick);
+            if (newer || Session.Queued > 0) Own.Mark(now);
+            if (newer)
+            {
+                Clock.OnSnapshot(latest!.Tick, now);
                 Prediction.OnSnapshot(latest.Tick, latest.InputAck);
                 View.Update(latest);
+                Own.OnSnapshot(latest, View, Session.Claimant);
                 LatestTick = latest.Tick;
                 Snapshots++;
             }
@@ -58,11 +73,16 @@ namespace HollowCrown.Client
             {
                 ushort made = Session.Sequence;
                 if (Session.SendInput()) InputsSent++;
-                if (Session.Sequence != made) Prediction.OnSent(Session.Sequence, now);
+                if (Session.Sequence != made)
+                {
+                    Prediction.OnSent(Session.Sequence, now);
+                    Own.OnSent(Session.Sequence, now, Session.LastFrame);
+                }
                 // On the tick grid while frames keep up; after a hitch, from now (no burst to catch up).
                 _nextInput = now - _nextInput > InterpolationClock.TickSeconds ? now + InterpolationClock.TickSeconds : _nextInput + InterpolationClock.TickSeconds;
             }
             if (Snapshots == 0) return false;
+            Own.Draw(now);
             RenderTick = Clock.RenderTick(now);
             Drawn = Interpolator.Update(Session.History, LatestTick, RenderTick);
             return Drawn;

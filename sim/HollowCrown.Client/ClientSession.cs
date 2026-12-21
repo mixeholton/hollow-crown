@@ -123,6 +123,16 @@ namespace HollowCrown.Client
         public int Unacknowledged => _pendingCount;
         /// <summary>Commands waiting for the next message.</summary>
         public int Queued => _openCount;
+        /// <summary>The commands of the last frame made, while it waits for its acknowledgement; empty after.</summary>
+        public ReadOnlySpan<Command> LastFrame
+        {
+            get
+            {
+                if (_pendingCount == 0) return default;
+                int slot = (_pendingFirst + _pendingCount - 1) % MaxPendingFrames;
+                return new ReadOnlySpan<Command>(_pending[slot], 0, _pendingLength[slot]);
+            }
+        }
 
         // ---------------- Transport events ----------------
 

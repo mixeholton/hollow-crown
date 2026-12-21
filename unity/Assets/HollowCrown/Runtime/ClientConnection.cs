@@ -34,14 +34,14 @@ namespace HollowCrown.View
         public ClaimantKits Kits { get; }
 
         /// <summary>
-        /// Takes in what arrived, runs <see cref="ClientLink.Frame"/> and updates <see cref="Scene"/>: true when there
-        /// is something to draw.
+        /// Takes in what arrived, runs <see cref="ClientLink.Frame"/> and updates <see cref="Scene"/>, the player's own
+        /// Claimant where it is predicted (<see cref="ClientLink.Own"/>): true when there is something to draw.
         /// </summary>
         public bool Frame(double now)
         {
             _transport.Poll();
             bool drawn = Link.Frame(now);
-            Scene.Update(Link.Interpolator);
+            Scene.Update(Link.Interpolator, Link.Own);
             return drawn;
         }
 

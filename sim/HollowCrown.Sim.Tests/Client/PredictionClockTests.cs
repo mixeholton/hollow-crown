@@ -91,6 +91,37 @@ public class PredictionClockTests
         Assert.That(p.Lead, Is.EqualTo(PredictionClock.DefaultLeadTicks));
     }
 
+    /// <summary>
+    /// Until a frame has been acknowledged, a snapshot that does not acknowledge one still says the lead is longer than
+    /// the time since; once there is a measure, a late frame is jitter and changes nothing.
+    /// </summary>
+    [Test]
+    public void Before_the_first_measure_a_frame_still_waiting_lengthens_the_lead()
+    {
+        var clock = new InterpolationClock();
+        clock.OnSnapshot(100, 0.0);
+        var p = new PredictionClock(clock);
+        p.OnSnapshot(101, 0);
+        Assert.That(p.Lead, Is.EqualTo(3.0), "nothing waits");
+        p.OnSent(1, 0.0); // at 100
+        p.OnSnapshot(101, 0);
+        Assert.That(p.Lead, Is.EqualTo(3.0), "two ticks at least: shorter than the guess");
+        p.OnSnapshot(106, 0);
+        Assert.That(p.Lead, Is.EqualTo(7.0).Within(1e-6), "not applied by 106, so on 107 at the earliest");
+        p.OnSnapshot(500, 0);
+        Assert.That(p.Lead, Is.EqualTo(PredictionClock.MaxLeadTicks), "never past a stall");
+        p.OnSnapshot(108, 1);
+        Assert.That(p.Lead, Is.EqualTo(8.0).Within(1e-6), "measured");
+        p.OnSent(2, 0.0);
+        p.OnSnapshot(120, 1);
+        Assert.That(p.Lead, Is.EqualTo(8.0).Within(1e-6), "late: jitter");
+        p.Reset();
+        p.OnSent(3, 0.0);
+        p.OnSnapshot(106, 2);
+        p.Reset();
+        Assert.That(p.Lead, Is.EqualTo(PredictionClock.DefaultLeadTicks));
+    }
+
     [Test]
     public void Frame_numbers_wrap()
     {
