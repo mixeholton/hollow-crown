@@ -54,7 +54,7 @@ namespace HollowCrown.Sim.Bots
         public void Think(BotContext context)
         {
             if (context.Tick % ThinkEveryTicks != _phase) return;
-            Unit me = context.Me;
+            BotSelf me = context.Me;
             CommandQueue commands = context.Commands;
             TeamPerception seen = context.Perception;
 
@@ -87,7 +87,7 @@ namespace HollowCrown.Sim.Bots
         /// Claimants first, then Levies, then structures, nearest first; never neutral monsters, and never anything
         /// an enemy Bulwark covers unless an allied Levy stands in that Bulwark's reach to take its shots.
         /// </summary>
-        private static int ChooseTarget(TeamPerception seen, Unit me)
+        private static int ChooseTarget(TeamPerception seen, BotSelf me)
         {
             int best = -1;
             float bestScore = float.MaxValue;

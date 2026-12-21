@@ -6,6 +6,7 @@ using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Tests.Vision;
 using HollowCrown.Sim.Units;
 using HollowCrown.Sim.Vision;
@@ -158,5 +159,9 @@ public class PerceptionTests
             .Concat(typeof(BotContext).GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => f.FieldType)).ToArray();
         Assert.That(reachable, Has.None.EqualTo(typeof(World)));
         Assert.That(reachable, Has.None.EqualTo(typeof(UnitPool)));
+        Assert.That(reachable, Has.None.EqualTo(typeof(Unit)), "its own Claimant comes as a copy");
+        Type[] ofSelf = typeof(BotSelf).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.PropertyType)
+            .Concat(typeof(BotSelf).GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => f.FieldType)).ToArray();
+        Assert.That(ofSelf, Has.None.EqualTo(typeof(Unit)).And.None.EqualTo(typeof(World)).And.None.EqualTo(typeof(Inventory)));
     }
 }

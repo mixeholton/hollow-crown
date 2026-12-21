@@ -104,7 +104,7 @@ public class JungleBotTests
     {
         var rig = new Rig(Jungler);
         rig.RunTo(CampsAt + 150 * Second);
-        TestContext.Progress.WriteLine($"cleared {rig.Cleared(TeamId.Team1)}, level {rig.Me.Stats.Level}, health {BotSkills.HealthShare(rig.Me):P0}, deaths {rig.Deaths}");
+        TestContext.Progress.WriteLine($"cleared {rig.Cleared(TeamId.Team1)}, level {rig.Me.Stats.Level}, health {(rig.Me.Health / rig.Me.Stats.Get(StatId.MaxHealth)):P0}, deaths {rig.Deaths}");
         Assert.That(rig.Cleared(TeamId.Team1), Is.GreaterThanOrEqualTo(2), "two camps in its first two and a half minutes");
         Assert.That(rig.Cleared(TeamId.Team2), Is.EqualTo(0), "never the enemy's");
         Assert.That(rig.Deaths, Is.EqualTo(0), "it does not die to them");
@@ -198,7 +198,7 @@ public class JungleBotTests
             rig.RunTo(rig.World.Tick + 1);
             if (started == 0 && camp.Members.Any(id => rig.World.Units.TryGet(id, out Unit? m) && m!.Health < m.Stats.Get(StatId.MaxHealth)))
                 started = rig.World.Tick;
-            if (started > 0) lowest = Math.Min(lowest, BotSkills.HealthShare(rig.Me));
+            if (started > 0) lowest = Math.Min(lowest, (rig.Me.Health / rig.Me.Stats.Get(StatId.MaxHealth)));
         }
         long took = rig.World.Tick - started;
         TestContext.Progress.WriteLine($"level {level} {who} {campId}: {took / Second} s, lowest {lowest:P0}");

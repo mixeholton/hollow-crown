@@ -109,6 +109,7 @@ namespace HollowCrown.Sim.Bots
         private readonly TeamBrain _brain1;
         private readonly TeamBrain _brain2;
         private readonly BotContext _context = new BotContext();
+        private readonly BotSelf _self = new BotSelf();
 
         public MatchNews News { get; } = new MatchNews();
 
@@ -169,7 +170,8 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < _bots.Count; i++)
             {
                 if (!_world.Units.TryGet(_bots[i].Unit, out Unit? me)) continue;
-                _context.Me = me;
+                _self.CopyFrom(me, _world.Tick);
+                _context.Me = _self;
                 _context.Perception = History(me.Team).Ago(_bots[i].ReactionTicks);
                 _context.Team = Brain(me.Team);
                 _bots[i].Think(_context);

@@ -302,7 +302,7 @@ public class GaolerPlanTests
             s.Match.Step();
             if (firstTry != 0 || driver.Brain(TeamId.Team1).GaolerPit < 0) continue;
             firstTry = s.World.Tick;
-            var ready = s.Team1.Where(u => u.IsAlive && BotSkills.HealthShare(u) >= TeamBrain.GatherAbove).ToArray();
+            var ready = s.Team1.Where(u => u.IsAlive && (u.Health / u.Stats.Get(StatId.MaxHealth)) >= TeamBrain.GatherAbove).ToArray();
             Assert.That(ready.Average(u => u.Stats.Level), Is.GreaterThanOrEqualTo(TeamBrain.GaolerReadyLevel), "only once ready");
             Assert.That(driver.News.Alive(TeamId.Team1), Is.GreaterThan(driver.News.Alive(TeamId.Team2)), "only when ahead");
         }

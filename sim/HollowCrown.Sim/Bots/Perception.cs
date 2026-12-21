@@ -212,7 +212,8 @@ namespace HollowCrown.Sim.Bots
     public sealed class BotContext
     {
         public long Tick { get; internal set; }
-        public Unit Me { get; internal set; } = null!;
+        /// <summary>Its own Claimant, as a copy: never the live unit, so a bot in a client can be given one too.</summary>
+        public BotSelf Me { get; internal set; } = null!;
         public TeamPerception Perception { get; internal set; } = null!;
         public Items.Shop? Shop { get; internal set; }
         public Commands.CommandQueue Commands { get; internal set; } = null!;

@@ -15,7 +15,7 @@ namespace HollowCrown.Sim.Bots
     /// </summary>
     public static class BotSkills
     {
-        public static float HealthShare(Unit me) => me.Health / me.Stats.Get(StatId.MaxHealth);
+        public static float HealthShare(BotSelf me) => me.Health / me.MaxHealth;
 
         public static float HealthShare(in Sighting u) => u.MaxHealth > 0f ? u.Health / u.MaxHealth : 0f;
 
@@ -66,7 +66,7 @@ namespace HollowCrown.Sim.Bots
             return best;
         }
 
-        public static int NearestAlliedClaimant(TeamPerception seen, Unit me, float range)
+        public static int NearestAlliedClaimant(TeamPerception seen, BotSelf me, float range)
         {
             int best = -1;
             float bestDistance = range * range;
@@ -88,15 +88,15 @@ namespace HollowCrown.Sim.Bots
         /// Casts the first ready, affordable ability that can reach a sensible target. True if it did. Abilities
         /// that plant a stance (Rook's ballista) are left alone: judging when to plant needs more than this.
         /// </summary>
-        public static bool TryCast(BotContext context, Unit me, in Sighting target)
+        public static bool TryCast(BotContext context, BotSelf me, in Sighting target)
         {
             long tick = context.Tick;
-            if (me.Casting.IsActive || !me.CanCast(tick)) return false;
+            if (me.Casting || !me.CanCast) return false;
             float distance = Vec2.Distance(me.Position, target.Position);
             CommandQueue commands = context.Commands;
             for (int slot = 0; slot <= AbilitySlots.Ultimate; slot++)
             {
-                AbilitySlot ability = me.Abilities[slot];
+                BotAbility ability = me.Abilities[slot];
                 AbilityDefinition? def = ability.Definition;
                 if (def == null || !ability.IsLearned || !ability.IsReady(tick) || me.Resource < def.Cost.At(ability.Rank)) continue;
                 if (IsStance(def)) continue;
@@ -132,17 +132,17 @@ namespace HollowCrown.Sim.Bots
         /// Casts at <paramref name="target"/> if it may and can, else attacks it (leaving a cast in progress alone).
         /// True if it cast.
         /// </summary>
-        public static bool Engage(BotContext context, Unit me, in Sighting target, bool mayCast = true)
+        public static bool Engage(BotContext context, BotSelf me, in Sighting target, bool mayCast = true)
         {
             if (mayCast && TryCast(context, me, target)) return true;
-            if (me.Casting.IsActive || me.Order.Type == OrderType.Cast) return false; // let the cast finish
+            if (me.Casting || me.Order.Type == OrderType.Cast) return false; // let the cast finish
             if (me.Order.Type != OrderType.Attack || me.Order.Target != target.Id)
                 context.Commands.Enqueue(Command.Attack(me.Id, target.Id));
             return false;
         }
 
         /// <summary>Moves to <paramref name="point"/> unless already there or already on the way.</summary>
-        public static void MoveTo(CommandQueue commands, Unit me, Vec2 point)
+        public static void MoveTo(CommandQueue commands, BotSelf me, Vec2 point)
         {
             if (Vec2.DistanceSquared(me.Position, point) > 4f &&
                 (me.Order.Type != OrderType.Move || Vec2.DistanceSquared(me.Order.Point, point) > 4f))
@@ -157,10 +157,10 @@ namespace HollowCrown.Sim.Bots
         }
 
         /// <summary>One point a call: the ultimate when allowed, otherwise the lowest-ranked basic ability that may rise.</summary>
-        public static void SpendSkillPoint(CommandQueue commands, Unit me)
+        public static void SpendSkillPoint(CommandQueue commands, BotSelf me)
         {
             if (me.SkillPoints <= 0) return;
-            int level = me.Stats.Level;
+            int level = me.Level;
             int pick = -1;
             if (me.Abilities[AbilitySlots.Ultimate].Definition != null &&
                 me.Abilities[AbilitySlots.Ultimate].Rank < Progression.MaxRankAt(AbilitySlots.Ultimate, level))
@@ -171,7 +171,7 @@ namespace HollowCrown.Sim.Bots
             {
                 for (int slot = 0; slot < AbilitySlots.Ultimate; slot++)
                 {
-                    AbilitySlot a = me.Abilities[slot];
+                    BotAbility a = me.Abilities[slot];
                     if (a.Definition == null || a.Rank >= Progression.MaxRankAt(slot, level) || a.Rank >= a.Definition.MaxRank) continue;
                     if (pick < 0 || a.Rank < me.Abilities[pick].Rank) pick = slot;
                 }
@@ -180,9 +180,9 @@ namespace HollowCrown.Sim.Bots
         }
 
         /// <summary>When at the shop (or dead), buys the dearest regalia it can afford and has room for.</summary>
-        public static void Shop(Shop? shop, CommandQueue commands, Unit me)
+        public static void Shop(Shop? shop, CommandQueue commands, BotSelf me)
         {
-            if (shop == null || !shop.CanShop(me)) return;
+            if (shop == null || !shop.CanShop(me.Role, me.Team, me.Position, me.IsDead)) return;
             bool freeSlot = false;
             for (int s = 0; s < Inventory.Slots; s++) if (me.Regalia[s] == null) freeSlot = true;
 
@@ -192,7 +192,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < catalogue.Count; i++)
             {
                 RegaliaDefinition r = catalogue[i];
-                int price = Items.Shop.PriceFor(me, r, out int usedSlots);
+                int price = Items.Shop.PriceFor(me.Regalia, r, out int usedSlots);
                 if (price > me.Gold || (!freeSlot && usedSlots == 0) || r.Cost <= bestCost) continue;
                 best = i;
                 bestCost = r.Cost;
@@ -222,16 +222,16 @@ namespace HollowCrown.Sim.Bots
             EnemyThrone = enemyThrone;
         }
 
-        public bool AtFountain(Unit me) => Vec2.DistanceSquared(me.Position, Fountain) <= FountainRadius * FountainRadius;
+        public bool AtFountain(BotSelf me) => Vec2.DistanceSquared(me.Position, Fountain) <= FountainRadius * FountainRadius;
 
         /// <summary>
         /// Just behind the allied Levy of its lane that is nearest the enemy Throne; with no Levy out, the lane's
         /// second waypoint from home (by the outer Bulwark).
         /// </summary>
-        public Vec2 Rally(TeamPerception seen, Unit me) => Rally(seen, me, Lane);
+        public Vec2 Rally(TeamPerception seen, BotSelf me) => Rally(seen, me, Lane);
 
         /// <summary>The same for any <paramref name="lane"/>: just behind its allied Levy nearest the enemy Throne.</summary>
-        public Vec2 Rally(TeamPerception seen, Unit me, Lane lane)
+        public Vec2 Rally(TeamPerception seen, BotSelf me, Lane lane)
         {
             int front = -1;
             float frontDistance = float.MaxValue;

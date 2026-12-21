@@ -51,7 +51,7 @@ namespace HollowCrown.Sim.Bots
         public void Think(BotContext context)
         {
             if (context.Tick % ThinkEveryTicks != _phase) return;
-            Unit me = context.Me;
+            BotSelf me = context.Me;
             BotSkills.SpendSkillPoint(context.Commands, me);
             BotSkills.Shop(context.Shop, context.Commands, me);
             if (me.IsDead)
@@ -118,7 +118,7 @@ namespace HollowCrown.Sim.Bots
         /// </summary>
         private static bool UnderThreat(BotContext context)
         {
-            Unit me = context.Me;
+            BotSelf me = context.Me;
             if (me.LastAttackedAtTick > 0 && context.Tick - me.LastAttackedAtTick <= RecentlyHitTicks) return true;
             return BotSkills.NearestEnemyClaimant(context.Perception, me.Team, me.Position, AggroRange) >= 0;
         }
@@ -137,7 +137,7 @@ namespace HollowCrown.Sim.Bots
 
             public override void Execute(BotContext context, int target)
             {
-                Unit me = context.Me;
+                BotSelf me = context.Me;
                 if (UnderThreat(context)) BotSkills.MoveTo(context.Commands, me, _seat.Fountain);
                 else context.Commands.Enqueue(Command.Recall(me.Id));
             }

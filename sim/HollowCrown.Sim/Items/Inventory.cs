@@ -11,6 +11,7 @@ namespace HollowCrown.Sim.Items
         private readonly ModifierSource[] _sources = new ModifierSource[Slots];
 
         public RegaliaDefinition? this[int slot] => _items[slot];
+        internal System.ReadOnlySpan<RegaliaDefinition?> AsSpan() => _items;
         public ModifierSource SourceAt(int slot) => _sources[slot];
 
         public static bool IsValidSlot(int slot) => slot >= 0 && slot < Slots;

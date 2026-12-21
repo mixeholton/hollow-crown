@@ -25,16 +25,22 @@ namespace HollowCrown.Sim.Items
 
         public Vec2 ShopOf(TeamId team) => _shopOf[(int)team];
 
-        public bool CanShop(Unit unit) =>
-            unit.Role == UnitRole.Claimant && (unit.IsDead || (unit.Team != TeamId.Neutral &&
-                Vec2.DistanceSquared(unit.Position, ShopOf(unit.Team)) <= Catalogue.ShopRange * Catalogue.ShopRange));
+        public bool CanShop(Unit unit) => CanShop(unit.Role, unit.Team, unit.Position, unit.IsDead);
+
+        /// <summary>Whether a unit of this role, team and place may shop now: a Claimant dead or near its own shop.</summary>
+        public bool CanShop(UnitRole role, TeamId team, Vec2 position, bool isDead) =>
+            role == UnitRole.Claimant && (isDead || (team != TeamId.Neutral &&
+                Vec2.DistanceSquared(position, ShopOf(team)) <= Catalogue.ShopRange * Catalogue.ShopRange));
 
         /// <summary>The gold <paramref name="unit"/> would pay for <paramref name="regalia"/> now (components owned count).</summary>
-        public static int PriceFor(Unit unit, RegaliaDefinition regalia, out int usedSlots)
+        public static int PriceFor(Unit unit, RegaliaDefinition regalia, out int usedSlots) =>
+            PriceFor(unit.Regalia.AsSpan(), regalia, out usedSlots);
+
+        /// <summary>The gold an owner of <paramref name="inventory"/> (Regalia by slot) would pay for <paramref name="regalia"/>.</summary>
+        public static int PriceFor(System.ReadOnlySpan<RegaliaDefinition?> inventory, RegaliaDefinition regalia, out int usedSlots)
         {
             usedSlots = 0; // bit mask of the slots whose pieces would be used up
             int price = regalia.Cost;
-            Inventory inventory = unit.Regalia;
             for (int c = 0; c < regalia.Components.Length; c++)
             {
                 for (int s = 0; s < Inventory.Slots; s++)

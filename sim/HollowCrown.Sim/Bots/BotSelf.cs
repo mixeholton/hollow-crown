@@ -1,0 +1,79 @@
+using System;
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Items;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Bots
+{
+    /// <summary>One of a bot's own abilities as it knows it.</summary>
+    public struct BotAbility
+    {
+        public AbilityDefinition? Definition;
+        public int Rank;
+        public long ReadyAtTick;
+
+        public bool IsLearned => Definition != null && Rank > 0;
+        public bool IsReady(long tick) => tick >= ReadyAtTick;
+    }
+
+    /// <summary>
+    /// A bot's own Claimant as the bot knows it: a copy, never the unit. On the server it is copied from the live
+    /// unit each think; a bot in a client fills it from its snapshots (docs/BLUEPRINT.md §3, Client match view row),
+    /// so the same bot plays either way. Everything a player sees of their own Claimant on screen, and the order it
+    /// last gave. Fixed arrays: filling it allocates nothing.
+    /// </summary>
+    public sealed class BotSelf
+    {
+        private readonly BotAbility[] _abilities = new BotAbility[AbilitySlots.Count];
+        private readonly RegaliaDefinition?[] _regalia = new RegaliaDefinition?[Inventory.Slots];
+
+        public UnitId Id;
+        public TeamId Team;
+        public UnitRole Role;
+        public Vec2 Position;
+        public float Health, MaxHealth, Resource;
+        public bool IsDead;
+        public int Level, SkillPoints, Gold;
+        /// <summary>The tick something last hit it; 0 if nothing has since it last spawned.</summary>
+        public long LastAttackedAtTick;
+        /// <summary>The order it is carrying out.</summary>
+        public UnitOrder Order;
+        /// <summary>Mid-cast (winding up or channelling an ability).</summary>
+        public bool Casting;
+        /// <summary>Free to start a cast: not stunned, silenced or knocked up.</summary>
+        public bool CanCast;
+
+        public BotAbility[] Abilities => _abilities;
+        /// <summary>Its Regalia by inventory slot; null for an empty slot.</summary>
+        public RegaliaDefinition?[] Regalia => _regalia;
+
+        /// <summary>Becomes a copy of <paramref name="unit"/> at <paramref name="tick"/>.</summary>
+        public void CopyFrom(Unit unit, long tick)
+        {
+            if (unit == null) throw new ArgumentNullException(nameof(unit));
+            Id = unit.Id;
+            Team = unit.Team;
+            Role = unit.Role;
+            Position = unit.Position;
+            Health = unit.Health;
+            MaxHealth = unit.Stats.Get(StatId.MaxHealth);
+            Resource = unit.Resource;
+            IsDead = unit.IsDead;
+            Level = unit.Stats.Level;
+            SkillPoints = unit.SkillPoints;
+            Gold = unit.Gold;
+            LastAttackedAtTick = unit.LastAttackedAtTick;
+            Order = unit.Order;
+            Casting = unit.Casting.IsActive;
+            CanCast = unit.CanCast(tick);
+            for (int slot = 0; slot < AbilitySlots.Count; slot++)
+            {
+                AbilitySlot a = unit.Abilities[slot];
+                _abilities[slot] = new BotAbility { Definition = a.Definition, Rank = a.Rank, ReadyAtTick = a.ReadyAtTick };
+            }
+            for (int s = 0; s < Inventory.Slots; s++) _regalia[s] = unit.Regalia[s];
+        }
+    }
+}
