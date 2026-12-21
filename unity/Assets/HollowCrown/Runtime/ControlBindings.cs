@@ -1,0 +1,38 @@
+using UnityEngine.InputSystem;
+
+namespace HollowCrown.View
+{
+    /// <summary>
+    /// The player's actions and their default keys (M6 input c), built in code so the defaults live in one readable
+    /// place; a player's own keys go on top as binding overrides (rebinding, M10). Mouse: right button orders (move or
+    /// attack), left button confirms an aim. Keyboard: Q W E R the four abilities, D F the two spare slots, A
+    /// attack-move, S stop, Escape cancels, Alt held casts on oneself.
+    /// </summary>
+    public static class ControlBindings
+    {
+        public const string MapName = "Player";
+        public const string Point = "Point", Order = "Order", Confirm = "Confirm", AttackMove = "AttackMove", Stop = "Stop",
+            Cancel = "Cancel", SelfCast = "SelfCast";
+
+        /// <summary>Default keys of ability slots 0 to 5.</summary>
+        public static readonly string[] AbilityKeys = { "<Keyboard>/q", "<Keyboard>/w", "<Keyboard>/e", "<Keyboard>/r", "<Keyboard>/d", "<Keyboard>/f" };
+
+        public static string Ability(int slot) => "Ability" + slot;
+
+        /// <summary>A new map with every action on its default key; disabled until the caller enables it.</summary>
+        public static InputActionMap CreateDefault()
+        {
+            var map = new InputActionMap(MapName);
+            map.AddAction(Point, InputActionType.Value, "<Pointer>/position", expectedControlLayout: "Vector2");
+            map.AddAction(Order, InputActionType.Button, "<Mouse>/rightButton");
+            map.AddAction(Confirm, InputActionType.Button, "<Mouse>/leftButton");
+            map.AddAction(AttackMove, InputActionType.Button, "<Keyboard>/a");
+            map.AddAction(Stop, InputActionType.Button, "<Keyboard>/s");
+            map.AddAction(Cancel, InputActionType.Button, "<Keyboard>/escape");
+            InputAction self = map.AddAction(SelfCast, InputActionType.Button, "<Keyboard>/leftAlt");
+            self.AddBinding("<Keyboard>/rightAlt");
+            for (int slot = 0; slot < AbilityKeys.Length; slot++) map.AddAction(Ability(slot), InputActionType.Button, AbilityKeys[slot]);
+            return map;
+        }
+    }
+}

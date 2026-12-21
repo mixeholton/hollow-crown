@@ -4,7 +4,8 @@
   "references": [
     "HollowCrown.Sim",
     "HollowCrown.Net",
-    "HollowCrown.Client"
+    "HollowCrown.Client",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
