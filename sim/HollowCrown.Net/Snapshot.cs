@@ -30,7 +30,10 @@ namespace HollowCrown.Net
         public int Statuses;
         /// <summary>The ability slot being cast, or −1.</summary>
         public int CastSlot;
-        /// <summary>In brush. An enemy in brush is sent only while this team can see it anyway, so the flag gives nothing away.</summary>
+        /// <summary>
+        /// Hidden inside an allied Levy (Kesh's Turncloak, <see cref="HiddenState"/>). The enemy cannot see a hidden unit,
+        /// so only its own team is ever sent one with this set. Brush is not on the wire: the map says where it is.
+        /// </summary>
         public bool Hidden;
         /// <summary>A Levy's or Bulwark's lane as <see cref="WireContent.LaneIndex"/> numbers it; 0 for none. Fixed for a unit's life.</summary>
         public int Lane;

@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using HollowCrown.Net;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Client
+{
+    /// <summary>What a unit is drawn as: its catalogue. Unknown only for the wire's archetype 0.</summary>
+    public enum UnitKind : byte
+    {
+        Unknown,
+        Claimant,
+        Levy,
+        Structure,
+        Monster,
+    }
+
+    /// <summary>How one archetype is drawn, from its content: the kind and the radius the sim gives it.</summary>
+    public readonly struct UnitLook
+    {
+        public readonly UnitKind Kind;
+        /// <summary>Metres, as in the catalogue (the sim's collision radius).</summary>
+        public readonly float Radius;
+        /// <summary>The content id ("" for unknown).</summary>
+        public readonly string Id;
+
+        public UnitLook(UnitKind kind, float radius, string id)
+        {
+            Kind = kind;
+            Radius = radius;
+            Id = id;
+        }
+    }
+
+    /// <summary>
+    /// The look of every archetype the wire numbers (<see cref="WireContent.Archetype"/>), read once from the
+    /// catalogues: a view picks a model by kind and id, and sizes it by radius, with no lookups per frame.
+    /// </summary>
+    public sealed class UnitLooks
+    {
+        /// <summary>The radius of a unit whose archetype the content does not have.</summary>
+        public const float UnknownRadius = 0.5f;
+
+        private readonly UnitLook[] _looks;
+
+        public UnitLooks(GameContent content, WireContent wire)
+        {
+            if (content == null) throw new ArgumentNullException(nameof(content));
+            if (wire == null) throw new ArgumentNullException(nameof(wire));
+            var claimants = new Dictionary<string, float>(StringComparer.Ordinal);
+            for (int i = 0; i < content.Claimants.Count; i++) claimants[content.Claimants[i].Id] = content.Claimants[i].Radius;
+            var levies = new HashSet<string>(content.Levies.Ids, StringComparer.Ordinal);
+            var monsters = new HashSet<string>(content.Monsters.MonsterIds, StringComparer.Ordinal);
+
+            _looks = new UnitLook[wire.ArchetypeCount];
+            _looks[0] = new UnitLook(UnitKind.Unknown, UnknownRadius, "");
+            for (int i = 1; i < _looks.Length; i++)
+            {
+                string id = wire.Archetype(i);
+                if (claimants.TryGetValue(id, out float radius)) _looks[i] = new UnitLook(UnitKind.Claimant, radius, id);
+                else if (levies.Contains(id)) _looks[i] = new UnitLook(UnitKind.Levy, content.Levies.Get(id).Radius, id);
+                else if (content.Structures.TryGet(id, out var structure)) _looks[i] = new UnitLook(UnitKind.Structure, structure!.Radius, id);
+                else if (monsters.Contains(id)) _looks[i] = new UnitLook(UnitKind.Monster, content.Monsters.Monster(id).Radius, id);
+                else _looks[i] = new UnitLook(UnitKind.Unknown, UnknownRadius, id);
+            }
+        }
+
+        public int Count => _looks.Length;
+
+        /// <summary>The look of a wire archetype number; unknown for one out of range.</summary>
+        public ref readonly UnitLook this[int archetype] => ref _looks[(uint)archetype < (uint)_looks.Length ? archetype : 0];
+    }
+
+    /// <summary>One unit as the view draws it this frame.</summary>
+    public struct SceneUnit
+    {
+        public UnitId Id;
+        public int Archetype;
+        public UnitKind Kind;
+        public TeamId Team;
+        /// <summary>Metres, from <see cref="UnitLooks"/>.</summary>
+        public float Radius;
+        public Vec2 Position;
+        /// <summary>Radians in [0, 2π), counter-clockwise from +X.</summary>
+        public float Facing;
+        /// <summary>Health over max health, 0 to 1 (0 when it has none).</summary>
+        public float Health;
+        /// <summary>A Claimant waiting to respawn or a fallen structure (ruins); expendables leave when they die.</summary>
+        public bool Dead;
+        /// <summary>Hidden inside an allied Levy (Kesh): only ever an own unit, drawn see-through at its host.</summary>
+        public bool Hidden;
+        public bool Invulnerable;
+        /// <summary>Jumped (recall, respawn) between the two snapshots rather than walked.</summary>
+        public bool Snapped;
+    }
+
+    /// <summary>
+    /// The units to draw this frame (docs/BLUEPRINT.md §2 View), read from the interpolator: place and facing from
+    /// it, the rest from its older snapshot, the look from content. It also says what changed since the last update,
+    /// so a view can pool: <see cref="Gone"/> units to put away, then <see cref="Appeared"/> ones to take out. A slot
+    /// reused by a new unit is the old one gone and the new one come in the same update. No allocation after
+    /// construction.
+    /// </summary>
+    public sealed class UnitScene
+    {
+        private readonly UnitLooks _looks;
+        private readonly SceneUnit[] _units = new SceneUnit[Snapshot.MaxUnits];
+        /// <summary>By unit index: the unit shown there after the last update, or none.</summary>
+        private readonly UnitId[] _shown = new UnitId[Snapshot.MaxUnits];
+        /// <summary>By unit index: drawn in this update; cleared at its end.</summary>
+        private readonly bool[] _drawn = new bool[Snapshot.MaxUnits];
+        private readonly UnitId[] _appeared = new UnitId[Snapshot.MaxUnits];
+        private readonly UnitId[] _gone = new UnitId[2 * Snapshot.MaxUnits];
+
+        public UnitScene(UnitLooks looks)
+        {
+            _looks = looks ?? throw new ArgumentNullException(nameof(looks));
+        }
+
+        public UnitLooks Looks => _looks;
+        public int Count { get; private set; }
+        public int AppearedCount { get; private set; }
+        public int GoneCount { get; private set; }
+
+        public ref readonly SceneUnit this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(index));
+                return ref _units[index];
+            }
+        }
+
+        /// <summary>A unit drawn now and not at the last update.</summary>
+        public UnitId Appeared(int index)
+        {
+            if ((uint)index >= (uint)AppearedCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return _appeared[index];
+        }
+
+        /// <summary>A unit drawn at the last update and not now.</summary>
+        public UnitId Gone(int index)
+        {
+            if ((uint)index >= (uint)GoneCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return _gone[index];
+        }
+
+        public void Update(SnapshotInterpolator interpolator)
+        {
+            if (interpolator == null) throw new ArgumentNullException(nameof(interpolator));
+            Count = 0;
+            AppearedCount = 0;
+            GoneCount = 0;
+            Snapshot? from = interpolator.From;
+            for (int k = 0; k < interpolator.Count; k++)
+            {
+                ref readonly InterpolatedUnit i = ref interpolator[k];
+                ref readonly UnitView v = ref from![i.Index];
+                ref readonly UnitLook look = ref _looks[v.Archetype];
+                ref SceneUnit u = ref _units[Count++];
+                u.Id = i.Id;
+                u.Archetype = v.Archetype;
+                u.Kind = look.Kind;
+                u.Team = v.Team;
+                u.Radius = look.Radius;
+                u.Position = i.Position;
+                u.Facing = i.Facing;
+                u.Health = v.MaxHealth > 0 ? (float)v.Health / v.MaxHealth : 0f;
+                u.Dead = v.IsDead;
+                u.Hidden = v.Hidden;
+                u.Invulnerable = v.Invulnerable;
+                u.Snapped = i.Snapped;
+
+                int slot = i.Id.Index;
+                _drawn[slot] = true;
+                if (_shown[slot] == i.Id) continue;
+                if (!_shown[slot].IsNone) _gone[GoneCount++] = _shown[slot];
+                _shown[slot] = i.Id;
+                _appeared[AppearedCount++] = i.Id;
+            }
+            for (int slot = 0; slot < _shown.Length; slot++)
+            {
+                if (_drawn[slot]) _drawn[slot] = false;
+                else if (!_shown[slot].IsNone)
+                {
+                    _gone[GoneCount++] = _shown[slot];
+                    _shown[slot] = UnitId.None;
+                }
+            }
+        }
+    }
+}

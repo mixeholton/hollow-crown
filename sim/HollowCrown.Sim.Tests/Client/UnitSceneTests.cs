@@ -1,0 +1,277 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HollowCrown.Client;
+using HollowCrown.Net;
+using HollowCrown.Server;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Units;
+using NUnit.Framework;
+
+namespace HollowCrown.Sim.Tests.Client;
+
+/// <summary>What the view draws for each unit (M6 entity views c1): looks from content, the scene each frame.</summary>
+public class UnitSceneTests
+{
+    private static GameContent Content => MatchFactoryTests.Content();
+
+    [Test]
+    public void Every_archetype_on_the_wire_has_a_look_from_its_catalogue()
+    {
+        GameContent content = Content;
+        var wire = new WireContent(content);
+        var looks = new UnitLooks(content, wire);
+
+        Assert.That(looks.Count, Is.EqualTo(wire.ArchetypeCount));
+        Assert.That((looks[0].Kind, looks[0].Id), Is.EqualTo((UnitKind.Unknown, "")), "0 is the wire's unknown archetype");
+        Assert.That(looks[0].Radius, Is.EqualTo(UnitLooks.UnknownRadius));
+        Assert.That(looks[-1].Kind, Is.EqualTo(UnitKind.Unknown), "out of range reads as unknown");
+        Assert.That(looks[wire.ArchetypeCount].Kind, Is.EqualTo(UnitKind.Unknown));
+
+        var kinds = Enumerable.Range(1, wire.ArchetypeCount - 1).GroupBy(i => looks[i].Kind).ToDictionary(g => g.Key, g => g.Count());
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.EqualTo(content.Claimants.Count));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.EqualTo(content.Levies.Ids.Count));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.EqualTo(content.Structures.Ids.Count));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Monster), Is.EqualTo(content.Monsters.MonsterIds.Count));
+        Assert.That(kinds.ContainsKey(UnitKind.Unknown), Is.False);
+
+        for (int i = 1; i < wire.ArchetypeCount; i++)
+        {
+            UnitLook look = looks[i];
+            Assert.That(look.Id, Is.EqualTo(wire.Archetype(i)));
+            float radius = look.Kind switch
+            {
+                UnitKind.Claimant => content.Claimants.Get(look.Id).Radius,
+                UnitKind.Levy => content.Levies.Get(look.Id).Radius,
+                UnitKind.Structure => content.Structures.Get(look.Id).Radius,
+                _ => content.Monsters.Monster(look.Id).Radius,
+            };
+            Assert.That(look.Radius, Is.EqualTo(radius), look.Id);
+            Assert.That(look.Radius, Is.GreaterThan(0f), look.Id);
+        }
+    }
+
+    /// <summary>
+    /// A 1v1 through the server, the client in Team 1's seat at 60 fps: every frame the scene holds exactly the
+    /// interpolator's units, each as its snapshot shows it, and its appeared and gone lists, applied to a pool, give
+    /// exactly the units drawn (a slot reused by a new unit is the old one gone and the new one come).
+    /// </summary>
+    [Test]
+    public void Each_frame_the_scene_is_the_interpolated_units_and_its_changes_keep_a_pool_exact()
+    {
+        GameContent content = Content;
+        var loop = new Loopback();
+        var server = new MatchServer(content, MatchConfig.Standard(1, 3), loop, new ServerOptions());
+        loop.Server = server;
+        ClientSession session = loop.Join(TeamId.Team1, 0);
+        var link = new ClientLink(content, session);
+        var scene = new UnitScene(new UnitLooks(content, session.Wire));
+
+        var pool = new HashSet<UnitId>();
+        var kinds = new Dictionary<UnitKind, int>();
+        int frames = 0, reused = 0, appeared = 0, gone = 0, dead = 0, hidden = 0, snapped = 0, later = 0;
+        var left = new HashSet<int>();
+        double time = 0;
+        for (int tick = 0; tick < 4 * 60 * 30; tick++)
+        {
+            for (int f = 0; f < 2; f++, time += 1.0 / 60)
+            {
+                loop.Pump();
+                link.Frame(time);
+                scene.Update(link.Interpolator);
+                frames++;
+
+                SnapshotInterpolator interp = link.Interpolator;
+                Assert.That(scene.Count, Is.EqualTo(interp.Count));
+                for (int k = 0; k < scene.Count; k++)
+                {
+                    SceneUnit u = scene[k];
+                    InterpolatedUnit i = interp[k];
+                    UnitView v = interp.From![i.Index];
+                    Assert.That((u.Id, u.Position, u.Facing, u.Snapped), Is.EqualTo((i.Id, i.Position, i.Facing, i.Snapped)));
+                    Assert.That((u.Archetype, u.Team, u.Dead, u.Hidden, u.Invulnerable), Is.EqualTo((v.Archetype, v.Team, v.IsDead, v.Hidden, v.Invulnerable)));
+                    Assert.That(u.Radius, Is.EqualTo(scene.Looks[v.Archetype].Radius));
+                    Assert.That(u.Health, Is.EqualTo(v.MaxHealth > 0 ? (float)v.Health / v.MaxHealth : 0f));
+                    UnitKind expected = v.Role == UnitRole.Claimant ? UnitKind.Claimant
+                        : v.Role == UnitRole.Structure ? UnitKind.Structure
+                        : v.Team == TeamId.Neutral ? UnitKind.Monster : UnitKind.Levy;
+                    Assert.That(u.Kind, Is.EqualTo(expected), $"{u.Id} {v.Role} {v.Team}");
+                    kinds[u.Kind] = kinds.GetValueOrDefault(u.Kind) + 1;
+                    if (u.Dead) dead++;
+                    if (u.Hidden) hidden++;
+                    if (u.Snapped) snapped++;
+                }
+
+                var goneIndices = new HashSet<int>();
+                for (int g = 0; g < scene.GoneCount; g++)
+                {
+                    Assert.That(pool.Remove(scene.Gone(g)), Is.True, "only what was there goes");
+                    goneIndices.Add(scene.Gone(g).Index);
+                    left.Add(scene.Gone(g).Index);
+                }
+                for (int a = 0; a < scene.AppearedCount; a++)
+                {
+                    Assert.That(pool.Add(scene.Appeared(a)), Is.True, "only what was not there comes");
+                    if (goneIndices.Contains(scene.Appeared(a).Index)) reused++;
+                    else if (left.Contains(scene.Appeared(a).Index)) later++;
+                }
+                appeared += scene.AppearedCount;
+                gone += scene.GoneCount;
+                Assert.That(pool.SetEquals(Enumerable.Range(0, scene.Count).Select(k => scene[k].Id)), Is.True, $"frame {frames}");
+            }
+            server.Tick();
+        }
+
+        TestContext.Out.WriteLine($"{frames} frames; {appeared} appeared, {gone} gone, {reused} slots reused in one frame, {later} later; " +
+                                  string.Join(", ", kinds.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value}")) +
+                                  $"; dead {dead}, hidden {hidden}, snapped {snapped}");
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.GreaterThan(0));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.GreaterThan(0));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.GreaterThan(0));
+        Assert.That(gone, Is.GreaterThan(50), "Levies fall and leave");
+        Assert.That(later, Is.GreaterThan(0), "a fallen Levy's slot taken by a new one later is a new unit");
+    }
+
+    /// <summary>
+    /// The client plays Kesh, learns Turncloak and hides in an allied Levy: the scene draws him hidden while the
+    /// server has him so, and plain once he is out. (Hidden on the wire is this, not brush: brush is not sent.)
+    /// </summary>
+    [Test]
+    public void Kesh_hidden_in_a_Levy_is_drawn_hidden_and_plain_once_out()
+    {
+        const int Turncloak = 2;
+        GameContent content = Content;
+        MatchConfig config = MatchConfig.Standard(1, 3);
+        config.Team1 = new[] { "claimant.kesh" };
+        (Loopback loop, MatchServer server, ClientLink link) = Run(content, 30, config);
+        var scene = new UnitScene(new UnitLooks(content, new WireContent(content)));
+        UnitId me = link.Session.Claimant;
+        Assert.That(server.World.Units.TryGet(me, out Unit? kesh), Is.True);
+        Assert.That(kesh!.Archetype, Is.EqualTo("claimant.kesh"));
+        double time = 1.0;
+        void Step()
+        {
+            for (int f = 0; f < 2; f++, time += 1.0 / 60)
+            {
+                loop.Pump();
+                link.Frame(time);
+                scene.Update(link.Interpolator);
+            }
+            server.Tick();
+        }
+        bool? DrawnHidden()
+        {
+            for (int k = 0; k < scene.Count; k++)
+                if (scene[k].Id == me) return scene[k].Hidden;
+            return null;
+        }
+
+        Assert.That(link.Session.Queue(Command.LevelUp(me, Turncloak)), Is.True);
+        Step();
+        Assert.That(DrawnHidden(), Is.False, "in plain sight at first");
+        int ticks = 0;
+        for (; ticks < 6 * 60 * 30 && !kesh.Hidden.IsActive; ticks++)
+        {
+            if (ticks % 30 == 0)
+            {
+                Unit? host = null;
+                foreach (Unit u in server.World.Units)
+                    if (u.Team == TeamId.Team1 && u.Role == UnitRole.Expendable && !u.IsDead &&
+                        (host == null || Vec2.Distance(u.Position, kesh.Position) < Vec2.Distance(host.Position, kesh.Position)))
+                        host = u;
+                if (host != null) link.Session.Queue(Command.Cast(me, Turncloak, host.Position, host.Id));
+            }
+            Step();
+        }
+        Assert.That(kesh.Hidden.IsActive, Is.True, "he got into a Levy");
+        for (int t = 0; t < 6; t++) Step(); // the view's hundred milliseconds
+        Assert.That(kesh.Hidden.IsActive, Is.True);
+        Assert.That(DrawnHidden(), Is.True);
+        for (ticks = 0; ticks < 3000 && kesh.Hidden.IsActive; ticks++) Step();
+        Assert.That(kesh.Hidden.IsActive, Is.False, "the hiding ends");
+        for (int t = 0; t < 6; t++) Step();
+        Assert.That(DrawnHidden(), Is.False);
+    }
+
+    private static (Loopback, MatchServer, ClientLink) Run(GameContent content, int ticks, MatchConfig? config = null)
+    {
+        var loop = new Loopback();
+        var server = new MatchServer(content, config ?? MatchConfig.Standard(1, 3), loop, new ServerOptions());
+        loop.Server = server;
+        var link = new ClientLink(content, loop.Join(TeamId.Team1, 0));
+        double time = 0;
+        for (int tick = 0; tick < ticks; tick++, time += 1.0 / 30)
+        {
+            loop.Pump();
+            link.Frame(time);
+            server.Tick();
+        }
+        return (loop, server, link);
+    }
+
+    /// <summary>
+    /// The case a match rarely shows within one frame: a slot that holds another unit at the next update. Two
+    /// points of one match (2 and 4 minutes in), fed one after the other, give slots whose units differ.
+    /// </summary>
+    [Test]
+    public void A_slot_holding_a_new_unit_at_the_next_update_is_the_old_one_gone_and_the_new_one_come()
+    {
+        GameContent content = Content;
+        ClientLink early = Run(content, 2 * 60 * 30).Item3, late = Run(content, 4 * 60 * 30).Item3;
+        var scene = new UnitScene(new UnitLooks(content, new WireContent(content)));
+        scene.Update(early.Interpolator);
+        var before = Enumerable.Range(0, scene.Count).Select(k => scene[k].Id).ToDictionary(id => id.Index);
+        scene.Update(late.Interpolator);
+        var after = Enumerable.Range(0, scene.Count).Select(k => scene[k].Id).ToDictionary(id => id.Index);
+
+        int[] replaced = before.Keys.Where(i => after.TryGetValue(i, out UnitId now) && now != before[i]).ToArray();
+        Assert.That(replaced, Is.Not.Empty, "Levies' slots hold other Levies two minutes on");
+        var gone = Enumerable.Range(0, scene.GoneCount).Select(scene.Gone).ToHashSet();
+        var come = Enumerable.Range(0, scene.AppearedCount).Select(scene.Appeared).ToHashSet();
+        foreach (int i in replaced)
+        {
+            Assert.That(gone, Does.Contain(before[i]));
+            Assert.That(come, Does.Contain(after[i]));
+        }
+        Assert.That(gone, Is.EquivalentTo(before.Values.Where(id => !after.Values.Contains(id))));
+        Assert.That(come, Is.EquivalentTo(after.Values.Where(id => !before.Values.Contains(id))));
+        Assert.That(gone.Count, Is.EqualTo(scene.GoneCount), "each once");
+        Assert.That(come.Count, Is.EqualTo(scene.AppearedCount));
+    }
+
+    [Test]
+    public void With_nothing_to_draw_everything_shown_is_gone_and_nothing_is_allocated_per_update()
+    {
+        GameContent content = Content;
+        var loop = new Loopback();
+        var server = new MatchServer(content, MatchConfig.Standard(1, 3), loop, new ServerOptions());
+        loop.Server = server;
+        ClientSession session = loop.Join(TeamId.Team1, 0);
+        var link = new ClientLink(content, session);
+        var scene = new UnitScene(new UnitLooks(content, session.Wire));
+        double time = 0;
+        for (int tick = 0; tick < 120; tick++, time += 1.0 / 30)
+        {
+            loop.Pump();
+            link.Frame(time);
+            scene.Update(link.Interpolator);
+            server.Tick();
+        }
+        Assert.That(scene.Count, Is.GreaterThan(5));
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) scene.Update(link.Interpolator);
+        Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0));
+        Assert.That((scene.AppearedCount, scene.GoneCount), Is.EqualTo((0, 0)), "the same frame again changes nothing");
+
+        int shown = scene.Count;
+        var empty = new SnapshotInterpolator();
+        scene.Update(empty);
+        Assert.That((scene.Count, scene.AppearedCount, scene.GoneCount), Is.EqualTo((0, 0, shown)));
+        scene.Update(link.Interpolator);
+        Assert.That((scene.Count, scene.AppearedCount, scene.GoneCount), Is.EqualTo((shown, shown, 0)), "and back");
+    }
+}
