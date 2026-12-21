@@ -1,0 +1,126 @@
+using System.IO;
+using System.Linq;
+using HollowCrown.View;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace HollowCrown.Editor
+{
+    /// <summary>
+    /// The greybox scene (M6): a <see cref="MapView"/> with its material assets, an overview camera and a sun; first
+    /// in the build. Made or refreshed by <see cref="ProjectSetup.Run"/>; the map itself is drawn at play from the
+    /// content, so the scene never holds a stale copy.
+    /// </summary>
+    public static class GreyboxScene
+    {
+        public const string MaterialFolder = ProjectSetup.Folder + "/Greybox";
+        public const string ScenePath = "Assets/HollowCrown/Scenes/Greybox.unity";
+        /// <summary>Above the map's south edge, looking north over the whole 160 × 110 m map.</summary>
+        public static readonly Vector3 OverviewPosition = new Vector3(80f, 120f, -35f);
+        public static readonly Vector3 OverviewTarget = new Vector3(80f, 0f, 52f);
+
+        public static GreyboxMaterials EnsureMaterials()
+        {
+            if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder(ProjectSetup.Folder, "Greybox");
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            var materials = new GreyboxMaterials();
+            foreach ((string name, Color colour) in GreyboxMaterials.Palette)
+            {
+                string path = $"{MaterialFolder}/{name}.mat";
+                var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (material == null)
+                {
+                    material = new Material(shader) { name = name };
+                    AssetDatabase.CreateAsset(material, path);
+                }
+                material.shader = shader;
+                material.color = colour;
+                EditorUtility.SetDirty(material);
+                materials.Set(name, material);
+            }
+            return materials;
+        }
+
+        public static void Ensure()
+        {
+            GreyboxMaterials materials = EnsureMaterials();
+            string folder = Path.GetDirectoryName(ScenePath)!.Replace('\\', '/');
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/HollowCrown", "Scenes");
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var sun = new GameObject("Sun");
+            Light light = sun.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.2f;
+            light.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
+
+            var cameraObject = new GameObject("Overview Camera") { tag = "MainCamera" };
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.fieldOfView = 50f;
+            camera.nearClipPlane = 1f;
+            camera.farClipPlane = 400f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.08f, 0.09f, 0.11f);
+            cameraObject.AddComponent<UniversalAdditionalCameraData>();
+            cameraObject.transform.position = OverviewPosition;
+            cameraObject.transform.LookAt(OverviewTarget);
+
+            var mapObject = new GameObject("Map");
+            mapObject.AddComponent<MapView>().Materials = materials;
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
+            if (!scenes.Any(s => s.path == ScenePath))
+                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(scenes).ToArray();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"Hollow Crown: greybox scene saved ({ScenePath}, {GreyboxMaterials.Palette.Length} materials)");
+        }
+
+        /// <summary>
+        /// The greybox scene drawn through its camera into unity/Logs/greybox.png, for a look without opening the editor
+        /// (tools/unity.sh shot; needs a GPU, so not with -nographics).
+        /// </summary>
+        public static void Shot()
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var view = Object.FindAnyObjectByType<MapView>();
+            view.Build(ContentSource.Load());
+            Camera camera = Camera.main;
+            const int width = 1600, height = 1000;
+            var target = new RenderTexture(width, height, 24) { antiAliasing = 4 };
+            // The editor draws a stand-in while a shader compiles in the background: compile now, and draw twice.
+            bool async = ShaderUtil.allowAsyncCompilation;
+            ShaderUtil.allowAsyncCompilation = false;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+                if (RenderPipeline.SupportsRenderRequest(camera, request)) RenderPipeline.SubmitRenderRequest(camera, request);
+                else
+                {
+                    camera.targetTexture = target;
+                    camera.Render();
+                    camera.targetTexture = null;
+                }
+            }
+            ShaderUtil.allowAsyncCompilation = async;
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            image.Apply();
+            RenderTexture.active = previous;
+            string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "greybox.png"));
+            File.WriteAllBytes(path, image.EncodeToPNG());
+            view.Clear();
+            Object.DestroyImmediate(image);
+            target.Release();
+            Object.DestroyImmediate(target);
+            Debug.Log($"Hollow Crown: greybox shot saved ({path})");
+        }
+    }
+}

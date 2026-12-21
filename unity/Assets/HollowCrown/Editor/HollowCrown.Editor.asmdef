@@ -3,7 +3,9 @@
   "rootNamespace": "HollowCrown.Editor",
   "references": [
     "Unity.RenderPipelines.Core.Runtime",
-    "Unity.RenderPipelines.Universal.Runtime"
+    "Unity.RenderPipelines.Universal.Runtime",
+    "HollowCrown.Sim",
+    "HollowCrown.View"
   ],
   "includePlatforms": [
     "Editor"

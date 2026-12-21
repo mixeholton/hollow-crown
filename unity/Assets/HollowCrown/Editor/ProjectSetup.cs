@@ -46,6 +46,7 @@ namespace HollowCrown.Editor
             QualitySettings.SetQualityLevel(current, false);
             AssetDatabase.SaveAssets();
             Debug.Log($"Hollow Crown: URP set up ({PipelinePath}, {QualitySettings.names.Length} quality levels)");
+            GreyboxScene.Ensure();
         }
     }
 }

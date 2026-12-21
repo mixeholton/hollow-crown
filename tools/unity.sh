@@ -2,6 +2,7 @@
 # Unity in batch mode, on a computer with the editor (docs/BLUEPRINT.md §12; the owner's, M6):
 #   tools/unity.sh setup   makes or refreshes the URP settings (HollowCrown.Editor.ProjectSetup)
 #   tools/unity.sh test    compiles the project (the sim and the wire as local packages) and runs the EditMode tests
+#   tools/unity.sh shot    draws the greybox scene through its camera into unity/Logs/greybox.png (needs a GPU)
 # The editor is the one unity/ProjectSettings/ProjectVersion.txt names, under Unity Hub's default folder, or UNITY_PATH.
 # Logs and test results go to unity/Logs (ignored by git).
 set -euo pipefail
@@ -17,6 +18,11 @@ case "${1:-test}" in
     "$unity" -batchmode -nographics -projectPath "$root/unity" -executeMethod HollowCrown.Editor.ProjectSetup.Run -quit -logFile "$logs/setup.log"
     grep -h "Hollow Crown:" "$logs/setup.log"
     echo "UNITY SETUP: PASS"
+    ;;
+  shot)
+    "$unity" -batchmode -projectPath "$root/unity" -executeMethod HollowCrown.Editor.GreyboxScene.Shot -quit -logFile "$logs/shot.log"
+    grep -h "Hollow Crown:" "$logs/shot.log"
+    echo "UNITY SHOT: PASS"
     ;;
   test)
     results="$logs/editmode-results.xml"
@@ -38,7 +44,7 @@ case "${1:-test}" in
     if [ "$code" -eq 0 ] && [ "$(attr failed)" = "0" ]; then echo "UNITY: PASS"; else echo "UNITY: FAIL"; exit 1; fi
     ;;
   *)
-    echo "usage: tools/unity.sh [setup|test]"
+    echo "usage: tools/unity.sh [setup|test|shot]"
     exit 2
     ;;
 esac

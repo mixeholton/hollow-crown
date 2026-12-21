@@ -1,0 +1,24 @@
+using System.IO;
+using HollowCrown.Sim.Setup;
+using UnityEngine;
+
+namespace HollowCrown.View
+{
+    /// <summary>
+    /// Where the client reads the game's content: in the editor, the repository's content/ folder itself (so the
+    /// client and the server read the same bytes); in a player, StreamingAssets/content, copied in at build time
+    /// (a later build step). Desktop players only: StreamingAssets is a plain folder there.
+    /// </summary>
+    public static class ContentSource
+    {
+        public static string Folder => Application.isEditor
+            ? Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "content"))
+            : Path.Combine(Application.streamingAssetsPath, "content");
+
+        public static GameContent Load()
+        {
+            string folder = Folder;
+            return GameContent.Load(relative => File.ReadAllText(Path.Combine(folder, relative)));
+        }
+    }
+}
