@@ -1,6 +1,10 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Jungle;
+using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Structures;
@@ -46,15 +50,24 @@ namespace HollowCrown.Client
         private int _claimantCount;
         private int _update;
 
-        /// <param name="content">The match's content: its map gives the structures, spawned as the server spawns them.</param>
+        /// <param name="content">The match's content: its map gives the structures, camps and Crown, laid out as the server lays them out.</param>
         public ClientMatchView(GameContent content, WireContent wire, TeamId team)
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             if (team != TeamId.Team1 && team != TeamId.Team2) throw new ArgumentOutOfRangeException(nameof(team));
             Team = team;
-            _structures = Structures(content, wire);
+            World layout = Layout(content);
+            _structures = Structures(layout, wire);
+            News.Update(layout); // the layout: pits, camps, Bulwarks and the Crown where the map puts them
         }
+
+        /// <summary>
+        /// The public news as the bots read it (docs/BLUEPRINT.md §6.1), from the map and the snapshots' news: the
+        /// same as the server's <see cref="MatchNews"/> for this team. The enemy half of the jungle is never on the
+        /// wire: those camps keep the layout's values, and a bot reads only its own side's.
+        /// </summary>
+        public MatchNews News { get; } = new MatchNews();
 
         public TeamId Team { get; }
         /// <summary>The latest snapshot's tick; 0 before the first.</summary>
@@ -123,7 +136,33 @@ namespace HollowCrown.Client
                 if (_memory[slot].Id.Equals(s.Id)) Add(in _memory[slot], false, _memoryTick[slot]);
                 else Add(in s, false, 0);
             }
+            TakeNews(snapshot);
             return true;
+        }
+
+        /// <summary>The same content as the server's (the handshake checks its fingerprint), so the news fits the layout.</summary>
+        private void TakeNews(Snapshot snapshot)
+        {
+            PublicNews n = snapshot.News;
+            for (int i = 0; i < n.PitCount; i++)
+            {
+                ref readonly TimerView p = ref n.Pit(i);
+                News.SetPit(i, p.Up, p.NextSpawnTick, p.Gaoler);
+            }
+            int own = 0;
+            for (int i = 0; i < News.CampCount; i++)
+            {
+                if (News.Camp(i).Side != Team) continue;
+                ref readonly TimerView c = ref n.Camp(own++);
+                News.SetCamp(i, c.Up, c.NextSpawnTick);
+            }
+            for (int i = 0; i < n.BulwarkCount; i++) News.SetBulwark(i, n.Standing(i));
+            News.EndBulwarks();
+            News.SetTeams(n.Alive(TeamId.Team1), n.Alive(TeamId.Team2), n.SiegeUntilTick(TeamId.Team1), n.SiegeUntilTick(TeamId.Team2));
+            CrownStatus status = snapshot.CrownStatus;
+            // Not yet up, the Crown is at its dais (the snapshot sends no place for it then); worn, it moves with the
+            // Crowned one, whom both teams see.
+            News.SetCrown(status, status == CrownStatus.Absent ? _dais : snapshot.CrownPosition, n.CrownHolder, snapshot.CrownCarrier);
         }
 
         private void Remember(int slot, in UnitView v, long tick)
@@ -141,15 +180,26 @@ namespace HollowCrown.Client
         }
 
         /// <summary>
-        /// The structures as the server spawns them: first into an empty unit pool, in map order, so they get the
-        /// same ids. Spawned here the same way, in a world of the same capacity, which is all their ids depend on.
+        /// The map laid out as the server lays it out (<see cref="MatchFactory.Create"/>): structures first into an
+        /// empty unit pool of the same capacity, in map order, so they get the same ids; then the camps and the Crown,
+        /// in the same order. Nothing is spawned for the camps until they are due, so no id depends on the jungle.
         /// </summary>
-        private static UnitView[] Structures(GameContent content, WireContent wire)
+        private World Layout(GameContent content)
         {
             var world = new World(MatchFactory.UnitCapacity, 1);
             StructureSetup.SpawnAll(world, content.Map, content.Structures);
+            CampSystem.Setup(world, content.Map, content.Monsters);
+            CrownSystem.Setup(world, content.Map, content.Crown);
+            _dais = world.Crown == null ? Vec2.Zero : Quantize.Point(world.Crown.Dais);
+            return world;
+        }
+
+        private Vec2 _dais;
+
+        private static UnitView[] Structures(World world, WireContent wire)
+        {
             int count = 0;
-            foreach (Unit _ in world.Units) count++;
+            foreach (Unit _ in world.Units) count++; // nothing else is spawned yet
             var structures = new UnitView[count];
             int i = 0;
             foreach (Unit u in world.Units)

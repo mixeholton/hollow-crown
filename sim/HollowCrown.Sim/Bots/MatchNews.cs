@@ -166,19 +166,80 @@ namespace HollowCrown.Sim.Bots
                     _bulwarks[BulwarkCount++] = new BulwarkNews(u.Id, u.Team, u.Brain.Lane, u.Brain.Tier, true);
                 }
             }
+            for (int i = 0; i < BulwarkCount; i++)
+            {
+                BulwarkNews b = _bulwarks[i];
+                SetStanding(i, world.Units.TryGet(b.Id, out Unit? u) && !u!.IsDead && u.Health > 0f);
+            }
+            Recount();
+        }
+
+        /// <summary>Counts the fallen per team and lane, and the outer ones, from each Bulwark's standing.</summary>
+        private void Recount()
+        {
             System.Array.Clear(_fallen, 0, _fallen.Length);
             OuterFallen = 0;
             for (int i = 0; i < BulwarkCount; i++)
             {
                 BulwarkNews b = _bulwarks[i];
-                bool standing = world.Units.TryGet(b.Id, out Unit? u) && !u!.IsDead && u.Health > 0f;
-                if (standing != b.Standing) _bulwarks[i] = b = new BulwarkNews(b.Id, b.Team, b.Lane, b.Tier, standing);
-                if (standing) continue;
+                if (b.Standing) continue;
                 int lane = LaneIndex(b.Lane);
                 if (lane >= 0) _fallen[(int)b.Team * MaxLanes + lane]++;
                 if (b.Tier == 1) OuterFallen++;
             }
         }
+
+        private void SetStanding(int index, bool standing)
+        {
+            BulwarkNews b = _bulwarks[index];
+            if (standing != b.Standing) _bulwarks[index] = new BulwarkNews(b.Id, b.Team, b.Lane, b.Tier, standing);
+        }
+
+        // ---------------- For a client ----------------
+        // A client cannot read the world, so it fills the news in two steps: Update once with a world that holds only
+        // the map's layout (structures, camps and the Crown spawned the way the server spawns them, so the same ids
+        // and order), then, from each snapshot, everything that changes. Nothing here is called on the server.
+
+        /// <summary>Gaoler pit <paramref name="index"/> as the wire tells it.</summary>
+        public void SetPit(int index, bool up, long nextSpawnTick, UnitId gaoler)
+        {
+            GaolerPit p = _pits[Check(index, PitCount)];
+            _pits[index] = new GaolerPit(p.Position, up, nextSpawnTick, gaoler);
+        }
+
+        /// <summary>Camp <paramref name="index"/> (of <see cref="Camp"/>) as the wire tells it: a client hears only its own half.</summary>
+        public void SetCamp(int index, bool up, long nextSpawnTick)
+        {
+            JungleCamp c = _camps[Check(index, CampCount)];
+            _camps[index] = new JungleCamp(c.Position, c.Side, up, nextSpawnTick);
+        }
+
+        /// <summary>Bulwark <paramref name="index"/> standing or fallen; call <see cref="EndBulwarks"/> after the last.</summary>
+        public void SetBulwark(int index, bool standing) => SetStanding(Check(index, BulwarkCount), standing);
+
+        /// <summary>Recounts <see cref="Fallen"/> and <see cref="OuterFallen"/> after <see cref="SetBulwark"/>.</summary>
+        public void EndBulwarks() => Recount();
+
+        /// <summary>The scoreboard and the sieges, as the wire tells them.</summary>
+        public void SetTeams(int alive1, int alive2, long siegeUntil1, long siegeUntil2)
+        {
+            _alive[(int)TeamId.Team1] = alive1;
+            _alive[(int)TeamId.Team2] = alive2;
+            _siegeUntil[(int)TeamId.Team1] = siegeUntil1;
+            _siegeUntil[(int)TeamId.Team2] = siegeUntil2;
+        }
+
+        /// <summary>The Crown as the wire tells it; when it appears is the layout's (the content's).</summary>
+        public void SetCrown(CrownStatus status, Vec2 position, TeamId holder, UnitId carrier)
+        {
+            CrownStatus = status;
+            CrownPosition = position;
+            CrownHolder = holder;
+            CrownCarrier = carrier;
+        }
+
+        private static int Check(int index, int count) =>
+            (uint)index < (uint)count ? index : throw new System.ArgumentOutOfRangeException(nameof(index));
 
         /// <summary>The index of <paramref name="lane"/> among <see cref="Lane"/>, or −1.</summary>
         public int LaneIndex(Lane lane)
