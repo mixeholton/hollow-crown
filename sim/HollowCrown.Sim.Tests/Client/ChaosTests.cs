@@ -113,17 +113,23 @@ public class ChaosTests
     /// <summary>
     /// The whole of M6 c3b: a 5v5 of snapshot bots over UDP at 10 times real time, through 75 ± 15 ms and 5% loss each
     /// way and a client dropped every 30 s, plays to a winner and the server's replay plays back to the same hashes.
-    /// Clients that hang up after 30 min stay away, so the match always ends with some away (once it failed by chance:
-    /// a client hung up 4 ticks before the end, and the harness wanted it back in a match the server had closed).
+    /// Clients that hang up after 25 min stay away, so a match that runs past that ends with some away (once it failed
+    /// by chance: a client hung up 4 ticks before the end, and the harness wanted it back in a match the server had
+    /// closed). Over UDP a match's length varies; one that ends before then has nobody away (a 30 min cutoff once
+    /// missed a 29.6 min match), and the test says which it was.
     /// </summary>
     [Test, Category("FullMatch")]
     public void A_whole_5v5_of_snapshot_bots_over_UDP_reaches_a_winner_and_replays_exactly()
     {
-        ChaosReport report = Chaos.Run(Content, new ChaosOptions { Speed = 10, DropEveryTicks = 900, ReturnUntilTick = 54_000, FromSnapshots = true });
+        var options = new ChaosOptions { Speed = 10, DropEveryTicks = 900, ReturnUntilTick = 45_000, FromSnapshots = true };
+        ChaosReport report = Chaos.Run(Content, options);
         TestContext.Out.WriteLine(report.Summary());
         Assert.That(report.Passed, Is.True, report.Summary());
         Assert.That(report.Result, Is.Not.EqualTo(MatchResult.Ongoing));
         Assert.That(report.Drops, Is.GreaterThan(40));
-        Assert.That(report.EndedAway, Is.GreaterThan(0), "hang-ups after 30 min stay away, and the match ends without them");
+        bool pastTheCutoff = report.EndTick > options.ReturnUntilTick + options.DropEveryTicks;
+        TestContext.Out.WriteLine(pastTheCutoff ? $"past the cutoff: {report.EndedAway} away at the end" : "ended before the cutoff: nobody stays away");
+        if (pastTheCutoff) Assert.That(report.EndedAway, Is.GreaterThan(0), "hang-ups after 25 min stay away, and the match ends without them");
+        else Assert.That(report.EndedAway, Is.Zero, "before the cutoff every hang-up comes back");
     }
 }

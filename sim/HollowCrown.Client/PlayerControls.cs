@@ -1,0 +1,294 @@
+using System;
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Client
+{
+    /// <summary>How an ability key casts (docs/BLUEPRINT.md §6, feel item 4), chosen per key.</summary>
+    public enum CastMode : byte
+    {
+        /// <summary>The key aims; a left click casts; a right click cancels (and moves).</summary>
+        Normal,
+        /// <summary>The key aims while held; letting go casts at the cursor.</summary>
+        QuickWithIndicator,
+        /// <summary>The key casts at the cursor at once.</summary>
+        Quick,
+    }
+
+    public enum MarkerKind : byte
+    {
+        None,
+        Move,
+        Attack,
+        AttackMove,
+    }
+
+    /// <summary>Where the last order click went, for the view to show at once; a new <see cref="Serial"/> is a new click.</summary>
+    public readonly struct ClickMarker
+    {
+        public readonly Vec2 Point;
+        public readonly MarkerKind Kind;
+        public readonly UnitId Target;
+        public readonly int Serial;
+
+        public ClickMarker(Vec2 point, MarkerKind kind, UnitId target, int serial)
+        {
+            Point = point;
+            Kind = kind;
+            Target = target;
+            Serial = serial;
+        }
+    }
+
+    /// <summary>The unit under the cursor (as drawn), or none.</summary>
+    public readonly struct Pointed
+    {
+        public static readonly Pointed None = default;
+
+        public readonly UnitId Id;
+        public readonly TeamId Team;
+        public readonly Vec2 Position;
+
+        public Pointed(UnitId id, TeamId team, Vec2 position)
+        {
+            Id = id;
+            Team = team;
+            Position = position;
+        }
+
+        public bool IsUnit => !Id.IsNone;
+    }
+
+    /// <summary>
+    /// The player's controls (M6 input b): what was pressed and what the cursor points at, as commands for the own
+    /// Claimant. Each frame the view calls <see cref="Frame(int, Vec2, bool, Vec2, in Pointed)"/> with where things
+    /// are, then the presses, then sends <see cref="Command(int)"/> 0 to <see cref="CommandCount"/> − 1 and clears
+    /// them. A right click attacks an enemy or monster under the cursor and otherwise moves; the attack-move key aims
+    /// (or, with <see cref="QuickAttackMove"/>, goes at once) and a left click sends it, attacking a unit under the
+    /// cursor instead; each ability key casts as its <see cref="Modes"/> entry says; a self spell goes at once; the
+    /// self-cast modifier puts a spell that may target an ally on oneself. Whether a cast can happen (range, rank,
+    /// cooldown, resource) is the server's call: the controls send what the player asked. No allocation per frame.
+    /// </summary>
+    public sealed class PlayerControls
+    {
+        /// <summary>Commands one frame can hold; more are dropped (and counted).</summary>
+        public const int MaxCommands = 8;
+
+        private readonly ClaimantKits _kits;
+        private readonly Command[] _commands = new Command[MaxCommands];
+        private AbilityDefinition?[]? _kit;
+        private int _archetype;
+        private Vec2 _self;
+        private bool _onGround;
+        private Vec2 _ground;
+        private Pointed _pointed;
+        private int _serial;
+
+        public PlayerControls(ClaimantKits kits, UnitId me, TeamId team)
+        {
+            _kits = kits ?? throw new ArgumentNullException(nameof(kits));
+            Me = me;
+            Team = team;
+        }
+
+        public UnitId Me { get; }
+        public TeamId Team { get; }
+
+        /// <summary>Each ability slot's cast mode (normal unless set).</summary>
+        public CastMode[] Modes { get; } = new CastMode[AbilitySlots.Count];
+
+        /// <summary>The attack-move key sends at once, at the cursor, instead of aiming.</summary>
+        public bool QuickAttackMove { get; set; }
+
+        /// <summary>The ability slot being aimed (its indicator shown), or −1.</summary>
+        public int Aiming { get; private set; } = -1;
+
+        /// <summary>The attack-move key was pressed and a left click will send it.</summary>
+        public bool AimingAttackMove { get; private set; }
+
+        public ClickMarker Marker { get; private set; }
+
+        public int CommandCount { get; private set; }
+
+        /// <summary>Commands asked for while the buffer was full.</summary>
+        public int Dropped { get; private set; }
+
+        public Command Command(int index)
+        {
+            if ((uint)index >= (uint)CommandCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return _commands[index];
+        }
+
+        public void ClearCommands() => CommandCount = 0;
+
+        /// <summary>
+        /// Where things are this frame: the own Claimant's wire archetype and place, whether the cursor is over the
+        /// ground and where, and the unit under it.
+        /// </summary>
+        public void Frame(int archetype, Vec2 self, bool onGround, Vec2 ground, in Pointed pointed)
+        {
+            _archetype = archetype;
+            _kit = _kits[archetype];
+            _self = self;
+            _onGround = onGround && ground.IsFinite;
+            _ground = ground;
+            _pointed = pointed;
+        }
+
+        /// <summary>
+        /// As the other overload, from the scene: the own Claimant as drawn (kept where it was when it is not in the
+        /// scene) and the unit <see cref="UnitScene.Pick"/> finds at the ground point.
+        /// </summary>
+        public void Frame(UnitScene scene, bool onGround, Vec2 ground)
+        {
+            if (scene == null) throw new ArgumentNullException(nameof(scene));
+            int mine = scene.Find(Me);
+            int archetype = mine >= 0 ? scene[mine].Archetype : _archetype;
+            Vec2 self = mine >= 0 ? scene[mine].Position : _self;
+            int at = onGround && ground.IsFinite ? scene.Pick(ground) : -1;
+            Pointed pointed = at >= 0 ? new Pointed(scene[at].Id, scene[at].Team, scene[at].Position) : Pointed.None;
+            Frame(archetype, self, onGround, ground, pointed);
+        }
+
+        /// <summary>The left click: sends what is aimed; otherwise nothing (selection is not an order).</summary>
+        public void Primary()
+        {
+            if (Aiming >= 0)
+            {
+                if (TryCast(Aiming)) Aiming = -1;
+                return;
+            }
+            if (!AimingAttackMove) return;
+            AimingAttackMove = false;
+            SendAttackMove();
+        }
+
+        /// <summary>The right click: drops any aim, then attacks the enemy or monster under the cursor, or moves.</summary>
+        public void Secondary()
+        {
+            Aiming = -1;
+            AimingAttackMove = false;
+            if (_pointed.IsUnit && _pointed.Team != Team)
+            {
+                Send(Sim.Commands.Command.Attack(Me, _pointed.Id));
+                Mark(_pointed.Position, MarkerKind.Attack, _pointed.Id);
+                return;
+            }
+            if (!_onGround) return;
+            Send(Sim.Commands.Command.Move(Me, _ground));
+            Mark(_ground, MarkerKind.Move, UnitId.None);
+        }
+
+        public void AttackMoveKey()
+        {
+            Aiming = -1;
+            if (QuickAttackMove)
+            {
+                AimingAttackMove = false;
+                SendAttackMove();
+                return;
+            }
+            AimingAttackMove = true;
+        }
+
+        public void Stop()
+        {
+            Aiming = -1;
+            AimingAttackMove = false;
+            Send(Sim.Commands.Command.Stop(Me));
+        }
+
+        /// <summary>Escape: drops any aim, sends nothing.</summary>
+        public void Cancel()
+        {
+            Aiming = -1;
+            AimingAttackMove = false;
+        }
+
+        public void AbilityDown(int slot, bool selfCast)
+        {
+            AbilityDefinition? ability = Ability(slot);
+            if (ability == null) return; // an empty or unknown slot changes nothing
+            AimingAttackMove = false;
+            Targeting targeting = ability.Targeting;
+            if (targeting.Type == TargetingType.Self)
+            {
+                Aiming = -1;
+                Send(Sim.Commands.Command.Cast(Me, slot, _self));
+                return;
+            }
+            if (selfCast && targeting.Type == TargetingType.Unit && targeting.Filter != TargetFilter.Enemy)
+            {
+                Aiming = -1;
+                Send(Sim.Commands.Command.Cast(Me, slot, _self, Me));
+                return;
+            }
+            if (Modes[slot] == CastMode.Quick)
+            {
+                Aiming = -1;
+                TryCast(slot);
+                return;
+            }
+            Aiming = slot;
+        }
+
+        public void AbilityUp(int slot)
+        {
+            if (slot != Aiming || Modes[slot] != CastMode.QuickWithIndicator) return;
+            TryCast(slot);
+            Aiming = -1; // let go without a fitting target: no cast, and no aim left behind
+        }
+
+        private AbilityDefinition? Ability(int slot) => _kit != null && (uint)slot < (uint)_kit.Length ? _kit[slot] : null;
+
+        /// <summary>Casts the slot at what the cursor shows, if that fits the ability's aim.</summary>
+        private bool TryCast(int slot)
+        {
+            AbilityDefinition? ability = Ability(slot);
+            if (ability == null) return false;
+            Targeting targeting = ability.Targeting;
+            if (targeting.Type == TargetingType.Unit)
+            {
+                if (!_pointed.IsUnit || !Fits(targeting.Filter, _pointed.Team)) return false;
+                return Send(Sim.Commands.Command.Cast(Me, slot, _pointed.Position, _pointed.Id));
+            }
+            if (!_onGround) return false;
+            return Send(Sim.Commands.Command.Cast(Me, slot, _ground));
+        }
+
+        private bool Fits(TargetFilter filter, TeamId team) => filter switch
+        {
+            TargetFilter.Enemy => team != Team,
+            TargetFilter.Ally => team == Team,
+            _ => true,
+        };
+
+        private void SendAttackMove()
+        {
+            if (_pointed.IsUnit && _pointed.Team != Team)
+            {
+                Send(Sim.Commands.Command.Attack(Me, _pointed.Id));
+                Mark(_pointed.Position, MarkerKind.Attack, _pointed.Id);
+                return;
+            }
+            if (!_onGround) return;
+            Send(Sim.Commands.Command.AttackMove(Me, _ground));
+            Mark(_ground, MarkerKind.AttackMove, UnitId.None);
+        }
+
+        private bool Send(in Command command)
+        {
+            if (CommandCount == MaxCommands)
+            {
+                Dropped++;
+                return false;
+            }
+            _commands[CommandCount++] = command;
+            return true;
+        }
+
+        private void Mark(Vec2 point, MarkerKind kind, UnitId target) => Marker = new ClickMarker(point, kind, target, ++_serial);
+    }
+}

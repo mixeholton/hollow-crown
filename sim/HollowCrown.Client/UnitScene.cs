@@ -133,6 +133,40 @@ namespace HollowCrown.Client
             }
         }
 
+        /// <summary>How far outside a body the cursor still points at it (metres): bodies are small at default zoom.</summary>
+        public const float PickMargin = 0.3f;
+
+        /// <summary>Where <paramref name="id"/> is in this frame's list, or −1.</summary>
+        public int Find(UnitId id)
+        {
+            for (int i = 0; i < Count; i++)
+                if (_units[i].Id == id) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// The unit a point on the ground points at: of the living units drawn (not the fallen, not rubble), the one
+        /// whose body edge is nearest, if within <see cref="PickMargin"/>; a point inside a body is inside its edge, so
+        /// a small unit in front of a large one wins where they overlap. −1 for none.
+        /// </summary>
+        public int Pick(Vec2 point)
+        {
+            int best = -1;
+            float bestEdge = 0f;
+            for (int i = 0; i < Count; i++)
+            {
+                ref readonly SceneUnit u = ref _units[i];
+                if (u.Dead) continue;
+                float edge = Vec2.Distance(u.Position, point) - u.Radius;
+                if (edge <= PickMargin && (best < 0 || edge < bestEdge))
+                {
+                    best = i;
+                    bestEdge = edge;
+                }
+            }
+            return best;
+        }
+
         /// <summary>A unit drawn now and not at the last update.</summary>
         public UnitId Appeared(int index)
         {

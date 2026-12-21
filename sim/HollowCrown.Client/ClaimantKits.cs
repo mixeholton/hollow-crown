@@ -1,0 +1,39 @@
+using System;
+using HollowCrown.Net;
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Client
+{
+    /// <summary>
+    /// Each Claimant's abilities by wire archetype, slot by slot (<see cref="AbilitySlots.Count"/> long; spare slots
+    /// empty), from content: what a snapshot's archetype number means for casting. Null for every other archetype.
+    /// </summary>
+    public sealed class ClaimantKits
+    {
+        private readonly AbilityDefinition?[]?[] _kits;
+
+        public ClaimantKits(GameContent content, WireContent wire)
+        {
+            if (content == null) throw new ArgumentNullException(nameof(content));
+            if (wire == null) throw new ArgumentNullException(nameof(wire));
+            _kits = new AbilityDefinition?[wire.ArchetypeCount][];
+            for (int a = 1; a < wire.ArchetypeCount; a++)
+            {
+                string id = wire.Archetype(a);
+                for (int c = 0; c < content.Claimants.Count; c++)
+                {
+                    if (content.Claimants[c].Id != id) continue;
+                    var kit = new AbilityDefinition?[AbilitySlots.Count];
+                    AbilityDefinition[] abilities = content.Claimants[c].Abilities;
+                    for (int s = 0; s < kit.Length && s < abilities.Length; s++) kit[s] = abilities[s];
+                    _kits[a] = kit;
+                }
+            }
+        }
+
+        /// <summary>The kit of a Claimant archetype, or null (another kind, unknown, out of range).</summary>
+        public AbilityDefinition?[]? this[int archetype] => (uint)archetype < (uint)_kits.Length ? _kits[archetype] : null;
+    }
+}

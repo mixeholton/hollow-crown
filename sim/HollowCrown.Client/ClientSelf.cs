@@ -18,7 +18,7 @@ namespace HollowCrown.Client
     /// </summary>
     public sealed class ClientSelf
     {
-        private readonly AbilityDefinition?[][] _kits;
+        private readonly ClaimantKits _kits;
         private readonly RegaliaCatalogue _regalia;
         private readonly int _blocking;
 
@@ -27,19 +27,7 @@ namespace HollowCrown.Client
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             _regalia = content.Regalia;
-            _kits = new AbilityDefinition?[wire.ArchetypeCount][];
-            for (int a = 1; a < wire.ArchetypeCount; a++)
-            {
-                string id = wire.Archetype(a);
-                for (int c = 0; c < content.Claimants.Count; c++)
-                {
-                    if (content.Claimants[c].Id != id) continue;
-                    var kit = new AbilityDefinition?[AbilitySlots.Count];
-                    AbilityDefinition[] abilities = content.Claimants[c].Abilities;
-                    for (int s = 0; s < kit.Length && s < abilities.Length; s++) kit[s] = abilities[s];
-                    _kits[a] = kit;
-                }
-            }
+            _kits = new ClaimantKits(content, wire);
             // The statuses that stop a cast, as Unit.CanCast reads them, by their bit in the snapshot.
             for (int s = 0; s < Snapshot.ShownStatuses.Length; s++)
             {

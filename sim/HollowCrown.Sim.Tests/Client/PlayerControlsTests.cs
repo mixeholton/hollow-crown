@@ -1,0 +1,437 @@
+using System.Linq;
+using HollowCrown.Client;
+using HollowCrown.Net;
+using HollowCrown.Server;
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Units;
+using NUnit.Framework;
+
+namespace HollowCrown.Sim.Tests.Client;
+
+/// <summary>
+/// The player's controls (M6 input b): what was pressed and what the cursor points at become the commands the client
+/// sends. Grael's kit: 0 an enemy unit, 1 a unit, 2 an ally unit, 3 himself. Quill's: 0, 1 and 3 points, 2 a direction.
+/// </summary>
+public class PlayerControlsTests
+{
+    private static GameContent Content => MatchFactoryTests.Content();
+    private static WireContent? _wire;
+    private static WireContent Wire => _wire ??= new WireContent(Content);
+    private static ClaimantKits? _kits;
+    private static ClaimantKits Kits => _kits ??= new ClaimantKits(Content, Wire);
+
+    private static readonly UnitId Me = new UnitId(3, 1), Friend = new UnitId(4, 1), Foe = new UnitId(9, 2), Wolf = new UnitId(20, 1);
+    private static readonly Vec2 Here = new Vec2(10, 10), Ground = new Vec2(14, 12);
+    private static readonly Pointed AtFoe = new Pointed(Foe, TeamId.Team2, new Vec2(12, 11));
+    private static readonly Pointed AtFriend = new Pointed(Friend, TeamId.Team1, new Vec2(9, 12));
+    private static readonly Pointed AtWolf = new Pointed(Wolf, TeamId.Neutral, new Vec2(13, 9));
+
+    private static int Archetype(string claimant)
+    {
+        for (int a = 0; a < Wire.ArchetypeCount; a++)
+            if (Wire.Archetype(a) == claimant) return a;
+        throw new System.InvalidOperationException(claimant);
+    }
+
+    private static PlayerControls Controls(string claimant, out int archetype)
+    {
+        archetype = Archetype(claimant);
+        return new PlayerControls(Kits, Me, TeamId.Team1);
+    }
+
+    private static PlayerControls Grael(Pointed pointed, bool onGround = true)
+    {
+        PlayerControls c = Controls("claimant.grael", out int a);
+        c.Frame(a, Here, onGround, Ground, pointed);
+        return c;
+    }
+
+    private static Command[] Sent(PlayerControls c) => Enumerable.Range(0, c.CommandCount).Select(i => c.Command(i)).ToArray();
+
+    private static Command Only(PlayerControls c)
+    {
+        Command[] sent = Sent(c);
+        Assert.That(sent, Has.Length.EqualTo(1), string.Join("; ", sent));
+        return sent[0];
+    }
+
+    [Test]
+    public void The_kits_are_each_claimants_abilities_by_wire_archetype()
+    {
+        AbilityDefinition?[]? grael = Kits[Archetype("claimant.grael")];
+        Assert.That(grael, Is.Not.Null);
+        Assert.That(grael!.Length, Is.EqualTo(AbilitySlots.Count));
+        Assert.That(grael.Take(4).Select(d => d!.Id), Is.EqualTo(Content.Claimants.Get("claimant.grael").Abilities.Select(d => d.Id)));
+        Assert.That(grael.Skip(4), Has.All.Null);
+        Assert.That(Kits[0], Is.Null, "the unknown archetype");
+        Assert.That(Kits[Archetype(Content.Levies.Ids.First())], Is.Null, "a Levy has no kit");
+        Assert.That(Kits[-1], Is.Null);
+        Assert.That(Kits[Wire.ArchetypeCount], Is.Null);
+    }
+
+    [Test]
+    public void A_right_click_on_the_ground_moves_and_on_an_ally_too()
+    {
+        PlayerControls c = Grael(Pointed.None);
+        c.Secondary();
+        Command move = Only(c);
+        Assert.That((move.Type, move.Unit, move.Point), Is.EqualTo((CommandType.Move, Me, Ground)));
+        Assert.That((c.Marker.Kind, c.Marker.Point, c.Marker.Serial), Is.EqualTo((MarkerKind.Move, Ground, 1)));
+
+        c.ClearCommands();
+        c.Frame(Archetype("claimant.grael"), Here, true, Ground, AtFriend);
+        c.Secondary();
+        Assert.That(Only(c).Type, Is.EqualTo(CommandType.Move));
+        Assert.That(c.Marker.Serial, Is.EqualTo(2), "each click a new marker");
+    }
+
+    [Test]
+    public void A_right_click_on_an_enemy_or_a_monster_attacks_it()
+    {
+        foreach (Pointed target in new[] { AtFoe, AtWolf })
+        {
+            PlayerControls c = Grael(target);
+            c.Secondary();
+            Command attack = Only(c);
+            Assert.That((attack.Type, attack.Unit, attack.Target), Is.EqualTo((CommandType.Attack, Me, target.Id)));
+            Assert.That((c.Marker.Kind, c.Marker.Target, c.Marker.Point), Is.EqualTo((MarkerKind.Attack, target.Id, target.Position)));
+        }
+    }
+
+    [Test]
+    public void Off_the_ground_with_nothing_pointed_at_a_click_sends_nothing()
+    {
+        PlayerControls c = Grael(Pointed.None, onGround: false);
+        c.Secondary();
+        c.AttackMoveKey();
+        c.Primary();
+        Assert.That(c.CommandCount, Is.Zero);
+        Assert.That(c.Marker.Kind, Is.EqualTo(MarkerKind.None));
+
+        c.Frame(Archetype("claimant.grael"), Here, true, new Vec2(float.NaN, 3), Pointed.None); // a broken pick is no ground
+        c.Secondary();
+        Assert.That(c.CommandCount, Is.Zero);
+    }
+
+    [Test]
+    public void A_frame_without_the_own_claimant_drawn_keeps_its_kit_and_place()
+    {
+        PlayerControls c = Grael(Pointed.None);
+        var empty = new UnitScene(new UnitLooks(Content, Wire));
+        c.Frame(empty, true, new Vec2(30, 30));
+        c.AbilityDown(3, false); // Last Stand, on himself
+        Assert.That((Only(c).Slot, Only(c).Point), Is.EqualTo((3, Here)));
+    }
+
+    [Test]
+    public void Attack_move_aims_on_the_key_and_goes_on_the_left_click()
+    {
+        PlayerControls c = Grael(Pointed.None);
+        c.AttackMoveKey();
+        Assert.That((c.AimingAttackMove, c.CommandCount), Is.EqualTo((true, 0)));
+        c.Primary();
+        Command order = Only(c);
+        Assert.That((order.Type, order.Point), Is.EqualTo((CommandType.AttackMove, Ground)));
+        Assert.That((c.Marker.Kind, c.AimingAttackMove), Is.EqualTo((MarkerKind.AttackMove, false)));
+
+        c.ClearCommands();
+        c.Primary();
+        Assert.That(c.CommandCount, Is.Zero, "a plain left click gives no order");
+    }
+
+    [Test]
+    public void Attack_move_on_an_enemy_attacks_it_and_on_an_ally_moves_fighting()
+    {
+        PlayerControls c = Grael(AtFoe);
+        c.AttackMoveKey();
+        c.Primary();
+        Assert.That((Only(c).Type, Only(c).Target), Is.EqualTo((CommandType.Attack, Foe)));
+
+        c = Grael(AtFriend);
+        c.AttackMoveKey();
+        c.Primary();
+        Assert.That((Only(c).Type, Only(c).Point), Is.EqualTo((CommandType.AttackMove, Ground)));
+    }
+
+    [Test]
+    public void Quick_attack_move_goes_on_the_key_and_a_right_click_cancels_the_aim_and_moves()
+    {
+        PlayerControls c = Grael(Pointed.None);
+        c.QuickAttackMove = true;
+        c.AttackMoveKey();
+        Assert.That((Only(c).Type, c.AimingAttackMove), Is.EqualTo((CommandType.AttackMove, false)));
+
+        c = Grael(Pointed.None);
+        c.AttackMoveKey();
+        c.Secondary();
+        Assert.That((Only(c).Type, c.AimingAttackMove), Is.EqualTo((CommandType.Move, false)));
+    }
+
+    [Test]
+    public void Stop_stops_and_drops_any_aim()
+    {
+        PlayerControls c = Grael(Pointed.None);
+        c.AbilityDown(1, false);
+        c.Stop();
+        Assert.That((Only(c).Type, c.Aiming), Is.EqualTo((CommandType.Stop, -1)));
+    }
+
+    [Test]
+    public void Normal_cast_aims_on_the_key_and_casts_on_the_left_click()
+    {
+        PlayerControls c = Grael(AtFoe);
+        c.AbilityDown(0, false);
+        Assert.That((c.Aiming, c.CommandCount), Is.EqualTo((0, 0)));
+        c.AbilityUp(0);
+        Assert.That((c.Aiming, c.CommandCount), Is.EqualTo((0, 0)), "release does nothing in normal cast");
+        c.Primary();
+        Command cast = Only(c);
+        Assert.That((cast.Type, cast.Unit, cast.Slot, cast.Target, cast.Point), Is.EqualTo((CommandType.Cast, Me, 0, Foe, AtFoe.Position)));
+        Assert.That(c.Aiming, Is.EqualTo(-1));
+        Assert.That(c.Marker.Kind, Is.EqualTo(MarkerKind.None), "a cast is no click marker: the indicator showed it");
+    }
+
+    [Test]
+    public void A_unit_cast_with_no_fitting_unit_keeps_aiming_and_a_right_click_cancels_it()
+    {
+        PlayerControls c = Grael(AtFriend); // slot 0 wants an enemy
+        c.AbilityDown(0, false);
+        c.Primary();
+        Assert.That((c.CommandCount, c.Aiming), Is.EqualTo((0, 0)));
+        c.Frame(Archetype("claimant.grael"), Here, true, Ground, Pointed.None);
+        c.Primary();
+        Assert.That((c.CommandCount, c.Aiming), Is.EqualTo((0, 0)));
+
+        c.Secondary();
+        Assert.That((Only(c).Type, c.Aiming), Is.EqualTo((CommandType.Move, -1)), "cancelled, and the right click moves");
+    }
+
+    [Test]
+    public void Filters_ally_for_ally_spells_enemy_for_enemy_spells_any_unit_otherwise()
+    {
+        PlayerControls c = Grael(AtFriend);
+        c.Modes[2] = CastMode.Quick;
+        c.AbilityDown(2, false);
+        Assert.That((Only(c).Slot, Only(c).Target), Is.EqualTo((2, Friend)));
+
+        c = Grael(AtFoe);
+        c.Modes[2] = CastMode.Quick;
+        c.AbilityDown(2, false);
+        Assert.That(c.CommandCount, Is.Zero, "an ally spell on an enemy");
+
+        c = Grael(AtWolf);
+        c.Modes[0] = CastMode.Quick;
+        c.AbilityDown(0, false);
+        Assert.That(Only(c).Target, Is.EqualTo(Wolf), "an enemy spell on a monster: the server's rule, any other team");
+    }
+
+    [Test]
+    public void Quick_cast_casts_on_the_key_at_the_cursor()
+    {
+        PlayerControls c = Controls("claimant.quill", out int quill);
+        c.Frame(quill, Here, true, Ground, AtFoe);
+        c.Modes[0] = CastMode.Quick;
+        c.AbilityDown(0, false);
+        Command cast = Only(c);
+        Assert.That((cast.Type, cast.Slot, cast.Point, cast.Target), Is.EqualTo((CommandType.Cast, 0, Ground, UnitId.None)),
+            "a point spell aims at the ground under the cursor, not at the unit there");
+        Assert.That(c.Aiming, Is.EqualTo(-1));
+
+        c.ClearCommands();
+        c.Modes[2] = CastMode.Quick;
+        c.AbilityDown(2, false); // Blot: a direction
+        Assert.That((Only(c).Slot, Only(c).Point), Is.EqualTo((2, Ground)));
+    }
+
+    [Test]
+    public void Quick_cast_with_indicator_aims_while_held_and_casts_on_release()
+    {
+        PlayerControls c = Controls("claimant.quill", out int quill);
+        c.Frame(quill, Here, true, Ground, Pointed.None);
+        c.Modes[1] = CastMode.QuickWithIndicator;
+        c.Modes[2] = CastMode.QuickWithIndicator;
+        c.AbilityDown(1, false);
+        Assert.That((c.Aiming, c.CommandCount), Is.EqualTo((1, 0)));
+
+        var later = new Vec2(18, 6);
+        c.Frame(quill, Here, true, later, Pointed.None);
+        c.AbilityUp(2);
+        Assert.That((c.Aiming, c.CommandCount), Is.EqualTo((1, 0)), "another key's release");
+        c.AbilityUp(1);
+        Assert.That((Only(c).Slot, Only(c).Point, c.Aiming), Is.EqualTo((1, later, -1)), "where the cursor is at release");
+    }
+
+    [Test]
+    public void Quick_cast_with_indicator_released_off_the_ground_casts_nothing_and_stops_aiming()
+    {
+        PlayerControls c = Controls("claimant.quill", out int quill);
+        c.Frame(quill, Here, true, Ground, Pointed.None);
+        c.Modes[1] = CastMode.QuickWithIndicator;
+        c.AbilityDown(1, false);
+        c.Frame(quill, Here, false, Ground, Pointed.None);
+        c.AbilityUp(1);
+        Assert.That((c.CommandCount, c.Aiming), Is.EqualTo((0, -1)));
+    }
+
+    [Test]
+    public void A_self_spell_goes_at_once_in_every_mode()
+    {
+        foreach (CastMode mode in new[] { CastMode.Normal, CastMode.QuickWithIndicator, CastMode.Quick })
+        {
+            PlayerControls c = Grael(AtFoe);
+            c.Modes[3] = mode;
+            c.AbilityDown(3, false);
+            Command cast = Only(c);
+            Assert.That((cast.Slot, cast.Point, cast.Target, c.Aiming), Is.EqualTo((3, Here, UnitId.None, -1)), mode.ToString());
+        }
+    }
+
+    [Test]
+    public void The_self_cast_modifier_puts_an_ally_spell_on_oneself_and_leaves_others_alone()
+    {
+        PlayerControls c = Grael(AtFoe);
+        c.AbilityDown(2, selfCast: true);
+        Command cast = Only(c);
+        Assert.That((cast.Slot, cast.Target, cast.Point, c.Aiming), Is.EqualTo((2, Me, Here, -1)));
+
+        c = Grael(AtFoe);
+        c.AbilityDown(0, selfCast: true); // an enemy spell: the modifier means nothing
+        Assert.That((c.CommandCount, c.Aiming), Is.EqualTo((0, 0)));
+    }
+
+    [Test]
+    public void Another_key_moves_the_aim_and_an_empty_slot_or_cancel_drops_it()
+    {
+        PlayerControls c = Grael(AtFoe);
+        c.AbilityDown(0, false);
+        c.AttackMoveKey();
+        Assert.That((c.Aiming, c.AimingAttackMove), Is.EqualTo((-1, true)), "attack-move takes over the aim");
+        c.AbilityDown(1, false);
+        Assert.That((c.Aiming, c.AimingAttackMove), Is.EqualTo((1, false)));
+        c.AbilityDown(5, false); // a spare slot with nothing in it
+        Assert.That(c.Aiming, Is.EqualTo(1), "an empty slot changes nothing");
+        c.AbilityDown(99, false);
+        c.AbilityDown(-1, false);
+        Assert.That(c.Aiming, Is.EqualTo(1));
+        c.Cancel();
+        Assert.That((c.Aiming, c.CommandCount), Is.EqualTo((-1, 0)));
+    }
+
+    [Test]
+    public void Without_a_known_kit_ability_keys_do_nothing()
+    {
+        var c = new PlayerControls(Kits, Me, TeamId.Team1);
+        c.Frame(0, Here, true, Ground, AtFoe);
+        c.Modes[0] = CastMode.Quick;
+        c.AbilityDown(0, false);
+        Assert.That((c.CommandCount, c.Aiming), Is.EqualTo((0, -1)));
+    }
+
+    /// <summary>The unit a point picks, the slow way: the living one with the nearest body edge, within the margin, first in the list on a tie.</summary>
+    private static int Oracle(UnitScene scene, Vec2 point)
+    {
+        int best = -1;
+        float bestEdge = float.MaxValue;
+        for (int i = 0; i < scene.Count; i++)
+        {
+            if (scene[i].Dead) continue;
+            float edge = Vec2.Distance(scene[i].Position, point) - scene[i].Radius;
+            if (edge <= UnitScene.PickMargin && edge < bestEdge)
+            {
+                best = i;
+                bestEdge = edge;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Over 3 minutes of a 1v1 seen by Team 1's client, every 10th frame: at each unit's centre, just inside and just
+    /// outside the pick margin around it, and far off the map, the scene picks what the slow rule picks, never the
+    /// fallen; then the controls, fed that scene, attack an enemy right-clicked and cast their own kit.
+    /// </summary>
+    [Test]
+    public void On_a_real_scene_the_cursor_picks_the_nearest_living_body_and_the_controls_act_on_it()
+    {
+        GameContent content = Content;
+        var loop = new Loopback();
+        var server = new MatchServer(content, MatchConfig.Standard(1, 3), loop, new ServerOptions());
+        loop.Server = server;
+        ClientSession session = loop.Join(TeamId.Team1, 0);
+        var link = new ClientLink(content, session);
+        var scene = new UnitScene(new UnitLooks(content, session.Wire));
+        int points = 0, picked = 0, deadSeen = 0, lone = 0;
+        double time = 0;
+        for (int tick = 0; tick < 3 * 60 * 30; tick++, time += 1.0 / 30)
+        {
+            loop.Pump();
+            link.Frame(time);
+            scene.Update(link.Interpolator);
+            server.Tick();
+            if (tick % 10 != 0) continue;
+            for (int k = 0; k < scene.Count; k++)
+            {
+                SceneUnit u = scene[k];
+                if (u.Dead) deadSeen++;
+                foreach (Vec2 p in new[] { u.Position, u.Position + new Vec2(u.Radius + 0.25f, 0), u.Position + new Vec2(0, -u.Radius - 0.35f) })
+                {
+                    int got = scene.Pick(p);
+                    Assert.That(got, Is.EqualTo(Oracle(scene, p)), $"tick {tick}, near {u.Id} at {p}");
+                    if (got >= 0) Assert.That(scene[got].Dead, Is.False);
+                    points++;
+                    if (got >= 0) picked++;
+                }
+            }
+            Assert.That(scene.Pick(new Vec2(-500, -500)), Is.EqualTo(-1));
+            for (int k = 0; k < scene.Count; k++)
+            {
+                SceneUnit u = scene[k];
+                if (u.Dead || Enumerable.Range(0, scene.Count).Any(j => j != k && Vec2.Distance(scene[j].Position, u.Position) < u.Radius + scene[j].Radius + 2f))
+                    continue;
+                lone++; // the margin is 0.3 m, written out: the slow rule reads the constant too
+                Assert.That(scene.Pick(u.Position + new Vec2(0, u.Radius + 0.29f)), Is.EqualTo(k));
+                Assert.That(scene.Pick(u.Position + new Vec2(0, u.Radius + 0.31f)), Is.EqualTo(-1));
+            }
+        }
+        TestContext.Out.WriteLine($"{points} points, {picked} picked a unit, {deadSeen} fallen units drawn, {lone} lone units");
+        Assert.That(lone, Is.GreaterThan(100));
+        Assert.That(picked, Is.GreaterThan(points / 2));
+        Assert.That(picked, Is.LessThan(points), "some points pick nothing");
+
+        UnitId me = session.Claimant;
+        int mine = scene.Find(me);
+        Assert.That(mine, Is.GreaterThanOrEqualTo(0), "the own Claimant is drawn");
+        Assert.That(scene.Find(UnitId.None), Is.EqualTo(-1));
+        var controls = new PlayerControls(new ClaimantKits(content, session.Wire), me, TeamId.Team1);
+        int foe = Enumerable.Range(0, scene.Count).First(i => scene[i].Team == TeamId.Team2 && !scene[i].Dead);
+        controls.Frame(scene, true, scene[foe].Position);
+        controls.Secondary();
+        Assert.That((Only(controls).Type, Only(controls).Target), Is.EqualTo((CommandType.Attack, scene[foe].Id)));
+
+        AbilityDefinition?[] kit = new ClaimantKits(content, session.Wire)[scene[mine].Archetype]!;
+        int slot = Enumerable.Range(0, 4).First(s => kit[s]!.Targeting.Type != TargetingType.Unit);
+        controls.Modes[slot] = CastMode.Quick;
+        var empty = new UnitScene(scene.Looks); // the own Claimant not drawn this frame: what it was is kept
+        controls.ClearCommands();
+        controls.Frame(empty, true, new Vec2(40, 40));
+        controls.AbilityDown(slot, false);
+        Command cast = Only(controls);
+        Vec2 expected = kit[slot]!.Targeting.Type == TargetingType.Self ? scene[mine].Position : new Vec2(40, 40);
+        Assert.That((cast.Type, cast.Slot, cast.Point), Is.EqualTo((CommandType.Cast, slot, expected)));
+    }
+
+    [Test]
+    public void The_buffer_holds_a_frames_commands_and_drops_the_rest()
+    {
+        PlayerControls c = Grael(Pointed.None);
+        for (int i = 0; i < PlayerControls.MaxCommands + 3; i++) c.Secondary();
+        Assert.That(c.CommandCount, Is.EqualTo(PlayerControls.MaxCommands));
+        Assert.That(c.Dropped, Is.EqualTo(3));
+        c.ClearCommands();
+        Assert.That(c.CommandCount, Is.Zero);
+    }
+}
