@@ -54,10 +54,13 @@ public class MatchServerTests
         public int Snapshots, Deltas, Undecoded;
         public readonly List<bool> Channels = new List<bool>();
 
-        public void Hello(TeamId team, int pick, ulong? fingerprint = null, uint version = Protocol.Version, ulong token = 0)
+        public void Hello(TeamId team, int pick, ulong? fingerprint = null, uint version = Protocol.Version, ulong token = 0, uint session = 0)
         {
             _server.OnConnected(Peer);
-            var hello = new Hello { Team = team, Pick = pick, Fingerprint = fingerprint ?? _server.Wire.Fingerprint, Version = version, Token = token };
+            var hello = new Hello
+            {
+                Team = team, Pick = pick, Fingerprint = fingerprint ?? _server.Wire.Fingerprint, Version = version, Token = token, Session = session,
+            };
             var w = new BitWriter(_buffer);
             hello.Write(w);
             _server.OnReceived(Peer, _buffer, w.ByteCount);
@@ -577,6 +580,54 @@ public class MatchServerTests
         Assert.That((server.PeerAt(TeamId.Team1, 0), server.IsAwaited(TeamId.Team1, 0)), Is.EqualTo((-1, true)), "the refusals changed nothing");
         new TestClient(server, transport, 8).Hello(TeamId.Team1, 0, token: tokens[0]);
         Assert.That(server.PeerAt(TeamId.Team1, 0), Is.EqualTo(8));
+    }
+
+    [Test]
+    public void The_welcome_says_whether_the_seats_frames_are_this_sessions_and_seat_stats_add_up_over_connections()
+    {
+        var (server, transport) = Start();
+        UnitId me = server.Session.Team1[0].Id;
+        var a = new TestClient(server, transport, 1);
+        a.Hello(TeamId.Team1, 0, session: 7);
+        Assert.That(a.Welcome!.Resumes, Is.False, "a first join resumes nothing, whatever its id");
+        a.Send(Command.Stop(me));
+        a.Send(Command.Recall(me));
+        server.OnDisconnected(1);
+
+        var again = new TestClient(server, transport, 2);
+        again.Hello(TeamId.Team1, 0, token: a.Welcome.Token, session: 7);
+        Assert.That((again.Welcome!.Resumes, again.Welcome.LastFrame), Is.EqualTo((true, (ushort)2)), "the same session: frames 1 and 2 were its own");
+        again.Sequence = 2;
+        again.Send(Command.Claim(me));
+
+        var other = new TestClient(server, transport, 3);
+        other.Hello(TeamId.Team1, 0, token: a.Welcome.Token, session: 8); // replaces connection 2
+        Assert.That((other.Welcome!.Resumes, other.Welcome.LastFrame), Is.EqualTo((false, (ushort)3)), "another session: those frames are not its");
+        other.Sequence = 3;
+        other.Send(Command.Stop(me));
+        var back = new TestClient(server, transport, 4);
+        back.Hello(TeamId.Team1, 0, token: a.Welcome.Token, session: 7);
+        Assert.That(back.Welcome!.Resumes, Is.False, "session 8 played the seat since: frame 4 was not session 7's");
+
+        PeerStats seat = server.SeatStats(TeamId.Team1, 0);
+        Assert.That((seat.InputsAccepted, seat.FramesApplied), Is.EqualTo((4, 4)), "over four connections, three of them gone");
+        Assert.That(server.TryGetStats(4, out PeerStats now) && now.FramesApplied == 0, Is.True, "the connection's own start from nothing");
+        Assert.That(server.SeatStats(TeamId.Team2, 0).InputsAccepted, Is.Zero);
+        var zero = new TestClient(server, transport, 5);
+        zero.Hello(TeamId.Team2, 0, session: 0);
+        Assert.That(zero.Welcome!.Resumes, Is.False, "a seat never played holds nobody's frames, not even session 0's");
+        server.OnDisconnected(4);
+        Assert.That(server.SeatStats(TeamId.Team1, 0).FramesApplied, Is.EqualTo(4), "kept with nobody in the seat");
+        Assert.That(server.OwnCommands, Is.EqualTo(2), "a stop for each drop, none for the replaced connection");
+    }
+
+    [Test]
+    public void Seat_stats_add_every_count()
+    {
+        var a = new PeerStats { BytesSent = 1, FullSnapshots = 2, Deltas = 3, Reliable = 4, InputsAccepted = 5, InputsRefused = 6, FramesApplied = 7, FramesRepeated = 8, FramesDeferred = 9, CommandsDropped = 10 };
+        PeerStats b = a + a;
+        Assert.That(new long[] { b.BytesSent, b.FullSnapshots, b.Deltas, b.Reliable, b.InputsAccepted, b.InputsRefused, b.FramesApplied, b.FramesRepeated, b.FramesDeferred, b.CommandsDropped },
+            Is.EqualTo(new long[] { 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 }));
     }
 
     [Test]

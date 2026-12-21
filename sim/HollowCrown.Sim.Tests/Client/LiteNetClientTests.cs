@@ -163,6 +163,80 @@ public class LiteNetClientTests
     }
 
     [Test]
+    public void Over_udp_a_session_comes_back_after_a_hang_up_and_after_losing_its_socket_and_no_order_is_lost()
+    {
+        var (server, transport) = Listen();
+        using (transport)
+        using (var proxy = new LinkProxy(new IPEndPoint(IPAddress.Loopback, transport.Port), 0, 5, 15, 10, seed: 6))
+        using (var one = new UdpPlayer(server.Wire, TeamId.Team1, 0, proxy.Port))
+        {
+            UdpPlayer[] players = { one };
+            ClientSession s = one.Session;
+            Assert.That(Until(() => s.State == ClientState.Joined, transport, players), Is.True);
+            Unit mine = server.Session.Team1[0];
+            var ordered = new System.Collections.Generic.List<CommandType>();
+            void Play(int ticks)
+            {
+                for (int t = 0; t < ticks; t++)
+                {
+                    if (t % 3 == 0 && s.State == ClientState.Joined)
+                    {
+                        CommandType type = t % 2 == 0 ? CommandType.Stop : CommandType.Recall;
+                        s.Queue(type == CommandType.Stop ? Command.Stop(UnitId.None) : Command.Recall(UnitId.None));
+                        ordered.Add(type);
+                    }
+                    s.SendInput();
+                    Until(() => false, transport, players, ms: 10);
+                    server.Tick();
+                }
+            }
+            Play(60);
+
+            one.Transport.Disconnect();
+            Assert.That(Until(() => s.State == ClientState.Disconnected && server.IsAwaited(TeamId.Team1, 0), transport, players), Is.True,
+                "a hang-up: both ends know at once, and the seat waits");
+            ordered.Add(CommandType.Stop); // the server's
+            Assert.That(one.Transport.Reconnect(), Is.True);
+            Assert.That(Until(() => s.State == ClientState.Joined, transport, players), Is.True, "back on the same socket");
+            Play(60);
+
+            int peer = server.PeerAt(TeamId.Team1, 0);
+            Assert.That(one.Transport.Reconnect(abrupt: true), Is.True, "the network changed: a new socket, the old one silent");
+            Assert.That(s.State, Is.EqualTo(ClientState.Connecting));
+            Assert.That(Until(() => s.State == ClientState.Joined, transport, players), Is.True, "back from a new socket");
+            Assert.That((server.PeerAt(TeamId.Team1, 0) != peer, server.TryGetStats(peer, out _)), Is.EqualTo((true, false)),
+                "the token replaced the old connection before it timed out");
+            Play(60);
+
+            proxy.SetConditions(0, 0, 0);
+            for (int i = 0; i < 60 && s.AcknowledgedFrame != s.Sequence; i++)
+            {
+                s.SendInput();
+                Until(() => false, transport, players, ms: 33);
+                server.Tick();
+            }
+            PeerStats seat = server.SeatStats(TeamId.Team1, 0);
+            Assert.That((s.Stats.Reconnects, s.Stats.FramesLost, seat.FramesApplied, seat.InputsRefused),
+                Is.EqualTo((2, 0, s.Stats.Frames, 0)), "every frame once, across three connections");
+            Assert.That(server.Recording!.Commands.Where(c => c.Command.Unit == mine.Id).Select(c => c.Command.Type), Is.EqualTo(ordered));
+            Assert.That(s.Stats.FullSnapshots, Is.GreaterThanOrEqualTo(3), "a full snapshot on each join");
+            Assert.That(server.Refused, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void The_transport_comes_back_only_for_a_session_it_connected_that_can()
+    {
+        using var transport = new LiteNetClientTransport();
+        Assert.Throws<InvalidOperationException>(() => transport.Reconnect());
+        var session = new ClientSession(new WireContent(Content), transport, TeamId.Team1, 0);
+        transport.Connect(session, "127.0.0.1", 9); // nobody listens
+        Assert.That(transport.Reconnect(), Is.False, "still connecting");
+        Assert.That((transport.Reconnect(abrupt: true), session.State), Is.EqualTo((false, ClientState.Disconnected)),
+            "never welcomed: dropping it ends it, with no token to come back with");
+    }
+
+    [Test]
     public void Over_a_slow_lossy_link_every_order_arrives_once_in_order_and_the_session_keeps_up()
     {
         var (server, transport) = Listen();

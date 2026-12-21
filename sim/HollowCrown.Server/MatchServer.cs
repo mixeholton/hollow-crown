@@ -31,6 +31,21 @@ namespace HollowCrown.Server
         public int FramesDeferred;
         /// <summary>Commands lost to a full command queue.</summary>
         public int CommandsDropped;
+
+        /// <summary>Both counts together: a seat's over every connection that held it.</summary>
+        public static PeerStats operator +(PeerStats a, PeerStats b) => new PeerStats
+        {
+            BytesSent = a.BytesSent + b.BytesSent,
+            FullSnapshots = a.FullSnapshots + b.FullSnapshots,
+            Deltas = a.Deltas + b.Deltas,
+            Reliable = a.Reliable + b.Reliable,
+            InputsAccepted = a.InputsAccepted + b.InputsAccepted,
+            InputsRefused = a.InputsRefused + b.InputsRefused,
+            FramesApplied = a.FramesApplied + b.FramesApplied,
+            FramesRepeated = a.FramesRepeated + b.FramesRepeated,
+            FramesDeferred = a.FramesDeferred + b.FramesDeferred,
+            CommandsDropped = a.CommandsDropped + b.CommandsDropped,
+        };
     }
 
     /// <summary>
@@ -86,6 +101,8 @@ namespace HollowCrown.Server
         private readonly ulong[] _tokens;
         private readonly ushort[] _lastFrame;
         private readonly long[] _awaySince;
+        private readonly PeerStats[] _pastStats; // of the connections that held each seat before
+        private readonly uint[] _frameSession; // the client session whose frames each seat holds
         private readonly SnapshotHistory _team1 = new SnapshotHistory();
         private readonly SnapshotHistory _team2 = new SnapshotHistory();
         private readonly byte[] _buffer = new byte[64 * 1024];
@@ -112,6 +129,8 @@ namespace HollowCrown.Server
             _tokens = new ulong[2 * TeamSize];
             _lastFrame = new ushort[2 * TeamSize];
             _awaySince = new long[2 * TeamSize];
+            _pastStats = new PeerStats[2 * TeamSize];
+            _frameSession = new uint[2 * TeamSize];
             for (int i = 0; i < _awaySince.Length; i++) _awaySince[i] = -1;
             if (_options.RecordReplay) _recorder = new ReplayRecorder(_session, content, config, "server");
             if (_options.Bots != null)
@@ -131,6 +150,8 @@ namespace HollowCrown.Server
         public WireContent Wire => _wire;
         public int TeamSize { get; }
         public bool IsOver => World.IsOver;
+        /// <summary>Orders the server gave itself, in the recording beside the clients' and bots': a stop for each client that dropped.</summary>
+        public int OwnCommands { get; private set; }
         /// <summary>Messages from connections that were malformed or made no sense where they came (counted, then dropped).</summary>
         public int Refused { get; private set; }
 
@@ -143,6 +164,14 @@ namespace HollowCrown.Server
 
         /// <summary>True while a seat's client is gone and the seat waits for it (its Claimant idle, its bot quiet).</summary>
         public bool IsAwaited(TeamId team, int pick) => _awaySince[Seat(team, pick)] >= 0;
+
+        /// <summary>A seat's counts over every connection that has held it: frames go on across reconnects, so do these.</summary>
+        public PeerStats SeatStats(TeamId team, int pick)
+        {
+            int seat = Seat(team, pick);
+            Peer? p = _seats[seat];
+            return p == null ? _pastStats[seat] : _pastStats[seat] + p.Stats;
+        }
 
         public bool TryGetStats(int peer, out PeerStats stats)
         {
@@ -247,7 +276,13 @@ namespace HollowCrown.Server
 
             int seat = Seat(_hello.Team, _hello.Pick);
             Peer? stale = _seats[seat];
-            if (stale != null) Turn(stale, RefusalReason.Replaced); // forgotten: its later time-out finds nothing
+            if (stale != null)
+            {
+                _pastStats[seat] += stale.Stats;
+                Turn(stale, RefusalReason.Replaced); // forgotten: its later time-out finds nothing
+            }
+            // The seat's frames are this session's only if it played the seat before (a first join resumes nothing).
+            bool resumes = _tokens[seat] != 0 && _hello.Session == _frameSession[seat];
             if (_tokens[seat] == 0) _tokens[seat] = NewToken();
             _seats[seat] = p;
             _awaySince[seat] = -1;
@@ -265,6 +300,8 @@ namespace HollowCrown.Server
             _welcome.Tick = (uint)World.Tick;
             _welcome.Token = _tokens[seat];
             _welcome.LastFrame = _lastFrame[seat];
+            _welcome.Resumes = resumes;
+            _frameSession[seat] = _hello.Session; // the frames from here on are this session's
             _writer.Reset();
             _welcome.Write(_writer);
             Send(p, reliable: true);
@@ -284,8 +321,9 @@ namespace HollowCrown.Server
         private void Unseat(Peer p)
         {
             _seats[p.Seat] = null;
+            _pastStats[p.Seat] += p.Stats;
             p.Seated = false;
-            World.Commands.Enqueue(Command.Stop(p.Claimant)); // recorded like any order; a full queue skips it
+            if (World.Commands.Enqueue(Command.Stop(p.Claimant))) OwnCommands++; // recorded like any order; a full queue skips it
             _awaySince[p.Seat] = World.Tick;
             if (_options.ReconnectGraceTicks == 0) Release(p.Seat);
         }

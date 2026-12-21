@@ -36,8 +36,10 @@ namespace HollowCrown.Harness
         public long Issued { get; private set; }
         /// <summary>Commands handed to a session.</summary>
         public long Relayed { get; private set; }
-        /// <summary>Commands no joined session plays, or that would not fit its next input.</summary>
+        /// <summary>Commands no session plays, or that would not fit its next input.</summary>
         public long Unsent { get; private set; }
+        /// <summary>Commands for a Claimant whose session is not joined just then (reconnecting): a player's clicks while offline.</summary>
+        public long Offline { get; private set; }
         /// <summary>Commands lost because the bots issued more in one tick than the relay holds.</summary>
         public long Overflowed => _commands.Dropped;
 
@@ -51,7 +53,8 @@ namespace HollowCrown.Harness
                 ref readonly Command c = ref _commands[i];
                 Issued++;
                 ClientSession? session = SessionFor(c);
-                if (session != null && session.Queue(in c)) Relayed++;
+                if (session != null && session.State != ClientState.Joined) Offline++;
+                else if (session != null && session.Queue(in c)) Relayed++;
                 else Unsent++;
             }
             _commands.Clear();
@@ -61,7 +64,7 @@ namespace HollowCrown.Harness
         private ClientSession? SessionFor(in Command c)
         {
             for (int i = 0; i < _sessions.Count; i++)
-                if (_sessions[i].State == ClientState.Joined && _sessions[i].Claimant == c.Unit) return _sessions[i];
+                if (!_sessions[i].Claimant.IsNone && _sessions[i].Claimant == c.Unit) return _sessions[i];
             return null;
         }
     }

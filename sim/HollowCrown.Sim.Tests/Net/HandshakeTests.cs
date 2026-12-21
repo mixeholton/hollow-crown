@@ -23,16 +23,18 @@ public class HandshakeTests
         var hello = new Hello { Version = 9, Fingerprint = 0xF00D_0000_0000_BEEFUL, Team = TeamId.Team2, Pick = 4 };
         byte[] b = Bytes(hello.Write, out int n);
         Assert.That(n, Is.LessThanOrEqualTo(Hello.MaxBytes));
-        var back = new Hello { Token = 5 };
+        var back = new Hello { Token = 5, Session = 9 };
         Assert.That(back.TryRead(new BitReader(b, n)), Is.True);
         Assert.That((back.Version, back.Fingerprint, back.Team, back.Pick, back.Token), Is.EqualTo((9u, 0xF00D_0000_0000_BEEFUL, TeamId.Team2, 4, 0UL)));
 
+        Assert.That(back.Session, Is.Zero);
         hello.Token = 0x8000_0000_0000_0001UL; // coming back to a seat: all 64 bits
+        hello.Session = 0xDEAD_BEEF;
         b = Bytes(hello.Write, out int withToken);
         Assert.That(withToken - n, Is.EqualTo(8), "a token costs 8 bytes (64 bits; the flag bit fits the padding)");
         Assert.That(withToken, Is.LessThanOrEqualTo(Hello.MaxBytes));
         Assert.That(back.TryRead(new BitReader(b, withToken)), Is.True);
-        Assert.That(back.Token, Is.EqualTo(0x8000_0000_0000_0001UL));
+        Assert.That((back.Token, back.Session), Is.EqualTo((0x8000_0000_0000_0001UL, 0xDEAD_BEEFu)));
     }
 
     [Test]
@@ -41,13 +43,17 @@ public class HandshakeTests
         var welcome = new Welcome
         {
             Team = TeamId.Team2, Pick = 3, Claimant = new UnitId(517, 9), Tick = 123_456, Token = 0xFFFF_0000_1234_0001UL, LastFrame = 65_535,
+            Resumes = true,
         };
         byte[] b = Bytes(welcome.Write, out int n);
         Assert.That(n, Is.LessThanOrEqualTo(Welcome.MaxBytes));
         var back = new Welcome();
         Assert.That(back.TryRead(new BitReader(b, n)), Is.True);
-        Assert.That((back.Team, back.Pick, back.Claimant, back.Tick, back.Token, back.LastFrame),
-            Is.EqualTo((TeamId.Team2, 3, new UnitId(517, 9), 123_456u, 0xFFFF_0000_1234_0001UL, (ushort)65_535)));
+        Assert.That((back.Team, back.Pick, back.Claimant, back.Tick, back.Token, back.LastFrame, back.Resumes),
+            Is.EqualTo((TeamId.Team2, 3, new UnitId(517, 9), 123_456u, 0xFFFF_0000_1234_0001UL, (ushort)65_535, true)));
+        welcome.Resumes = false;
+        b = Bytes(welcome.Write, out n);
+        Assert.That(back.TryRead(new BitReader(b, n)) && !back.Resumes, Is.True);
         Assert.Throws<InvalidOperationException>(() => new Welcome { Claimant = new UnitId(1, 1) }.Write(new BitWriter(new byte[64])), "a welcome gives a token");
 
         foreach (RefusalReason reason in new[] { RefusalReason.Malformed, RefusalReason.Content, RefusalReason.MatchOver, RefusalReason.Replaced })
@@ -111,6 +117,7 @@ public class HandshakeTests
             w.WriteBits((uint)token, 32);
             w.WriteBits((uint)(token >> 32), 32);
             w.WriteBits(0, 16);
+            w.WriteBool(false);
             return new Welcome().TryRead(new BitReader(w.Buffer, w.ByteCount));
         }
         Assert.That(Forged(1, 7), Is.True, "the forgery is well made");

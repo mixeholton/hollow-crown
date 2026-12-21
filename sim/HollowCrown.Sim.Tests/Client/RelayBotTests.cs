@@ -97,17 +97,18 @@ public class RelayBotTests
     }
 
     [Test]
-    public void A_command_for_a_Claimant_no_session_plays_is_counted_not_sent()
+    public void A_command_for_a_Claimant_whose_session_is_offline_is_counted_not_sent()
     {
         var m = new RelayedMatch(size: 1, seed: 5);
         m.Loop.Leave(m.Sessions[1]);
         m.Run(600);
-        Assert.That(m.Bots.Unsent, Is.GreaterThan(0), "the Team 2 bot still thinks; nobody carries its commands");
-        Assert.That(m.Bots.Relayed + m.Bots.Unsent, Is.EqualTo(m.Bots.Issued));
+        Assert.That(m.Bots.Unsent, Is.Zero);
+        Assert.That(m.Bots.Offline, Is.GreaterThan(0), "the Team 2 bot still thinks; nobody carries its commands");
+        Assert.That(m.Bots.Relayed + m.Bots.Offline, Is.EqualTo(m.Bots.Issued));
         UnitId theirs = m.Server.Session.Team2[0].Id;
         Assert.That(m.Server.Recording!.Commands.Where(c => c.Command.Unit == theirs).Select(c => c.Command.Type), Is.EqualTo(new[] { CommandType.Stop }),
             "only the server's stop when its client left");
-        Assert.That(m.Server.Recording.Commands.Count, Is.EqualTo(m.Bots.Relayed + 1));
+        Assert.That(m.Server.Recording.Commands.Count, Is.EqualTo(m.Bots.Relayed + m.Server.OwnCommands));
     }
 
     [Test]

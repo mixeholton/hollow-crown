@@ -35,6 +35,13 @@ namespace HollowCrown.Client
         public int InputsSent;
         /// <summary>Input frames made: one per message that carried new commands.</summary>
         public int Frames;
+        /// <summary>Times it came back to its seat after the connection ended.</summary>
+        public int Reconnects;
+        /// <summary>
+        /// Frames given up on coming back: the server never took them, and the seat played on past them (another
+        /// session held it with the token meanwhile).
+        /// </summary>
+        public int FramesLost;
     }
 
     /// <summary>
@@ -71,7 +78,8 @@ namespace HollowCrown.Client
         /// A session for one seat. <paramref name="token"/> is the seat's token from an earlier session's welcome, to
         /// take the seat back (after a crash or a restart); 0 for a first join.
         /// </summary>
-        public ClientSession(WireContent wire, IClientTransport transport, TeamId team, int pick, ulong token = 0)
+        /// <param name="id">Says which session this is to the server (see <see cref="Id"/>); 0 draws a random one.</param>
+        public ClientSession(WireContent wire, IClientTransport transport, TeamId team, int pick, ulong token = 0, uint id = 0)
         {
             _wire = wire ?? throw new ArgumentNullException(nameof(wire));
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
@@ -80,6 +88,7 @@ namespace HollowCrown.Client
             Team = team;
             Pick = pick;
             Token = token;
+            Id = id != 0 ? id : NewId();
             _writer = new BitWriter(_buffer);
             for (int i = 0; i < MaxPendingFrames; i++) _pending[i] = new Command[ClientInput.MaxCommandsPerFrame];
         }
@@ -92,6 +101,8 @@ namespace HollowCrown.Client
         public UnitId Claimant { get; private set; }
         /// <summary>The seat's token: given in the welcome, and what takes the seat back after a drop. 0 until then for a first join.</summary>
         public ulong Token { get; private set; }
+        /// <summary>This session's id in its hellos, so that coming back it learns whether the seat's frames are its own.</summary>
+        public uint Id { get; }
         /// <summary>The server's tick when it welcomed us.</summary>
         public uint JoinedAtTick { get; private set; }
         public RefusalReason Refusal { get; private set; }
@@ -119,7 +130,7 @@ namespace HollowCrown.Client
         public void OnConnected()
         {
             if (State != ClientState.Connecting) return;
-            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token };
+            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token, Session = Id };
             _writer.Reset();
             hello.Write(_writer);
             Send(reliable: true);
@@ -174,10 +185,52 @@ namespace HollowCrown.Client
             Claimant = _welcome.Claimant;
             JoinedAtTick = _welcome.Tick;
             Token = _welcome.Token;
-            // Nothing is pending before the first welcome: frames go on from the seat's last one taken (0 on a first
-            // join; a new session coming back with the token numbers after what its seat played).
-            AcknowledgedFrame = Sequence = _welcome.LastFrame;
+            Rebase(_welcome.LastFrame, _welcome.Resumes);
             State = ClientState.Joined;
+        }
+
+        /// <summary>
+        /// The welcome names the seat's last frame applied. If the seat's frames are ours (a reconnect), ours up to
+        /// it are done and the rest go again as before. If not (a first welcome, with nothing pending, or another
+        /// session with the token played the seat meanwhile: its frame numbers say nothing about ours), what is
+        /// pending is given up and the numbering goes on after the seat's last.
+        /// </summary>
+        private void Rebase(ushort last, bool resumes)
+        {
+            if (resumes)
+            {
+                Acknowledge(last);
+                return;
+            }
+            _stats.FramesLost += _pendingCount;
+            _pendingFirst = _pendingCount = 0;
+            AcknowledgedFrame = Sequence = last;
+        }
+
+        private static uint NewId()
+        {
+            var bytes = new byte[4];
+            uint id;
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create())
+                do
+                {
+                    random.GetBytes(bytes);
+                    id = BitConverter.ToUInt32(bytes, 0);
+                } while (id == 0);
+            return id;
+        }
+
+        /// <summary>
+        /// After the connection ended (not after a refusal: that seat is not ours to take), starts over with the
+        /// seat's token: the hello goes once the transport connects again. Pending frames and queued commands are
+        /// kept; the welcome says which of them the server already has. False if there is nothing to come back to.
+        /// </summary>
+        public bool Reconnect()
+        {
+            if (State != ClientState.Disconnected || Token == 0) return false;
+            State = ClientState.Connecting;
+            _stats.Reconnects++;
+            return true;
         }
 
         private void TakeSnapshot(byte[] data, int count, MessageType type)

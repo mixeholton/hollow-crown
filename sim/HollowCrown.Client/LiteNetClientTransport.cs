@@ -16,18 +16,22 @@ namespace HollowCrown.Client
         private readonly byte[] _receive = new byte[64 * 1024];
         private ClientSession? _session;
         private NetPeer? _peer;
+        private NetPeer? _connecting;
+        private string _host = "";
+        private int _port;
 
         public LiteNetClientTransport()
         {
             _manager = new NetManager(_listener) { AutoRecycle = true };
             _listener.PeerConnectedEvent += peer =>
             {
+                _connecting = null;
                 _peer = peer;
                 _session?.OnConnected();
             };
             _listener.PeerDisconnectedEvent += (peer, info) =>
             {
-                _peer = null;
+                _peer = _connecting = null;
                 int count = info.AdditionalData == null ? 0 : info.AdditionalData.AvailableBytes;
                 if (count > 0 && count <= _receive.Length) info.AdditionalData!.GetBytes(_receive, count);
                 else count = 0;
@@ -35,6 +39,7 @@ namespace HollowCrown.Client
             };
             _listener.NetworkReceiveEvent += (peer, reader, channel, method) =>
             {
+                if (peer != _peer) return; // a message still in flight on a connection given up
                 int count = reader.AvailableBytes;
                 if (count > _receive.Length) return; // nothing valid is this big
                 reader.GetBytes(_receive, count);
@@ -48,8 +53,38 @@ namespace HollowCrown.Client
         public void Connect(ClientSession session, string host, int port)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
+            _host = host ?? throw new ArgumentNullException(nameof(host));
+            _port = port;
+            Open();
+        }
+
+        private void Open()
+        {
             if (!_manager.IsRunning && !_manager.Start()) throw new InvalidOperationException("could not open a socket");
-            _manager.Connect(host, port, Protocol.ConnectionKey);
+            _connecting = _manager.Connect(_host, _port, Protocol.ConnectionKey);
+        }
+
+        /// <summary>
+        /// Comes back to the seat: the session says hello with its token once connected. After the session saw the
+        /// connection end; or <paramref name="abrupt"/>, at once, as a client whose network changed: the old socket
+        /// goes silently (the server sees that connection only time out, or be replaced by this one) and a new one
+        /// opens. False if the session has nothing to come back to (never welcomed, or refused).
+        /// </summary>
+        public bool Reconnect(bool abrupt = false)
+        {
+            if (_session == null) throw new InvalidOperationException("never connected");
+            if (abrupt)
+            {
+                _manager.Stop(false);
+                if (_peer != null || _connecting != null)
+                {
+                    _peer = _connecting = null;
+                    _session.OnDisconnected(null, 0);
+                }
+            }
+            if (!_session.Reconnect()) return false;
+            Open();
+            return true;
         }
 
         public void Poll() => _manager.PollEvents();

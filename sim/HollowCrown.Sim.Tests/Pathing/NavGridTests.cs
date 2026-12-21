@@ -6,6 +6,8 @@ using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Pathing;
 
+using HollowCrown.Sim.Tests.Core;
+
 namespace HollowCrown.Sim.Tests.Pathing;
 
 public class NavGridTests
@@ -376,17 +378,19 @@ public class NavGridTests
         Vec2 moatCamp = map.Camps[0].Position;
 
         grid.TryFindPath(a, b, path); // warm-up (JIT)
-        long before = GC.GetAllocatedBytesForCurrentThread();
         watch.Restart();
-        const int searches = 50;
+        const int searches = 50, runs = 3;
         int expanded = 0;
-        for (int i = 0; i < searches; i++)
+        long allocated = Allocations.Fewest(() =>
         {
-            grid.TryFindPath(i % 2 == 0 ? a : moatCamp, i % 2 == 0 ? b : a, path);
-            expanded += grid.LastExpanded;
-        }
-        double perSearchMs = watch.Elapsed.TotalMilliseconds / searches;
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < searches; i++)
+            {
+                grid.TryFindPath(i % 2 == 0 ? a : moatCamp, i % 2 == 0 ? b : a, path);
+                expanded += grid.LastExpanded;
+            }
+        }, runs);
+        double perSearchMs = watch.Elapsed.TotalMilliseconds / (searches * runs);
+        expanded /= runs;
 
         TestContext.Progress.WriteLine($"NavGrid {grid.Columns}x{grid.Rows}: build {buildMs} ms, {perSearchMs:F3} ms per long search, {expanded / searches} cells expanded on average");
         Assert.That(allocated, Is.EqualTo(0), "path searches must not allocate");

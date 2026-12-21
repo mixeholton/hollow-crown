@@ -33,6 +33,13 @@ namespace HollowCrown.Harness
         /// <summary>Stop after this many ticks (0: play to a winner, at most an hour).</summary>
         public long Ticks;
         public int JoinTimeoutMs = 10_000;
+        /// <summary>
+        /// Every this many ticks one client's connection drops (0: none), in seat order, turn about: a hang-up that
+        /// comes back after <see cref="ReconnectAfterTicks"/>, or a silent loss of its socket that comes back at once
+        /// from a new one (the server meets the token before it sees the old connection time out).
+        /// </summary>
+        public int DropEveryTicks;
+        public int ReconnectAfterTicks = 30;
     }
 
     /// <summary>What a chaos run saw, and every way it went wrong.</summary>
@@ -42,6 +49,11 @@ namespace HollowCrown.Harness
         public long EndTick;
         public TimeSpan Wall;
         public long Relayed, Recorded, LateCommands;
+        /// <summary>Connections dropped on purpose, sessions that came back, frames given up on coming back, commands issued while offline.</summary>
+        public long Drops, Reconnects, FramesLost, Offline;
+        /// <summary>Clients in the match; per-client figures divide by it. Stops the server ordered for dropped clients.</summary>
+        public int Clients = 1;
+        public long ServerCommands;
         public long InputsSent, InputsAccepted, InputsRefused, CommandsDropped;
         /// <summary>Input frames the clients made, the server applied, and the server saw again (resends).</summary>
         public long Frames, FramesApplied, FramesRepeated, FramesDeferred;
@@ -68,19 +80,22 @@ namespace HollowCrown.Harness
             var c = CultureInfo.InvariantCulture;
             double seconds = EndTick / (double)SimInfo.TicksPerSecond;
             return string.Format(c,
-                "chaos: {0} at tick {1} ({2:F1} min) in {3:F0} s wall; {4} commands relayed, {5} recorded, {6} arrived after the end\n" +
+                "chaos: {0} at tick {1} ({2:F1} min) in {3:F0} s wall; {4} commands relayed, {38} the server's own, {5} recorded, {6} arrived after the end\n" +
                 "  inputs {7} sent, {8} taken, {9} refused; frames {30} made, {31} applied, {32} resends skipped, {33} deferred; {10} commands dropped\n" +
                 "  snapshots per client: {11:F0} full, {12:F0} deltas, {13:F0} dropped, {28:F1} sent reliable; {14:F1} kB/s down per client; lag mean {15:F1}, p99 {26}, max {16} ticks ({25} after the first 2 s); {27} ticks dropped by the pacer; inputs stalled at most {29} ticks\n" +
                 "  link: {17} up, {18} lost ({19:F1} %); {20} down, {21} lost ({22:F1} %)\n" +
+                "  drops: {34} connections dropped, {35} came back, {36} frames given up, {37} commands while offline\n" +
                 "  replay: {23}\n" +
                 "{24}",
                 Result, EndTick, seconds / 60, Wall.TotalSeconds, Relayed, Recorded, LateCommands,
                 InputsSent, InputsAccepted, InputsRefused, CommandsDropped,
-                FullSnapshots / 10.0, Deltas / 10.0, SnapshotsDropped / 10.0, seconds > 0 ? BytesReceived / seconds / 10 / 1000 : 0, MeanLagTicks, MaxLagTicks,
+                FullSnapshots / (double)Clients, Deltas / (double)Clients, SnapshotsDropped / (double)Clients,
+                seconds > 0 ? BytesReceived / seconds / Clients / 1000 : 0, MeanLagTicks, MaxLagTicks,
                 Link.ToServer, Link.ToServerDropped, Link.ToServer > 0 ? 100.0 * Link.ToServerDropped / Link.ToServer : 0,
                 Link.ToClients, Link.ToClientsDropped, Link.ToClients > 0 ? 100.0 * Link.ToClientsDropped / Link.ToClients : 0,
                 ReplaySummary,
-                Passed ? "CHAOS: PASS" : "CHAOS: FAIL\n  " + string.Join("\n  ", Failures), MaxLagAfterJoinTicks, P99LagTicks, DroppedTicks, SentReliable / 10.0, MaxInputGapTicks, Frames, FramesApplied, FramesRepeated, FramesDeferred);
+                Passed ? "CHAOS: PASS" : "CHAOS: FAIL\n  " + string.Join("\n  ", Failures), MaxLagAfterJoinTicks, P99LagTicks, DroppedTicks, SentReliable / (double)Clients, MaxInputGapTicks, Frames, FramesApplied, FramesRepeated, FramesDeferred,
+                Drops, Reconnects, FramesLost, Offline, ServerCommands);
         }
     }
 
@@ -95,7 +110,7 @@ namespace HollowCrown.Harness
     {
         public const string Usage =
             "       chaos [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--latency MS] [--jitter MS] [--loss P]\n" +
-            "             [--speed N] [--ticks N] [--content DIR]";
+            "             [--speed N] [--ticks N] [--drop-every N] [--content DIR]";
 
         /// <summary><c>chaos [options]</c>: exit code 0 on a pass, 1 on a failure, 2 for a bad command line.</summary>
         public static int Command(string[] args, Func<string?, GameContent> load)
@@ -148,6 +163,7 @@ namespace HollowCrown.Harness
                     case "--loss": o.LossPercent = Whole(0, 100); break;
                     case "--speed": o.Speed = Whole(1, 100); break;
                     case "--ticks": o.Ticks = Whole(1, int.MaxValue); break;
+                    case "--drop-every": o.DropEveryTicks = Whole(1, int.MaxValue); break;
                     case "--content": content = value; break;
                     default: throw new ArgumentException($"unknown option {flag}");
                 }
@@ -205,10 +221,21 @@ namespace HollowCrown.Harness
                 // Paced like the real host (ServerHost): a stall drops its backlog instead of racing through it.
                 var pacer = new Pacer(SimInfo.TicksPerSecond * o.Speed, Stopwatch.Frequency);
                 var clock = Stopwatch.StartNew();
-                long lagSum = 0, t = 0;
+                long lagSum = 0, lagSamples = 0, t = 0;
                 var lagCounts = new long[SnapshotHistory.DefaultCapacity + 1];
                 var lastAccepted = new int[sessions.Count];
                 var gapSince = new long[sessions.Count];
+                // Per client: the loop tick and server tick it last joined at, and when a hung-up one comes back.
+                var joinedAt = new long[sessions.Count];
+                var joinedTick = new uint[sessions.Count];
+                var wasJoined = new bool[sessions.Count];
+                var reconnectAt = new long[sessions.Count];
+                for (int i = 0; i < sessions.Count; i++)
+                {
+                    wasJoined[i] = true;
+                    reconnectAt[i] = -1;
+                }
+                int dropNext = 0;
                 while (t < limit && !server.IsOver)
                 {
                     int due = pacer.Due(clock.ElapsedTicks);
@@ -224,19 +251,53 @@ namespace HollowCrown.Harness
                         bots.Think();
                         Poll();
                         server.Tick();
+                        if (o.DropEveryTicks > 0 && t > 0 && t % o.DropEveryTicks == 0)
+                        {
+                            int i = dropNext++ % sessions.Count;
+                            if (sessions[i].State == ClientState.Joined)
+                            {
+                                if (report.Drops++ % 2 == 1) links[i].Reconnect(abrupt: true);
+                                else
+                                {
+                                    links[i].Disconnect();
+                                    reconnectAt[i] = t + o.ReconnectAfterTicks;
+                                }
+                            }
+                        }
                         for (int i = 0; i < sessions.Count; i++)
                         {
-                            int lag = (int)((uint)server.World.Tick - sessions[i].LatestTick);
+                            ClientSession s = sessions[i];
+                            if (reconnectAt[i] >= 0 && t >= reconnectAt[i] && s.State == ClientState.Disconnected)
+                            {
+                                links[i].Reconnect();
+                                reconnectAt[i] = -1;
+                            }
+                            bool joined = s.State == ClientState.Joined;
+                            if (joined && !wasJoined[i])
+                            {
+                                joinedAt[i] = t;
+                                joinedTick[i] = s.JoinedAtTick;
+                            }
+                            wasJoined[i] = joined;
+                            // Lag counts once this connection's first snapshot is in; offline, nothing counts.
+                            if (!joined || s.LatestTick < joinedTick[i])
+                            {
+                                gapSince[i] = t;
+                                continue;
+                            }
+                            bool settled = t - joinedAt[i] >= 2 * SimInfo.TicksPerSecond;
+                            int lag = (int)((uint)server.World.Tick - s.LatestTick);
                             lagSum += lag;
-                            int accepted = Accepted(server, sessions[i]);
+                            lagSamples++;
+                            int accepted = Accepted(server, s);
                             if (accepted != lastAccepted[i])
                             {
                                 lastAccepted[i] = accepted;
                                 gapSince[i] = t;
                             }
-                            else if (t >= 2 * SimInfo.TicksPerSecond && t - gapSince[i] > report.MaxInputGapTicks) report.MaxInputGapTicks = (int)(t - gapSince[i]);
+                            else if (settled && t - gapSince[i] > report.MaxInputGapTicks) report.MaxInputGapTicks = (int)(t - gapSince[i]);
                             if (lag > report.MaxLagTicks) report.MaxLagTicks = lag;
-                            if (t >= 2 * SimInfo.TicksPerSecond)
+                            if (settled)
                             {
                                 if (lag > report.MaxLagAfterJoinTicks) report.MaxLagAfterJoinTicks = lag;
                                 lagCounts[Math.Min(lag, lagCounts.Length - 1)]++;
@@ -249,11 +310,15 @@ namespace HollowCrown.Harness
                 report.DroppedTicks = pacer.Dropped;
                 report.P99LagTicks = Percentile(lagCounts, 0.99);
                 report.Wall = clock.Elapsed;
-                report.MeanLagTicks = server.World.Tick > 0 ? lagSum / (double)(server.World.Tick * sessions.Count) : 0;
+                report.MeanLagTicks = lagSamples > 0 ? lagSum / (double)lagSamples : 0;
 
                 // Settle on a clean link: inputs in flight arrive; a stopped run then steps once more so every
                 // client has a last snapshot to agree on (an ended match already sent its last one, reliably).
                 proxy.SetConditions(0, 0, 0);
+                for (int i = 0; i < sessions.Count; i++)
+                    if (sessions[i].State == ClientState.Disconnected) links[i].Reconnect();
+                if (!Until(() => sessions.TrueForAll(s => s.State == ClientState.Joined), 5000))
+                    report.Failures.Add("not every dropped client came back");
                 var resend = Stopwatch.StartNew();
                 Until(() =>
                 {
@@ -272,13 +337,18 @@ namespace HollowCrown.Harness
                 report.Result = server.World.Result;
                 report.EndTick = server.World.Tick;
                 report.Relayed = bots.Relayed;
+                report.Offline = bots.Offline;
+                report.Clients = sessions.Count;
+                report.ServerCommands = server.OwnCommands;
                 report.Recorded = server.Recording!.Commands.Count;
                 report.LateCommands = server.World.Commands.Count;
                 report.Link = proxy.Stats;
                 var seen = new Snapshot();
                 foreach (ClientSession s in sessions)
                 {
-                    server.TryGetStats(server.PeerAt(s.Team, s.Pick), out PeerStats st);
+                    PeerStats st = server.SeatStats(s.Team, s.Pick);
+                    report.Reconnects += s.Stats.Reconnects;
+                    report.FramesLost += s.Stats.FramesLost;
                     report.InputsSent += s.Stats.InputsSent;
                     report.InputsAccepted += st.InputsAccepted;
                     report.InputsRefused += st.InputsRefused;
@@ -298,14 +368,16 @@ namespace HollowCrown.Harness
                 }
 
                 if (o.Ticks == 0 && !server.IsOver) report.Failures.Add("no Throne fell within an hour");
+                if (report.Reconnects != report.Drops) report.Failures.Add($"{report.Drops} connections dropped but {report.Reconnects} came back");
+                if (report.FramesLost > 0) report.Failures.Add($"{report.FramesLost} input frames given up on coming back");
                 if (bots.Unsent > 0 || bots.Overflowed > 0) report.Failures.Add($"{bots.Unsent} commands unsent, {bots.Overflowed} overflowed");
                 if (report.FramesApplied != report.Frames) report.Failures.Add($"{report.Frames - report.FramesApplied} input frames never applied");
                 if (report.InputsRefused > 0) report.Failures.Add($"{report.InputsRefused} input messages refused (malformed or a frame skipped)");
                 if (report.MaxInputGapTicks >= SnapshotHistory.DefaultCapacity / 2)
                     report.Failures.Add($"a client's inputs stalled {report.MaxInputGapTicks} ticks");
                 if (report.CommandsDropped > 0) report.Failures.Add($"{report.CommandsDropped} commands dropped by the server");
-                if (report.Recorded + report.LateCommands != report.Relayed)
-                    report.Failures.Add($"{report.Relayed} relayed but {report.Recorded} recorded and {report.LateCommands} late");
+                if (report.Recorded + report.LateCommands != report.Relayed + report.ServerCommands)
+                    report.Failures.Add($"{report.Relayed} relayed and {report.ServerCommands} the server's own, but {report.Recorded} recorded and {report.LateCommands} late");
                 if (report.MaxLagTicks >= SnapshotHistory.DefaultCapacity) report.Failures.Add($"a client fell {report.MaxLagTicks} ticks behind");
                 if (server.Refused > 0) report.Failures.Add($"the server refused {server.Refused} messages");
 
@@ -335,7 +407,7 @@ namespace HollowCrown.Harness
 
         private static int Accepted(MatchServer server, ClientSession s) => Stats(server, s).InputsAccepted;
 
-        private static PeerStats Stats(MatchServer server, ClientSession s) =>
-            server.TryGetStats(server.PeerAt(s.Team, s.Pick), out PeerStats st) ? st : new PeerStats { InputsAccepted = -1, FramesApplied = -1 };
+        /// <summary>The seat's counts over every connection that held it (a reconnect starts a new connection).</summary>
+        private static PeerStats Stats(MatchServer server, ClientSession s) => server.SeatStats(s.Team, s.Pick);
     }
 }

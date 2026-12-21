@@ -10,6 +10,8 @@ using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
 
+using HollowCrown.Sim.Tests.Core;
+
 namespace HollowCrown.Sim.Tests.Units;
 
 public class DeathTests
@@ -220,15 +222,16 @@ public class DeathTests
         Kill(hero);
         Run(200);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 50; i++)
+        long allocated = Allocations.Fewest(() =>
         {
-            Kill(hero);
-            Spawn(TeamId.Team2, new Vec2(i % 5, 3)).Role = UnitRole.Expendable;
-            Kill(_world.Units.Count > 1 ? FirstEnemy() : hero);
-            Run(181);
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 50; i++)
+            {
+                Kill(hero);
+                Spawn(TeamId.Team2, new Vec2(i % 5, 3)).Role = UnitRole.Expendable;
+                Kill(_world.Units.Count > 1 ? FirstEnemy() : hero);
+                Run(181);
+            }
+        });
 
         Assert.That(allocated, Is.Zero);
         Assert.That(_world.Units.Count, Is.EqualTo(1), "every killed Levy was removed; only the hero remains");

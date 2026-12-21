@@ -8,7 +8,7 @@ namespace HollowCrown.Net
     public static class Protocol
     {
         /// <summary>2: unreliable inputs with frames repeated until acknowledged; snapshots carry the input acknowledgement.</summary>
-        public const uint Version = 3;
+        public const uint Version = 4;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;
@@ -47,6 +47,11 @@ namespace HollowCrown.Net
         public int Pick { get; set; }
         /// <summary>The seat's token from an earlier welcome, or 0.</summary>
         public ulong Token { get; set; }
+        /// <summary>
+        /// Says which client session this is (random per session): coming back, the welcome tells it whether the
+        /// seat's input frames are its own, or another session's with the same token played the seat meanwhile.
+        /// </summary>
+        public uint Session { get; set; }
 
         public bool Write(BitWriter w)
         {
@@ -57,6 +62,7 @@ namespace HollowCrown.Net
             w.WriteRanged(Pick, 0, MatchFactory.MaxTeamSize - 1);
             w.WriteBool(Token != 0);
             if (Token != 0) Handshake.Write64(w, Token);
+            w.WriteBits(Session, 32);
             return !w.Overflowed;
         }
 
@@ -69,7 +75,9 @@ namespace HollowCrown.Net
             int team = r.ReadRanged(1, 2);
             int pick = r.ReadRanged(0, MatchFactory.MaxTeamSize - 1);
             ulong token = r.ReadBool() ? Handshake.Read64(r) : 0;
+            uint session = r.ReadBits(32);
             if (!Handshake.Ends(r)) return false;
+            Session = session;
             Version = version;
             Fingerprint = fingerprint;
             Team = (TeamId)team;
@@ -81,8 +89,8 @@ namespace HollowCrown.Net
 
     /// <summary>
     /// The server's yes: the seat, the Claimant it plays, the tick the match stands at, the seat's token (never 0:
-    /// the hello that comes back to this seat must carry it) and the seat's last input frame applied (0 on a first
-    /// join), from which the client numbers its next frames.
+    /// the hello that comes back to this seat must carry it), the seat's last input frame applied (0 on a first
+    /// join), from which the client numbers its next frames, and whether those frames were this session's own.
     /// </summary>
     public sealed class Welcome
     {
@@ -94,6 +102,8 @@ namespace HollowCrown.Net
         public uint Tick { get; set; }
         public ulong Token { get; set; }
         public ushort LastFrame { get; set; }
+        /// <summary>The seat's frames up to <see cref="LastFrame"/> came from this same client session (it resumes).</summary>
+        public bool Resumes { get; set; }
 
         public bool Write(BitWriter w)
         {
@@ -105,6 +115,7 @@ namespace HollowCrown.Net
             w.WriteVarUInt(Tick);
             Handshake.Write64(w, Token);
             w.WriteBits(LastFrame, 16);
+            w.WriteBool(Resumes);
             return !w.Overflowed;
         }
 
@@ -117,6 +128,7 @@ namespace HollowCrown.Net
             uint tick = r.ReadVarUInt();
             ulong token = Handshake.Read64(r);
             ushort lastFrame = (ushort)r.ReadBits(16);
+            bool resumes = r.ReadBool();
             if (claimant.IsNone || token == 0 || !Handshake.Ends(r)) return false;
             Team = (TeamId)team;
             Pick = pick;
@@ -124,6 +136,7 @@ namespace HollowCrown.Net
             Tick = tick;
             Token = token;
             LastFrame = lastFrame;
+            Resumes = resumes;
             return true;
         }
     }

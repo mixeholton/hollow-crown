@@ -430,6 +430,100 @@ public class ClientSessionTests
     }
 
     [Test]
+    public void Coming_back_after_a_hang_up_lets_go_of_what_the_server_took_and_sends_the_rest_and_what_was_queued_offline()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession client = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        UnitId me = client.Claimant;
+        loop.LossPercent = 100;
+        client.Queue(Command.Stop(UnitId.None));
+        client.SendInput(); // frame 1, lost
+        loop.LossPercent = 0;
+        client.Queue(Command.Recall(UnitId.None));
+        client.SendInput(); // frames 1 and 2 arrive: taken, but no snapshot has said so yet
+        loop.Pump();
+        loop.LossPercent = 100;
+        client.Queue(Command.Claim(UnitId.None));
+        client.SendInput(); // frames 1 to 3, lost
+        loop.LossPercent = 0;
+        Assert.That((server.SeatStats(TeamId.Team1, 0).FramesApplied, client.Unacknowledged), Is.EqualTo((2, 3)));
+
+        loop.Leave(client);
+        Assert.That(client.Queue(Command.Move(UnitId.None, new Vec2(30, 30))), Is.True, "an order given offline waits in the queue");
+        Assert.That(client.SendInput(), Is.False);
+        Assert.That(client.Reconnect(), Is.True);
+        Assert.That((client.State, client.Reconnect()), Is.EqualTo((ClientState.Connecting, false)), "once");
+        loop.Pump();
+        Assert.That((client.State, client.Claimant, client.AcknowledgedFrame, client.Unacknowledged, client.Sequence),
+            Is.EqualTo((ClientState.Joined, me, (ushort)2, 1, (ushort)3)), "the welcome said frame 2: frame 3 goes again");
+        Tick(server, loop, client);
+        Assert.That((client.Sequence, client.AcknowledgedFrame, client.Unacknowledged), Is.EqualTo(((ushort)4, (ushort)4, 0)));
+        Assert.That((client.Stats.Reconnects, client.Stats.FramesLost, client.Stats.FullSnapshots), Is.EqualTo((1, 0, 1)));
+        Assert.That(client.Latest!.ContentEquals(Seen(server, TeamId.Team1)), Is.True);
+        PeerStats seat = server.SeatStats(TeamId.Team1, 0);
+        Assert.That((seat.FramesApplied, seat.InputsRefused), Is.EqualTo((4, 0)));
+        Assert.That(server.Recording!.Commands.Where(c => c.Command.Unit == me).Select(c => c.Command.Type),
+            Is.EqualTo(new[] { CommandType.Stop, CommandType.Recall, CommandType.Stop, CommandType.Claim, CommandType.Move }),
+            "each order once and in order, the server's stop for the hang-up between");
+    }
+
+    [Test]
+    public void Only_a_session_that_was_welcomed_and_lost_its_connection_can_come_back()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession never = loop.Join(TeamId.Team1, 0);
+        Assert.That(never.Reconnect(), Is.False, "still connecting");
+        loop.Pump();
+        Assert.That(never.Reconnect(), Is.False, "joined");
+        ClientSession taken = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        Assert.That((taken.State, taken.Reconnect()), Is.EqualTo((ClientState.Refused, false)), "refused: the seat is not its to take");
+        var lonely = new ClientSession(new WireContent(Content), new Sink(), TeamId.Team1, 0);
+        lonely.OnConnected();
+        lonely.OnDisconnected(null, 0);
+        Assert.That((lonely.State, lonely.Token, lonely.Reconnect()), Is.EqualTo((ClientState.Disconnected, 0UL, false)), "never welcomed: no token");
+        Assert.That((never.Stats.Reconnects, lonely.Stats.Reconnects), Is.EqualTo((0, 0)));
+        Assert.That(new ClientSession(new WireContent(Content), new Sink(), TeamId.Team1, 0).Id, Is.Not.EqualTo(lonely.Id).And.Not.Zero, "ids are drawn");
+        Assert.That(new ClientSession(new WireContent(Content), new Sink(), TeamId.Team1, 0, id: 42).Id, Is.EqualTo(42u));
+    }
+
+    [Test]
+    public void When_another_session_played_the_seat_meanwhile_what_was_pending_is_given_up_not_mistaken_for_taken()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession a = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        UnitId me = a.Claimant;
+        loop.LossPercent = 100;
+        a.Queue(Command.Stop(UnitId.None));
+        a.SendInput();
+        a.Queue(Command.Recall(UnitId.None));
+        a.SendInput(); // A's frames 1 and 2, lost
+        loop.LossPercent = 0;
+        loop.Leave(a);
+
+        ClientSession b = loop.Join(TeamId.Team1, 0, token: a.Token); // the same player, another device
+        loop.Pump();
+        b.Queue(Command.Claim(UnitId.None));
+        Tick(server, loop, b);
+        b.Queue(Command.Claim(UnitId.None));
+        Tick(server, loop, b); // B's frames 1 and 2, taken
+        loop.Leave(b);
+
+        Assert.That(a.Reconnect(), Is.True);
+        loop.Pump();
+        Assert.That((a.State, a.Unacknowledged, a.Stats.FramesLost, a.Sequence, a.AcknowledgedFrame), Is.EqualTo((ClientState.Joined, 0, 2, (ushort)2, (ushort)2)),
+            "frame 2 was B's, so A's 1 and 2 are given up, not counted as taken");
+        a.Queue(Command.Move(UnitId.None, new Vec2(30, 30)));
+        Tick(server, loop, a);
+        Assert.That(server.Recording!.Commands.Where(c => c.Command.Unit == me).Select(c => c.Command.Type),
+            Is.EqualTo(new[] { CommandType.Stop, CommandType.Claim, CommandType.Claim, CommandType.Stop, CommandType.Move }),
+            "the server's stops for each leave, B's two claims, then A's move as frame 3; A's old orders never");
+        Assert.That(server.SeatStats(TeamId.Team1, 0).InputsRefused, Is.Zero);
+    }
+
+    [Test]
     public void Random_bytes_in_any_state_never_throw_and_never_join()
     {
         var wire = new WireContent(Content);

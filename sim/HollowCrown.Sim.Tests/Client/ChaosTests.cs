@@ -33,6 +33,18 @@ public class ChaosTests
     }
 
     [Test]
+    public void Connections_dropping_every_half_second_all_come_back_and_nothing_is_lost()
+    {
+        ChaosReport report = Chaos.Run(Content, new ChaosOptions { TeamSize = 3, Ticks = 450, DropEveryTicks = 15 });
+        TestContext.Out.WriteLine(report.Summary());
+        Assert.That(report.Passed, Is.True, report.Summary());
+        Assert.That((report.Drops, report.Reconnects, report.FramesLost), Is.EqualTo((29L, 29L, 0L)), "each of 6 clients about 5 times");
+        Assert.That(report.ServerCommands, Is.InRange(1, 15), "a stop for each hang-up the server saw (a lost farewell is a replacement instead)");
+        Assert.That(report.FullSnapshots, Is.GreaterThanOrEqualTo(6 + 29), "a full snapshot on every join");
+        Assert.That(report.Summary(), Does.Contain("29 connections dropped, 29 came back"));
+    }
+
+    [Test]
     public void At_ten_times_speed_a_short_3v3_passes_too()
     {
         ChaosReport report = Chaos.Run(Content, new ChaosOptions { TeamSize = 3, Speed = 10, Ticks = 900 });
@@ -44,15 +56,17 @@ public class ChaosTests
     public void The_command_line_reads_every_option_and_refuses_bad_ones()
     {
         var (o, content) = Chaos.Parse(new[] { "chaos", "--size", "3", "--seed", "9", "--bots", "hard", "--latency", "100", "--jitter", "20",
-            "--loss", "7", "--speed", "4", "--ticks", "60", "--content", "x" });
-        Assert.That((o.TeamSize, o.Seed, o.Bots, o.LatencyMs, o.JitterMs, o.LossPercent, o.Speed, o.Ticks, content),
-            Is.EqualTo((3, 9UL, "hard", 100, 20, 7, 4, 60L, "x")));
+            "--loss", "7", "--speed", "4", "--ticks", "60", "--drop-every", "45", "--content", "x" });
+        Assert.That((o.TeamSize, o.Seed, o.Bots, o.LatencyMs, o.JitterMs, o.LossPercent, o.Speed, o.Ticks, o.DropEveryTicks, content),
+            Is.EqualTo((3, 9UL, "hard", 100, 20, 7, 4, 60L, 45, "x")));
         var (d, none) = Chaos.Parse(new[] { "chaos" });
-        Assert.That((d.TeamSize, d.LatencyMs, d.JitterMs, d.LossPercent, d.Speed, d.Ticks, none), Is.EqualTo((5, 75, 15, 5, 1, 0L, (string?)null)));
+        Assert.That((d.TeamSize, d.LatencyMs, d.JitterMs, d.LossPercent, d.Speed, d.Ticks, d.DropEveryTicks, none),
+            Is.EqualTo((5, 75, 15, 5, 1, 0L, 0, (string?)null)));
         foreach (string[] bad in new[]
                  {
                      new[] { "chaos", "--size", "2" }, new[] { "chaos", "--loss", "101" }, new[] { "chaos", "--speed", "0" },
                      new[] { "chaos", "--bots", "genius" }, new[] { "chaos", "--what", "1" }, new[] { "chaos", "--ticks" },
+                     new[] { "chaos", "--drop-every", "0" },
                  })
             Assert.Throws<System.ArgumentException>(() => Chaos.Parse(bad), string.Join(" ", bad));
         Assert.That(Chaos.Command(new[] { "chaos", "--size", "2" }, _ => Content), Is.EqualTo(2));
