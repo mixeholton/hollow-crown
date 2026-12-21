@@ -3,6 +3,8 @@
 #   tools/unity.sh setup   makes or refreshes the URP settings (HollowCrown.Editor.ProjectSetup)
 #   tools/unity.sh test    compiles the project (the sim and the wire as local packages) and runs the EditMode tests
 #   tools/unity.sh shot    draws the greybox scene through its camera into unity/Logs/greybox.png (needs a GPU)
+#   tools/unity.sh players builds Windows players (IL2CPP, Mono) into unity/Builds and plays the golden replays in
+#                          each: PASS when the IL2CPP player plays them to the server's hashes (needs the VS C++ tools)
 # The editor is the one unity/ProjectSettings/ProjectVersion.txt names, under Unity Hub's default folder, or UNITY_PATH.
 # Logs and test results go to unity/Logs (ignored by git).
 set -euo pipefail
@@ -45,8 +47,39 @@ case "${1:-test}" in
     grep -o '<test-case [^>]*result="Failed"[^>]*>' "$results" | sed -n 's/.* fullname="\([^"]*\)".*/  failed: \1/p' || true
     if [ "$code" -eq 0 ] && [ "$(attr failed)" = "0" ]; then echo "UNITY: PASS"; else echo "UNITY: FAIL"; exit 1; fi
     ;;
+  players)
+    # The IL2CPP player is the one that must match; the Mono player's report is shown beside it.
+    # A player build rewrites these (URP defaults filled in, the backend written out): they are put back afterwards,
+    # so they must hold no edits of the owner's before.
+    rewritten="unity/Assets/DefaultVolumeProfile.asset unity/Assets/HollowCrown/Settings/HollowCrownURP.asset unity/Assets/UniversalRenderPipelineGlobalSettings.asset unity/ProjectSettings/MultiplayerManager.asset unity/ProjectSettings/ProjectSettings.asset"
+    # shellcheck disable=SC2086
+    if ! git -C "$root" diff --quiet HEAD -- $rewritten; then echo "commit or stash your changes to these first (a player build rewrites them): $rewritten"; exit 2; fi
+    extra="$root/unity/ProjectSettings/Packages"
+    had_extra=$([ -e "$extra" ] && echo 1 || echo 0)
+    # shellcheck disable=SC2064,SC2086
+    trap "git -C '$root' checkout -- $rewritten; [ $had_extra = 1 ] || rm -rf '$extra'" EXIT
+    il2cpp=1
+    for backend in il2cpp mono; do
+      method=$([ "$backend" = il2cpp ] && echo Il2Cpp || echo Mono)
+      if ! "$unity" -batchmode -nographics -projectPath "$root/unity" -executeMethod "HollowCrown.Editor.PlayerBuilds.$method" -logFile "$logs/build-$backend.log"; then
+        grep -hE "Hollow Crown:|error " "$logs/build-$backend.log" | head -20 || true
+        echo "UNITY PLAYERS: FAIL ($backend build; see unity/Logs/build-$backend.log)"
+        exit 1
+      fi
+      grep -h "Hollow Crown: built" "$logs/build-$backend.log"
+      report="$logs/replay-check-$backend.txt"
+      rm -f "$report"
+      set +e
+      "$root/unity/Builds/$backend/HollowCrown.exe" -batchmode -nographics -hc-replay-check "$(cygpath -w "$report" 2>/dev/null || echo "$report")" -logFile "$logs/player-$backend.log"
+      code=$?
+      set -e
+      [ -f "$report" ] && sed 's/^/  /' "$report" || echo "  no report (player exit $code; see unity/Logs/player-$backend.log)"
+      if [ "$backend" = il2cpp ] && { [ "$code" -ne 0 ] || [ ! -f "$report" ]; }; then il2cpp=0; fi
+    done
+    if [ "$il2cpp" -eq 1 ]; then echo "UNITY PLAYERS: PASS (the IL2CPP player matches the server)"; else echo "UNITY PLAYERS: FAIL (the IL2CPP player does not match)"; exit 1; fi
+    ;;
   *)
-    echo "usage: tools/unity.sh [setup|test|shot]"
+    echo "usage: tools/unity.sh [setup|test|shot|players]"
     exit 2
     ;;
 esac
