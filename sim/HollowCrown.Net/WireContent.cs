@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Setup;
 
 namespace HollowCrown.Net
@@ -15,6 +16,7 @@ namespace HollowCrown.Net
         private readonly Dictionary<string, int> _archetypeIndex;
         private readonly string[] _abilities;
         private readonly Dictionary<string, int> _abilityIndex;
+        private readonly Lane[] _lanes;
 
         public WireContent(GameContent content)
         {
@@ -27,10 +29,25 @@ namespace HollowCrown.Net
             (_archetypes, _archetypeIndex) = Number(ids, "archetype");
             (_abilities, _abilityIndex) = Number(new List<string>(content.Abilities.Ids), "ability");
             RegaliaCount = content.Regalia.Count;
+            _lanes = new Lane[content.Map.Lanes.Count];
+            for (int i = 0; i < _lanes.Length; i++) _lanes[i] = content.Map.Lanes[i];
             Fingerprint = content.Fingerprint;
         }
 
         public ulong Fingerprint { get; }
+
+        /// <summary>The map's lanes: on the wire as their index + 1, 0 for none.</summary>
+        public int LaneCount => _lanes.Length;
+
+        /// <summary>The wire number of <paramref name="lane"/>: its index in the map + 1; 0 for none or a lane not of this map.</summary>
+        public int LaneIndex(Lane? lane)
+        {
+            for (int i = 0; i < _lanes.Length; i++) if (ReferenceEquals(_lanes[i], lane)) return i + 1;
+            return 0;
+        }
+
+        /// <summary>The lane of wire number <paramref name="index"/>; null for 0.</summary>
+        public Lane? LaneAt(int index) => index == 0 ? null : _lanes[index - 1];
         public int ArchetypeCount => _archetypes.Length;
         public int RegaliaCount { get; }
 

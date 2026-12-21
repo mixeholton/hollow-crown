@@ -167,6 +167,39 @@ public class DeltaTests
     }
 
     [Test]
+    public void An_order_and_a_hit_cross_a_delta_and_an_old_hit_costs_nothing()
+    {
+        var (world, a, b) = Pair();
+        Unit foe = world.Units.Spawn(TeamId.Team2, new Vec2(11, 10), 0.5f);
+        var match = new Match(world, Array.Empty<ISimSystem>());
+        while (world.Tick < 5) match.Step();
+        Assert.That(Snap(world).Private(0).HitTicksAgo, Is.EqualTo(-1), "never hit");
+        world.Combat.Deal(foe, a, global::HollowCrown.Sim.Combat.DamageType.True, 1f);
+        a.Order = UnitOrder.CastAbility(1, new Vec2(12, 10), b.Id);
+        while (world.Tick < 10) match.Step();
+        Snapshot before = Snap(world);
+        Assert.That(before.Private(0).HitTicksAgo, Is.EqualTo(5));
+
+        // Only the slot changes: the order is still sent.
+        a.Order = UnitOrder.CastAbility(2, new Vec2(12, 10), b.Id);
+        while (world.Tick < 13) match.Step();
+        Snapshot after = Snap(world);
+        Assert.That(RoundTrip(before, after, out Snapshot back, out _), Is.True);
+        Assert.That(back.ContentEquals(after), Is.True);
+        Assert.That((back.Private(0).Order, back.Private(0).OrderSlot, back.Private(0).HitTicksAgo), Is.EqualTo((OrderType.Cast, 2, 8)));
+
+        // Nothing new: the old hit has only counted up, so the block costs what an unchanged one costs.
+        while (world.Tick < 16) match.Step();
+        Snapshot later = Snap(world);
+        Assert.That(RoundTrip(after, later, out back, out int bytes), Is.True);
+        Assert.That(back.ContentEquals(later), Is.True);
+        var (quiet, _, _) = Pair();
+        var (q1, q2) = BeforeAndAfter(quiet, () => { });
+        Assert.That(RoundTrip(q1, q2, out _, out int quietBytes), Is.True);
+        Assert.That(bytes, Is.EqualTo(quietBytes));
+    }
+
+    [Test]
     public void Nothing_changed_costs_a_few_bytes()
     {
         var (world, _, _) = Pair();
@@ -174,8 +207,8 @@ public class DeltaTests
         Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
         Assert.That(back.ContentEquals(after), Is.True);
         // Header, input acknowledgement, state and empty lists take 10 bytes; each Claimant's private block still
-        // costs 18 bits unchanged (its unit's place, "has a baseline", an empty mask): 5 a team is about 340 bytes a second.
-        Assert.That(bytes, Is.LessThanOrEqualTo(15));
+        // costs 20 bits unchanged (its unit's place, "has a baseline", an empty mask): 5 a team is about 375 bytes a second.
+        Assert.That(bytes, Is.LessThanOrEqualTo(16));
     }
 
     [Test]
@@ -392,12 +425,12 @@ public class DeltaTests
             w.WriteRanged(before.Private(i).View, 0, Snapshot.MaxUnits - 1);
             w.WriteBool(true);
             if (i == 0 && privates != null) privates(w); // the first block's mask and payload, by hand
-            else w.WriteBits(0, 7); // nothing changed
+            else w.WriteBits(0, 9); // nothing changed
         }
         return new Snapshot().TryReadDelta(new BitReader(buffer, w.ByteCount), before, Wire);
     }
 
-    // The wire format's own numbers: gap and count groups of 4 bits, unit mask of 11 bits (bit 0 position, bit 2
+    // The wire format's own numbers: gap and count groups of 4 bits, unit mask of 12 bits (bit 0 position, bit 2
     // life), steps in groups of 5, amounts in groups of 6.
     private static void None(BitWriter w) => w.WriteVarBits(0, 4);
     private static void Gone(BitWriter w, params int[] slots)
@@ -415,7 +448,7 @@ public class DeltaTests
         w.WriteVarBits(1, 4);
         w.WriteVarBits((uint)slot, 4);
         w.WriteBool(false); // a change, not a new unit
-        w.WriteBits((uint)mask, 11);
+        w.WriteBits((uint)mask, 12);
         payload(w);
     }
 
@@ -444,7 +477,7 @@ public class DeltaTests
         // Private mask bit 6 is Regalia: one var int per inventory slot, 0 for empty.
         void Regalia(BitWriter p, int id)
         {
-            p.WriteBits(1 << 6, 7);
+            p.WriteBits(1 << 6, 9);
             for (int slot = 0; slot < Inventory.Slots; slot++) p.WriteVarUInt(slot == 0 ? (uint)id : 0);
         }
         Assert.That(Forged(before, None2, p => Regalia(p, Wire.RegaliaCount)), Is.True, "the last Regalia there is");

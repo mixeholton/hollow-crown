@@ -20,11 +20,11 @@ namespace HollowCrown.Net
 
         // Unit fields, one bit each in a changed unit's mask.
         private const int FPosition = 0, FFacing = 1, FLife = 2, FMaxHealth = 3, FShield = 4, FResource = 5,
-            FMaxResource = 6, FLevel = 7, FStatuses = 8, FCast = 9, FHidden = 10, UnitFields = 11;
+            FMaxResource = 6, FLevel = 7, FStatuses = 8, FCast = 9, FHidden = 10, FInvulnerable = 11, UnitFields = 12;
 
         // Private fields.
         private const int PGold = 0, PExperience = 1, PSkillPoints = 2, PRespawn = 3, PRanks = 4, PCooldowns = 5,
-            PRegalia = 6, PrivateFields = 7;
+            PRegalia = 6, POrder = 7, PHit = 8, PrivateFields = 9;
 
         /// <summary>Slot indexes listed as gone, while decoding (no allocation).</summary>
         private readonly int[] _gone = new int[MaxUnits];
@@ -108,6 +108,7 @@ namespace HollowCrown.Net
             if (now.Statuses != was.Statuses) m |= 1 << FStatuses;
             if (now.CastSlot != was.CastSlot) m |= 1 << FCast;
             if (now.Hidden != was.Hidden) m |= 1 << FHidden;
+            if (now.Invulnerable != was.Invulnerable) m |= 1 << FInvulnerable;
             return m;
         }
 
@@ -174,7 +175,7 @@ namespace HollowCrown.Net
             if ((mask & 1 << FLevel) != 0) w.WriteVarUInt((uint)now.Level);
             if ((mask & 1 << FStatuses) != 0) w.WriteBits((uint)now.Statuses, ShownStatuses.Length);
             if ((mask & 1 << FCast) != 0) w.WriteRanged(now.CastSlot, -1, CommandCodec.MaxCastSlot);
-            // FHidden flips the flag: no payload.
+            // FHidden and FInvulnerable flip their flags: no payload.
         }
 
         private static bool ReadUnitDelta(BitReader r, ref UnitView v, in UnitView was)
@@ -201,6 +202,7 @@ namespace HollowCrown.Net
             if ((mask & 1 << FStatuses) != 0) v.Statuses = (int)r.ReadBits(ShownStatuses.Length);
             if ((mask & 1 << FCast) != 0) v.CastSlot = r.ReadRanged(-1, CommandCodec.MaxCastSlot);
             if ((mask & 1 << FHidden) != 0) v.Hidden = !was.Hidden;
+            if ((mask & 1 << FInvulnerable) != 0) v.Invulnerable = !was.Invulnerable;
             return mask != 0 && !r.IsBad; // an empty change is never sent
         }
 
@@ -364,6 +366,9 @@ namespace HollowCrown.Net
 
         private static int CountDown(int ticks, uint gap) => ticks > gap ? ticks - (int)gap : 0;
 
+        /// <summary>A count of ticks since something, <paramref name="gap"/> ticks on; −1 (never) stays −1.</summary>
+        private static int CountUp(int ticks, uint gap) => ticks < 0 ? -1 : (int)Math.Min(int.MaxValue, (long)ticks + gap);
+
         /// <summary>An area that has only counted down since the baseline. Any other change resends it whole.</summary>
         private static bool AreaKept(in AreaView now, in AreaView was, uint gap) =>
             now.Team == was.Team && now.Ability == was.Ability && now.Rank == was.Rank && now.Source == was.Source &&
@@ -466,6 +471,9 @@ namespace HollowCrown.Net
             }
             for (int s = 0; s < Inventory.Slots; s++)
                 if (now.Regalia[s] != was.Regalia[s]) m |= 1 << PRegalia;
+            if (now.Order != was.Order || now.OrderSlot != was.OrderSlot || now.OrderTarget != was.OrderTarget ||
+                now.OrderPoint != was.OrderPoint) m |= 1 << POrder;
+            if (now.HitTicksAgo != CountUp(was.HitTicksAgo, gap)) m |= 1 << PHit;
             return m;
         }
 
@@ -502,6 +510,8 @@ namespace HollowCrown.Net
                 }
                 if ((mask & 1 << PRegalia) != 0)
                     for (int s = 0; s < Inventory.Slots; s++) w.WriteVarUInt((uint)p.Regalia[s]);
+                if ((mask & 1 << POrder) != 0) WriteOrder(w, p);
+                if ((mask & 1 << PHit) != 0) w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
             }
         }
 
@@ -538,6 +548,16 @@ namespace HollowCrown.Net
                     if ((mask & 1 << PRegalia) == 0) p.Regalia[s] = was.Regalia[s];
                     else if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
                 }
+                if ((mask & 1 << POrder) != 0) { if (!ReadOrder(r, p)) return false; }
+                else
+                {
+                    p.Order = was.Order;
+                    p.OrderSlot = was.OrderSlot;
+                    p.OrderTarget = was.OrderTarget;
+                    p.OrderPoint = was.OrderPoint;
+                }
+                if ((mask & 1 << PHit) != 0) { if (!ReadHit(r, out p.HitTicksAgo)) return false; }
+                else p.HitTicksAgo = CountUp(was.HitTicksAgo, gap);
                 if (r.IsBad) return false;
             }
             return !r.IsBad;
@@ -572,7 +592,7 @@ namespace HollowCrown.Net
             a.Position == b.Position && a.Facing == b.Facing && a.IsDead == b.IsDead && a.Health == b.Health &&
             a.MaxHealth == b.MaxHealth && a.Shield == b.Shield && a.Resource == b.Resource &&
             a.MaxResource == b.MaxResource && a.Level == b.Level && a.Statuses == b.Statuses &&
-            a.CastSlot == b.CastSlot && a.Hidden == b.Hidden;
+            a.CastSlot == b.CastSlot && a.Hidden == b.Hidden && a.Lane == b.Lane && a.Invulnerable == b.Invulnerable;
 
         private static bool ShotEquals(in ProjectileView a, in ProjectileView b) =>
             a.Slot == b.Slot && a.Kind == b.Kind && a.Team == b.Team && a.Ability == b.Ability && a.Rank == b.Rank &&
@@ -585,7 +605,8 @@ namespace HollowCrown.Net
         private static bool PrivateEquals(ClaimantPrivate a, ClaimantPrivate b)
         {
             if (a.View != b.View || a.Gold != b.Gold || a.Experience != b.Experience || a.SkillPoints != b.SkillPoints ||
-                a.RespawnTicks != b.RespawnTicks) return false;
+                a.RespawnTicks != b.RespawnTicks || a.Order != b.Order || a.OrderSlot != b.OrderSlot ||
+                a.OrderTarget != b.OrderTarget || a.OrderPoint != b.OrderPoint || a.HitTicksAgo != b.HitTicksAgo) return false;
             for (int i = 0; i < AbilitySlots.Count; i++)
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
             for (int i = 0; i < Inventory.Slots; i++)

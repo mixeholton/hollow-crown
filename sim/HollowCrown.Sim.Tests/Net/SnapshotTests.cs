@@ -143,11 +143,18 @@ public class SnapshotTests
             Assert.That(v.Resource, Is.EqualTo(u.Role == UnitRole.Claimant ? (int)Math.Ceiling(u.Resource) : 0), who);
             Assert.That(v.CastSlot, Is.EqualTo(u.Casting.IsActive ? u.Casting.Slot : -1), who);
             Assert.That(v.Hidden, Is.EqualTo(u.Hidden.IsActive), who);
+            Assert.That(Wire.LaneAt(v.Lane), Is.SameAs(u.Brain.Lane), who);
+            Assert.That(v.Invulnerable, Is.EqualTo(u.IsInvulnerable), who);
             for (int k = 0; k < Snapshot.ShownStatuses.Length; k++)
                 Assert.That((v.Statuses >> k & 1) != 0, Is.EqualTo(u.Statuses.Has(Snapshot.ShownStatuses[k], world.Tick)), who);
         }
         Assert.That(s.Tick, Is.EqualTo((uint)world.Tick));
         Assert.That(s.Team, Is.EqualTo(team));
+        var views = Enumerable.Range(0, s.Count).Select(i => s[i]).ToArray();
+        Assert.That(views.Where(v => v.Role == UnitRole.Expendable && v.Lane > 0).Select(v => v.Lane).Distinct().Count(), Is.GreaterThan(1), "Levies in more than one lane");
+        Assert.That(views.Count(v => v.Role == UnitRole.Structure && v.Lane > 0), Is.GreaterThan(0), "Bulwarks with their lanes");
+        Assert.That(views.Count(v => v.Invulnerable), Is.GreaterThan(0), "inner Bulwarks still protected");
+        Assert.That(views.Count(v => v.Role == UnitRole.Structure && !v.Invulnerable), Is.GreaterThan(0), "and outer ones not");
     }
 
     [TestCase(TeamId.Team1)]
@@ -174,7 +181,14 @@ public class SnapshotTests
             }
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)
                 Assert.That(p.Regalia[r], Is.EqualTo(u.Regalia[r] == null ? 0 : u.Regalia[r]!.Index + 1));
+            Assert.That(p.Order, Is.EqualTo(u.Order.Type));
+            Assert.That(p.OrderSlot, Is.EqualTo(u.Order.Type == OrderType.Cast ? u.Order.Slot : 0));
+            Assert.That(p.OrderTarget, Is.EqualTo(u.Order.Target));
+            Assert.That(p.OrderPoint, Is.EqualTo(Quantize.Point(u.Order.Point)));
+            Assert.That(p.HitTicksAgo, Is.EqualTo(u.LastAttackedAtTick > 0 ? world.Tick - u.LastAttackedAtTick : -1));
         }
+        Assert.That(Enumerable.Range(0, s.PrivateCount).Count(i => s.Private(i).Order != OrderType.None), Is.GreaterThan(0), "someone has an order");
+        Assert.That(Enumerable.Range(0, s.PrivateCount).Count(i => s.Private(i).HitTicksAgo >= 0), Is.GreaterThan(0), "someone has been hit");
         Assert.That(Enumerable.Range(0, s.PrivateCount).Sum(i => s.Private(i).Gold + s.Private(i).Regalia.Sum()), Is.GreaterThan(0),
             "three minutes in, someone has gold or Regalia");
     }
@@ -451,8 +465,17 @@ public class SnapshotTests
         Assert.That(Rewritten(s, w => w.SwapFirstTwo = true), Is.False, "units out of order");
         Assert.That(Rewritten(s, w => w.Archetype = Wire.ArchetypeCount), Is.False, "unknown archetype");
         Assert.That(Rewritten(s, w => w.Regalia = Wire.RegaliaCount + 1), Is.False, "unknown Regalia");
+        Assert.That(Rewritten(s, w => w.Lane = Wire.LaneCount), Is.True, "the last lane there is");
+        Assert.That(Rewritten(s, w => w.Lane = Wire.LaneCount + 1), Is.False, "a lane the map does not have");
         Assert.That(Rewritten(s, w => w.DuplicatePrivate = true), Is.False, "the same Claimant twice");
-        Assert.That(Rewritten(s, _ => { }), Is.True, "the rewriter itself writes a valid snapshot");
+        Assert.That(Rewritten(s, _ => { }, out Snapshot same), Is.True, "the rewriter itself writes a valid snapshot");
+        Assert.That(Rewritten(s, _ => { }, out Snapshot again) && again.ContentEquals(same), Is.True, "and the same each time");
+        int otherLane = s[0].Lane == 1 ? 2 : 1;
+        Assert.That(Rewritten(s, w => w.Lane = otherLane, out Snapshot moved) && !moved.ContentEquals(same), Is.True, "another lane is another snapshot");
+        // Each field the comparison must not miss: it is the oracle every delta test leans on.
+        Assert.That(Rewritten(s, w => w.FlipInvulnerable = true, out Snapshot flipped) && !flipped.ContentEquals(same), Is.True, "protection");
+        Assert.That(Rewritten(s, w => w.MoveOrder = true, out Snapshot ordered) && !ordered.ContentEquals(same), Is.True, "the order's point");
+        Assert.That(Rewritten(s, w => w.LaterHit = true, out Snapshot hit) && !hit.ContentEquals(same), Is.True, "the last hit");
         Assert.That(back.TryRead(new BitReader(new byte[] { (byte)MessageType.ClientInput, 0, 0 }, 3), Wire), Is.False, "wrong message type");
     }
 
@@ -464,12 +487,14 @@ public class SnapshotTests
 
     private sealed class Lie
     {
-        public int PrivateView = -1, Archetype = -1, Regalia = -1;
-        public bool SwapFirstTwo, DuplicatePrivate;
+        public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1;
+        public bool SwapFirstTwo, DuplicatePrivate, FlipInvulnerable, MoveOrder, LaterHit;
     }
 
     /// <summary>Writes <paramref name="s"/> by hand in the wire format, with one lie, and reads it back.</summary>
-    private static bool Rewritten(Snapshot s, Action<Lie> lie)
+    private static bool Rewritten(Snapshot s, Action<Lie> lie) => Rewritten(s, lie, out _);
+
+    private static bool Rewritten(Snapshot s, Action<Lie> lie, out Snapshot read)
     {
         var l = new Lie();
         lie(l);
@@ -510,6 +535,8 @@ public class SnapshotTests
             w.WriteBits((uint)v.Statuses, Snapshot.ShownStatuses.Length);
             w.WriteRanged(v.CastSlot, -1, CommandCodec.MaxCastSlot);
             w.WriteBool(v.Hidden);
+            w.WriteVarUInt((uint)(k == 0 && l.Lane >= 0 ? l.Lane : v.Lane));
+            w.WriteBool(k == 0 && l.FlipInvulnerable ? !v.Invulnerable : v.Invulnerable);
         }
         w.WriteRanged(0, 0, Snapshot.MaxProjectiles); // the lies are elsewhere: no shots or areas
         w.WriteRanged(0, 0, Snapshot.MaxAreas);
@@ -530,8 +557,19 @@ public class SnapshotTests
             }
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)
                 w.WriteVarUInt((uint)(i == 0 && r == 0 && l.Regalia >= 0 ? l.Regalia : p.Regalia[r]));
+            w.WriteRanged((int)p.Order, 0, (int)OrderType.Recall);
+            if (p.Order == OrderType.Cast) w.WriteRanged(p.OrderSlot, 0, CommandCodec.MaxCastSlot);
+            w.WriteBool(!p.OrderTarget.IsNone);
+            if (!p.OrderTarget.IsNone)
+            {
+                w.WriteRanged(p.OrderTarget.Index, 0, Snapshot.MaxUnits - 1);
+                w.WriteVarUInt((uint)p.OrderTarget.Generation);
+            }
+            Point(w, i == 0 && l.MoveOrder ? p.OrderPoint + new Vec2(1f, 0f) : p.OrderPoint);
+            w.WriteVarUInt((uint)(p.HitTicksAgo + 1 + (i == 0 && l.LaterHit ? 1 : 0)));
         }
-        return new Snapshot().TryRead(new BitReader(buffer, w.ByteCount), Wire);
+        read = new Snapshot();
+        return read.TryRead(new BitReader(buffer, w.ByteCount), Wire);
     }
 
     private static void Point(BitWriter w, Vec2 p)

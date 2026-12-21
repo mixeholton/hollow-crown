@@ -100,7 +100,7 @@ public class ClientMatchViewTests
         Snapshot first = Received(session.World, TeamId.Team1, sent, new Snapshot());
         Assert.That(view.Update(first), Is.True);
         int enemyStructures = structures.FindAll(u => u.Team == TeamId.Team2).Count;
-        int fogged = 0;
+        int fogged = 0, protectedUnseen = 0;
         for (int i = 0; i < view.Count; i++)
         {
             ref readonly KnownUnit k = ref view[i];
@@ -108,7 +108,11 @@ public class ClientMatchViewTests
             fogged++;
             Assert.That((k.View.Team, k.View.Role, k.SeenAtTick, k.View.Health), Is.EqualTo((TeamId.Team2, UnitRole.Structure, 0L, k.View.MaxHealth)),
                 "an enemy structure never seen: where the map puts it, at full health");
+            Assert.That(session.World.Units.TryGet(k.View.Id, out Unit? u) && u!.IsInvulnerable == k.View.Invulnerable, Is.True,
+                "and protected as the match starts it");
+            if (k.View.Invulnerable) protectedUnseen++;
         }
+        Assert.That(protectedUnseen, Is.GreaterThan(0), "the inner Bulwarks are protected");
         Assert.That(fogged, Is.EqualTo(enemyStructures), "no enemy structure is in sight from the fountain");
         Assert.That(view.Count, Is.EqualTo(first.Count + enemyStructures));
     }
@@ -187,6 +191,9 @@ public class ClientMatchViewTests
                     ref readonly KnownUnit k = ref view[at];
                     Assert.That((k.Visible, k.SeenAtTick, k.View.Position, k.View.Health, k.View.IsDead),
                         Is.EqualTo((s.Visible, s.SeenAtTick, Quantize.Point(s.Position), Quantize.ToWhole(s.Health), false)), what);
+                    Assert.That(Wire.LaneAt(k.View.Lane), Is.SameAs(s.Lane), what);
+                    // Out of sight the server reads protection live; the view knows it as last seen (c2b settles it).
+                    if (s.Visible) Assert.That(k.View.Invulnerable, Is.EqualTo(s.IsInvulnerable), what);
                     found.Remove(s.Id);
                     if (!s.Visible && s.Role == UnitRole.Claimant) remembered++;
                     if (!s.Visible && s.Role == UnitRole.Structure) foggedStructures++;

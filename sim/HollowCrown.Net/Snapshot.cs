@@ -32,6 +32,10 @@ namespace HollowCrown.Net
         public int CastSlot;
         /// <summary>In brush. An enemy in brush is sent only while this team can see it anyway, so the flag gives nothing away.</summary>
         public bool Hidden;
+        /// <summary>A Levy's or Bulwark's lane as <see cref="WireContent.LaneIndex"/> numbers it; 0 for none. Fixed for a unit's life.</summary>
+        public int Lane;
+        /// <summary>Takes no damage now (a monster walking home to reset, say): on screen, so on the wire.</summary>
+        public bool Invulnerable;
     }
 
     /// <summary>One projectile as a team is shown it.</summary>
@@ -81,6 +85,13 @@ namespace HollowCrown.Net
         public readonly int[] CooldownTicks = new int[AbilitySlots.Count];
         /// <summary>Each inventory slot's Regalia as catalogue index + 1; 0 for empty.</summary>
         public readonly int[] Regalia = new int[Inventory.Slots];
+        /// <summary>The order it is carrying out: what its player last told it, until done. The point quantised.</summary>
+        public OrderType Order;
+        public int OrderSlot;
+        public UnitId OrderTarget;
+        public Vec2 OrderPoint;
+        /// <summary>Ticks since something last hit it; −1 if nothing has since it last spawned.</summary>
+        public int HitTicksAgo = -1;
     }
 
     /// <summary>
@@ -199,6 +210,8 @@ namespace HollowCrown.Net
                     if (u.Statuses.Has(ShownStatuses[s], tick)) v.Statuses |= 1 << s;
                 v.CastSlot = u.Casting.IsActive ? u.Casting.Slot : -1;
                 v.Hidden = u.Hidden.IsActive;
+                v.Lane = content.LaneIndex(u.Brain.Lane);
+                v.Invulnerable = u.IsInvulnerable;
 
                 if (claimant && u.Team == team && PrivateCount < MaxClaimants)
                 {
@@ -219,6 +232,11 @@ namespace HollowCrown.Net
                         RegaliaDefinition? item = u.Regalia[r];
                         p.Regalia[r] = item == null ? 0 : item.Index + 1;
                     }
+                    p.Order = u.Order.Type;
+                    p.OrderSlot = u.Order.Slot; // 0 for any order but a cast
+                    p.OrderTarget = u.Order.Target;
+                    p.OrderPoint = Quantize.Point(u.Order.Point);
+                    p.HitTicksAgo = u.LastAttackedAtTick > 0 ? (int)Math.Min(int.MaxValue, Math.Max(0, tick - u.LastAttackedAtTick)) : -1;
                 }
                 Count++;
             }
@@ -460,6 +478,8 @@ namespace HollowCrown.Net
             w.WriteBits((uint)v.Statuses, ShownStatuses.Length);
             w.WriteRanged(v.CastSlot, -1, CommandCodec.MaxCastSlot);
             w.WriteBool(v.Hidden);
+            w.WriteVarUInt((uint)v.Lane);
+            w.WriteBool(v.Invulnerable);
         }
 
         private static bool ReadUnit(BitReader r, WireContent content, ref UnitView v)
@@ -480,6 +500,8 @@ namespace HollowCrown.Net
             v.Statuses = (int)r.ReadBits(ShownStatuses.Length);
             v.CastSlot = r.ReadRanged(-1, CommandCodec.MaxCastSlot);
             v.Hidden = r.ReadBool();
+            if (!ReadInt(r, out v.Lane) || v.Lane > content.LaneCount) return false;
+            v.Invulnerable = r.ReadBool();
             return !r.IsBad;
         }
 
@@ -547,6 +569,32 @@ namespace HollowCrown.Net
                 w.WriteVarUInt((uint)p.CooldownTicks[a]);
             }
             for (int r = 0; r < Inventory.Slots; r++) w.WriteVarUInt((uint)p.Regalia[r]);
+            WriteOrder(w, p);
+            w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
+        }
+
+        private static void WriteOrder(BitWriter w, ClaimantPrivate p)
+        {
+            w.WriteRanged((int)p.Order, 0, (int)OrderType.Recall);
+            if (p.Order == OrderType.Cast) w.WriteRanged(p.OrderSlot, 0, CommandCodec.MaxCastSlot);
+            WriteOptionalId(w, p.OrderTarget);
+            WritePoint(w, p.OrderPoint);
+        }
+
+        private static bool ReadOrder(BitReader r, ClaimantPrivate p)
+        {
+            p.Order = (OrderType)r.ReadRanged(0, (int)OrderType.Recall);
+            p.OrderSlot = p.Order == OrderType.Cast ? r.ReadRanged(0, CommandCodec.MaxCastSlot) : 0;
+            p.OrderTarget = ReadOptionalId(r);
+            p.OrderPoint = ReadPoint(r);
+            return !r.IsBad;
+        }
+
+        private static bool ReadHit(BitReader r, out int ticksAgo)
+        {
+            bool ok = ReadInt(r, out int raw);
+            ticksAgo = raw - 1;
+            return ok;
         }
 
         private static bool ReadPrivate(BitReader r, WireContent content, ClaimantPrivate p)
@@ -560,7 +608,7 @@ namespace HollowCrown.Net
             }
             for (int s = 0; s < Inventory.Slots; s++)
                 if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
-            return true;
+            return ReadOrder(r, p) && ReadHit(r, out p.HitTicksAgo);
         }
 
         private static bool ReadInt(BitReader r, out int value)
