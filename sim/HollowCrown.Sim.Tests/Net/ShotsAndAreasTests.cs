@@ -337,6 +337,7 @@ public class ShotsAndAreasTests
         var w = new BitWriter(buffer);
         w.WriteBits((uint)MessageType.Snapshot, 8);
         w.WriteVarUInt(100);
+        w.WriteBits(0, 16); // input acknowledgement
         w.WriteRanged(1, 1, 2);
         w.WriteRanged(0, 0, 3);
         w.WriteRanged(0, 0, 2); // crown absent

@@ -91,12 +91,63 @@ public class ClientInputTests
     public void Messages_are_small()
     {
         var input = new ClientInput { Sequence = 1234, AckedSnapshotTick = 30_000 };
-        Assert.That(Encode(input).bytes, Is.EqualTo(7), "an empty message: type, sequence, 3-byte tick, count");
+        Assert.That(Encode(input).bytes, Is.EqualTo(5), "no frames, an acknowledgement only: type, 3-byte tick, frame count");
         input.TryAdd(Command.Move(Me, new Vec2(80, 55)));
-        Assert.That(Encode(input).bytes, Is.EqualTo(12), "one move: 4 + 32 bits more");
+        Assert.That(Encode(input).bytes, Is.EqualTo(12), "one move: a 16-bit sequence, a 4-bit length and 4 + 32 bits more");
+        input.BeginFrame();
+        input.TryAdd(Command.Stop(Me));
+        Assert.That(Encode(input).bytes, Is.EqualTo(13), "a second frame of one Stop: 8 bits more");
         input.Clear();
         input.TryAdd(Command.Cast(Me, 1, new Vec2(80, 55), Foe));
-        Assert.That(Encode(input).bytes, Is.LessThanOrEqualTo(15));
+        Assert.That(Encode(input).bytes, Is.LessThanOrEqualTo(17));
+    }
+
+    [Test]
+    public void Frames_round_trip_with_their_sequences_and_commands()
+    {
+        var input = new ClientInput { Sequence = 1, AckedSnapshotTick = 500 }; // frames 65,535, 0 and 1: wrapped
+        input.TryAdd(Command.Stop(Me));
+        input.BeginFrame();
+        input.TryAdd(Command.Recall(Me));
+        input.TryAdd(Command.Claim(Me));
+        input.BeginFrame();
+        input.TryAdd(Command.Move(Me, new Vec2(5, 6)));
+        (byte[] buffer, int bytes) = Encode(input);
+        var back = new ClientInput();
+        Assert.That(back.TryRead(new BitReader(buffer, bytes), Me), Is.True);
+        Assert.That((back.FrameCount, back.Count, back.Sequence, back.AckedSnapshotTick), Is.EqualTo((3, 4, (ushort)1, 500u)));
+        Assert.That(new[] { back.FrameSequence(0), back.FrameSequence(1), back.FrameSequence(2) }, Is.EqualTo(new ushort[] { 65535, 0, 1 }));
+        Assert.That(new[] { back.FrameStart(0), back.FrameStart(1), back.FrameStart(2) }, Is.EqualTo(new[] { 0, 1, 3 }));
+        Assert.That(new[] { back.FrameLength(0), back.FrameLength(1), back.FrameLength(2) }, Is.EqualTo(new[] { 1, 2, 1 }));
+        Assert.That((back[0].Type, back[1].Type, back[2].Type, back[3].Type),
+            Is.EqualTo((CommandType.Stop, CommandType.Recall, CommandType.Claim, CommandType.Move)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => back.FrameSequence(3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => back.FrameStart(-1));
+    }
+
+    [Test]
+    public void A_frame_with_no_command_cannot_be_written()
+    {
+        var input = new ClientInput();
+        input.BeginFrame();
+        Assert.Throws<InvalidOperationException>(() => input.Write(new BitWriter(new byte[64])));
+    }
+
+    [Test]
+    public void More_commands_than_a_message_holds_across_frames_are_refused()
+    {
+        var buffer = new byte[ClientInput.MaxBytes * 2];
+        var writer = new BitWriter(buffer);
+        writer.WriteBits((uint)MessageType.ClientInput, 8);
+        writer.WriteVarUInt(0);
+        writer.WriteRanged(3, 0, ClientInput.MaxFrames);
+        writer.WriteBits(3, 16);
+        for (int f = 0; f < 3; f++)
+        {
+            writer.WriteRanged(ClientInput.MaxCommandsPerFrame, 1, ClientInput.MaxCommandsPerFrame);
+            for (int i = 0; i < ClientInput.MaxCommandsPerFrame; i++) CommandCodec.Write(writer, Command.Stop(Me));
+        }
+        Assert.That(new ClientInput().TryRead(new BitReader(buffer, writer.ByteCount), Me), Is.False, "48 commands: 32 at most");
     }
 
     [Test]
@@ -104,7 +155,22 @@ public class ClientInputTests
     {
         var input = new ClientInput { Sequence = ushort.MaxValue, AckedSnapshotTick = uint.MaxValue };
         var big = Command.Cast(Me, CommandCodec.MaxCastSlot, new Vec2(1, 1), new UnitId(1023, int.MaxValue));
-        while (input.TryAdd(big)) { }
+        while (input.Count < ClientInput.MaxCommands)
+        {
+            input.BeginFrame();
+            while (input.TryAdd(big)) { }
+        }
+        // And as many frames as it may hold, one command each: the other way to be largest.
+        var frames = new ClientInput { Sequence = 7, AckedSnapshotTick = uint.MaxValue };
+        for (int f = 0; f < ClientInput.MaxFrames; f++)
+        {
+            Assert.That(frames.BeginFrame(), Is.True);
+            frames.TryAdd(big);
+            frames.TryAdd(big);
+        }
+        Assert.That(frames.BeginFrame(), Is.False, "16 frames at most");
+        var w2 = new BitWriter(new byte[ClientInput.MaxBytes]);
+        Assert.That(frames.Write(w2), Is.True);
         Assert.That(input.Count, Is.EqualTo(ClientInput.MaxCommands));
         var writer = new BitWriter(new byte[ClientInput.MaxBytes]);
         Assert.That(input.Write(writer), Is.True);
@@ -120,11 +186,15 @@ public class ClientInputTests
     }
 
     [Test]
-    public void A_full_message_refuses_more_commands()
+    public void A_full_frame_or_message_refuses_more_commands()
     {
         var input = new ClientInput();
-        for (int i = 0; i < ClientInput.MaxCommands; i++) Assert.That(input.TryAdd(Command.Stop(Me)), Is.True);
-        Assert.That(input.TryAdd(Command.Stop(Me)), Is.False);
+        for (int i = 0; i < ClientInput.MaxCommandsPerFrame; i++) Assert.That(input.TryAdd(Command.Stop(Me)), Is.True);
+        Assert.That(input.TryAdd(Command.Stop(Me)), Is.False, "the frame is full");
+        input.BeginFrame();
+        for (int i = 0; i < ClientInput.MaxCommandsPerFrame; i++) Assert.That(input.TryAdd(Command.Stop(Me)), Is.True);
+        input.BeginFrame();
+        Assert.That(input.TryAdd(Command.Stop(Me)), Is.False, "the message is full");
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = input[ClientInput.MaxCommands].Type);
     }
 
@@ -181,9 +251,10 @@ public class ClientInputTests
             var buffer = new byte[16];
             var writer = new BitWriter(buffer);
             writer.WriteBits((uint)MessageType.ClientInput, 8);
-            writer.WriteBits(0, 16);
             writer.WriteVarUInt(0);
-            writer.WriteRanged(1, 0, ClientInput.MaxCommands);
+            writer.WriteRanged(1, 0, ClientInput.MaxFrames);
+            writer.WriteBits(1, 16);
+            writer.WriteRanged(1, 1, ClientInput.MaxCommandsPerFrame);
             writer.WriteBits(type, CommandCodec.TypeBits);
             Assert.That(back.TryRead(new BitReader(buffer, writer.ByteCount), Me), Is.False, $"command type {type}");
         }
@@ -235,9 +306,8 @@ public class ClientInputTests
         var buffer = new byte[16];
         var writer = new BitWriter(buffer);
         writer.WriteBits((uint)MessageType.ClientInput, 8);
-        writer.WriteBits(0, 16);
         writer.WriteVarUInt(0);
-        writer.WriteBits(31, Bits.ForRange(0, ClientInput.MaxCommands)); // 31 in a 0..16 field
+        writer.WriteBits(31, Bits.ForRange(0, ClientInput.MaxFrames)); // 31 in a 0..16 field
         Assert.That(new ClientInput().TryRead(new BitReader(buffer, writer.ByteCount), Me), Is.False);
     }
 

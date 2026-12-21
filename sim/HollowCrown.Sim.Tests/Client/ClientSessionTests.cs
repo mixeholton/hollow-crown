@@ -199,9 +199,10 @@ public class ClientSessionTests
         Assert.That(one.Stats.FullSnapshots, Is.EqualTo(1), "one full snapshot, then deltas against what was acknowledged");
         Assert.That(one.Stats.Deltas, Is.EqualTo(299));
         Assert.That((one.Stats.SnapshotsDropped, one.Stats.Refused), Is.EqualTo((0, 0)));
-        Assert.That(one.Sequence, Is.EqualTo((ushort)300));
+        Assert.That((one.Sequence, one.AcknowledgedFrame, one.Unacknowledged), Is.EqualTo(((ushort)1, (ushort)1, 0)), "one frame of orders, taken");
         Assert.That(server.TryGetStats(loop.PeerOf(one), out PeerStats stats), Is.True);
-        Assert.That((stats.InputsAccepted, stats.InputsRefused), Is.EqualTo((300, 0)));
+        Assert.That((stats.InputsAccepted, stats.InputsRefused, stats.FramesApplied, stats.FramesRepeated), Is.EqualTo((300, 0, 1, 0)),
+            "the snapshot of the tick it was sent on acknowledged it, so it went once");
         Assert.That(one.Stats.BytesReceived, Is.EqualTo(stats.BytesSent), "every byte the server sent arrived");
     }
 
@@ -285,9 +286,9 @@ public class ClientSessionTests
         Assert.That(client.Queue(Command.Sell(any, -1)), Is.False);
         Assert.That(client.Queue(Command.LevelUp(any, -1)), Is.False);
         Assert.That(client.Queue(Command.FromParts((CommandType)200, any, Vec2.Zero, UnitId.None, 0)), Is.False);
-        for (int i = 0; i < ClientInput.MaxCommands; i++) Assert.That(client.Queue(Command.Stop(any)), Is.True);
-        Assert.That(client.Queue(Command.Stop(any)), Is.False, "full");
-        Assert.That(client.Queued, Is.EqualTo(ClientInput.MaxCommands));
+        for (int i = 0; i < ClientInput.MaxCommandsPerFrame; i++) Assert.That(client.Queue(Command.Stop(any)), Is.True);
+        Assert.That(client.Queue(Command.Stop(any)), Is.False, "a frame is full");
+        Assert.That(client.Queued, Is.EqualTo(ClientInput.MaxCommandsPerFrame));
         Assert.That(client.Queue(Command.Buy(any, 0)), Is.False);
     }
 
@@ -298,7 +299,7 @@ public class ClientSessionTests
         ClientSession client = loop.Join(TeamId.Team1, 0);
         loop.Pump();
         for (int t = 0; t < 5; t++) Tick(server, loop, client);
-        Assert.That((client.Sequence, client.LatestTick), Is.EqualTo(((ushort)5, 5u)));
+        Assert.That((client.Sequence, client.LatestTick), Is.EqualTo(((ushort)0, 5u)), "no orders, so no frames: inputs that only acknowledge");
         Assert.That(server.TryGetStats(loop.PeerOf(client), out PeerStats stats), Is.True);
         Assert.That((stats.FullSnapshots, stats.Deltas), Is.EqualTo((1, 4)), "the first input acknowledged nothing yet");
     }
@@ -320,15 +321,112 @@ public class ClientSessionTests
         Assert.That(client.SendInput(), Is.True);
         var input = new ClientInput();
         var (first, reliable) = sink.Sent[1];
-        Assert.That(reliable, Is.True, "inputs go reliable: a lost order is lost for good");
+        Assert.That(reliable, Is.False, "inputs go unreliable: what is lost goes again with the next");
         Assert.That(input.TryRead(new BitReader(first, first.Length), new UnitId(2, 1)), Is.True);
-        Assert.That((input.Sequence, input.AckedSnapshotTick, input.Count), Is.EqualTo(((ushort)1, 0u, 2)));
+        Assert.That((input.Sequence, input.AckedSnapshotTick, input.FrameCount, input.Count), Is.EqualTo(((ushort)1, 0u, 1, 2)));
         Assert.That((input[0].Type, input[0].Point, input[1].Type), Is.EqualTo((CommandType.Move, new Vec2(10, 20), CommandType.Recall)));
-        var (second, _) = sink.Sent[2];
+        var (second, secondReliable) = sink.Sent[2];
+        Assert.That(secondReliable, Is.False);
         Assert.That(input.TryRead(new BitReader(second, second.Length), new UnitId(2, 1)), Is.True);
-        Assert.That((input.Sequence, input.Count), Is.EqualTo(((ushort)2, 0)), "the queue went with the first");
-        Assert.That(client.Stats.InputsSent, Is.EqualTo(2));
+        Assert.That((input.Sequence, input.FrameCount, input.FrameSequence(0), input.Count), Is.EqualTo(((ushort)1, 1, (ushort)1, 2)),
+            "nothing acknowledged it yet, so the frame goes again");
+        Assert.That((client.Stats.InputsSent, client.Stats.Frames, client.Sequence, client.Unacknowledged), Is.EqualTo((2, 1, (ushort)1, 1)));
         Assert.That(client.Stats.BytesSent, Is.EqualTo(sink.Sent.Sum(m => (long)m.Data.Length)));
+    }
+
+    [Test]
+    public void Under_loss_every_order_is_taken_once_and_in_order_and_the_acknowledgement_lets_it_go()
+    {
+        var (server, loop) = Start(size: 3);
+        loop.LossPercent = 25;
+        loop.Reorder = true;
+        ClientSession client = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        Unit mine = server.Session.Team1[0];
+        Vec2 start = mine.Position;
+        var ordered = new List<Vec2>();
+        int mostPending = 0;
+        for (int t = 0; t < 400; t++)
+        {
+            Vec2 to = start + new Vec2(t % 9, t % 4);
+            Assert.That(client.Queue(Command.Move(UnitId.None, to)), Is.True);
+            ordered.Add(to);
+            Tick(server, loop, client);
+            mostPending = Math.Max(mostPending, client.Unacknowledged);
+        }
+        loop.LossPercent = 0;
+        loop.Reorder = false;
+        Tick(server, loop, client);
+        Tick(server, loop, client);
+        Assert.That((client.Sequence, client.AcknowledgedFrame, client.Unacknowledged), Is.EqualTo(((ushort)400, (ushort)400, 0)));
+        Assert.That(server.TryGetStats(loop.PeerOf(client), out PeerStats stats), Is.True);
+        Assert.That((stats.FramesApplied, stats.InputsRefused, stats.FramesDeferred, stats.CommandsDropped), Is.EqualTo((400, 0, 0, 0)));
+        Assert.That(stats.FramesRepeated, Is.GreaterThan(50), "frames went again until acknowledged");
+        Assert.That(mostPending, Is.InRange(2, ClientSession.MaxPendingFrames - 1), "losses held frames back, but never filled the ring");
+        var recorded = server.Recording!.Commands.Where(c => c.Command.Unit == mine.Id).Select(c => c.Command.Point).ToList();
+        Assert.That(recorded, Is.EqualTo(ordered));
+    }
+
+    [Test]
+    public void With_nothing_acknowledged_a_message_holds_the_oldest_frames_and_a_full_ring_makes_orders_wait()
+    {
+        var sink = new Sink();
+        var client = new ClientSession(new WireContent(Content), sink, TeamId.Team1, 0);
+        client.OnConnected();
+        var buffer = new byte[64];
+        var w = new BitWriter(buffer);
+        new Welcome { Team = TeamId.Team1, Pick = 0, Claimant = new UnitId(2, 1), Tick = 0 }.Write(w);
+        client.OnReceived(buffer, w.ByteCount);
+        for (int i = 0; i < ClientSession.MaxPendingFrames; i++)
+        {
+            client.Queue(Command.Stop(UnitId.None));
+            client.SendInput();
+        }
+        Assert.That((client.Sequence, client.Unacknowledged), Is.EqualTo(((ushort)ClientSession.MaxPendingFrames, ClientSession.MaxPendingFrames)));
+        client.Queue(Command.Recall(UnitId.None));
+        Assert.That(client.SendInput(), Is.True, "the acknowledgement still goes");
+        Assert.That((client.Sequence, client.Queued), Is.EqualTo(((ushort)ClientSession.MaxPendingFrames, 1)), "the order waits for room");
+        var input = new ClientInput();
+        var (last, _) = sink.Sent[sink.Sent.Count - 1];
+        Assert.That(input.TryRead(new BitReader(last, last.Length), new UnitId(2, 1)), Is.True);
+        Assert.That((input.FrameCount, input.FrameSequence(0), input.Sequence), Is.EqualTo((ClientInput.MaxFrames, (ushort)1, (ushort)ClientInput.MaxFrames)),
+            "the oldest first: the server takes a frame only after the one before it");
+    }
+
+    [Test]
+    public void An_acknowledgement_of_a_frame_never_sent_or_an_old_one_changes_nothing()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession client = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        client.Queue(Command.Stop(UnitId.None));
+        client.SendInput();
+        client.Queue(Command.Recall(UnitId.None));
+        client.SendInput(); // two frames out; the server has not run yet
+        Assert.That(client.Unacknowledged, Is.EqualTo(2));
+        var history = new SnapshotHistory();
+        var buffer = new byte[4096];
+        void Deliver(ushort ack)
+        {
+            server.Tick(); // its own snapshots wait in the loop, never pumped
+            Snapshot forged = history.Capture(server.World, TeamId.Team1, server.Wire);
+            forged.InputAck = ack;
+            var w = new BitWriter(buffer);
+            Assert.That(forged.Write(w), Is.True);
+            client.OnReceived(buffer, w.ByteCount);
+            Assert.That(client.LatestTick, Is.EqualTo(forged.Tick), "taken");
+        }
+        Deliver(3);
+        Assert.That((client.AcknowledgedFrame, client.Unacknowledged), Is.EqualTo(((ushort)0, 2)), "frame 3 was never sent");
+        Deliver(65535);
+        Assert.That((client.AcknowledgedFrame, client.Unacknowledged), Is.EqualTo(((ushort)0, 2)), "older than what was acknowledged");
+        Deliver(1);
+        Assert.That((client.AcknowledgedFrame, client.Unacknowledged), Is.EqualTo(((ushort)1, 1)));
+        Deliver(1);
+        Deliver(0);
+        Assert.That((client.AcknowledgedFrame, client.Unacknowledged), Is.EqualTo(((ushort)1, 1)), "repeats and old ones change nothing");
+        Deliver(2);
+        Assert.That((client.AcknowledgedFrame, client.Unacknowledged), Is.EqualTo(((ushort)2, 0)));
     }
 
     [Test]

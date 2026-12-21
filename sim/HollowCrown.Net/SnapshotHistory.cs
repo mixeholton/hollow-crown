@@ -45,11 +45,13 @@ namespace HollowCrown.Net
 
         /// <summary>
         /// Server: writes the snapshot of <paramref name="tick"/> as a delta against <paramref name="ackedTick"/> when
-        /// that one is still kept, else in full. False if it did not fit the writer's buffer.
+        /// that one is still kept, else in full, carrying <paramref name="inputAck"/> (the last input frame taken
+        /// from that client). False if it did not fit the writer's buffer.
         /// </summary>
-        public bool Write(BitWriter writer, uint tick, uint ackedTick, out bool delta)
+        public bool Write(BitWriter writer, uint tick, uint ackedTick, out bool delta, ushort inputAck = 0)
         {
             if (!TryGet(tick, out Snapshot now)) throw new InvalidOperationException($"no snapshot of tick {tick} is kept");
+            now.InputAck = inputAck;
             delta = ackedTick < tick && tick - ackedTick < (uint)_ring.Length && TryGet(ackedTick, out _);
             if (!delta) return now.Write(writer);
             TryGet(ackedTick, out Snapshot baseline);

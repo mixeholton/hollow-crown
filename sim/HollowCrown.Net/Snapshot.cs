@@ -123,6 +123,12 @@ namespace HollowCrown.Net
         /// <summary>The wearer, if this team can see them; otherwise none.</summary>
         public UnitId CrownCarrier { get; private set; }
 
+        /// <summary>
+        /// Not part of the view: the last input frame the server took from the client this copy is sent to (its
+        /// resends can stop there). Set by the server just before writing; read with the message; never compared.
+        /// </summary>
+        public ushort InputAck { get; set; }
+
         public int Count { get; private set; }
         public ref readonly UnitView this[int index]
         {
@@ -365,10 +371,12 @@ namespace HollowCrown.Net
         private bool _readCrownSeen;
         private Vec2 _readCrownPosition;
         private UnitId _readCarrier;
+        private ushort _readInputAck;
 
-        /// <summary>Team, result and the Crown: sent whole in full snapshots and deltas alike (a few bytes).</summary>
+        /// <summary>The input acknowledgement, team, result and the Crown: sent whole in full snapshots and deltas alike (a few bytes).</summary>
         private void WriteState(BitWriter w)
         {
+            w.WriteBits(InputAck, 16);
             w.WriteRanged((int)Team, 1, 2);
             w.WriteRanged((int)Result, 0, 3);
             w.WriteRanged((int)CrownStatus, 0, 2);
@@ -380,6 +388,7 @@ namespace HollowCrown.Net
         private bool ReadState(BitReader r, uint tick)
         {
             _readTick = tick;
+            _readInputAck = (ushort)r.ReadBits(16);
             _readTeam = (TeamId)r.ReadRanged(1, 2);
             _readResult = (MatchResult)r.ReadRanged(0, 3);
             _readCrownStatus = (CrownStatus)r.ReadRanged(0, 2);
@@ -410,6 +419,7 @@ namespace HollowCrown.Net
             CrownSeen = _readCrownSeen;
             CrownPosition = _readCrownPosition;
             CrownCarrier = _readCarrier;
+            InputAck = _readInputAck;
             Count = count;
             ProjectileCount = projectileCount;
             AreaCount = areaCount;

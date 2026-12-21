@@ -163,7 +163,7 @@ public class LiteNetClientTests
     }
 
     [Test]
-    public void Over_a_slow_lossy_link_every_input_arrives_once_in_order_and_the_session_keeps_up()
+    public void Over_a_slow_lossy_link_every_order_arrives_once_in_order_and_the_session_keeps_up()
     {
         var (server, transport) = Listen();
         using (transport)
@@ -172,21 +172,40 @@ public class LiteNetClientTests
         {
             UdpPlayer[] players = { one };
             Assert.That(Until(() => one.Session.State == ClientState.Joined, transport, players), Is.True, "joined through the proxy");
+            Unit mine = server.Session.Team1[0];
+            Vec2 start = mine.Position;
+            var ordered = new System.Collections.Generic.List<Vec2>();
             var clock = Stopwatch.StartNew();
             int laggedBy = 0;
             for (int t = 0; t < 300; t++)
             {
-                // 30 Hz, as a client plays: one input and one server tick each 33 ms.
+                // 30 Hz, as a client plays: one input and one server tick each 33 ms, an order every other tick.
+                if (t % 2 == 0)
+                {
+                    Vec2 to = start + new Vec2(t % 13, 0);
+                    Assert.That(one.Session.Queue(Command.Move(UnitId.None, to)), Is.True);
+                    ordered.Add(to);
+                }
                 one.Session.SendInput();
                 Until(() => clock.ElapsedMilliseconds >= (t + 1) * 33L, transport, players);
                 server.Tick();
                 laggedBy = Math.Max(laggedBy, (int)((uint)server.World.Tick - one.Session.LatestTick));
             }
             proxy.SetConditions(0, 0, 0);
-            Assert.That(Until(() => Accepted(server, TeamId.Team1) == one.Session.Stats.InputsSent, transport, players), Is.True,
-                "reliable inputs: none lost");
+            // What was lost goes again with the next input, until a snapshot says it was taken.
+            for (int i = 0; i < 60 && one.Session.AcknowledgedFrame != one.Session.Sequence; i++)
+            {
+                one.Session.SendInput();
+                Until(() => false, transport, players, ms: 33);
+                server.Tick();
+            }
+            Assert.That((one.Session.Sequence, one.Session.AcknowledgedFrame, one.Session.Unacknowledged), Is.EqualTo(((ushort)150, (ushort)150, 0)));
             server.TryGetStats(server.PeerAt(TeamId.Team1, 0), out PeerStats stats);
-            Assert.That(stats.InputsRefused, Is.Zero, "none twice, none out of order");
+            Assert.That((stats.FramesApplied, stats.InputsRefused, stats.CommandsDropped), Is.EqualTo((150, 0, 0)), "each order once, none out of order");
+            Assert.That(stats.FramesRepeated, Is.GreaterThan(0), "orders went again while unacknowledged");
+            Assert.That(stats.InputsAccepted, Is.LessThan(one.Session.Stats.InputsSent), "and some messages were lost");
+            var recorded = server.Recording!.Commands.Where(c => c.Command.Unit == mine.Id).Select(c => c.Command.Point).ToList();
+            Assert.That(recorded, Is.EqualTo(ordered), "in the order given");
             server.Tick();
             Assert.That(Until(() => one.Session.LatestTick == (uint)server.World.Tick, transport, players), Is.True, "level again on a clean link");
             LinkStats link = proxy.Stats;
@@ -195,7 +214,8 @@ public class LiteNetClientTests
             Assert.That(laggedBy, Is.GreaterThanOrEqualTo(2), "and was slow");
             Assert.That(laggedBy, Is.LessThan(SnapshotHistory.DefaultCapacity), "never so far behind that a delta lost its baseline");
             TestContext.Out.WriteLine($"lagged by up to {laggedBy} ticks; {one.Session.Stats.FullSnapshots} full, {one.Session.Stats.Deltas} deltas, " +
-                $"{one.Session.Stats.SnapshotsDropped} dropped; link {link.ToServer}/{link.ToServerDropped} up, {link.ToClients}/{link.ToClientsDropped} down");
+                $"{one.Session.Stats.SnapshotsDropped} dropped; {stats.FramesRepeated} repeats skipped; " +
+                $"link {link.ToServer}/{link.ToServerDropped} up, {link.ToClients}/{link.ToClientsDropped} down");
         }
     }
 }

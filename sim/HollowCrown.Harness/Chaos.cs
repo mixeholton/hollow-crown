@@ -43,6 +43,8 @@ namespace HollowCrown.Harness
         public TimeSpan Wall;
         public long Relayed, Recorded, LateCommands;
         public long InputsSent, InputsAccepted, InputsRefused, CommandsDropped;
+        /// <summary>Input frames the clients made, the server applied, and the server saw again (resends).</summary>
+        public long Frames, FramesApplied, FramesRepeated, FramesDeferred;
         public long FullSnapshots, Deltas, SnapshotsDropped, BytesReceived;
         /// <summary>Snapshots the server sent reliable: full ones, deltas over one datagram, the last one.</summary>
         public long SentReliable;
@@ -51,7 +53,7 @@ namespace HollowCrown.Harness
         public int MaxLagAfterJoinTicks;
         /// <summary>99 % of client ticks after the first two seconds were at most this far behind.</summary>
         public int P99LagTicks;
-        /// <summary>The longest run of ticks in which a client's inputs did not reach the server (reliable inputs wait for a resend).</summary>
+        /// <summary>The longest run of ticks in which no input message from a client reached the server.</summary>
         public int MaxInputGapTicks;
         /// <summary>Ticks the pacer dropped because the process fell behind (a stall, a busy machine).</summary>
         public long DroppedTicks;
@@ -67,7 +69,7 @@ namespace HollowCrown.Harness
             double seconds = EndTick / (double)SimInfo.TicksPerSecond;
             return string.Format(c,
                 "chaos: {0} at tick {1} ({2:F1} min) in {3:F0} s wall; {4} commands relayed, {5} recorded, {6} arrived after the end\n" +
-                "  inputs {7} sent, {8} taken, {9} refused; {10} commands dropped\n" +
+                "  inputs {7} sent, {8} taken, {9} refused; frames {30} made, {31} applied, {32} resends skipped, {33} deferred; {10} commands dropped\n" +
                 "  snapshots per client: {11:F0} full, {12:F0} deltas, {13:F0} dropped, {28:F1} sent reliable; {14:F1} kB/s down per client; lag mean {15:F1}, p99 {26}, max {16} ticks ({25} after the first 2 s); {27} ticks dropped by the pacer; inputs stalled at most {29} ticks\n" +
                 "  link: {17} up, {18} lost ({19:F1} %); {20} down, {21} lost ({22:F1} %)\n" +
                 "  replay: {23}\n" +
@@ -78,7 +80,7 @@ namespace HollowCrown.Harness
                 Link.ToServer, Link.ToServerDropped, Link.ToServer > 0 ? 100.0 * Link.ToServerDropped / Link.ToServer : 0,
                 Link.ToClients, Link.ToClientsDropped, Link.ToClients > 0 ? 100.0 * Link.ToClientsDropped / Link.ToClients : 0,
                 ReplaySummary,
-                Passed ? "CHAOS: PASS" : "CHAOS: FAIL\n  " + string.Join("\n  ", Failures), MaxLagAfterJoinTicks, P99LagTicks, DroppedTicks, SentReliable / 10.0, MaxInputGapTicks);
+                Passed ? "CHAOS: PASS" : "CHAOS: FAIL\n  " + string.Join("\n  ", Failures), MaxLagAfterJoinTicks, P99LagTicks, DroppedTicks, SentReliable / 10.0, MaxInputGapTicks, Frames, FramesApplied, FramesRepeated, FramesDeferred);
         }
     }
 
@@ -252,7 +254,16 @@ namespace HollowCrown.Harness
                 // Settle on a clean link: inputs in flight arrive; a stopped run then steps once more so every
                 // client has a last snapshot to agree on (an ended match already sent its last one, reliably).
                 proxy.SetConditions(0, 0, 0);
-                Until(() => sessions.TrueForAll(s => Accepted(server, s) == s.Stats.InputsSent), 5000);
+                var resend = Stopwatch.StartNew();
+                Until(() =>
+                {
+                    if (resend.ElapsedMilliseconds >= 33)
+                    {
+                        foreach (ClientSession s in sessions) s.SendInput(); // frames go until acknowledged
+                        resend.Restart();
+                    }
+                    return sessions.TrueForAll(s => Stats(server, s).FramesApplied == s.Stats.Frames);
+                }, 5000);
                 if (!server.IsOver) server.Tick();
                 uint last = (uint)server.World.Tick;
                 if (!Until(() => sessions.TrueForAll(s => s.LatestTick == last), 5000))
@@ -272,6 +283,10 @@ namespace HollowCrown.Harness
                     report.InputsAccepted += st.InputsAccepted;
                     report.InputsRefused += st.InputsRefused;
                     report.CommandsDropped += st.CommandsDropped;
+                    report.Frames += s.Stats.Frames;
+                    report.FramesApplied += st.FramesApplied;
+                    report.FramesRepeated += st.FramesRepeated;
+                    report.FramesDeferred += st.FramesDeferred;
                     report.SentReliable += st.Reliable;
                     report.FullSnapshots += s.Stats.FullSnapshots;
                     report.Deltas += s.Stats.Deltas;
@@ -284,8 +299,10 @@ namespace HollowCrown.Harness
 
                 if (o.Ticks == 0 && !server.IsOver) report.Failures.Add("no Throne fell within an hour");
                 if (bots.Unsent > 0 || bots.Overflowed > 0) report.Failures.Add($"{bots.Unsent} commands unsent, {bots.Overflowed} overflowed");
-                if (report.InputsAccepted != report.InputsSent) report.Failures.Add($"{report.InputsSent - report.InputsAccepted} inputs never arrived");
-                if (report.InputsRefused > 0) report.Failures.Add($"{report.InputsRefused} inputs refused (repeated or out of order)");
+                if (report.FramesApplied != report.Frames) report.Failures.Add($"{report.Frames - report.FramesApplied} input frames never applied");
+                if (report.InputsRefused > 0) report.Failures.Add($"{report.InputsRefused} input messages refused (malformed or a frame skipped)");
+                if (report.MaxInputGapTicks >= SnapshotHistory.DefaultCapacity / 2)
+                    report.Failures.Add($"a client's inputs stalled {report.MaxInputGapTicks} ticks");
                 if (report.CommandsDropped > 0) report.Failures.Add($"{report.CommandsDropped} commands dropped by the server");
                 if (report.Recorded + report.LateCommands != report.Relayed)
                     report.Failures.Add($"{report.Relayed} relayed but {report.Recorded} recorded and {report.LateCommands} late");
@@ -316,7 +333,9 @@ namespace HollowCrown.Harness
             return counts.Length - 1;
         }
 
-        private static int Accepted(MatchServer server, ClientSession s) =>
-            server.TryGetStats(server.PeerAt(s.Team, s.Pick), out PeerStats st) ? st.InputsAccepted : -1;
+        private static int Accepted(MatchServer server, ClientSession s) => Stats(server, s).InputsAccepted;
+
+        private static PeerStats Stats(MatchServer server, ClientSession s) =>
+            server.TryGetStats(server.PeerAt(s.Team, s.Pick), out PeerStats st) ? st : new PeerStats { InputsAccepted = -1, FramesApplied = -1 };
     }
 }

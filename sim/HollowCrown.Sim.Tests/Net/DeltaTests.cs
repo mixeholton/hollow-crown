@@ -173,9 +173,9 @@ public class DeltaTests
         var (before, after) = BeforeAndAfter(world, () => { });
         Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
         Assert.That(back.ContentEquals(after), Is.True);
-        // Header, state and empty lists take 8 bytes; each Claimant's private block still costs 18 bits unchanged
-        // (its unit's place, "has a baseline", an empty mask): 5 a team is about 340 bytes a second.
-        Assert.That(bytes, Is.LessThanOrEqualTo(13));
+        // Header, input acknowledgement, state and empty lists take 10 bytes; each Claimant's private block still
+        // costs 18 bits unchanged (its unit's place, "has a baseline", an empty mask): 5 a team is about 340 bytes a second.
+        Assert.That(bytes, Is.LessThanOrEqualTo(15));
     }
 
     [Test]
@@ -357,6 +357,7 @@ public class DeltaTests
             w.WriteBits((uint)MessageType.Delta, 8);
             w.WriteVarUInt(13);
             w.WriteVarUInt(3); // the right baseline, so the fuzz reaches the lists
+            w.WriteBits(0, 16); // input acknowledgement
             back.TryReadDelta(new BitReader(buffer, length), before, Wire);
         }
     }
@@ -373,6 +374,7 @@ public class DeltaTests
         w.WriteBits((uint)MessageType.Delta, 8);
         w.WriteVarUInt(13);
         w.WriteVarUInt(3);
+        w.WriteBits(0, 16); // input acknowledgement
         w.WriteRanged(1, 1, 2); // team 1
         w.WriteRanged(0, 0, 3);
         w.WriteRanged(0, 0, 2); // no crown

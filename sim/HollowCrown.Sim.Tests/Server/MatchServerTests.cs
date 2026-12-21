@@ -36,7 +36,7 @@ public class MatchServerTests
         private readonly MatchServer _server;
         private readonly MemoryTransport _transport;
         private readonly ClientInput _input = new ClientInput();
-        private readonly byte[] _buffer = new byte[256];
+        private readonly byte[] _buffer = new byte[ClientInput.MaxBytes];
         private int _read;
 
         public TestClient(MatchServer server, MemoryTransport transport, int peer)
@@ -96,18 +96,30 @@ public class MatchServerTests
             }
         }
 
-        /// <summary>Sends an input with the next sequence number, acknowledging the newest snapshot it has.</summary>
+        /// <summary>
+        /// Sends an input acknowledging the newest snapshot it has, with the commands as the next frame if there are
+        /// any (a frame per message: this link loses nothing, so nothing needs sending again).
+        /// </summary>
         public void Send(params Command[] commands)
         {
-            Sequence++;
+            if (commands.Length > 0) Sequence++;
             SendAs(Sequence, Newest, commands);
         }
 
-        public void SendAs(ushort sequence, uint acked, params Command[] commands)
+        /// <summary>One frame numbered <paramref name="sequence"/> holding <paramref name="commands"/> (none: no frame).</summary>
+        public void SendAs(ushort sequence, uint acked, params Command[] commands) =>
+            SendFrames(sequence, acked, commands.Length == 0 ? Array.Empty<Command[]>() : new[] { commands });
+
+        /// <summary>Consecutive frames ending at <paramref name="last"/>.</summary>
+        public void SendFrames(ushort last, uint acked, params Command[][] frames)
         {
             _input.Clear();
-            foreach (Command c in commands) Assert.That(_input.TryAdd(in c), Is.True);
-            _input.Sequence = sequence;
+            foreach (Command[] frame in frames)
+            {
+                Assert.That(_input.BeginFrame(), Is.True);
+                foreach (Command c in frame) Assert.That(_input.TryAdd(in c), Is.True);
+            }
+            _input.Sequence = last;
             _input.AckedSnapshotTick = acked;
             var w = new BitWriter(_buffer);
             _input.Write(w);
@@ -213,41 +225,92 @@ public class MatchServerTests
     }
 
     [Test]
-    public void Old_and_repeated_inputs_are_refused_and_sequence_numbers_wrap()
+    public void Each_frame_is_applied_once_in_order_and_a_skipped_frame_refuses_the_message()
     {
         var (server, transport) = Start();
         var client = new TestClient(server, transport, 1);
         client.Hello(TeamId.Team1, 0);
         UnitId me = server.Session.Team1[0].Id;
-        Command stop = Command.Stop(me);
-        client.SendAs(65534, 0, stop);
-        client.SendAs(65535, 0, stop);
-        client.SendAs(65535, 0, stop); // repeated
-        client.SendAs(65000, 0, stop); // older
-        client.SendAs(0, 0, stop); // wrapped: newer
-        client.SendAs(32767, 0, stop); // half the circle ahead of 0 is still newer...
-        client.SendAs(0, 0, stop); // ...and 0 is now behind it
+        Command stop = Command.Stop(me), recall = Command.Recall(me), claim = Command.Claim(me);
+        client.SendFrames(2, 0, new[] { stop }, new[] { recall }); // frames 1 and 2
+        client.SendFrames(3, 0, new[] { recall }, new[] { claim }); // 2 again (a resend), then 3
+        client.SendFrames(3, 0, new[] { claim }); // 3 again, alone (a late copy)
+        client.SendFrames(1, 0, new[] { stop }); // 1 again, very late
+        client.SendFrames(5, 0, new[] { stop }); // 5 without 4: a frame skipped for good
+        client.SendAs(0, 0); // no frames: an acknowledgement only
         server.TryGetStats(1, out PeerStats stats);
-        Assert.That((stats.InputsAccepted, stats.InputsRefused), Is.EqualTo((4, 3)));
+        Assert.That((stats.InputsAccepted, stats.InputsRefused), Is.EqualTo((5, 1)));
+        Assert.That((stats.FramesApplied, stats.FramesRepeated), Is.EqualTo((3, 3)));
         server.Tick();
-        Assert.That(CommandsFor(server, me, 0), Is.EqualTo(4));
+        var types = server.Recording!.Commands.Where(c => c.Command.Unit == me).Select(c => c.Command.Type).ToArray();
+        Assert.That(types, Is.EqualTo(new[] { CommandType.Stop, CommandType.Recall, CommandType.Claim }), "each once, in order");
     }
 
     [Test]
-    public void Commands_past_the_per_tick_limit_are_dropped_and_counted()
+    public void Frame_numbers_wrap_at_65536()
+    {
+        var (server, transport) = Start(options: new ServerOptions { Bots = null, MaxCommandsPerTick = ClientInput.MaxFrames });
+        var client = new TestClient(server, transport, 1);
+        client.Hello(TeamId.Team1, 0);
+        UnitId me = server.Session.Team1[0].Id;
+        Command[][] sixteen = Enumerable.Repeat(new[] { Command.Stop(me) }, ClientInput.MaxFrames).ToArray();
+        int frames = 0;
+        // 65,536 frames, 16 a tick, the allowance exactly: frame 65,536 is frame 0 again, after 65,535.
+        for (int t = 0; t < 4096; t++)
+        {
+            frames += ClientInput.MaxFrames;
+            client.SendFrames((ushort)frames, 0, sixteen);
+            server.Tick();
+        }
+        client.SendFrames(1, 0, new[] { Command.Recall(me) }); // 65,537: after the wrap
+        server.TryGetStats(1, out PeerStats stats);
+        Assert.That((stats.FramesApplied, stats.FramesRepeated, stats.InputsRefused), Is.EqualTo((65_537, 0, 0)));
+        client.SendFrames(65_535, 0, new[] { Command.Recall(me) }); // from before the wrap: old
+        server.TryGetStats(1, out stats);
+        Assert.That((stats.FramesApplied, stats.FramesRepeated), Is.EqualTo((65_537, 1)));
+    }
+
+    [Test]
+    public void A_frame_past_the_ticks_allowance_waits_for_a_later_tick_and_none_is_lost()
     {
         var (server, transport) = Start(options: new ServerOptions { Bots = null, MaxCommandsPerTick = 4 });
         var client = new TestClient(server, transport, 1);
         client.Hello(TeamId.Team1, 0);
         UnitId me = server.Session.Team1[0].Id;
-        client.Send(Enumerable.Repeat(Command.Stop(me), 10).ToArray());
-        client.Send(Command.Stop(me));
-        server.Tick();
-        client.Send(Command.Stop(me)); // a new tick, a new allowance
-        server.Tick();
+        Command[] ten = Enumerable.Repeat(Command.Stop(me), 10).ToArray();
+        Command[] one = { Command.Recall(me) };
+        client.SendFrames(2, 0, ten, one); // 10 goes (the tick's first frame), then the allowance is spent
         server.TryGetStats(1, out PeerStats stats);
-        Assert.That(stats.CommandsDropped, Is.EqualTo(7));
-        Assert.That(CommandsFor(server, me, 0), Is.EqualTo(5));
+        Assert.That((stats.FramesApplied, stats.FramesDeferred), Is.EqualTo((1, 1)));
+        client.SendFrames(2, 0, ten, one); // the client sends again: still this tick
+        server.Tick();
+        client.SendFrames(2, 0, ten, one); // a new tick, a new allowance
+        server.Tick();
+        server.TryGetStats(1, out stats);
+        Assert.That((stats.FramesApplied, stats.FramesRepeated, stats.FramesDeferred, stats.CommandsDropped), Is.EqualTo((2, 2, 2, 0)));
+        Assert.That(CommandsFor(server, me, 0), Is.EqualTo(11), "nothing dropped: frame 2 waited a tick");
+    }
+
+    [Test]
+    public void Once_a_frame_waits_every_later_frame_waits_too_even_one_that_would_fit()
+    {
+        var (server, transport) = Start(options: new ServerOptions { Bots = null, MaxCommandsPerTick = 4 });
+        var client = new TestClient(server, transport, 1);
+        client.Hello(TeamId.Team1, 0);
+        UnitId me = server.Session.Team1[0].Id;
+        Command[] three = Enumerable.Repeat(Command.Stop(me), 3).ToArray();
+        Command[] two = { Command.Recall(me), Command.Recall(me) };
+        Command[] one = { Command.Claim(me) };
+        client.SendFrames(3, 0, three, two, one); // 3 goes; 2 more would be 5; the 1 would fit, but must not pass the 2
+        server.TryGetStats(1, out PeerStats stats);
+        Assert.That((stats.FramesApplied, stats.FramesDeferred), Is.EqualTo((1, 2)));
+        server.Tick();
+        client.SendFrames(3, 0, three, two, one);
+        server.Tick();
+        server.TryGetStats(1, out stats);
+        Assert.That((stats.FramesApplied, stats.FramesRepeated, stats.InputsRefused), Is.EqualTo((3, 1, 0)));
+        var types = server.Recording!.Commands.Where(c => c.Command.Unit == me).Select(c => c.Command.Type).ToArray();
+        Assert.That(types, Is.EqualTo(new[] { CommandType.Stop, CommandType.Stop, CommandType.Stop, CommandType.Recall, CommandType.Recall, CommandType.Claim }));
     }
 
     // ---------------- Snapshots ----------------

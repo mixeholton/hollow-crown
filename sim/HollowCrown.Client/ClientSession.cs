@@ -31,15 +31,19 @@ namespace HollowCrown.Client
         public int SnapshotsDropped;
         /// <summary>Messages that were malformed or came where they made no sense.</summary>
         public int Refused;
+        /// <summary>Input messages sent (unreliable: some are lost, and the next one carries what they did).</summary>
         public int InputsSent;
+        /// <summary>Input frames made: one per message that carried new commands.</summary>
+        public int Frames;
     }
 
     /// <summary>
     /// The client end of one match (docs/BLUEPRINT.md §3), the same for the Unity client and headless bot clients:
     /// says hello once connected, takes the welcome, keeps every snapshot it is sent (full ones and deltas against its
-    /// own copies), and sends inputs that carry the commands queued since the last one and acknowledge the newest
-    /// snapshot it has, which is the baseline of the server's next delta. Inputs go over the reliable channel: a lost
-    /// order would otherwise be lost for good, and the server takes each sequence number once, in order.
+    /// own copies), and sends one input message per frame or tick, unreliably: the newest snapshot tick it has (the
+    /// baseline of the server's next delta) and every input frame the server has not yet acknowledged, so a lost
+    /// message is made good by the next and nothing waits for a resend. A frame is the commands queued between two
+    /// messages; snapshots say which frame the server took last, and those frames are let go.
     /// Single-threaded and allocation-free after construction; never throws on bytes from the network.
     /// </summary>
     public sealed class ClientSession
@@ -54,6 +58,15 @@ namespace HollowCrown.Client
         private readonly Refusal _refusal = new Refusal();
         private ClientStats _stats;
 
+        /// <summary>Frames sent but not yet acknowledged, oldest first, in a ring: about 2 s of frames.</summary>
+        public const int MaxPendingFrames = 64;
+        private readonly Command[][] _pending = new Command[MaxPendingFrames][];
+        private readonly int[] _pendingLength = new int[MaxPendingFrames];
+        private int _pendingFirst, _pendingCount;
+        /// <summary>The frame being filled: commands queued since the last message.</summary>
+        private readonly Command[] _open = new Command[ClientInput.MaxCommandsPerFrame];
+        private int _openCount;
+
         public ClientSession(WireContent wire, IClientTransport transport, TeamId team, int pick)
         {
             _wire = wire ?? throw new ArgumentNullException(nameof(wire));
@@ -63,6 +76,7 @@ namespace HollowCrown.Client
             Team = team;
             Pick = pick;
             _writer = new BitWriter(_buffer);
+            for (int i = 0; i < MaxPendingFrames; i++) _pending[i] = new Command[ClientInput.MaxCommandsPerFrame];
         }
 
         public ClientState State { get; private set; } = ClientState.Connecting;
@@ -83,10 +97,14 @@ namespace HollowCrown.Client
         public Snapshot? Latest { get; private set; }
         /// <summary>The newest snapshot's tick, or 0 before the first: what the next input acknowledges.</summary>
         public uint LatestTick => Latest == null ? 0 : Latest.Tick;
-        /// <summary>The sequence number of the last input sent.</summary>
+        /// <summary>The sequence of the last input frame made (frames are numbered from 1).</summary>
         public ushort Sequence { get; private set; }
-        /// <summary>Commands waiting for the next input.</summary>
-        public int Queued => _input.Count;
+        /// <summary>The last frame the server says it took.</summary>
+        public ushort AcknowledgedFrame { get; private set; }
+        /// <summary>Frames sent and not yet acknowledged: each goes again in every message.</summary>
+        public int Unacknowledged => _pendingCount;
+        /// <summary>Commands waiting for the next message.</summary>
+        public int Queued => _openCount;
 
         // ---------------- Transport events ----------------
 
@@ -163,36 +181,70 @@ namespace HollowCrown.Client
             // The history may keep one older than the newest (it fills an empty slot); only a newer tick moves the
             // acknowledgement.
             if (Latest == null || snapshot!.Tick > Latest.Tick) Latest = snapshot;
+            Acknowledge(snapshot!.InputAck);
+        }
+
+        /// <summary>Lets go of every pending frame up to <paramref name="frame"/>; an older acknowledgement changes nothing.</summary>
+        private void Acknowledge(ushort frame)
+        {
+            int ahead = (ushort)(frame - AcknowledgedFrame);
+            // Old (behind wraps to a large number) or naming a frame never sent: either way past what is pending.
+            if (ahead == 0 || ahead > _pendingCount) return;
+            AcknowledgedFrame = frame;
+            _pendingFirst = (_pendingFirst + ahead) % MaxPendingFrames;
+            _pendingCount -= ahead;
         }
 
         // ---------------- Inputs ----------------
 
         /// <summary>
-        /// Queues a command for the next input. Its unit is ignored (the server reads every command as an order for
-        /// our Claimant). False if it has no wire form or the input already holds <see cref="ClientInput.MaxCommands"/>.
+        /// Queues a command for the next message. Its unit is ignored (the server reads every command as an order for
+        /// our Claimant). False if it has no wire form or the frame already holds
+        /// <see cref="ClientInput.MaxCommandsPerFrame"/>.
         /// </summary>
         public bool Queue(in Command command)
         {
             if (command.Type == CommandType.None || command.Type > CommandType.Claim) return false;
             if ((command.Type == CommandType.Buy || command.Type == CommandType.Sell || command.Type == CommandType.LevelUp) && command.Slot < 0)
                 return false;
-            return _input.TryAdd(in command);
+            if (_openCount == _open.Length) return false;
+            _open[_openCount++] = command;
+            return true;
         }
 
         /// <summary>
-        /// Sends the queued commands and the acknowledgement, once a frame (or once a tick for bots). Does nothing
-        /// until joined. False if nothing was sent.
+        /// Sends the acknowledgement and every frame not yet acknowledged, the queued commands as a new frame among
+        /// them, unreliably; once a frame or tick. Does nothing until joined. False if nothing was sent. If the server
+        /// has acknowledged nothing for <see cref="MaxPendingFrames"/> frames, queued commands wait.
         /// </summary>
         public bool SendInput()
         {
             if (State != ClientState.Joined) return false;
-            Sequence++;
-            _input.Sequence = Sequence;
+            if (_openCount > 0 && _pendingCount < MaxPendingFrames)
+            {
+                int slot = (_pendingFirst + _pendingCount) % MaxPendingFrames;
+                Array.Copy(_open, _pending[slot], _openCount);
+                _pendingLength[slot] = _openCount;
+                _pendingCount++;
+                _openCount = 0;
+                Sequence++;
+                _stats.Frames++;
+            }
+            _input.Clear();
             _input.AckedSnapshotTick = LatestTick;
+            // The oldest first: the server can take a frame only after the one before it.
+            int frames = 0;
+            for (; frames < _pendingCount; frames++)
+            {
+                int slot = (_pendingFirst + frames) % MaxPendingFrames;
+                if (frames == ClientInput.MaxFrames || _input.Count + _pendingLength[slot] > ClientInput.MaxCommands) break;
+                _input.BeginFrame();
+                for (int i = 0; i < _pendingLength[slot]; i++) _input.TryAdd(in _pending[slot][i]);
+            }
+            _input.Sequence = (ushort)(AcknowledgedFrame + frames);
             _writer.Reset();
             _input.Write(_writer);
-            _input.Clear();
-            Send(reliable: true);
+            Send(reliable: false);
             _stats.InputsSent++;
             return true;
         }

@@ -19,15 +19,23 @@ namespace HollowCrown.Server
         public int Deltas;
         /// <summary>Snapshots that went over the reliable channel: full ones, and deltas too big for one datagram.</summary>
         public int Reliable;
+        /// <summary>Input messages read (each a snapshot acknowledgement and the frames not yet acknowledged).</summary>
         public int InputsAccepted;
-        /// <summary>Inputs that were malformed, older than one already taken, or arrived before the welcome.</summary>
+        /// <summary>Input messages that were malformed, skipped a frame, or arrived before the welcome.</summary>
         public int InputsRefused;
+        /// <summary>Input frames applied: every command the client issued, once, in order.</summary>
+        public int FramesApplied;
+        /// <summary>Frames that came again (a resend until acknowledged), skipped.</summary>
+        public int FramesRepeated;
+        /// <summary>Frames left for a later tick because this tick's command allowance was spent (they come again).</summary>
+        public int FramesDeferred;
+        /// <summary>Commands lost to a full command queue.</summary>
         public int CommandsDropped;
     }
 
     /// <summary>
-    /// One match, server-authoritative (docs/BLUEPRINT.md §3). Clients say hello and get a seat; each tick their
-    /// inputs become orders for the Claimant they own (a message names no unit, so it can steer no other), bots play
+    /// One match, server-authoritative (docs/BLUEPRINT.md §3). Clients say hello and get a seat; their input frames
+    /// become orders for the Claimant they own, each once and in order (a message names no unit, so it can steer no other), bots play
     /// the seats nobody holds, the match steps (recorded, so it can be replayed exactly), and every seated client gets
     /// its team's snapshot: a delta against the newest one it acknowledged, else a full one now and then until it
     /// does. Deltas go over the unreliable channel; full snapshots, deltas too big for one datagram, and the last tick's go reliable.
@@ -42,8 +50,8 @@ namespace HollowCrown.Server
             public TeamId Team;
             public int Pick;
             public UnitId Claimant;
-            public bool HasInput;
-            public ushort Sequence;
+            /// <summary>The last input frame applied; frames are numbered from 1.</summary>
+            public ushort LastFrame;
             public uint Acked;
             public long LastFullTick = -1_000_000; // long ago: the first snapshot goes at once
             public int CommandsThisTick;
@@ -262,28 +270,52 @@ namespace HollowCrown.Server
         private void TakeInput(Peer p, byte[] data, int count)
         {
             _reader.Reset(data, count);
-            if (!_input.TryRead(_reader, p.Claimant) || (p.HasInput && !Newer(_input.Sequence, p.Sequence)))
+            if (!_input.TryRead(_reader, p.Claimant) || !Consecutive(p))
             {
                 Refused++;
                 p.Stats.InputsRefused++;
                 return;
             }
-            p.HasInput = true;
-            p.Sequence = _input.Sequence;
             p.Stats.InputsAccepted++;
-            // An acknowledgement can only move forward, and only to a tick that was sent.
+            // An acknowledgement can only move forward, and only to a tick that was sent (messages reorder).
             uint acked = _input.AckedSnapshotTick;
             if (acked > p.Acked && acked <= (uint)World.Tick) p.Acked = acked;
             CommandQueue queue = World.Commands;
-            for (int i = 0; i < _input.Count; i++)
+            for (int f = 0; f < _input.FrameCount; f++)
             {
-                if (p.CommandsThisTick >= _options.MaxCommandsPerTick || !queue.Enqueue(in _input[i]))
+                ushort frame = _input.FrameSequence(f);
+                if (!Newer(frame, p.LastFrame))
                 {
-                    p.Stats.CommandsDropped++;
+                    p.Stats.FramesRepeated++;
                     continue;
                 }
-                p.CommandsThisTick++;
+                int start = _input.FrameStart(f), length = _input.FrameLength(f);
+                // Within the allowance, or the tick's first frame (so no frame can be too big ever to apply).
+                if (p.CommandsThisTick > 0 && p.CommandsThisTick + length > _options.MaxCommandsPerTick)
+                {
+                    p.Stats.FramesDeferred += _input.FrameCount - f;
+                    break;
+                }
+                for (int i = start; i < start + length; i++)
+                    if (!queue.Enqueue(in _input[i])) p.Stats.CommandsDropped++;
+                p.CommandsThisTick += length;
+                p.LastFrame = frame;
+                p.Stats.FramesApplied++;
             }
+        }
+
+        /// <summary>
+        /// A message's frames are consecutive by construction; the first one not yet applied must follow the last one
+        /// applied. A gap (a frame missing for good) means a broken or hostile client: the whole message is refused.
+        /// </summary>
+        private bool Consecutive(Peer p)
+        {
+            for (int f = 0; f < _input.FrameCount; f++)
+            {
+                ushort frame = _input.FrameSequence(f);
+                if (Newer(frame, p.LastFrame)) return frame == (ushort)(p.LastFrame + 1);
+            }
+            return true;
         }
 
         /// <summary>Sequence numbers wrap at 65,536: newer means up to half the circle ahead.</summary>
@@ -318,7 +350,7 @@ namespace HollowCrown.Server
                 // Until a delta is possible, a full snapshot now and then, and always the last one.
                 if (!canDelta && !World.IsOver && World.Tick - p.LastFullTick < _options.FullSnapshotEveryTicks) continue;
                 _writer.Reset();
-                history.Write(_writer, tick, p.Acked, out bool delta);
+                history.Write(_writer, tick, p.Acked, out bool delta, p.LastFrame);
                 // The last snapshot goes reliable too: no later one would make up for losing it.
                 bool reliable = !delta || World.IsOver || _writer.ByteCount > _transport.MaxUnreliableBytes(p.Id);
                 if (delta) p.Stats.Deltas++;

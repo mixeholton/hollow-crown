@@ -477,6 +477,7 @@ public class SnapshotTests
         var w = new BitWriter(buffer);
         w.WriteBits((uint)MessageType.Snapshot, 8);
         w.WriteVarUInt(s.Tick);
+        w.WriteBits(s.InputAck, 16);
         w.WriteRanged((int)s.Team, 1, 2);
         w.WriteRanged((int)s.Result, 0, 3);
         w.WriteRanged((int)s.CrownStatus, 0, 2);

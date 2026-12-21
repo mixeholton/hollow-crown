@@ -16,7 +16,7 @@ namespace HollowCrown.Server
         /// </summary>
         public int FullSnapshotEveryTicks { get; set; } = 15;
 
-        /// <summary>Commands one connection may queue per tick; more are dropped and counted.</summary>
+        /// <summary>Commands one connection may queue per tick; a frame that would pass it waits for a later tick (a tick's first frame always goes).</summary>
         public int MaxCommandsPerTick { get; set; } = 16;
     }
 }

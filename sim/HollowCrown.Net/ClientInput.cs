@@ -21,22 +21,33 @@ namespace HollowCrown.Net
     }
 
     /// <summary>
-    /// A client's message to the server, sent every client frame: a sequence number, the newest snapshot tick it has
-    /// (the base for the next delta), and the commands issued since the last message. One instance is reused, so
-    /// sending and receiving never allocate.
+    /// A client's message to the server, sent unreliably every client frame (docs/BLUEPRINT.md §3): the newest
+    /// snapshot tick it has (the base for the next delta), and the input frames the server has not yet acknowledged.
+    /// A frame is the commands issued in one client frame, numbered by a 16-bit sequence that counts only frames
+    /// with commands; the frames in a message are consecutive and end at <see cref="Sequence"/>. Each frame is
+    /// repeated in every message until a snapshot says the server took it, so a lost message costs nothing and no
+    /// input waits behind another's resend. One instance is reused, so sending and receiving never allocate.
     /// </summary>
     public sealed class ClientInput
     {
-        /// <summary>Commands per message. At 30+ messages a second, more than this is not a person clicking.</summary>
-        public const int MaxCommands = 16;
+        /// <summary>Frames per message: half a second of unacknowledged frames at 30 a second.</summary>
+        public const int MaxFrames = 16;
+        /// <summary>Commands in one frame. At 30+ frames a second, more than this is not a person clicking.</summary>
+        public const int MaxCommandsPerFrame = 16;
+        /// <summary>Commands in one message, across its frames.</summary>
+        public const int MaxCommands = 32;
         /// <summary>Largest encoded size; a receive buffer of this many bytes takes any valid message.</summary>
-        public const int MaxBytes = (8 + 16 + 40 + 5 + MaxCommands * CommandCodec.MaxBits + 7) / 8;
+        public const int MaxBytes = (8 + 40 + 5 + 16 + MaxFrames * 5 + MaxCommands * CommandCodec.MaxBits + 7) / 8;
 
         private readonly Command[] _commands = new Command[MaxCommands];
+        private readonly int[] _frameEnd = new int[MaxFrames];
 
+        /// <summary>The sequence of the last frame (the frames before it are one less each).</summary>
         public ushort Sequence { get; set; }
         /// <summary>The newest snapshot tick this client has received, or 0 for none yet.</summary>
         public uint AckedSnapshotTick { get; set; }
+        public int FrameCount { get; private set; }
+        /// <summary>Commands in all frames.</summary>
         public int Count { get; private set; }
 
         public ref readonly Command this[int index]
@@ -48,48 +59,90 @@ namespace HollowCrown.Net
             }
         }
 
-        public void Clear() => Count = 0;
-
-        /// <summary>False when the message is full; the command waits for the next one.</summary>
-        public bool TryAdd(in Command command)
+        /// <summary>The sequence of frame <paramref name="frame"/>.</summary>
+        public ushort FrameSequence(int frame)
         {
-            if (Count == MaxCommands) return false;
-            _commands[Count++] = command;
+            if ((uint)frame >= (uint)FrameCount) throw new ArgumentOutOfRangeException(nameof(frame));
+            return (ushort)(Sequence - (FrameCount - 1 - frame));
+        }
+
+        /// <summary>The index of frame <paramref name="frame"/>'s first command.</summary>
+        public int FrameStart(int frame)
+        {
+            if ((uint)frame >= (uint)FrameCount) throw new ArgumentOutOfRangeException(nameof(frame));
+            return frame == 0 ? 0 : _frameEnd[frame - 1];
+        }
+
+        public int FrameLength(int frame) => _frameEnd[frame] - FrameStart(frame);
+
+        public void Clear() => FrameCount = Count = 0;
+
+        /// <summary>Starts the next frame. False when the message holds <see cref="MaxFrames"/> already.</summary>
+        public bool BeginFrame()
+        {
+            if (FrameCount == MaxFrames) return false;
+            _frameEnd[FrameCount++] = Count;
             return true;
         }
 
-        /// <summary>Encodes the message; false if it did not fit the writer's buffer.</summary>
+        /// <summary>
+        /// Adds a command to the last frame (to a first one if there is none). False when that frame or the message
+        /// is full; the command waits for another.
+        /// </summary>
+        public bool TryAdd(in Command command)
+        {
+            if (FrameCount == 0) BeginFrame();
+            if (Count == MaxCommands || FrameLength(FrameCount - 1) == MaxCommandsPerFrame) return false;
+            _commands[Count++] = command;
+            _frameEnd[FrameCount - 1] = Count;
+            return true;
+        }
+
+        /// <summary>Encodes the message; false if it did not fit the writer's buffer. Every frame must hold a command.</summary>
         public bool Write(BitWriter writer)
         {
+            for (int f = 0; f < FrameCount; f++)
+                if (FrameLength(f) == 0) throw new InvalidOperationException($"frame {f} holds no command");
             writer.WriteBits((uint)MessageType.ClientInput, 8);
-            writer.WriteBits(Sequence, 16);
             writer.WriteVarUInt(AckedSnapshotTick);
-            writer.WriteRanged(Count, 0, MaxCommands);
-            for (int i = 0; i < Count; i++) CommandCodec.Write(writer, in _commands[i]);
+            writer.WriteRanged(FrameCount, 0, MaxFrames);
+            if (FrameCount > 0) writer.WriteBits(Sequence, 16);
+            for (int f = 0; f < FrameCount; f++)
+            {
+                int start = FrameStart(f), length = FrameLength(f);
+                writer.WriteRanged(length, 1, MaxCommandsPerFrame);
+                for (int i = start; i < start + length; i++) CommandCodec.Write(writer, in _commands[i]);
+            }
             return !writer.Overflowed;
         }
 
         /// <summary>
         /// Decodes a message from the client that owns <paramref name="sender"/>, every command an order for that unit.
-        /// False, with no commands kept, on anything malformed: wrong type, cut short, out of range, or bytes left over.
-        /// Never throws on bad input.
+        /// False, with no frames kept, on anything malformed: wrong type, cut short, out of range, more than
+        /// <see cref="MaxCommands"/> commands, or bytes left over. Never throws on bad input.
         /// </summary>
         public bool TryRead(BitReader reader, UnitId sender)
         {
-            Count = 0;
+            Count = FrameCount = 0;
             if (reader.ReadBits(8) != (uint)MessageType.ClientInput) return false;
-            ushort sequence = (ushort)reader.ReadBits(16);
             uint acked = reader.ReadVarUInt();
-            int count = reader.ReadRanged(0, MaxCommands);
+            int frames = reader.ReadRanged(0, MaxFrames);
+            ushort sequence = frames > 0 ? (ushort)reader.ReadBits(16) : (ushort)0;
             if (reader.IsBad) return false;
-            for (int i = 0; i < count; i++)
+            int count = 0;
+            for (int f = 0; f < frames; f++)
             {
-                if (!CommandCodec.TryRead(reader, sender, out _commands[i])) return false;
+                int length = reader.ReadRanged(1, MaxCommandsPerFrame);
+                if (reader.IsBad || count + length > MaxCommands) return false;
+                for (int i = 0; i < length; i++)
+                    if (!CommandCodec.TryRead(reader, sender, out _commands[count++])) return false;
+                _frameEnd[f] = count;
             }
             // Only the last byte's zero padding may remain.
             if (reader.BitsLeft >= 8 || reader.ReadBits(reader.BitsLeft) != 0) return false;
             Sequence = sequence;
             AckedSnapshotTick = acked;
+            FrameCount = frames;
             Count = count;
             return true;
         }
