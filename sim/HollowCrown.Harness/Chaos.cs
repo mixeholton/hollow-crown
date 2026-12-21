@@ -79,6 +79,8 @@ namespace HollowCrown.Harness
         public long InputsSent, InputsAccepted, InputsRefused, CommandsDropped;
         /// <summary>Input frames the clients made, the server applied, and the server saw again (resends).</summary>
         public long Frames, FramesApplied, FramesRepeated, FramesDeferred;
+        /// <summary>Frames and commands held by clients away at the end, which the match ended before they could send.</summary>
+        public long FramesHeldAway, CommandsHeldAway;
         public long FullSnapshots, Deltas, SnapshotsDropped, BytesReceived;
         /// <summary>Snapshots the server sent reliable: full ones, deltas over one datagram, the last one.</summary>
         public long SentReliable;
@@ -106,7 +108,7 @@ namespace HollowCrown.Harness
                 "  inputs {7} sent, {8} taken, {9} refused; frames {30} made, {31} applied, {32} resends skipped, {33} deferred; {10} commands dropped\n" +
                 "  snapshots per client: {11:F0} full, {12:F0} deltas, {13:F0} dropped, {28:F1} sent reliable; {14:F1} kB/s down per client; lag mean {15:F1}, p99 {26}, max {16} ticks ({25} after the first 2 s); {27} ticks dropped by the pacer; inputs stalled at most {29} ticks\n" +
                 "  link: {17} up, {18} lost ({19:F1} %); {20} down, {21} lost ({22:F1} %)\n" +
-                "  drops: {34} connections dropped, {35} tried to come back ({40} away at the end, told it was over), {36} frames given up, {37} commands while offline\n" +
+                "  drops: {34} connections dropped, {35} tried to come back ({40} away at the end, told it was over, holding {41} frames and {42} commands), {36} frames given up, {37} commands while offline\n" +
                 "  replay: {23}\n" +
                 "  {39}\n" +
                 "{24}",
@@ -118,7 +120,8 @@ namespace HollowCrown.Harness
                 Link.ToClients, Link.ToClientsDropped, Link.ToClients > 0 ? 100.0 * Link.ToClientsDropped / Link.ToClients : 0,
                 ReplaySummary,
                 Passed ? "CHAOS: PASS" : "CHAOS: FAIL\n  " + string.Join("\n  ", Failures), MaxLagAfterJoinTicks, P99LagTicks, DroppedTicks, SentReliable / (double)Clients, MaxInputGapTicks, Frames, FramesApplied, FramesRepeated, FramesDeferred,
-                Drops, Reconnects, FramesLost, Offline, ServerCommands, Bandwidth.Count > 0 ? Bandwidth[0] : "bandwidth: not measured", EndedAway);
+                Drops, Reconnects, FramesLost, Offline, ServerCommands, Bandwidth.Count > 0 ? Bandwidth[0] : "bandwidth: not measured", EndedAway,
+                FramesHeldAway, CommandsHeldAway);
         }
     }
 
@@ -438,6 +441,18 @@ namespace HollowCrown.Harness
                     // One away at the end holds its view from before it left: it is never sent the last one.
                     if (!away[i] && (s.Latest == null || !s.Latest.ContentEquals(seen))) report.Failures.Add($"{s.Team} pick {s.Pick} does not hold its team's last view");
                     if (s.Stats.Refused > 0) report.Failures.Add($"{s.Team} pick {s.Pick} refused {s.Stats.Refused} messages from the server");
+                    // One away at the end may hold a frame it made before it hung up, or commands it queued: refused
+                    // once the match is over, it can never send them. Counted from what the server applied.
+                    if (away[i])
+                    {
+                        int held = s.CommandsNotApplied(st.FramesApplied);
+                        if (held < 0) report.Failures.Add($"{s.Team} pick {s.Pick}, away at the end, made {s.Stats.Frames} frames, the server applied {st.FramesApplied}, and that does not fit what it holds");
+                        else
+                        {
+                            report.FramesHeldAway += s.Stats.Frames - s.Stats.FramesLost - st.FramesApplied;
+                            report.CommandsHeldAway += held;
+                        }
+                    }
                 }
 
                 if (o.Ticks == 0 && !server.IsOver) report.Failures.Add("no Throne fell within an hour");
@@ -446,13 +461,14 @@ namespace HollowCrown.Harness
                 if (bots.Issued != bots.Relayed + bots.Offline + bots.Unsent)
                     report.Failures.Add($"{bots.Issued} commands issued but {bots.Relayed} relayed, {bots.Offline} offline and {bots.Unsent} unsent");
                 if (bots.Unsent > 0 || bots.Overflowed > 0) report.Failures.Add($"{bots.Unsent} commands unsent, {bots.Overflowed} overflowed");
-                if (report.FramesApplied != report.Frames) report.Failures.Add($"{report.Frames - report.FramesApplied} input frames never applied");
+                if (report.FramesApplied + report.FramesHeldAway != report.Frames)
+                    report.Failures.Add($"{report.Frames - report.FramesApplied - report.FramesHeldAway} input frames never applied");
                 if (report.InputsRefused > 0) report.Failures.Add($"{report.InputsRefused} input messages refused (malformed or a frame skipped)");
                 if (report.MaxInputGapTicks >= SnapshotHistory.DefaultCapacity / 2)
                     report.Failures.Add($"a client's inputs stalled {report.MaxInputGapTicks} ticks");
                 if (report.CommandsDropped > 0) report.Failures.Add($"{report.CommandsDropped} commands dropped by the server");
-                if (report.Recorded + report.LateCommands != report.Relayed + report.ServerCommands)
-                    report.Failures.Add($"{report.Relayed} relayed and {report.ServerCommands} the server's own, but {report.Recorded} recorded and {report.LateCommands} late");
+                if (report.Recorded + report.LateCommands + report.CommandsHeldAway != report.Relayed + report.ServerCommands)
+                    report.Failures.Add($"{report.Relayed} relayed and {report.ServerCommands} the server's own, but {report.Recorded} recorded, {report.LateCommands} late and {report.CommandsHeldAway} held by clients away at the end");
                 if (report.MaxLagTicks >= SnapshotHistory.DefaultCapacity) report.Failures.Add($"a client fell {report.MaxLagTicks} ticks behind");
                 // Each client away at the end is turned away once; nothing else is refused.
                 if (server.Refused != report.EndedAway)

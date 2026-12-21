@@ -469,6 +469,30 @@ public class ClientSessionTests
     }
 
     [Test]
+    public void What_a_session_holds_that_the_server_never_applied_is_counted_from_the_frames_it_applied()
+    {
+        var (server, loop) = Start(size: 1);
+        ClientSession client = loop.Join(TeamId.Team1, 0);
+        loop.Pump();
+        Assert.That(client.CommandsNotApplied(0), Is.Zero, "nothing made, nothing held");
+        client.Queue(Command.Stop(UnitId.None));
+        Tick(server, loop, client); // frame 1 taken and acknowledged
+        Assert.That((client.Unacknowledged, server.SeatStats(TeamId.Team1, 0).FramesApplied), Is.EqualTo((0, 1)));
+        loop.LossPercent = 100;
+        client.Queue(Command.Recall(UnitId.None));
+        client.Queue(Command.Claim(UnitId.None));
+        client.SendInput(); // frame 2, two commands, lost
+        loop.LossPercent = 0;
+        client.Queue(Command.Move(UnitId.None, new Vec2(30, 30))); // queued, not yet in a frame
+        loop.Leave(client);
+        Assert.That(server.SeatStats(TeamId.Team1, 0).FramesApplied, Is.EqualTo(1));
+        Assert.That(client.CommandsNotApplied(1), Is.EqualTo(3), "frame 2's two and the queued one");
+        Assert.That(client.CommandsNotApplied(2), Is.EqualTo(1), "had frame 2 been taken without its acknowledgement coming back");
+        Assert.That(client.CommandsNotApplied(0), Is.EqualTo(-1), "frame 1 was acknowledged, so it was applied");
+        Assert.That(client.CommandsNotApplied(3), Is.EqualTo(-1), "only two frames were made");
+    }
+
+    [Test]
     public void Only_a_session_that_was_welcomed_and_lost_its_connection_can_come_back()
     {
         var (server, loop) = Start(size: 1);
@@ -520,6 +544,7 @@ public class ClientSessionTests
         Assert.That(server.Recording!.Commands.Where(c => c.Command.Unit == me).Select(c => c.Command.Type),
             Is.EqualTo(new[] { CommandType.Stop, CommandType.Claim, CommandType.Claim, CommandType.Stop, CommandType.Move }),
             "the server's stops for each leave, B's two claims, then A's move as frame 3; A's old orders never");
+        Assert.That(a.CommandsNotApplied(1), Is.Zero, "of A's own frames only frame 3 was applied; 1 and 2 were given up, not held");
         Assert.That(server.SeatStats(TeamId.Team1, 0).InputsRefused, Is.Zero);
     }
 

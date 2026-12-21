@@ -277,6 +277,21 @@ namespace HollowCrown.Client
         }
 
         /// <summary>
+        /// The commands this session holds that the server has not applied, given how many of its frames the server
+        /// says it applied: those in the frames made after the first <paramref name="applied"/> (still pending, since
+        /// frames are applied in order and an acknowledged one was applied) and those queued for the next frame. -1 if
+        /// the count does not fit: more frames unapplied than are pending, or more applied than were made.
+        /// </summary>
+        public int CommandsNotApplied(int applied)
+        {
+            int unapplied = _stats.Frames - _stats.FramesLost - applied;
+            if (unapplied < 0 || unapplied > _pendingCount) return -1;
+            int commands = _openCount;
+            for (int f = _pendingCount - unapplied; f < _pendingCount; f++) commands += _pendingLength[(_pendingFirst + f) % MaxPendingFrames];
+            return commands;
+        }
+
+        /// <summary>
         /// Sends the acknowledgement and every frame not yet acknowledged, the queued commands as a new frame among
         /// them, unreliably; once a frame or tick. Does nothing until joined. False if nothing was sent. If the server
         /// has acknowledged nothing for <see cref="MaxPendingFrames"/> frames, queued commands wait.

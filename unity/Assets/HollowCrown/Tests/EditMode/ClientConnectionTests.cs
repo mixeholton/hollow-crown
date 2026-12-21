@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Threading;
 using HollowCrown.Client;
 using HollowCrown.Sim.Units;
@@ -17,38 +16,17 @@ namespace HollowCrown.Tests
     /// </summary>
     public class ClientConnectionTests
     {
-        private static string Root => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
-        /// <summary>Built by tools/unity.sh test before Unity starts.</summary>
-        private static string ServerDll => Path.Combine(Root, "sim", "artifacts", "bin", "HollowCrown.Server", "release", "HollowCrown.Server.dll");
         private const int Port = 47771;
 
-        private Process? _server;
+        private TestServer? _server;
 
         [SetUp]
-        public void StartServer()
-        {
-            Assert.That(File.Exists(ServerDll), Is.True, $"no server at {ServerDll}: tools/unity.sh test builds it");
-            var start = new ProcessStartInfo("dotnet", $"\"{ServerDll}\" --port {Port} --size 1 --seed 2 --stats-every 0 --content \"{Path.Combine(Root, "content")}\"")
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-                WorkingDirectory = Root,
-            };
-            start.EnvironmentVariables["DOTNET_ROLL_FORWARD"] = "Major"; // a newer runtime will do
-            _server = Process.Start(start)!;
-            string? first = _server.StandardOutput.ReadLine();
-            Assert.That(first, Does.StartWith("server: ").And.Contain($"listening on UDP {Port}"), _server.HasExited ? _server.StandardError.ReadToEnd() : first);
-        }
+        public void StartServer() => _server = TestServer.Start(Port);
 
         [TearDown]
         public void StopServer()
         {
-            if (_server == null) return;
-            if (!_server.HasExited) _server.Kill();
-            _server.WaitForExit(5000);
-            _server.Dispose();
+            _server?.Dispose();
             _server = null;
         }
 

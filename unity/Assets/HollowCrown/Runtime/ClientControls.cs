@@ -1,0 +1,85 @@
+using System;
+using HollowCrown.Client;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.View
+{
+    /// <summary>
+    /// The player's input in a running client (M6 input c2): each frame the pointer's ground point and the unit drawn
+    /// there go to <see cref="PlayerControls"/>, the keys pressed go through the <see cref="ControlsDriver"/>, and the
+    /// commands that come out are queued on the <see cref="ClientSession"/> for its next input message. Nothing
+    /// happens until the session has joined and knows its Claimant. Plain C#: EditMode tests drive it against the real
+    /// server.
+    /// </summary>
+    public sealed class ClientControls
+    {
+        private readonly ClaimantKits _kits;
+        private int _serialBase;
+
+        public ClientControls(ClaimantKits kits, ControlsDriver driver)
+        {
+            _kits = kits ?? throw new ArgumentNullException(nameof(kits));
+            Driver = driver ?? throw new ArgumentNullException(nameof(driver));
+        }
+
+        public ControlsDriver Driver { get; }
+
+        /// <summary>The controls of the Claimant the session plays; none before it has joined.</summary>
+        public PlayerControls? Controls { get; private set; }
+
+        /// <summary>Commands queued on the session, and refused by it (its frame was full).</summary>
+        public int Sent { get; private set; }
+        public int Refused { get; private set; }
+
+        /// <summary>The last order click, with a serial that only grows, even when the controls are made anew.</summary>
+        public ClickMarker Marker
+        {
+            get
+            {
+                if (Controls == null) return default;
+                ClickMarker m = Controls.Marker;
+                return m.Kind == MarkerKind.None ? default : new ClickMarker(m.Point, m.Kind, m.Target, _serialBase + m.Serial);
+            }
+        }
+
+        /// <summary>
+        /// The controls for this Claimant: the same ones while it is the same, new ones (keeping the cast modes) when
+        /// it changes. Null for no Claimant.
+        /// </summary>
+        public PlayerControls? Ready(UnitId me, TeamId team)
+        {
+            if (me.IsNone) return null;
+            if (Controls != null && Controls.Me == me && Controls.Team == team) return Controls;
+            var made = new PlayerControls(_kits, me, team);
+            if (Controls != null)
+            {
+                Array.Copy(Controls.Modes, made.Modes, made.Modes.Length);
+                made.QuickAttackMove = Controls.QuickAttackMove;
+                _serialBase += Controls.Marker.Serial;
+            }
+            Controls = made;
+            return made;
+        }
+
+        /// <summary>
+        /// One frame: the scene is what the player sees on screen (the last one drawn), the ground point where the
+        /// pointer meets the ground, if it does.
+        /// </summary>
+        public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground)
+        {
+            if (session == null) throw new ArgumentNullException(nameof(session));
+            if (session.State != ClientState.Joined) return;
+            PlayerControls? controls = Ready(session.Claimant, session.Team);
+            if (controls == null) return;
+            controls.Frame(scene, onGround, ground);
+            Driver.Apply(controls);
+            for (int i = 0; i < controls.CommandCount; i++)
+            {
+                if (session.Queue(controls.Command(i))) Sent++;
+                else Refused++;
+            }
+            controls.ClearCommands();
+        }
+    }
+}

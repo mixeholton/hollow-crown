@@ -22,6 +22,7 @@ namespace HollowCrown.View
             Session = new ClientSession(wire, _transport, team, pick);
             Link = new ClientLink(content, Session);
             Scene = new UnitScene(new UnitLooks(content, wire));
+            Kits = new ClaimantKits(content, wire);
             _transport.Connect(Session, host, port);
         }
 
@@ -29,6 +30,8 @@ namespace HollowCrown.View
         public ClientLink Link { get; }
         /// <summary>The units to draw, as of the last <see cref="Frame"/>.</summary>
         public UnitScene Scene { get; }
+        /// <summary>Every Claimant's kit by wire archetype, for the player's controls.</summary>
+        public ClaimantKits Kits { get; }
 
         /// <summary>
         /// Takes in what arrived, runs <see cref="ClientLink.Frame"/> and updates <see cref="Scene"/>: true when there
