@@ -47,7 +47,7 @@ public class ChaosTests
         Assert.That((report.Drops, report.Reconnects, report.FramesLost), Is.EqualTo((29L, 29L, 0L)), "each of 6 clients about 5 times");
         Assert.That(report.ServerCommands, Is.InRange(1, 15), "a stop for each hang-up the server saw (a lost farewell is a replacement instead)");
         Assert.That(report.FullSnapshots, Is.GreaterThanOrEqualTo(6 + 29), "a full snapshot on every join");
-        Assert.That(report.Summary(), Does.Contain("29 connections dropped, 29 came back"));
+        Assert.That(report.Summary(), Does.Contain("29 connections dropped, 29 tried to come back (0 away at the end"));
     }
 
     [Test]
@@ -62,19 +62,21 @@ public class ChaosTests
     public void The_command_line_reads_every_option_and_refuses_bad_ones()
     {
         var (o, content) = Chaos.Parse(new[] { "chaos", "--size", "3", "--seed", "9", "--bots", "hard", "--latency", "100", "--jitter", "20",
-            "--loss", "7", "--speed", "4", "--ticks", "60", "--drop-every", "45", "--play", "snapshots", "--content", "x" });
+            "--loss", "7", "--speed", "4", "--ticks", "60", "--drop-every", "45", "--return-until", "600", "--play", "snapshots", "--content", "x" });
         Assert.That((o.TeamSize, o.Seed, o.Bots, o.LatencyMs, o.JitterMs, o.LossPercent, o.Speed, o.Ticks, o.DropEveryTicks, content),
             Is.EqualTo((3, 9UL, "hard", 100, 20, 7, 4, 60L, 45, "x")));
+        Assert.That(o.ReturnUntilTick, Is.EqualTo(600L));
         Assert.That((o.FromSnapshots, Chaos.Parse(new[] { "chaos", "--play", "relay" }).Item1.FromSnapshots), Is.EqualTo((true, false)));
         var (d, none) = Chaos.Parse(new[] { "chaos" });
         Assert.That((d.TeamSize, d.LatencyMs, d.JitterMs, d.LossPercent, d.Speed, d.Ticks, d.DropEveryTicks, none),
             Is.EqualTo((5, 75, 15, 5, 1, 0L, 0, (string?)null)));
         Assert.That(d.FromSnapshots, Is.False, "relay bots unless asked");
+        Assert.That(d.ReturnUntilTick, Is.EqualTo(0L), "every hang-up comes back unless asked");
         foreach (string[] bad in new[]
                  {
                      new[] { "chaos", "--size", "2" }, new[] { "chaos", "--loss", "101" }, new[] { "chaos", "--speed", "0" },
                      new[] { "chaos", "--bots", "genius" }, new[] { "chaos", "--what", "1" }, new[] { "chaos", "--ticks" },
-                     new[] { "chaos", "--drop-every", "0" }, new[] { "chaos", "--play", "world" },
+                     new[] { "chaos", "--drop-every", "0" }, new[] { "chaos", "--play", "world" }, new[] { "chaos", "--return-until", "0" },
                  })
             Assert.Throws<System.ArgumentException>(() => Chaos.Parse(bad), string.Join(" ", bad));
         Assert.That(Chaos.Command(new[] { "chaos", "--size", "2" }, _ => Content), Is.EqualTo(2));
@@ -111,14 +113,17 @@ public class ChaosTests
     /// <summary>
     /// The whole of M6 c3b: a 5v5 of snapshot bots over UDP at 10 times real time, through 75 ± 15 ms and 5% loss each
     /// way and a client dropped every 30 s, plays to a winner and the server's replay plays back to the same hashes.
+    /// Clients that hang up after 30 min stay away, so the match always ends with some away (once it failed by chance:
+    /// a client hung up 4 ticks before the end, and the harness wanted it back in a match the server had closed).
     /// </summary>
     [Test, Category("FullMatch")]
     public void A_whole_5v5_of_snapshot_bots_over_UDP_reaches_a_winner_and_replays_exactly()
     {
-        ChaosReport report = Chaos.Run(Content, new ChaosOptions { Speed = 10, DropEveryTicks = 900, FromSnapshots = true });
+        ChaosReport report = Chaos.Run(Content, new ChaosOptions { Speed = 10, DropEveryTicks = 900, ReturnUntilTick = 54_000, FromSnapshots = true });
         TestContext.Out.WriteLine(report.Summary());
         Assert.That(report.Passed, Is.True, report.Summary());
         Assert.That(report.Result, Is.Not.EqualTo(MatchResult.Ongoing));
         Assert.That(report.Drops, Is.GreaterThan(40));
+        Assert.That(report.EndedAway, Is.GreaterThan(0), "hang-ups after 30 min stay away, and the match ends without them");
     }
 }

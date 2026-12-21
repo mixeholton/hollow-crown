@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Threading;
 using HollowCrown.Client;
@@ -41,6 +42,11 @@ namespace HollowCrown.Harness
         public int DropEveryTicks;
         public int ReconnectAfterTicks = 30;
         /// <summary>
+        /// A client that hangs up after this tick stays away until the match ends (0: every one comes back). The
+        /// server closes an ended match to newcomers, so one still away then is told the match is over.
+        /// </summary>
+        public long ReturnUntilTick;
+        /// <summary>
         /// Who plays the clients: <see cref="RelayBots"/> thinking on the server's world (false), or
         /// <see cref="SnapshotBots"/> thinking on each client's snapshots alone (true).
         /// </summary>
@@ -60,6 +66,8 @@ namespace HollowCrown.Harness
         public long Relayed, Recorded, LateCommands;
         /// <summary>Connections dropped on purpose, sessions that came back, frames given up on coming back, commands issued while offline.</summary>
         public long Drops, Reconnects, FramesLost, Offline;
+        /// <summary>Clients away when the match ended: each tried to come back and was told the match is over.</summary>
+        public int EndedAway;
         /// <summary>Clients in the match; per-client figures divide by it. Stops the server ordered for dropped clients.</summary>
         public int Clients = 1;
         public long ServerCommands;
@@ -98,7 +106,7 @@ namespace HollowCrown.Harness
                 "  inputs {7} sent, {8} taken, {9} refused; frames {30} made, {31} applied, {32} resends skipped, {33} deferred; {10} commands dropped\n" +
                 "  snapshots per client: {11:F0} full, {12:F0} deltas, {13:F0} dropped, {28:F1} sent reliable; {14:F1} kB/s down per client; lag mean {15:F1}, p99 {26}, max {16} ticks ({25} after the first 2 s); {27} ticks dropped by the pacer; inputs stalled at most {29} ticks\n" +
                 "  link: {17} up, {18} lost ({19:F1} %); {20} down, {21} lost ({22:F1} %)\n" +
-                "  drops: {34} connections dropped, {35} came back, {36} frames given up, {37} commands while offline\n" +
+                "  drops: {34} connections dropped, {35} tried to come back ({40} away at the end, told it was over), {36} frames given up, {37} commands while offline\n" +
                 "  replay: {23}\n" +
                 "  {39}\n" +
                 "{24}",
@@ -110,7 +118,7 @@ namespace HollowCrown.Harness
                 Link.ToClients, Link.ToClientsDropped, Link.ToClients > 0 ? 100.0 * Link.ToClientsDropped / Link.ToClients : 0,
                 ReplaySummary,
                 Passed ? "CHAOS: PASS" : "CHAOS: FAIL\n  " + string.Join("\n  ", Failures), MaxLagAfterJoinTicks, P99LagTicks, DroppedTicks, SentReliable / (double)Clients, MaxInputGapTicks, Frames, FramesApplied, FramesRepeated, FramesDeferred,
-                Drops, Reconnects, FramesLost, Offline, ServerCommands, Bandwidth.Count > 0 ? Bandwidth[0] : "bandwidth: not measured");
+                Drops, Reconnects, FramesLost, Offline, ServerCommands, Bandwidth.Count > 0 ? Bandwidth[0] : "bandwidth: not measured", EndedAway);
         }
     }
 
@@ -180,6 +188,7 @@ namespace HollowCrown.Harness
                     case "--speed": o.Speed = Whole(1, 100); break;
                     case "--ticks": o.Ticks = Whole(1, int.MaxValue); break;
                     case "--drop-every": o.DropEveryTicks = Whole(1, int.MaxValue); break;
+                    case "--return-until": o.ReturnUntilTick = Whole(1, int.MaxValue); break;
                     case "--play":
                         if (value != "relay" && value != "snapshots") throw new ArgumentException("--play is relay or snapshots");
                         o.FromSnapshots = value == "snapshots";
@@ -283,7 +292,7 @@ namespace HollowCrown.Harness
                                 else
                                 {
                                     links[i].Disconnect();
-                                    reconnectAt[i] = t + o.ReconnectAfterTicks;
+                                    reconnectAt[i] = o.ReturnUntilTick > 0 && t > o.ReturnUntilTick ? -1 : t + o.ReconnectAfterTicks;
                                 }
                             }
                         }
@@ -341,10 +350,25 @@ namespace HollowCrown.Harness
                 // Settle on a clean link: inputs in flight arrive; a stopped run then steps once more so every
                 // client has a last snapshot to agree on (an ended match already sent its last one, reliably).
                 proxy.SetConditions(0, 0, 0);
+                // A client away when the match ended comes back to a closed match: the server turns it away, saying so
+                // (it learns the result elsewhere). Every other one takes its seat again.
+                var away = new bool[sessions.Count];
                 for (int i = 0; i < sessions.Count; i++)
+                {
+                    away[i] = server.IsOver && sessions[i].State != ClientState.Joined;
+                    if (away[i]) report.EndedAway++;
                     if (sessions[i].State == ClientState.Disconnected) links[i].Reconnect();
-                if (!Until(() => sessions.TrueForAll(s => s.State == ClientState.Joined), 5000))
-                    report.Failures.Add("not every dropped client came back");
+                }
+                bool Settled(int i) => away[i] ? sessions[i].State == ClientState.Refused : sessions[i].State == ClientState.Joined;
+                if (!Until(() => Enumerable.Range(0, sessions.Count).All(Settled), 5000))
+                    for (int i = 0; i < sessions.Count; i++)
+                        if (!Settled(i))
+                            report.Failures.Add(away[i]
+                                ? $"{sessions[i].Team} pick {sessions[i].Pick}, away at the end, was not turned away ({sessions[i].State})"
+                                : $"{sessions[i].Team} pick {sessions[i].Pick} did not come back ({sessions[i].State})");
+                for (int i = 0; i < sessions.Count; i++)
+                    if (away[i] && sessions[i].State == ClientState.Refused && sessions[i].Refusal != RefusalReason.MatchOver)
+                        report.Failures.Add($"{sessions[i].Team} pick {sessions[i].Pick} was turned away as {sessions[i].Refusal}, not MatchOver");
                 var resend = Stopwatch.StartNew();
                 Until(() =>
                 {
@@ -353,12 +377,12 @@ namespace HollowCrown.Harness
                         foreach (ClientSession s in sessions) s.SendInput(); // frames go until acknowledged
                         resend.Restart();
                     }
-                    return sessions.TrueForAll(s => Stats(server, s).FramesApplied == s.Stats.Frames);
+                    return Enumerable.Range(0, sessions.Count).All(i => away[i] || Stats(server, sessions[i]).FramesApplied == sessions[i].Stats.Frames);
                 }, 5000);
                 // One more step, and on (as the match would) while a client that has only just joined again has no
                 // snapshot of the tick: until its acknowledgement (sent with its input) is in, the server sends it a
                 // full one only every FullSnapshotEveryTicks.
-                bool AllHold() => sessions.TrueForAll(s => s.LatestTick == (uint)server.World.Tick);
+                bool AllHold() => Enumerable.Range(0, sessions.Count).All(i => away[i] || sessions[i].LatestTick == (uint)server.World.Tick);
                 if (!server.IsOver) server.Tick();
                 for (int settle = 0; !Until(AllHold, 2000) && !server.IsOver && settle < 2 * options.FullSnapshotEveryTicks; settle++)
                 {
@@ -391,8 +415,9 @@ namespace HollowCrown.Harness
                 report.LateCommands = server.World.Commands.Count;
                 report.Link = proxy.Stats;
                 var seen = new Snapshot();
-                foreach (ClientSession s in sessions)
+                for (int i = 0; i < sessions.Count; i++)
                 {
+                    ClientSession s = sessions[i];
                     PeerStats st = server.SeatStats(s.Team, s.Pick);
                     report.Reconnects += s.Stats.Reconnects;
                     report.FramesLost += s.Stats.FramesLost;
@@ -410,12 +435,13 @@ namespace HollowCrown.Harness
                     report.SnapshotsDropped += s.Stats.SnapshotsDropped;
                     report.BytesReceived += s.Stats.BytesReceived;
                     seen.Capture(server.World, s.Team, server.Wire);
-                    if (s.Latest == null || !s.Latest.ContentEquals(seen)) report.Failures.Add($"{s.Team} pick {s.Pick} does not hold its team's last view");
+                    // One away at the end holds its view from before it left: it is never sent the last one.
+                    if (!away[i] && (s.Latest == null || !s.Latest.ContentEquals(seen))) report.Failures.Add($"{s.Team} pick {s.Pick} does not hold its team's last view");
                     if (s.Stats.Refused > 0) report.Failures.Add($"{s.Team} pick {s.Pick} refused {s.Stats.Refused} messages from the server");
                 }
 
                 if (o.Ticks == 0 && !server.IsOver) report.Failures.Add("no Throne fell within an hour");
-                if (report.Reconnects != report.Drops) report.Failures.Add($"{report.Drops} connections dropped but {report.Reconnects} came back");
+                if (report.Reconnects != report.Drops) report.Failures.Add($"{report.Drops} connections dropped but {report.Reconnects} tried to come back");
                 if (report.FramesLost > 0) report.Failures.Add($"{report.FramesLost} input frames given up on coming back");
                 if (bots.Issued != bots.Relayed + bots.Offline + bots.Unsent)
                     report.Failures.Add($"{bots.Issued} commands issued but {bots.Relayed} relayed, {bots.Offline} offline and {bots.Unsent} unsent");
@@ -428,7 +454,9 @@ namespace HollowCrown.Harness
                 if (report.Recorded + report.LateCommands != report.Relayed + report.ServerCommands)
                     report.Failures.Add($"{report.Relayed} relayed and {report.ServerCommands} the server's own, but {report.Recorded} recorded and {report.LateCommands} late");
                 if (report.MaxLagTicks >= SnapshotHistory.DefaultCapacity) report.Failures.Add($"a client fell {report.MaxLagTicks} ticks behind");
-                if (server.Refused > 0) report.Failures.Add($"the server refused {server.Refused} messages");
+                // Each client away at the end is turned away once; nothing else is refused.
+                if (server.Refused != report.EndedAway)
+                    report.Failures.Add($"the server refused {server.Refused} messages ({report.EndedAway} clients away at the end)");
 
                 ReplayCheck check = ReplayPlayer.Check(content, server.FinishReplay());
                 report.ReplaySummary = check.Summary;
