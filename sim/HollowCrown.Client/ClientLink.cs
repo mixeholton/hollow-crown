@@ -8,7 +8,8 @@ namespace HollowCrown.Client
     /// A player's client, frame by frame, whatever draws it (the Unity client, M6; a test): its session, the match as
     /// its team knows it (<see cref="ClientMatchView"/>), and what to draw this frame (<see cref="InterpolationClock"/>
     /// and <see cref="SnapshotInterpolator"/>). The caller polls the transport, then calls <see cref="Frame"/> with
-    /// its frame time; inputs go out at the tick rate however fast the frames come. No allocation per frame.
+    /// its frame time; inputs go out at the tick rate however fast the frames come. The <see cref="Prediction"/> clock
+    /// learns from the frames it sends when the server applies what is sent now. No allocation per frame.
     /// </summary>
     public sealed class ClientLink
     {
@@ -19,11 +20,14 @@ namespace HollowCrown.Client
             Session = session ?? throw new ArgumentNullException(nameof(session));
             View = new ClientMatchView(content, session.Wire, session.Team);
             Clock = new InterpolationClock(delaySeconds);
+            Prediction = new PredictionClock(Clock);
         }
 
         public ClientSession Session { get; }
         public ClientMatchView View { get; }
         public InterpolationClock Clock { get; }
+        /// <summary>When a frame sent now applies on the server, and the tick the own Claimant is predicted for.</summary>
+        public PredictionClock Prediction { get; }
         public SnapshotInterpolator Interpolator { get; } = new SnapshotInterpolator();
 
         /// <summary>The newest snapshot's tick the link has taken in (0 before the first).</summary>
@@ -45,13 +49,16 @@ namespace HollowCrown.Client
             if (latest != null && (Snapshots == 0 || latest.Tick > LatestTick))
             {
                 Clock.OnSnapshot(latest.Tick, now);
+                Prediction.OnSnapshot(latest.Tick, latest.InputAck);
                 View.Update(latest);
                 LatestTick = latest.Tick;
                 Snapshots++;
             }
             if (now >= _nextInput)
             {
+                ushort made = Session.Sequence;
                 if (Session.SendInput()) InputsSent++;
+                if (Session.Sequence != made) Prediction.OnSent(Session.Sequence, now);
                 // On the tick grid while frames keep up; after a hitch, from now (no burst to catch up).
                 _nextInput = now - _nextInput > InterpolationClock.TickSeconds ? now + InterpolationClock.TickSeconds : _nextInput + InterpolationClock.TickSeconds;
             }
