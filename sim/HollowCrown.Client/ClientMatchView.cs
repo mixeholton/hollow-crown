@@ -91,6 +91,19 @@ namespace HollowCrown.Client
         public ref readonly UnitView Structure(int index) => ref _structures[index];
 
         /// <summary>
+        /// True once structure <paramref name="index"/> (of <see cref="Structure"/>) is known to have fallen: seen as
+        /// rubble, or for a Bulwark, announced in the news, which tells of a fall in the fog too.
+        /// </summary>
+        public bool HasFallen(int index)
+        {
+            ref readonly UnitView s = ref _structures[index];
+            ref readonly UnitView seen = ref _memory[s.Id.Index];
+            if (seen.Id.Equals(s.Id) && seen.IsDead) return true;
+            int bulwark = _protection[index];
+            return bulwark >= 0 && !News.Bulwark(bulwark).Standing;
+        }
+
+        /// <summary>
         /// Takes a newer snapshot of this team. False, changing nothing, for one no newer than the last (a late or
         /// repeated one: the view only moves forward).
         /// </summary>

@@ -51,10 +51,14 @@ namespace HollowCrown.Sim.Structures
         /// The square of grid cells a structure shuts (its body grown by the grid's clearance), written into
         /// <paramref name="corners"/> (length 4) so the rules system can reuse one buffer.
         /// </summary>
-        public static Vec2[] Footprint(NavGrid nav, Unit structure, Vec2[] corners)
+        public static Vec2[] Footprint(NavGrid nav, Unit structure, Vec2[] corners) =>
+            Footprint(nav, structure.Position, structure.Radius, corners);
+
+        /// <summary>The same square for a structure of <paramref name="radius"/> at <paramref name="c"/>: what a client
+        /// shuts in its own copy of the grid.</summary>
+        public static Vec2[] Footprint(NavGrid nav, Vec2 c, float radius, Vec2[] corners)
         {
-            float h = structure.Radius + nav.Clearance;
-            Vec2 c = structure.Position;
+            float h = radius + nav.Clearance;
             corners[0] = new Vec2(c.X - h, c.Y - h);
             corners[1] = new Vec2(c.X + h, c.Y - h);
             corners[2] = new Vec2(c.X + h, c.Y + h);

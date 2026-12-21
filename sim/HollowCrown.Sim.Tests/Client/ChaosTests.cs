@@ -115,8 +115,10 @@ public class ChaosTests
     /// way and a client dropped every 30 s, plays to a winner and the server's replay plays back to the same hashes.
     /// Clients that hang up after 25 min stay away, so a match that runs past that ends with some away (once it failed
     /// by chance: a client hung up 4 ticks before the end, and the harness wanted it back in a match the server had
-    /// closed). Over UDP a match's length varies; one that ends before then has nobody away (a 30 min cutoff once
-    /// missed a 29.6 min match), and the test says which it was.
+    /// closed). Over UDP a match's length varies; one that ends before then has nobody told to stay away (a 30 min
+    /// cutoff once missed a 29.6 min match), and the test says which it was. Either way the client that hung up last
+    /// may still be on its way back when the match ends (once one hung up 42 ticks before a 25.0 min end: a rejoin
+    /// takes a round trip, some 45 ticks at 10 times real time); no other can be, a drop being 900 ticks apart.
     /// </summary>
     [Test, Category("FullMatch")]
     public void A_whole_5v5_of_snapshot_bots_over_UDP_reaches_a_winner_and_replays_exactly()
@@ -130,6 +132,7 @@ public class ChaosTests
         bool pastTheCutoff = report.EndTick > options.ReturnUntilTick + options.DropEveryTicks;
         TestContext.Out.WriteLine(pastTheCutoff ? $"past the cutoff: {report.EndedAway} away at the end" : "ended before the cutoff: nobody stays away");
         if (pastTheCutoff) Assert.That(report.EndedAway, Is.GreaterThan(0), "hang-ups after 25 min stay away, and the match ends without them");
-        else Assert.That(report.EndedAway, Is.Zero, "before the cutoff every hang-up comes back");
+        else Assert.That(report.EndedAway - report.EndedReturning, Is.Zero, "before the cutoff every hang-up comes back");
+        Assert.That(report.EndedReturning, Is.LessThanOrEqualTo(1), "only the last hang-up can be on its way back at the end");
     }
 }

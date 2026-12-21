@@ -68,6 +68,8 @@ namespace HollowCrown.Harness
         public long Drops, Reconnects, FramesLost, Offline;
         /// <summary>Clients away when the match ended: each tried to come back and was told the match is over.</summary>
         public int EndedAway;
+        /// <summary>Of those, the ones still on their way back (hung up before <see cref="ChaosOptions.ReturnUntilTick"/>, or lost their socket).</summary>
+        public int EndedReturning;
         /// <summary>Clients in the match; per-client figures divide by it. Stops the server ordered for dropped clients.</summary>
         public int Clients = 1;
         public long ServerCommands;
@@ -108,7 +110,7 @@ namespace HollowCrown.Harness
                 "  inputs {7} sent, {8} taken, {9} refused; frames {30} made, {31} applied, {32} resends skipped, {33} deferred; {10} commands dropped\n" +
                 "  snapshots per client: {11:F0} full, {12:F0} deltas, {13:F0} dropped, {28:F1} sent reliable; {14:F1} kB/s down per client; lag mean {15:F1}, p99 {26}, max {16} ticks ({25} after the first 2 s); {27} ticks dropped by the pacer; inputs stalled at most {29} ticks\n" +
                 "  link: {17} up, {18} lost ({19:F1} %); {20} down, {21} lost ({22:F1} %)\n" +
-                "  drops: {34} connections dropped, {35} tried to come back ({40} away at the end, told it was over, holding {41} frames and {42} commands), {36} frames given up, {37} commands while offline\n" +
+                "  drops: {34} connections dropped, {35} tried to come back ({40} away at the end, {43} of them on the way back, told it was over, holding {41} frames and {42} commands), {36} frames given up, {37} commands while offline\n" +
                 "  replay: {23}\n" +
                 "  {39}\n" +
                 "{24}",
@@ -121,7 +123,7 @@ namespace HollowCrown.Harness
                 ReplaySummary,
                 Passed ? "CHAOS: PASS" : "CHAOS: FAIL\n  " + string.Join("\n  ", Failures), MaxLagAfterJoinTicks, P99LagTicks, DroppedTicks, SentReliable / (double)Clients, MaxInputGapTicks, Frames, FramesApplied, FramesRepeated, FramesDeferred,
                 Drops, Reconnects, FramesLost, Offline, ServerCommands, Bandwidth.Count > 0 ? Bandwidth[0] : "bandwidth: not measured", EndedAway,
-                FramesHeldAway, CommandsHeldAway);
+                FramesHeldAway, CommandsHeldAway, EndedReturning);
         }
     }
 
@@ -265,6 +267,7 @@ namespace HollowCrown.Harness
                 var joinedTick = new uint[sessions.Count];
                 var wasJoined = new bool[sessions.Count];
                 var reconnectAt = new long[sessions.Count];
+                var stayingAway = new bool[sessions.Count];
                 for (int i = 0; i < sessions.Count; i++)
                 {
                     wasJoined[i] = true;
@@ -295,7 +298,8 @@ namespace HollowCrown.Harness
                                 else
                                 {
                                     links[i].Disconnect();
-                                    reconnectAt[i] = o.ReturnUntilTick > 0 && t > o.ReturnUntilTick ? -1 : t + o.ReconnectAfterTicks;
+                                    stayingAway[i] = o.ReturnUntilTick > 0 && t > o.ReturnUntilTick;
+                                    reconnectAt[i] = stayingAway[i] ? -1 : t + o.ReconnectAfterTicks;
                                 }
                             }
                         }
@@ -360,6 +364,7 @@ namespace HollowCrown.Harness
                 {
                     away[i] = server.IsOver && sessions[i].State != ClientState.Joined;
                     if (away[i]) report.EndedAway++;
+                    if (away[i] && !stayingAway[i]) report.EndedReturning++;
                     if (sessions[i].State == ClientState.Disconnected) links[i].Reconnect();
                 }
                 bool Settled(int i) => away[i] ? sessions[i].State == ClientState.Refused : sessions[i].State == ClientState.Joined;
