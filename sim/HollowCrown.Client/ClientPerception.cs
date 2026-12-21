@@ -44,10 +44,14 @@ namespace HollowCrown.Client
         public TeamPerception Perception { get; }
 
         /// <summary>Refills <see cref="Perception"/> from <paramref name="view"/> as it is now.</summary>
-        public void Fill(ClientMatchView view)
+        public void Fill(ClientMatchView view) => Fill(view, Perception);
+
+        /// <summary>Refills <paramref name="perception"/> (of the view's team, as many units as the wire) from <paramref name="view"/>.</summary>
+        public void Fill(ClientMatchView view, TeamPerception perception)
         {
             if (view == null) throw new ArgumentNullException(nameof(view));
-            if (view.Team != Perception.Team) throw new ArgumentException($"a view of {view.Team}, not {Perception.Team}", nameof(view));
+            if (perception == null) throw new ArgumentNullException(nameof(perception));
+            if (view.Team != perception.Team) throw new ArgumentException($"a view of {view.Team}, not {perception.Team}", nameof(view));
             _fill++;
             for (int i = 0; i < view.Count; i++)
             {
@@ -55,14 +59,14 @@ namespace HollowCrown.Client
                 _at[slot] = i;
                 _stamp[slot] = _fill;
             }
-            Perception.Begin(view.Tick);
+            perception.Begin(view.Tick);
             for (int slot = 0; slot < Snapshot.MaxUnits; slot++)
             {
                 if (_stamp[slot] != _fill) continue;
                 ref readonly KnownUnit k = ref view[_at[slot]];
                 ref readonly UnitView v = ref k.View;
                 if (v.IsDead) continue;
-                Perception.Append(new Sighting(v.Id, v.Team, v.Role, _brain[v.Archetype], _wire.LaneAt(v.Lane), v.Position,
+                perception.Append(new Sighting(v.Id, v.Team, v.Role, _brain[v.Archetype], _wire.LaneAt(v.Lane), v.Position,
                     _radius[v.Archetype], v.Health, v.MaxHealth, AttackRange(v.Archetype, v.Level), v.Invulnerable,
                     v.Role == UnitRole.Claimant ? v.Level : 1, k.Visible, k.SeenAtTick));
             }

@@ -229,6 +229,15 @@ namespace HollowCrown.Sim.Bots
         public void Update(World world)
         {
             Live.Update(world);
+            Record();
+        }
+
+        /// <summary>
+        /// Keeps a copy of <see cref="Live"/> as it is: for a perception filled from outside a world (a client's,
+        /// through <see cref="TeamPerception.Begin"/>), once each time it is filled. <see cref="Update"/> calls it.
+        /// </summary>
+        public void Record()
+        {
             if (Depth == 0) return;
             _frames[_next].CopyFrom(Live);
             _next = (_next + 1) % _frames.Length;
@@ -270,5 +279,18 @@ namespace HollowCrown.Sim.Bots
         public MatchNews News { get; internal set; } = null!;
         /// <summary>Its team brain's plan: <see cref="TeamBrain.DutyOf"/> its own Claimant.</summary>
         public TeamBrain Team { get; internal set; } = null!;
+
+        /// <summary>Sets everything at once, for bots fed from outside a world: a client's, from its snapshots.</summary>
+        public void Set(long tick, BotSelf me, TeamPerception perception, Items.Shop? shop, Commands.CommandQueue commands,
+            MatchNews news, TeamBrain team)
+        {
+            Tick = tick;
+            Me = me ?? throw new ArgumentNullException(nameof(me));
+            Perception = perception ?? throw new ArgumentNullException(nameof(perception));
+            Shop = shop;
+            Commands = commands ?? throw new ArgumentNullException(nameof(commands));
+            News = news ?? throw new ArgumentNullException(nameof(news));
+            Team = team ?? throw new ArgumentNullException(nameof(team));
+        }
     }
 }
