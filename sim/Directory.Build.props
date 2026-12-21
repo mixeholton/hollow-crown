@@ -8,5 +8,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Build output under sim/artifacts, not in each project's folder: Sim and Net are Unity packages too
+         (docs/BLUEPRINT.md §1), and Unity compiles every .cs under a package, generated obj/ files included. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
   </PropertyGroup>
 </Project>

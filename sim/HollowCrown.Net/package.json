@@ -1,0 +1,10 @@
+{
+  "name": "com.hollowcrown.net",
+  "version": "0.6.0",
+  "displayName": "Hollow Crown Net",
+  "description": "The wire protocol: bit packing, quantisation, snapshots (docs/BLUEPRINT.md §3). No UnityEngine, no sockets.",
+  "unity": "6000.7",
+  "dependencies": {
+    "com.hollowcrown.sim": "0.6.0"
+  }
+}

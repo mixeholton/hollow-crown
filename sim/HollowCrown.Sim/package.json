@@ -1,0 +1,8 @@
+{
+  "name": "com.hollowcrown.sim",
+  "version": "0.6.0",
+  "displayName": "Hollow Crown Sim",
+  "description": "The game rules: pure C#, no UnityEngine (docs/BLUEPRINT.md §2). Built by dotnet too; this package compiles the same sources in Unity.",
+  "unity": "6000.7",
+  "dependencies": {}
+}

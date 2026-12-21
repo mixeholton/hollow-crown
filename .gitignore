@@ -1,6 +1,9 @@
 # .NET
 bin/
 obj/
+sim/artifacts/
+# Unity imports sim/ packages and writes .meta files there; nothing refers to them by GUID
+sim/**/*.meta
 *.user
 .vs/
 TestResults/

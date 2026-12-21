@@ -1,0 +1,5 @@
+# Content is hashed byte for byte into every replay's fingerprint (GameContent.Fingerprint): it must check out the
+# same on every machine, so LF even where git turns text into CRLF (core.autocrlf on Windows).
+content/** text eol=lf
+# Replays are binary.
+*.hcr binary
