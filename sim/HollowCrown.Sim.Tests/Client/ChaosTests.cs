@@ -4,7 +4,7 @@ using HollowCrown.Sim.Tests.Setup;
 
 namespace HollowCrown.Sim.Tests.Client;
 
-/// <summary>The network's worst day: relay bots over UDP through a slow, lossy link (docs/BLUEPRINT.md §3, M5).</summary>
+/// <summary>The network's worst day: relay or snapshot bots over UDP through a slow, lossy link (docs/BLUEPRINT.md §3, M5, M6 c3b).</summary>
 public class ChaosTests
 {
     private static GameContent Content => MatchFactoryTests.Content();
@@ -18,6 +18,7 @@ public class ChaosTests
         Assert.That(report.Link.ToServerDropped, Is.GreaterThan(0), "the link lost datagrams on the way up");
         Assert.That(report.Link.ToClientsDropped, Is.GreaterThan(0), "and on the way down");
         Assert.That(report.InputsSent, Is.EqualTo(10 * 300));
+        Assert.That((report.FromSnapshots, report.Issued), Is.EqualTo((false, report.Relayed)), "relay bots, none offline");
         Assert.That(report.MeanLagTicks, Is.GreaterThan(2), "and was slow: 75 ms each way is over two ticks");
         Assert.That(report.MaxLagAfterJoinTicks, Is.LessThan(30));
         Assert.That(report.ReplaySummary, Does.StartWith("matches"));
@@ -61,17 +62,19 @@ public class ChaosTests
     public void The_command_line_reads_every_option_and_refuses_bad_ones()
     {
         var (o, content) = Chaos.Parse(new[] { "chaos", "--size", "3", "--seed", "9", "--bots", "hard", "--latency", "100", "--jitter", "20",
-            "--loss", "7", "--speed", "4", "--ticks", "60", "--drop-every", "45", "--content", "x" });
+            "--loss", "7", "--speed", "4", "--ticks", "60", "--drop-every", "45", "--play", "snapshots", "--content", "x" });
         Assert.That((o.TeamSize, o.Seed, o.Bots, o.LatencyMs, o.JitterMs, o.LossPercent, o.Speed, o.Ticks, o.DropEveryTicks, content),
             Is.EqualTo((3, 9UL, "hard", 100, 20, 7, 4, 60L, 45, "x")));
+        Assert.That((o.FromSnapshots, Chaos.Parse(new[] { "chaos", "--play", "relay" }).Item1.FromSnapshots), Is.EqualTo((true, false)));
         var (d, none) = Chaos.Parse(new[] { "chaos" });
         Assert.That((d.TeamSize, d.LatencyMs, d.JitterMs, d.LossPercent, d.Speed, d.Ticks, d.DropEveryTicks, none),
             Is.EqualTo((5, 75, 15, 5, 1, 0L, 0, (string?)null)));
+        Assert.That(d.FromSnapshots, Is.False, "relay bots unless asked");
         foreach (string[] bad in new[]
                  {
                      new[] { "chaos", "--size", "2" }, new[] { "chaos", "--loss", "101" }, new[] { "chaos", "--speed", "0" },
                      new[] { "chaos", "--bots", "genius" }, new[] { "chaos", "--what", "1" }, new[] { "chaos", "--ticks" },
-                     new[] { "chaos", "--drop-every", "0" },
+                     new[] { "chaos", "--drop-every", "0" }, new[] { "chaos", "--play", "world" },
                  })
             Assert.Throws<System.ArgumentException>(() => Chaos.Parse(bad), string.Join(" ", bad));
         Assert.That(Chaos.Command(new[] { "chaos", "--size", "2" }, _ => Content), Is.EqualTo(2));
@@ -84,5 +87,38 @@ public class ChaosTests
         TestContext.Out.WriteLine(report.Summary());
         Assert.That(report.Passed, Is.True, report.Summary());
         Assert.That(report.Result, Is.Not.EqualTo(MatchResult.Ongoing));
+    }
+
+    /// <summary>
+    /// Snapshot bots (M6 c3b) play as clients from their own snapshots alone, through the same slow, lossy link with
+    /// a client dropped every 1.5 s: nothing is lost and the replay plays back. (A bot cut off thinks on the frozen view
+    /// it last had, which rarely calls for a new command; relay bots, seeing the live world, keep ordering.)
+    /// </summary>
+    [Test]
+    public void Snapshot_bots_through_loss_and_drops_lose_nothing_and_the_replay_plays_back()
+    {
+        ChaosReport report = Chaos.Run(Content, new ChaosOptions { TeamSize = 3, Speed = 10, Ticks = 900, DropEveryTicks = 45, FromSnapshots = true });
+        TestContext.Out.WriteLine(report.Summary());
+        Assert.That(report.Passed, Is.True, report.Summary());
+        Assert.That(report.FromSnapshots, Is.True);
+        Assert.That(report.Relayed, Is.GreaterThan(40), "they shop, learn and walk out from what they are shown");
+        Assert.That(report.Drops, Is.InRange(15, 19), "one every 45 ticks, unless the client due is still coming back");
+        Assert.That(report.Reconnects, Is.EqualTo(report.Drops));
+        Assert.That(report.Issued, Is.EqualTo(report.Relayed + report.Offline), "every command relayed, or issued while cut off");
+        Assert.That(report.ReplaySummary, Does.StartWith("matches"));
+    }
+
+    /// <summary>
+    /// The whole of M6 c3b: a 5v5 of snapshot bots over UDP at 10 times real time, through 75 ± 15 ms and 5% loss each
+    /// way and a client dropped every 30 s, plays to a winner and the server's replay plays back to the same hashes.
+    /// </summary>
+    [Test, Category("FullMatch")]
+    public void A_whole_5v5_of_snapshot_bots_over_UDP_reaches_a_winner_and_replays_exactly()
+    {
+        ChaosReport report = Chaos.Run(Content, new ChaosOptions { Speed = 10, DropEveryTicks = 900, FromSnapshots = true });
+        TestContext.Out.WriteLine(report.Summary());
+        Assert.That(report.Passed, Is.True, report.Summary());
+        Assert.That(report.Result, Is.Not.EqualTo(MatchResult.Ongoing));
+        Assert.That(report.Drops, Is.GreaterThan(40));
     }
 }

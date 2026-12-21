@@ -51,6 +51,8 @@ namespace HollowCrown.Client
         /// <summary>Snapshots taken, and commands the bot issued.</summary>
         public long Snapshots { get; private set; }
         public long Issued { get; private set; }
+        /// <summary>Commands lost because the bot issued more in one tick than its queue holds.</summary>
+        public long Overflowed => _commands.Dropped;
 
         /// <summary>
         /// Once a tick: takes <paramref name="latest"/> if it is newer than the last, lets the bot think, and returns

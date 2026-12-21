@@ -15,7 +15,7 @@ namespace HollowCrown.Harness
     /// A test and load tool, not a player: the bots see the live world, not their snapshots (a bot that plays from
     /// snapshots alone needs the client match view, M6).
     /// </summary>
-    public sealed class RelayBots
+    public sealed class RelayBots : IClientBots
     {
         private readonly World _world;
         private readonly BotDriver _driver;

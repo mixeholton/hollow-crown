@@ -40,6 +40,11 @@ namespace HollowCrown.Harness
         /// </summary>
         public int DropEveryTicks;
         public int ReconnectAfterTicks = 30;
+        /// <summary>
+        /// Who plays the clients: <see cref="RelayBots"/> thinking on the server's world (false), or
+        /// <see cref="SnapshotBots"/> thinking on each client's snapshots alone (true).
+        /// </summary>
+        public bool FromSnapshots;
     }
 
     /// <summary>What a chaos run saw, and every way it went wrong.</summary>
@@ -48,6 +53,10 @@ namespace HollowCrown.Harness
         public MatchResult Result;
         public long EndTick;
         public TimeSpan Wall;
+        /// <summary>Commands the bots issued; each is relayed, offline or unsent.</summary>
+        public long Issued;
+        /// <summary>Snapshot bots played the clients (else relay bots).</summary>
+        public bool FromSnapshots;
         public long Relayed, Recorded, LateCommands;
         /// <summary>Connections dropped on purpose, sessions that came back, frames given up on coming back, commands issued while offline.</summary>
         public long Drops, Reconnects, FramesLost, Offline;
@@ -107,7 +116,7 @@ namespace HollowCrown.Harness
 
     /// <summary>
     /// The network's worst day (docs/BLUEPRINT.md §3, M5): a server, a <see cref="LinkProxy"/> with delay, jitter
-    /// and loss in front of it, and a client over UDP in every seat, played by relay bots. Passes when the match
+    /// and loss in front of it, and a client over UDP in every seat, played by relay bots or snapshot bots. Passes when the match
     /// ends (unless stopped at a tick), every input arrives once and in order, every command the bots sent is
     /// recorded (or arrived after the end), every client ends holding exactly its team's last view, and the
     /// server's replay plays back to the same hashes.
@@ -116,7 +125,7 @@ namespace HollowCrown.Harness
     {
         public const string Usage =
             "       chaos [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--latency MS] [--jitter MS] [--loss P]\n" +
-            "             [--speed N] [--ticks N] [--drop-every N] [--content DIR]";
+            "             [--speed N] [--ticks N] [--drop-every N] [--play relay|snapshots] [--content DIR]";
 
         /// <summary><c>chaos [options]</c>: exit code 0 on a pass, 1 on a failure, 2 for a bad command line.</summary>
         public static int Command(string[] args, Func<string?, GameContent> load)
@@ -133,7 +142,7 @@ namespace HollowCrown.Harness
                 Console.Error.WriteLine(Program.Usage);
                 return 2;
             }
-            Console.WriteLine($"chaos: {o.TeamSize}v{o.TeamSize} {o.Bots} relay bots over UDP, seed {o.Seed}, {o.LatencyMs}±{o.JitterMs} ms each way, " +
+            Console.WriteLine($"chaos: {o.TeamSize}v{o.TeamSize} {o.Bots} {(o.FromSnapshots ? "snapshot" : "relay")} bots over UDP, seed {o.Seed}, {o.LatencyMs}±{o.JitterMs} ms each way, " +
                               $"{o.LossPercent}% loss each way, {o.Speed}x speed" + (o.Ticks > 0 ? $", {o.Ticks} ticks" : ", to a winner"));
             ChaosReport report = Run(load(content), o, Console.WriteLine);
             Console.WriteLine(report.Summary());
@@ -171,6 +180,10 @@ namespace HollowCrown.Harness
                     case "--speed": o.Speed = Whole(1, 100); break;
                     case "--ticks": o.Ticks = Whole(1, int.MaxValue); break;
                     case "--drop-every": o.DropEveryTicks = Whole(1, int.MaxValue); break;
+                    case "--play":
+                        if (value != "relay" && value != "snapshots") throw new ArgumentException("--play is relay or snapshots");
+                        o.FromSnapshots = value == "snapshots";
+                        break;
                     case "--content": content = value; break;
                     default: throw new ArgumentException($"unknown option {flag}");
                 }
@@ -184,7 +197,8 @@ namespace HollowCrown.Harness
             var report = new ChaosReport();
             MatchConfig config = MatchConfig.Standard(o.TeamSize, o.Seed);
             using var transport = new LiteNetTransport(maxConnections: 2 * o.TeamSize + 2);
-            var server = new MatchServer(content, config, transport, new ServerOptions { Bots = null });
+            var options = new ServerOptions { Bots = null };
+            var server = new MatchServer(content, config, transport, options);
             transport.Start(server, port: 0);
             int min = Math.Max(0, o.LatencyMs - o.JitterMs) / o.Speed, max = (o.LatencyMs + o.JitterMs) / o.Speed;
             using var proxy = new LinkProxy(new IPEndPoint(IPAddress.Loopback, transport.Port), 0, min, max, o.LossPercent, o.Seed);
@@ -223,7 +237,8 @@ namespace HollowCrown.Harness
                     return report;
                 }
 
-                var bots = new RelayBots(server.World, BotMatch.Seat(server.Session, content, config, Soak.Bots(o.Bots)), sessions);
+                IBot[] seated = BotMatch.Seat(server.Session, content, config, Soak.Bots(o.Bots));
+                IClientBots bots = o.FromSnapshots ? new SnapshotBots(content, seated, sessions) : new RelayBots(server.World, seated, sessions);
                 long limit = o.Ticks > 0 ? o.Ticks : 60L * 60 * SimInfo.TicksPerSecond;
                 // Paced like the real host (ServerHost): a stall drops its backlog instead of racing through it.
                 var pacer = new Pacer(SimInfo.TicksPerSecond * o.Speed, Stopwatch.Frequency);
@@ -340,13 +355,23 @@ namespace HollowCrown.Harness
                     }
                     return sessions.TrueForAll(s => Stats(server, s).FramesApplied == s.Stats.Frames);
                 }, 5000);
+                // One more step, and on (as the match would) while a client that has only just joined again has no
+                // snapshot of the tick: until its acknowledgement (sent with its input) is in, the server sends it a
+                // full one only every FullSnapshotEveryTicks.
+                bool AllHold() => sessions.TrueForAll(s => s.LatestTick == (uint)server.World.Tick);
                 if (!server.IsOver) server.Tick();
-                uint last = (uint)server.World.Tick;
-                if (!Until(() => sessions.TrueForAll(s => s.LatestTick == last), 5000))
-                    report.Failures.Add("not every client received the last tick");
+                for (int settle = 0; !Until(AllHold, 2000) && !server.IsOver && settle < 2 * options.FullSnapshotEveryTicks; settle++)
+                {
+                    foreach (ClientSession s in sessions) s.SendInput();
+                    Until(() => false, 20);
+                    server.Tick();
+                }
+                if (!Until(AllHold, 5000)) report.Failures.Add("not every client received the last tick");
 
                 report.Result = server.World.Result;
                 report.EndTick = server.World.Tick;
+                report.Issued = bots.Issued;
+                report.FromSnapshots = bots is SnapshotBots;
                 report.Relayed = bots.Relayed;
                 report.Offline = bots.Offline;
                 report.Clients = sessions.Count;
@@ -392,6 +417,8 @@ namespace HollowCrown.Harness
                 if (o.Ticks == 0 && !server.IsOver) report.Failures.Add("no Throne fell within an hour");
                 if (report.Reconnects != report.Drops) report.Failures.Add($"{report.Drops} connections dropped but {report.Reconnects} came back");
                 if (report.FramesLost > 0) report.Failures.Add($"{report.FramesLost} input frames given up on coming back");
+                if (bots.Issued != bots.Relayed + bots.Offline + bots.Unsent)
+                    report.Failures.Add($"{bots.Issued} commands issued but {bots.Relayed} relayed, {bots.Offline} offline and {bots.Unsent} unsent");
                 if (bots.Unsent > 0 || bots.Overflowed > 0) report.Failures.Add($"{bots.Unsent} commands unsent, {bots.Overflowed} overflowed");
                 if (report.FramesApplied != report.Frames) report.Failures.Add($"{report.Frames - report.FramesApplied} input frames never applied");
                 if (report.InputsRefused > 0) report.Failures.Add($"{report.InputsRefused} input messages refused (malformed or a frame skipped)");
