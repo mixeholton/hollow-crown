@@ -27,7 +27,7 @@ namespace HollowCrown.Server
         {
             if (maxConnections < 1) throw new ArgumentOutOfRangeException(nameof(maxConnections));
             _maxConnections = maxConnections;
-            _manager = new NetManager(_listener) { AutoRecycle = true };
+            _manager = new NetManager(_listener) { AutoRecycle = true, EnableStatistics = true };
             _listener.ConnectionRequestEvent += request =>
             {
                 if (_manager.ConnectedPeersCount < _maxConnections) request.AcceptIfKey(Key);
@@ -83,6 +83,48 @@ namespace HollowCrown.Server
             else _manager.DisconnectPeer(p, data, 0, count);
         }
 
+        /// <summary>
+        /// What one connection cost on the wire so far, by the library's count: our payload plus its own headers,
+        /// acknowledgements and resends, but not the 28 bytes of IP and UDP header on each datagram (see
+        /// <see cref="WireStats.WithIpHeaders"/>). False if no such connection.
+        /// </summary>
+        public bool TryGetWire(int peer, out WireStats stats)
+        {
+            if (!_peers.TryGetValue(peer, out NetPeer? p))
+            {
+                stats = default;
+                return false;
+            }
+            NetStatistics s = p.Statistics;
+            stats = new WireStats(s.BytesSent, s.BytesReceived, s.PacketsSent, s.PacketsReceived, s.PacketLoss);
+            return true;
+        }
+
         public void Dispose() => _manager.Stop();
+    }
+
+    /// <summary>One connection's traffic on the wire, as LiteNetLib counts it.</summary>
+    public readonly struct WireStats
+    {
+        /// <summary>IPv4 (20 bytes) and UDP (8) headers on every datagram, which the library does not count.</summary>
+        public const int IpUdpHeaderBytes = 28;
+
+        public WireStats(long bytesSent, long bytesReceived, long packetsSent, long packetsReceived, long packetsLost)
+        {
+            BytesSent = bytesSent;
+            BytesReceived = bytesReceived;
+            PacketsSent = packetsSent;
+            PacketsReceived = packetsReceived;
+            PacketsLost = packetsLost;
+        }
+
+        public long BytesSent { get; }
+        public long BytesReceived { get; }
+        public long PacketsSent { get; }
+        public long PacketsReceived { get; }
+        /// <summary>Reliable packets the library had to send again.</summary>
+        public long PacketsLost { get; }
+        /// <summary>Bytes sent and received with each datagram's IP and UDP headers: what a network link carries.</summary>
+        public (long Sent, long Received) WithIpHeaders => (BytesSent + IpUdpHeaderBytes * PacketsSent, BytesReceived + IpUdpHeaderBytes * PacketsReceived);
     }
 }

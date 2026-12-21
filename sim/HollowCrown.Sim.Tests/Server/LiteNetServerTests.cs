@@ -262,6 +262,7 @@ public class LiteNetServerTests
         Assert.That(code, Is.Zero);
         Assert.That(output.ToString(), Does.Contain("through a link of 5-10 ms each way and 5% loss"));
         Assert.That(output.ToString(), Does.Contain("link: 0 clients"));
+        Assert.That(output.ToString(), Does.Contain("bandwidth: no client held a seat"), "the summary, with or without clients");
 
         output = new StringWriter();
         Console.SetOut(output);
@@ -275,6 +276,24 @@ public class LiteNetServerTests
         }
         Assert.That(code, Is.Zero);
         Assert.That(output.ToString(), Does.Contain("through a link of 0-0 ms each way and 5% loss"), "loss alone is a bad link too");
+    }
+
+    [Test]
+    public void The_server_logs_bandwidth_every_so_many_ticks_and_never_with_zero()
+    {
+        var transport = new MatchServerTests.MemoryTransport();
+        var server = new MatchServer(Content, MatchConfig.Standard(1, 3), transport, new ServerOptions { Bots = null });
+        var client = new MatchServerTests.TestClient(server, transport, 1);
+        client.Hello(TeamId.Team1, 0);
+        var log = new BandwidthLog(server);
+        for (int t = 0; t < 60; t++) server.Tick();
+        Assert.That(Program.StatsLines(log, 59, 60), Is.Empty, "not on the tick");
+        Assert.That(Program.StatsLines(log, 60, 0), Is.Empty, "never");
+        var lines = Program.StatsLines(log, 60, 60);
+        Assert.That(lines, Has.Count.EqualTo(2));
+        Assert.That((lines[0], lines[1]), Is.EqualTo(("2 s:", lines[1])));
+        Assert.That(lines[1], Does.StartWith("  Team1 pick 0: down "));
+        Assert.That(Program.StatsLines(log, 120, 60), Is.Empty, "nothing new since: no lines, no time stamp");
     }
 
     // ---------------- Pacing ----------------
@@ -318,15 +337,16 @@ public class LiteNetServerTests
     public void The_command_line_reads_every_option_and_refuses_bad_ones()
     {
         Program.Options o = Program.Parse(Array.Empty<string>());
-        Assert.That((o.Port, o.Size, o.Seed, o.Bots, o.Fast, o.Ticks), Is.EqualTo((7770, 5, 1UL, true, false, 60L * 60 * 30)));
+        Assert.That((o.Port, o.Size, o.Seed, o.Bots, o.Fast, o.Ticks, o.StatsEvery), Is.EqualTo((7770, 5, 1UL, true, false, 60L * 60 * 30, 60)));
         o = Program.Parse(new[] { "--port", "9000", "--size", "3", "--seed", "42", "--no-bots", "--ticks", "100", "--fast",
-            "--replay", "r.hcr", "--latency", "60-90", "--loss", "5", "--content", "c" });
-        Assert.That((o.Port, o.Size, o.Seed, o.Bots, o.Ticks, o.Fast, o.Replay, o.MinLatency, o.MaxLatency, o.Loss, o.Content),
-            Is.EqualTo((9000, 3, 42UL, false, 100L, true, "r.hcr", 60, 90, 5, "c")));
+            "--replay", "r.hcr", "--latency", "60-90", "--loss", "5", "--content", "c", "--stats-every", "0" });
+        Assert.That((o.Port, o.Size, o.Seed, o.Bots, o.Ticks, o.Fast, o.Replay, o.MinLatency, o.MaxLatency, o.Loss, o.Content, o.StatsEvery),
+            Is.EqualTo((9000, 3, 42UL, false, 100L, true, "r.hcr", 60, 90, 5, "c", 0)));
         foreach (string[] bad in new[]
         {
             new[] { "--size", "2" }, new[] { "--size" }, new[] { "--port", "70000" }, new[] { "--seed", "-1" },
             new[] { "--latency", "90-60" }, new[] { "--latency", "60" }, new[] { "--loss", "101" }, new[] { "--ticks", "0" }, new[] { "--what" },
+            new[] { "--stats-every", "3601" }, new[] { "--stats-every", "-1" },
         })
             Assert.Throws<ArgumentException>(() => Program.Parse(bad), string.Join(" ", bad));
         Assert.That(Program.Main(new[] { "--size", "4" }), Is.EqualTo(2));

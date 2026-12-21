@@ -54,6 +54,11 @@ namespace HollowCrown.Harness
         /// <summary>Clients in the match; per-client figures divide by it. Stops the server ordered for dropped clients.</summary>
         public int Clients = 1;
         public long ServerCommands;
+        /// <summary>The server's bandwidth summary, a line for all clients and one per client (BandwidthLog.Final).</summary>
+        public List<string> Bandwidth = new List<string>();
+        /// <summary>Payload bytes per second down: the mean over every client, the highest client 95th percentile, the worst second.</summary>
+        public double MeanDownBytes;
+        public int P95DownBytes, WorstDownBytes;
         public long InputsSent, InputsAccepted, InputsRefused, CommandsDropped;
         /// <summary>Input frames the clients made, the server applied, and the server saw again (resends).</summary>
         public long Frames, FramesApplied, FramesRepeated, FramesDeferred;
@@ -86,6 +91,7 @@ namespace HollowCrown.Harness
                 "  link: {17} up, {18} lost ({19:F1} %); {20} down, {21} lost ({22:F1} %)\n" +
                 "  drops: {34} connections dropped, {35} came back, {36} frames given up, {37} commands while offline\n" +
                 "  replay: {23}\n" +
+                "  {39}\n" +
                 "{24}",
                 Result, EndTick, seconds / 60, Wall.TotalSeconds, Relayed, Recorded, LateCommands,
                 InputsSent, InputsAccepted, InputsRefused, CommandsDropped,
@@ -95,7 +101,7 @@ namespace HollowCrown.Harness
                 Link.ToClients, Link.ToClientsDropped, Link.ToClients > 0 ? 100.0 * Link.ToClientsDropped / Link.ToClients : 0,
                 ReplaySummary,
                 Passed ? "CHAOS: PASS" : "CHAOS: FAIL\n  " + string.Join("\n  ", Failures), MaxLagAfterJoinTicks, P99LagTicks, DroppedTicks, SentReliable / (double)Clients, MaxInputGapTicks, Frames, FramesApplied, FramesRepeated, FramesDeferred,
-                Drops, Reconnects, FramesLost, Offline, ServerCommands);
+                Drops, Reconnects, FramesLost, Offline, ServerCommands, Bandwidth.Count > 0 ? Bandwidth[0] : "bandwidth: not measured");
         }
     }
 
@@ -131,6 +137,7 @@ namespace HollowCrown.Harness
                               $"{o.LossPercent}% loss each way, {o.Speed}x speed" + (o.Ticks > 0 ? $", {o.Ticks} ticks" : ", to a winner"));
             ChaosReport report = Run(load(content), o, Console.WriteLine);
             Console.WriteLine(report.Summary());
+            for (int i = 1; i < report.Bandwidth.Count; i++) Console.WriteLine(report.Bandwidth[i]);
             return report.Passed ? 0 : 1;
         }
 
@@ -220,6 +227,7 @@ namespace HollowCrown.Harness
                 long limit = o.Ticks > 0 ? o.Ticks : 60L * 60 * SimInfo.TicksPerSecond;
                 // Paced like the real host (ServerHost): a stall drops its backlog instead of racing through it.
                 var pacer = new Pacer(SimInfo.TicksPerSecond * o.Speed, Stopwatch.Frequency);
+                var bandwidth = new BandwidthLog(server, transport);
                 var clock = Stopwatch.StartNew();
                 long lagSum = 0, lagSamples = 0, t = 0;
                 var lagCounts = new long[SnapshotHistory.DefaultCapacity + 1];
@@ -304,7 +312,10 @@ namespace HollowCrown.Harness
                             }
                         }
                         if (log != null && t > 0 && t % (5 * 60 * SimInfo.TicksPerSecond) == 0)
+                        {
                             log($"  {t / 1800} min: {bots.Relayed} commands relayed, worst lag {report.MaxLagTicks} ticks, {pacer.Dropped} ticks dropped");
+                            foreach (string line in bandwidth.Report()) log("  " + line);
+                        }
                     }
                 }
                 report.DroppedTicks = pacer.Dropped;
@@ -340,6 +351,17 @@ namespace HollowCrown.Harness
                 report.Offline = bots.Offline;
                 report.Clients = sessions.Count;
                 report.ServerCommands = server.OwnCommands;
+                report.Bandwidth = bandwidth.Final();
+                long seconds = 0, down = 0;
+                foreach (ClientSession s in sessions)
+                {
+                    BandwidthStats b = server.SeatBandwidth(s.Team, s.Pick);
+                    seconds += b.Seconds;
+                    down += b.BytesDown;
+                    report.P95DownBytes = Math.Max(report.P95DownBytes, b.P95Down);
+                    report.WorstDownBytes = Math.Max(report.WorstDownBytes, b.WorstDown);
+                }
+                report.MeanDownBytes = seconds > 0 ? down / (double)seconds : 0;
                 report.Recorded = server.Recording!.Commands.Count;
                 report.LateCommands = server.World.Commands.Count;
                 report.Link = proxy.Stats;

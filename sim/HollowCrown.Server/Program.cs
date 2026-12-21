@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -13,7 +14,7 @@ namespace HollowCrown.Server
     {
         public const string Usage =
             "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--ticks N] [--fast] [--replay FILE]\n" +
-            "       [--latency MIN-MAX] [--loss PERCENT] [--content DIR]";
+            "       [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR]";
 
         public sealed class Options
         {
@@ -26,6 +27,8 @@ namespace HollowCrown.Server
             public string? Replay;
             public int MinLatency, MaxLatency, Loss;
             public string? Content;
+            /// <summary>Seconds of match time between bandwidth lines (0: only the summary at the end).</summary>
+            public int StatsEvery = 60;
         }
 
         public static int Main(string[] args)
@@ -63,9 +66,15 @@ namespace HollowCrown.Server
                 cancel.Cancel();
             };
             var host = new ServerHost(server, transport);
-            host.Run(o.Ticks, paced: !o.Fast, cancel.Token, TimeSpan.FromSeconds(1));
+            var bandwidth = new BandwidthLog(server, transport);
+            long every = (long)o.StatsEvery * ServerHost.TicksPerSecond;
+            host.Run(o.Ticks, paced: !o.Fast, cancel.Token, TimeSpan.FromSeconds(1), s =>
+            {
+                foreach (string line in StatsLines(bandwidth, s.World.Tick, every)) Console.WriteLine(line);
+            });
 
             Console.WriteLine(Summary(server, host));
+            foreach (string line in bandwidth.Final()) Console.WriteLine(line);
             if (proxy != null)
             {
                 LinkStats link = proxy.Stats;
@@ -80,6 +89,16 @@ namespace HollowCrown.Server
                 Console.WriteLine($"replay: {o.Replay} ({replay.Commands.Count} commands)");
             }
             return 0;
+        }
+
+        /// <summary>Every <paramref name="every"/> ticks (0: never), the time and a bandwidth line per client.</summary>
+        public static List<string> StatsLines(BandwidthLog log, long tick, long every)
+        {
+            var lines = new List<string>();
+            if (every <= 0 || tick % every != 0) return lines;
+            lines.AddRange(log.Report());
+            if (lines.Count > 0) lines.Insert(0, $"{tick / ServerHost.TicksPerSecond} s:");
+            return lines;
         }
 
         public static string Summary(MatchServer server, ServerHost host)
@@ -126,6 +145,7 @@ namespace HollowCrown.Server
                         o.MaxLatency = Whole(flag, parts[1], o.MinLatency, 5000);
                         break;
                     case "--content": o.Content = value; break;
+                    case "--stats-every": o.StatsEvery = Whole(flag, value, 0, 3600); break;
                     default: throw new ArgumentException($"unknown option {flag}");
                 }
             }

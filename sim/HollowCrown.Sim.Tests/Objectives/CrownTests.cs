@@ -238,7 +238,7 @@ public class CrownTests
     [Test]
     public void Crown_fights_are_deterministic_and_allocation_free()
     {
-        ulong Play()
+        (ulong, long) Play()
         {
             SetUp();
             RunTo(Ticks(1));
@@ -255,13 +255,16 @@ public class CrownTests
                 _match.Step();
                 if (i > 30) allocated += GC.GetAllocatedBytesForCurrentThread() - before;
             }
-            Assert.That(allocated, Is.EqualTo(0));
-            return new StateHasher().Hash(_world);
+            return (new StateHasher().Hash(_world), allocated);
         }
 
-        ulong first = Play();
-        ulong second = Play();
-        Assert.That(second, Is.EqualTo(first));
+        // Three plays: the same state each time, and none allocating in at least one (see Allocations.Fewest: an
+        // allocation of ours happens every play, a one-off of the runtime's does not).
+        (ulong first, long a1) = Play();
+        (ulong second, long a2) = Play();
+        (ulong third, long a3) = Play();
+        Assert.That((second, third), Is.EqualTo((first, first)));
+        Assert.That(Math.Min(a1, Math.Min(a2, a3)), Is.EqualTo(0));
     }
 
     // ---------------- The aura ----------------

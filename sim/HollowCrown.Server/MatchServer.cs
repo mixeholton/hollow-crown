@@ -15,6 +15,8 @@ namespace HollowCrown.Server
     public struct PeerStats
     {
         public long BytesSent;
+        /// <summary>Bytes of every message the connection sent us, good or not (payload: no transport headers).</summary>
+        public long BytesReceived;
         public int FullSnapshots;
         public int Deltas;
         /// <summary>Snapshots that went over the reliable channel: full ones, and deltas too big for one datagram.</summary>
@@ -36,6 +38,7 @@ namespace HollowCrown.Server
         public static PeerStats operator +(PeerStats a, PeerStats b) => new PeerStats
         {
             BytesSent = a.BytesSent + b.BytesSent,
+            BytesReceived = a.BytesReceived + b.BytesReceived,
             FullSnapshots = a.FullSnapshots + b.FullSnapshots,
             Deltas = a.Deltas + b.Deltas,
             Reliable = a.Reliable + b.Reliable,
@@ -66,6 +69,7 @@ namespace HollowCrown.Server
             public int Pick;
             public UnitId Claimant;
             public int Seat;
+            public long JoinedAt;
             public uint Acked;
             public long LastFullTick = -1_000_000; // long ago: the first snapshot goes at once
             public int CommandsThisTick;
@@ -103,6 +107,10 @@ namespace HollowCrown.Server
         private readonly long[] _awaySince;
         private readonly PeerStats[] _pastStats; // of the connections that held each seat before
         private readonly uint[] _frameSession; // the client session whose frames each seat holds
+        // Bytes each way this second, per seat, and whether a client held the seat at any point of it.
+        private readonly int[] _secondDown, _secondUp;
+        private readonly bool[] _heldThisSecond;
+        private readonly Bandwidth[] _bandwidth;
         private readonly SnapshotHistory _team1 = new SnapshotHistory();
         private readonly SnapshotHistory _team2 = new SnapshotHistory();
         private readonly byte[] _buffer = new byte[64 * 1024];
@@ -131,6 +139,11 @@ namespace HollowCrown.Server
             _awaySince = new long[2 * TeamSize];
             _pastStats = new PeerStats[2 * TeamSize];
             _frameSession = new uint[2 * TeamSize];
+            _secondDown = new int[2 * TeamSize];
+            _secondUp = new int[2 * TeamSize];
+            _heldThisSecond = new bool[2 * TeamSize];
+            _bandwidth = new Bandwidth[2 * TeamSize];
+            for (int i = 0; i < _bandwidth.Length; i++) _bandwidth[i] = new Bandwidth();
             for (int i = 0; i < _awaySince.Length; i++) _awaySince[i] = -1;
             if (_options.RecordReplay) _recorder = new ReplayRecorder(_session, content, config, "server");
             if (_options.Bots != null)
@@ -162,8 +175,21 @@ namespace HollowCrown.Server
             return p == null ? -1 : p.Id;
         }
 
+        /// <summary>The tick the client holding a seat now was welcomed at, or −1 if nobody holds it.</summary>
+        public long JoinedAt(TeamId team, int pick)
+        {
+            Peer? p = _seats[Seat(team, pick)];
+            return p == null ? -1 : p.JoinedAt;
+        }
+
         /// <summary>True while a seat's client is gone and the seat waits for it (its Claimant idle, its bot quiet).</summary>
         public bool IsAwaited(TeamId team, int pick) => _awaySince[Seat(team, pick)] >= 0;
+
+        /// <summary>
+        /// A seat's bytes per second each way, over every whole second of match time a client held it (part of a
+        /// second counts as one, so a client that comes and goes is not flattered by its absent seconds).
+        /// </summary>
+        public BandwidthStats SeatBandwidth(TeamId team, int pick) => _bandwidth[Seat(team, pick)].Stats;
 
         /// <summary>A seat's counts over every connection that has held it: frames go on across reconnects, so do these.</summary>
         public PeerStats SeatStats(TeamId team, int pick)
@@ -205,6 +231,8 @@ namespace HollowCrown.Server
                 Refused++;
                 return;
             }
+            p.Stats.BytesReceived += count;
+            if (p.Seated) _secondUp[p.Seat] += count;
             var type = (MessageType)data[0];
             if (!p.Seated)
             {
@@ -233,7 +261,22 @@ namespace HollowCrown.Server
             else _session.Match.Step();
             SendSnapshots();
             for (int i = 0; i < _peers.Count; i++) _peers[i].CommandsThisTick = 0;
+            CountSecond();
             return !World.IsOver;
+        }
+
+        /// <summary>Closes each second of match time: every seat a client held during it gets its bytes counted.</summary>
+        private void CountSecond()
+        {
+            for (int seat = 0; seat < _seats.Length; seat++)
+                if (_seats[seat] != null) _heldThisSecond[seat] = true;
+            if (World.Tick % SimInfo.TicksPerSecond != 0 && !World.IsOver) return;
+            for (int seat = 0; seat < _seats.Length; seat++)
+            {
+                if (_heldThisSecond[seat]) _bandwidth[seat].Add(_secondDown[seat], _secondUp[seat]);
+                _secondDown[seat] = _secondUp[seat] = 0;
+                _heldThisSecond[seat] = false;
+            }
         }
 
         /// <summary>The recording so far (null when RecordReplay is off); <see cref="FinishReplay"/> seals it.</summary>
@@ -290,6 +333,7 @@ namespace HollowCrown.Server
             _driver?.SetHeld(_session.Team(_hello.Team)[_hello.Pick].Id, true);
             p.Seated = true;
             p.Seat = seat;
+            p.JoinedAt = World.Tick;
             p.Team = _hello.Team;
             p.Pick = _hello.Pick;
             p.Claimant = _session.Team(p.Team)[p.Pick].Id;
@@ -459,6 +503,7 @@ namespace HollowCrown.Server
         private void Send(Peer p, bool reliable)
         {
             p.Stats.BytesSent += _writer.ByteCount;
+            _secondDown[p.Seat] += _writer.ByteCount; // only seated connections are sent to
             _transport.Send(p.Id, _buffer, _writer.ByteCount, reliable);
         }
 

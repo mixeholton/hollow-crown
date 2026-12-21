@@ -21,6 +21,11 @@ public class ChaosTests
         Assert.That(report.MeanLagTicks, Is.GreaterThan(2), "and was slow: 75 ms each way is over two ticks");
         Assert.That(report.MaxLagAfterJoinTicks, Is.LessThan(30));
         Assert.That(report.ReplaySummary, Does.StartWith("matches"));
+        Assert.That(report.Bandwidth, Has.Count.EqualTo(11), "a line for all, one per client");
+        Assert.That(report.Bandwidth[0], Does.StartWith("bandwidth: 10 clients; down mean "));
+        Assert.That(report.Summary(), Does.Contain(report.Bandwidth[0]));
+        Assert.That(report.MeanDownBytes, Is.InRange(300, 12_000), "early in a match: little moves, and far under the target");
+        Assert.That(report.WorstDownBytes, Is.GreaterThanOrEqualTo(report.P95DownBytes).And.GreaterThan(0));
     }
 
     [Test]

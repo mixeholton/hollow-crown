@@ -91,6 +91,20 @@ public class LiteNetClientTests
             var move = server.Recording!.Commands.Find(c => c.Command.Unit == one.Session.Claimant);
             Assert.That((move.Tick, move.Command.Point), Is.EqualTo((1L, start + new Vec2(4, 0))));
 
+            int peer = server.PeerAt(TeamId.Team1, 0);
+            Assert.That(transport.TryGetWire(peer, out WireStats wire), Is.True);
+            server.TryGetStats(peer, out PeerStats payload);
+            Assert.That(wire.BytesSent, Is.GreaterThan(payload.BytesSent), "the library's headers and acknowledgements on top of our bytes");
+            Assert.That(wire.BytesReceived, Is.GreaterThan(payload.BytesReceived));
+            Assert.That(wire.BytesReceived, Is.LessThan(wire.BytesSent), "inputs up weigh less than snapshots down");
+            Assert.That(wire.PacketsSent, Is.GreaterThanOrEqualTo(91), "the welcome and 90 snapshots at least");
+            Assert.That(wire.WithIpHeaders, Is.EqualTo((wire.BytesSent + 28 * wire.PacketsSent, wire.BytesReceived + 28 * wire.PacketsReceived)));
+            Assert.That(transport.TryGetWire(9999, out _), Is.False);
+            var log = new BandwidthLog(server, transport);
+            Assert.That(log.Report(), Has.Count.EqualTo(2).And.All.Contains("; its connection on the wire ").And.All.Contains(" resent"));
+            Assert.That(log.Final().Skip(1), Has.All.Contains("; its connection on the wire "));
+            TestContext.Out.WriteLine(string.Join("\n", log.Final()));
+
             one.Transport.Disconnect();
             Assert.That(Until(() => one.Session.State == ClientState.Disconnected && server.PeerAt(TeamId.Team1, 0) == -1, transport, both),
                 Is.True, "a hang-up ends the session and frees the seat");
@@ -204,9 +218,17 @@ public class LiteNetClientTests
             Assert.That(one.Transport.Reconnect(abrupt: true), Is.True, "the network changed: a new socket, the old one silent");
             Assert.That(s.State, Is.EqualTo(ClientState.Connecting));
             Assert.That(Until(() => s.State == ClientState.Joined, transport, players), Is.True, "back from a new socket");
+            Assert.That(new BandwidthLog(server, transport).Final().Single(l => l.Contains("Team1 pick 0")), Does.Not.Contain("on the wire"),
+                "joined this very tick: no rate yet");
             Assert.That((server.PeerAt(TeamId.Team1, 0) != peer, server.TryGetStats(peer, out _)), Is.EqualTo((true, false)),
                 "the token replaced the old connection before it timed out");
             Play(60);
+            // The wire rate is over the connection's own life, not the match's: so never below its payload rate.
+            server.TryGetStats(server.PeerAt(TeamId.Team1, 0), out PeerStats third);
+            double payloadDown = third.BytesSent / ((server.World.Tick - server.JoinedAt(TeamId.Team1, 0)) / 30.0) / 1000;
+            string line = new BandwidthLog(server, transport).Final().Single(l => l.Contains("Team1 pick 0"));
+            string wireDown = line.Substring(line.IndexOf("on the wire ") + 12).Split(' ')[0];
+            Assert.That(double.Parse(wireDown, System.Globalization.CultureInfo.InvariantCulture), Is.GreaterThanOrEqualTo(Math.Floor(payloadDown * 10) / 10), line);
 
             proxy.SetConditions(0, 0, 0);
             for (int i = 0; i < 60 && s.AcknowledgedFrame != s.Sequence; i++)
@@ -219,7 +241,9 @@ public class LiteNetClientTests
             Assert.That((s.Stats.Reconnects, s.Stats.FramesLost, seat.FramesApplied, seat.InputsRefused),
                 Is.EqualTo((2, 0, s.Stats.Frames, 0)), "every frame once, across three connections");
             Assert.That(server.Recording!.Commands.Where(c => c.Command.Unit == mine.Id).Select(c => c.Command.Type), Is.EqualTo(ordered));
-            Assert.That(s.Stats.FullSnapshots, Is.GreaterThanOrEqualTo(3), "a full snapshot on each join");
+            // A rejoin need not start with a full snapshot: the team's history is shared, so when the client's first
+            // input (naming a snapshot it still holds) beats the server's next tick, deltas go on from it.
+            Assert.That(s.Stats.FullSnapshots, Is.GreaterThanOrEqualTo(1), "a full snapshot at least to start");
             Assert.That(server.Refused, Is.Zero);
         }
     }
