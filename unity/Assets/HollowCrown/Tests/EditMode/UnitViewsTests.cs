@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using HollowCrown.Client;
+using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+using HollowCrown.View;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace HollowCrown.Tests
+{
+    /// <summary>
+    /// The entity views (M6 c2): a 1v1 of Medium bots played in the editor, Team 1's snapshots captured each tick, and
+    /// every frame each drawn object checked against the scene it was drawn from.
+    /// </summary>
+    public class UnitViewsTests
+    {
+        private static GameContent? _content;
+        private static GameContent Content => _content ??= ContentSource.Load();
+
+        private GreyboxMaterials _materials = null!;
+        private GameObject _root = null!;
+        private UnitViews _views = null!;
+
+        [SetUp]
+        public void Build()
+        {
+            _materials = GreyboxMaterials.CreateDefault();
+            _root = new GameObject("Units");
+            _views = new UnitViews(_root.transform, _materials);
+        }
+
+        [TearDown]
+        public void Free()
+        {
+            _views.Dispose();
+            Object.DestroyImmediate(_root);
+            foreach (Material? m in _materials.All)
+                if (m != null) Object.DestroyImmediate(m);
+        }
+
+        private sealed class Match
+        {
+            public readonly MatchSession Session;
+            public readonly BotDriver Driver;
+            public readonly WireContent Wire;
+            public readonly SnapshotHistory History = new SnapshotHistory();
+            public readonly SnapshotInterpolator Interpolator = new SnapshotInterpolator();
+            public readonly UnitScene Scene;
+
+            public Match(MatchConfig config)
+            {
+                Session = MatchFactory.Create(Content, config);
+                Driver = new BotDriver(Session.World, BotMatch.Utilities(Session, Content, config));
+                Wire = new WireContent(Content);
+                Scene = new UnitScene(new UnitLooks(Content, Wire));
+            }
+
+            /// <summary>One tick and Team 1's snapshot of it; then the frames drawn three ticks behind.</summary>
+            public void Tick(UnitViews views, Action check)
+            {
+                Driver.Think();
+                Session.Match.Step();
+                History.Capture(Session.World, TeamId.Team1, Wire);
+                uint latest = (uint)Session.World.Tick;
+                for (int f = 0; f < 2; f++)
+                {
+                    Interpolator.Update(History, latest, Math.Max(0, latest - 3.0 + 0.5 * f));
+                    Scene.Update(Interpolator);
+                    views.Apply(Scene);
+                    check();
+                }
+            }
+        }
+
+        [Test]
+        public void Every_frame_each_unit_in_the_scene_is_one_object_where_and_as_the_scene_says()
+        {
+            var match = new Match(MatchConfig.Standard(1, 3));
+            int frames = 0, peak = 0, nonFacing = 0;
+            var kinds = new Dictionary<UnitKind, int>();
+            int deadClaimants = 0, rubble = 0;
+            void Check()
+            {
+                frames++;
+                UnitScene scene = match.Scene;
+                Assert.That(_views.Live, Is.EqualTo(scene.Count), $"frame {frames}");
+                Assert.That(_views.Live + _views.Pooled, Is.EqualTo(_views.Created), "every object made is in use or put away");
+                int active = 0;
+                foreach (Transform child in _root.transform)
+                    if (child.gameObject.activeSelf) active++;
+                Assert.That(active, Is.EqualTo(scene.Count), "only the drawn ones are active");
+                peak = Math.Max(peak, scene.Count);
+                for (int i = 0; i < scene.Count; i++)
+                {
+                    SceneUnit u = scene[i];
+                    Assert.That(_views.TryGet(u.Id, out UnitObject view), Is.True);
+                    Assert.That((view.Id, view.Kind, view.Root.activeSelf), Is.EqualTo((u.Id, u.Kind, true)));
+                    Transform t = view.Root.transform;
+                    Assert.That(Vector3.Distance(t.localPosition, MapSpace.ToWorld(u.Position)), Is.LessThan(1e-4f));
+                    Vector3 forward = t.forward;
+                    float facing = Mathf.Atan2(forward.z, forward.x);
+                    float diff = Mathf.Abs(Mathf.DeltaAngle(facing * Mathf.Rad2Deg, u.Facing * Mathf.Rad2Deg));
+                    if (diff > 0.01f) nonFacing++;
+                    bool structure = u.Kind == UnitKind.Structure;
+                    Assert.That(view.Body.enabled, Is.EqualTo(!u.Dead || structure), $"{u.Id} {u.Kind} dead {u.Dead}");
+                    Assert.That(view.Nose.enabled, Is.EqualTo(!u.Dead && !structure));
+                    Assert.That(view.Body.sharedMaterial, Is.SameAs(_views.Material(u)));
+                    Vector3 scale = view.Body.transform.localScale;
+                    float radius = structure && !u.Dead ? u.Radius + UnitViews.BandMargin : u.Radius;
+                    float height = structure && u.Dead ? UnitViews.RubbleHeight : UnitViews.Height(u.Kind);
+                    Assert.That((scale.x, scale.y, scale.z), Is.EqualTo((radius, height, radius)));
+                    kinds[u.Kind] = kinds.TryGetValue(u.Kind, out int n) ? n + 1 : 1;
+                    if (u.Dead && u.Kind == UnitKind.Claimant) deadClaimants++;
+                    if (u.Dead && structure) rubble++;
+                }
+            }
+            for (int tick = 0; tick < 6 * 60 * 30; tick++) match.Tick(_views, Check);
+
+            Debug.Log($"unit views: {frames} frames, {_views.Created} objects made for at most {peak} drawn at once; " +
+                      $"Claimant {Get(UnitKind.Claimant)}, Levy {Get(UnitKind.Levy)}, Structure {Get(UnitKind.Structure)}, " +
+                      $"Monster {Get(UnitKind.Monster)}; dead Claimants {deadClaimants}, rubble {rubble}; facing off {nonFacing}");
+            int Get(UnitKind k) => kinds.TryGetValue(k, out int n) ? n : 0;
+            Assert.That(nonFacing, Is.EqualTo(0), "every object faces as its unit does");
+            Assert.That(Get(UnitKind.Claimant), Is.GreaterThan(0));
+            Assert.That(Get(UnitKind.Levy), Is.GreaterThan(0));
+            Assert.That(Get(UnitKind.Structure), Is.GreaterThan(0));
+            Assert.That(_views.Created, Is.LessThanOrEqualTo(peak + 1), "objects are reused: no more made than ever drawn at once");
+        }
+
+        [Test]
+        public void Materials_say_team_hidden_and_rubble()
+        {
+            Material Of(UnitKind kind, TeamId team, bool dead = false, bool hidden = false) =>
+                _views.Material(new SceneUnit { Kind = kind, Team = team, Dead = dead, Hidden = hidden });
+            Assert.That(Of(UnitKind.Levy, TeamId.Team1), Is.SameAs(_materials.Team1));
+            Assert.That(Of(UnitKind.Claimant, TeamId.Team2), Is.SameAs(_materials.Team2));
+            Assert.That(Of(UnitKind.Monster, TeamId.Neutral), Is.SameAs(_materials.Neutral));
+            Assert.That(Of(UnitKind.Structure, TeamId.Team2, dead: true), Is.SameAs(_materials.Wall), "rubble");
+            Assert.That(Of(UnitKind.Structure, TeamId.Team2), Is.SameAs(_materials.Team2));
+            Material hidden1 = Of(UnitKind.Claimant, TeamId.Team1, hidden: true), hidden2 = Of(UnitKind.Claimant, TeamId.Team2, hidden: true);
+            Assert.That(hidden1, Is.Not.SameAs(_materials.Team1));
+            Assert.That(hidden2, Is.Not.SameAs(hidden1));
+            Assert.That(hidden1.color.grayscale, Is.GreaterThan(_materials.Team1!.color.grayscale), "pale");
+            Assert.That(UnitViews.Height(UnitKind.Claimant), Is.GreaterThan(UnitViews.Height(UnitKind.Levy)), "a Claimant stands above a Levy");
+        }
+
+        [Test]
+        public void Units_that_go_are_put_away_and_their_objects_reused()
+        {
+            var match = new Match(MatchConfig.Standard(1, 3));
+            for (int tick = 0; tick < 4 * 60 * 30; tick++) match.Tick(_views, () => { });
+            int created = _views.Created;
+            Assert.That(created, Is.GreaterThan(5));
+
+            var empty = new SnapshotInterpolator();
+            match.Scene.Update(empty);
+            _views.Apply(match.Scene);
+            Assert.That((_views.Live, _views.Pooled, _views.Created), Is.EqualTo((0, created, created)), "all put away");
+            foreach (Transform child in _root.transform) Assert.That(child.gameObject.activeSelf, Is.False);
+
+            match.Scene.Update(match.Interpolator);
+            _views.Apply(match.Scene);
+            Assert.That(_views.Live, Is.EqualTo(match.Scene.Count));
+            Assert.That(_views.Created, Is.EqualTo(created), "and taken out again: none made");
+        }
+    }
+}

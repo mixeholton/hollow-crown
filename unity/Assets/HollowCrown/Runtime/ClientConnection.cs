@@ -8,8 +8,9 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// The Unity client's way to a match server over UDP: a <see cref="ClientSession"/> on a
-    /// <see cref="LiteNetClientTransport"/> and the <see cref="ClientLink"/> that turns it into something to draw.
-    /// Plain C#, so EditMode tests drive it without play mode; <see cref="ClientRunner"/> drives it from a scene.
+    /// <see cref="LiteNetClientTransport"/>, the <see cref="ClientLink"/> that turns it into something to draw, and the
+    /// <see cref="UnitScene"/> drawn from it. Plain C#, so EditMode tests drive it without play mode;
+    /// <see cref="ClientRunner"/> drives it from a scene.
     /// </summary>
     public sealed class ClientConnection : IDisposable
     {
@@ -17,19 +18,28 @@ namespace HollowCrown.View
 
         public ClientConnection(GameContent content, string host, int port, TeamId team, int pick)
         {
-            Session = new ClientSession(new WireContent(content), _transport, team, pick);
+            var wire = new WireContent(content);
+            Session = new ClientSession(wire, _transport, team, pick);
             Link = new ClientLink(content, Session);
+            Scene = new UnitScene(new UnitLooks(content, wire));
             _transport.Connect(Session, host, port);
         }
 
         public ClientSession Session { get; }
         public ClientLink Link { get; }
+        /// <summary>The units to draw, as of the last <see cref="Frame"/>.</summary>
+        public UnitScene Scene { get; }
 
-        /// <summary>Takes in what arrived, then runs <see cref="ClientLink.Frame"/>: true when there is something to draw.</summary>
+        /// <summary>
+        /// Takes in what arrived, runs <see cref="ClientLink.Frame"/> and updates <see cref="Scene"/>: true when there
+        /// is something to draw.
+        /// </summary>
         public bool Frame(double now)
         {
             _transport.Poll();
-            return Link.Frame(now);
+            bool drawn = Link.Frame(now);
+            Scene.Update(Link.Interpolator);
+            return drawn;
         }
 
         public void Dispose()

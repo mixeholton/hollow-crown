@@ -4,8 +4,8 @@ using UnityEngine;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// Joins a match server when the scene starts and runs the client every frame (M6). The entity views read
-    /// <see cref="Connection"/>'s link; this draws nothing itself.
+    /// Joins a match server when the scene starts, runs the client every frame and draws its units (M6) as pooled
+    /// objects under this one, in the scene's <see cref="MapView"/> materials (the greybox defaults without one).
     /// </summary>
     public sealed class ClientRunner : MonoBehaviour
     {
@@ -15,13 +15,27 @@ namespace HollowCrown.View
         [SerializeField] private int _pick;
 
         public ClientConnection? Connection { get; private set; }
+        public UnitViews? Views { get; private set; }
 
-        private void Start() => Connection = new ClientConnection(ContentSource.Load(), _host, _port, _team, _pick);
+        private void Start()
+        {
+            Connection = new ClientConnection(ContentSource.Load(), _host, _port, _team, _pick);
+            MapView? map = FindAnyObjectByType<MapView>();
+            GreyboxMaterials materials = map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault();
+            Views = new UnitViews(transform, materials);
+        }
 
-        private void Update() => Connection?.Frame(Time.realtimeSinceStartupAsDouble);
+        private void Update()
+        {
+            if (Connection == null || Views == null) return;
+            Connection.Frame(Time.realtimeSinceStartupAsDouble);
+            Views.Apply(Connection.Scene);
+        }
 
         private void OnDestroy()
         {
+            Views?.Dispose();
+            Views = null;
             Connection?.Dispose();
             Connection = null;
         }

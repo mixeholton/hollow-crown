@@ -80,6 +80,12 @@ namespace HollowCrown.Tests
             for (int i = 0; i < link.Interpolator.Count; i++) mine |= link.Interpolator[i].Id == connection.Session.Claimant;
             Assert.That(mine, Is.True, "its own Claimant is drawn");
             Assert.That(link.Interpolator.Count, Is.GreaterThan(10), "and its team's structures");
+            UnitScene scene = connection.Scene;
+            Assert.That(scene.Count, Is.EqualTo(link.Interpolator.Count), "the scene is drawn from the same frame");
+            bool claimant = false;
+            for (int i = 0; i < scene.Count; i++)
+                claimant |= scene[i].Id == connection.Session.Claimant && scene[i].Kind == UnitKind.Claimant && scene[i].Team == TeamId.Team1;
+            Assert.That(claimant, Is.True, "its Claimant is in the scene as one");
         }
     }
 }
