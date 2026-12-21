@@ -31,7 +31,33 @@ namespace HollowCrown.Sim.Bots
         /// <summary>When this information was true.</summary>
         public readonly long SeenAtTick;
 
+        /// <summary>A sighting from what a client was shown (<c>ClientPerception</c>), field by field.</summary>
+        public Sighting(UnitId id, TeamId team, UnitRole role, BrainKind brain, Lane? lane, Vec2 position, float radius,
+            float health, float maxHealth, float attackRange, bool isInvulnerable, int level, bool visible, long seenAtTick)
+        {
+            Id = id;
+            Team = team;
+            Role = role;
+            Brain = brain;
+            Lane = lane;
+            Position = position;
+            Radius = radius;
+            Health = health;
+            MaxHealth = maxHealth;
+            AttackRange = attackRange;
+            IsInvulnerable = isInvulnerable;
+            Level = level;
+            Visible = visible;
+            SeenAtTick = seenAtTick;
+        }
+
         internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health)
+            : this(u, visible, seenAtTick, position, health, u.Stats.Get(StatId.MaxHealth), u.Stats.Level)
+        {
+        }
+
+        /// <summary>As last seen: the place, health, maximum health and level of then.</summary>
+        internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health, float maxHealth, int level)
         {
             Id = u.Id;
             Team = u.Team;
@@ -41,10 +67,10 @@ namespace HollowCrown.Sim.Bots
             Position = position;
             Radius = u.Radius;
             Health = health;
-            MaxHealth = u.Stats.Get(StatId.MaxHealth);
+            MaxHealth = maxHealth;
             AttackRange = u.Stats.Get(StatId.AttackRange);
             IsInvulnerable = u.IsInvulnerable;
-            Level = u.Stats.Level;
+            Level = level;
             Visible = visible;
             SeenAtTick = seenAtTick;
         }
@@ -63,6 +89,8 @@ namespace HollowCrown.Sim.Bots
         private readonly Vec2[] _memoryPosition;
         private readonly long[] _memoryTick;
         private readonly float[] _memoryHealth;
+        private readonly float[] _memoryMaxHealth;
+        private readonly int[] _memoryLevel;
         private readonly bool[] _memoryFallen;
 
         public TeamId Team { get; }
@@ -84,6 +112,8 @@ namespace HollowCrown.Sim.Bots
             _memoryPosition = new Vec2[m];
             _memoryTick = new long[m];
             _memoryHealth = new float[m];
+            _memoryMaxHealth = new float[m];
+            _memoryLevel = new int[m];
             _memoryFallen = new bool[m];
         }
 
@@ -131,6 +161,8 @@ namespace HollowCrown.Sim.Bots
                         _memoryPosition[slot] = u.Position;
                         _memoryTick[slot] = tick;
                         _memoryHealth[slot] = u.Health;
+                        _memoryMaxHealth[slot] = u.Stats.Get(StatId.MaxHealth);
+                        _memoryLevel[slot] = u.Stats.Level;
                     }
                     continue;
                 }
@@ -144,12 +176,29 @@ namespace HollowCrown.Sim.Bots
                 }
                 else if (u.Role == UnitRole.Claimant && remembered)
                 {
-                    Add(new Sighting(u, false, _memoryTick[slot], _memoryPosition[slot], _memoryHealth[slot]));
+                    Add(new Sighting(u, false, _memoryTick[slot], _memoryPosition[slot], _memoryHealth[slot], _memoryMaxHealth[slot], _memoryLevel[slot]));
                 }
             }
         }
 
         private void Add(in Sighting s) => _now[Count++] = s;
+
+        /// <summary>
+        /// Starts filling it from outside a world, as a client does from its snapshots: <see cref="Append"/> each
+        /// sighting next, in unit slot order as <see cref="Update"/> lists them.
+        /// </summary>
+        public void Begin(long tick)
+        {
+            Tick = tick;
+            Count = 0;
+        }
+
+        public void Append(in Sighting s)
+        {
+            if (Count >= _now.Length) throw new InvalidOperationException("more sightings than unit slots");
+            if (Count > 0 && s.Id.Index <= _now[Count - 1].Id.Index) throw new ArgumentException("sightings go in slot order", nameof(s));
+            _now[Count++] = s;
+        }
     }
 
     /// <summary>

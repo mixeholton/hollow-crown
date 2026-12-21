@@ -192,8 +192,8 @@ public class ClientMatchViewTests
                     Assert.That((k.Visible, k.SeenAtTick, k.View.Position, k.View.Health, k.View.IsDead),
                         Is.EqualTo((s.Visible, s.SeenAtTick, Quantize.Point(s.Position), Quantize.ToWhole(s.Health), false)), what);
                     Assert.That(Wire.LaneAt(k.View.Lane), Is.SameAs(s.Lane), what);
-                    // Out of sight the server reads protection live; the view knows it as last seen (c2b settles it).
-                    if (s.Visible) Assert.That(k.View.Invulnerable, Is.EqualTo(s.IsInvulnerable), what);
+                    // Out of sight too: protection follows from which Bulwarks stand, which the news tells.
+                    Assert.That(k.View.Invulnerable, Is.EqualTo(s.IsInvulnerable), what);
                     found.Remove(s.Id);
                     if (!s.Visible && s.Role == UnitRole.Claimant) remembered++;
                     if (!s.Visible && s.Role == UnitRole.Structure) foggedStructures++;

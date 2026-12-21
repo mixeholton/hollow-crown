@@ -38,6 +38,9 @@ namespace HollowCrown.Client
     public sealed class ClientMatchView
     {
         private readonly UnitView[] _structures;
+        // Per structure: its Bulwark's place in the news, ThroneStructure, or NoProtection.
+        private readonly int[] _protection;
+        private const int NoProtection = -1, ThroneStructure = -2;
         private readonly KnownUnit[] _now = new KnownUnit[Snapshot.MaxUnits];
         // Per unit slot: what was last seen of an enemy Claimant or structure (Id none if nothing).
         private readonly UnitView[] _memory = new UnitView[Snapshot.MaxUnits];
@@ -60,6 +63,7 @@ namespace HollowCrown.Client
             World layout = Layout(content);
             _structures = Structures(layout, wire);
             News.Update(layout); // the layout: pits, camps, Bulwarks and the Crown where the map puts them
+            _protection = Protection(layout, _structures, News);
         }
 
         /// <summary>
@@ -128,6 +132,7 @@ namespace HollowCrown.Client
                 int slot = _claimantSlots[i];
                 if (_shownAt[slot] != _update && !_memory[slot].Id.IsNone) Add(in _memory[slot], false, _memoryTick[slot]);
             }
+            TakeNews(snapshot);
             for (int i = 0; i < _structures.Length; i++)
             {
                 ref readonly UnitView s = ref _structures[i];
@@ -135,8 +140,10 @@ namespace HollowCrown.Client
                 if (_shownAt[slot] == _update) continue; // our own are always in the snapshot
                 if (_memory[slot].Id.Equals(s.Id)) Add(in _memory[slot], false, _memoryTick[slot]);
                 else Add(in s, false, 0);
+                // Out of sight, its protection is still known: it follows from which Bulwarks stand (the news).
+                int p = _protection[i];
+                if (p != NoProtection) _now[Count - 1].View.Invulnerable = p == ThroneStructure ? News.ThroneProtected(s.Team) : News.BulwarkProtected(p);
             }
-            TakeNews(snapshot);
             return true;
         }
 
@@ -195,6 +202,19 @@ namespace HollowCrown.Client
         }
 
         private Vec2 _dais;
+
+        private static int[] Protection(World layout, UnitView[] structures, MatchNews news)
+        {
+            var protection = new int[structures.Length];
+            for (int i = 0; i < structures.Length; i++)
+            {
+                protection[i] = NoProtection;
+                if (!layout.Units.TryGet(structures[i].Id, out Unit? u)) continue;
+                if (u!.Brain.Kind == BrainKind.Throne) protection[i] = ThroneStructure;
+                for (int b = 0; b < news.BulwarkCount; b++) if (news.Bulwark(b).Id == u.Id) protection[i] = b;
+            }
+            return protection;
+        }
 
         private static UnitView[] Structures(World world, WireContent wire)
         {

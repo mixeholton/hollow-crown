@@ -106,6 +106,40 @@ namespace HollowCrown.Sim.Bots
         public Lane Lane(int index) => _lanes[index];
         /// <summary>How many of <paramref name="team"/>'s Bulwarks on lane <paramref name="lane"/> have fallen.</summary>
         public int Fallen(TeamId team, int lane) => _fallen[(int)team * MaxLanes + lane];
+
+        /// <summary>
+        /// Whether the rules protect Bulwark <paramref name="index"/> now: while a Bulwark of a lower tier stands in its
+        /// lane (<c>StructureRulesSystem.UpdateProtection</c>). Public, since it follows from which Bulwarks stand, so a
+        /// client knows it for a Bulwark out of sight.
+        /// </summary>
+        public bool BulwarkProtected(int index)
+        {
+            BulwarkNews b = _bulwarks[Check(index, BulwarkCount)];
+            for (int i = 0; i < BulwarkCount; i++)
+            {
+                BulwarkNews other = _bulwarks[i];
+                if (other.Standing && other.Team == b.Team && ReferenceEquals(other.Lane, b.Lane) && other.Tier < b.Tier) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Whether the rules protect <paramref name="team"/>'s Throne now: until one of its lanes has no Bulwark standing.</summary>
+        public bool ThroneProtected(TeamId team)
+        {
+            for (int i = 0; i < BulwarkCount; i++)
+            {
+                BulwarkNews lane = _bulwarks[i];
+                if (lane.Team != team) continue;
+                bool standing = false;
+                for (int j = 0; j < BulwarkCount && !standing; j++)
+                {
+                    BulwarkNews other = _bulwarks[j];
+                    standing = other.Standing && other.Team == team && ReferenceEquals(other.Lane, lane.Lane);
+                }
+                if (!standing) return false;
+            }
+            return true;
+        }
         /// <summary>Outer (tier 1) Bulwarks fallen, both teams': two or more ends the laning phase.</summary>
         public int OuterFallen { get; private set; }
         /// <summary>Living Claimants of <paramref name="team"/>: on every scoreboard.</summary>
