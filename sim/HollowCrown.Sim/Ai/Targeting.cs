@@ -21,11 +21,18 @@ namespace HollowCrown.Sim.Ai
         /// Alive, not dead, attackable, on the other team, not neutral (brains leave monsters alone) and visible to
         /// <paramref name="unit"/>'s team (brains do not see through the fog).
         /// </summary>
-        public static bool IsHostile(World world, Unit unit, Unit other) => IsEnemy(unit, other) && world.CanSee(unit.Team, other);
+        public static bool IsHostile(World world, Unit unit, Unit other) =>
+            IsEnemy(unit, other) && other.Team != TeamId.Neutral && world.CanSee(unit.Team, other);
+
+        /// <summary>
+        /// What a player's attack-move may fight: as <see cref="IsHostile"/>, but monsters too (a player clears camps
+        /// that way; the brains never do).
+        /// </summary>
+        public static bool IsFairForPlayer(World world, Unit unit, Unit other) => IsEnemy(unit, other) && world.CanSee(unit.Team, other);
 
         private static bool IsEnemy(Unit unit, Unit other) =>
             other.IsAlive && !other.IsDead && other.Health > 0f && !other.IsInvulnerable && !other.Hidden.IsActive &&
-            other.Team != unit.Team && other.Team != TeamId.Neutral;
+            other.Team != unit.Team;
 
         /// <summary>
         /// True if <paramref name="enemy"/> damaged an allied Claimant of <paramref name="self"/> in the last

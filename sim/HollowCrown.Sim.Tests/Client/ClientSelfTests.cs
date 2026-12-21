@@ -82,6 +82,27 @@ public class ClientSelfTests
         Assert.That(orders, Is.SupersetOf(new[] { OrderType.None, OrderType.Move, OrderType.Attack, OrderType.Cast, OrderType.Recall }));
     }
 
+    /// <summary>An attack-move (protocol 7) reaches its own client whole: the order, its point and what it is fighting.</summary>
+    [Test]
+    public void An_attack_move_reaches_its_own_client_with_its_point_and_target()
+    {
+        var match = new LiveMatch(4);
+        match.Step();
+        Unit me = match.Session.Team1[0], ally = match.Session.Team1[1];
+        var client = new ClientSelf(Content, Wire);
+        var self = new BotSelf();
+        Snapshot sent = new Snapshot(), back = new Snapshot();
+
+        me.Order = UnitOrder.AttackMoveTo(new Vec2(80.25f, 54.5f));
+        Assert.That(client.Fill(self, Received(match.World, TeamId.Team1, sent, back), me.Id), Is.True);
+        Assert.That((self.Order.Type, self.Order.Point, self.Order.Target), Is.EqualTo((OrderType.AttackMove, new Vec2(80.25f, 54.5f), UnitId.None)));
+
+        me.Order = UnitOrder.AttackMoveTo(new Vec2(80.25f, 54.5f), ally.Id); // the wire carries any target; the sim never picks an ally
+        Assert.That(client.Fill(self, Received(match.World, TeamId.Team1, sent, back), me.Id), Is.True);
+        Assert.That((self.Order.Type, self.Order.Point, self.Order.Target), Is.EqualTo((OrderType.AttackMove, new Vec2(80.25f, 54.5f), ally.Id)));
+        Assert.That(self.Order.IsAttack, Is.True);
+    }
+
     private static string? Differs(BotSelf c, BotSelf s, long tick)
     {
         if ((c.Id, c.Team, c.Role, c.IsDead, c.Level, c.SkillPoints, c.Gold) != (s.Id, s.Team, s.Role, s.IsDead, s.Level, s.SkillPoints, s.Gold))

@@ -97,6 +97,7 @@ namespace HollowCrown.Client
             OrderType.Cast => UnitOrder.CastAbility(p.OrderSlot, p.OrderPoint, p.OrderTarget),
             OrderType.Claim => UnitOrder.ClaimCrown(),
             OrderType.Recall => UnitOrder.RecallHome(),
+            OrderType.AttackMove => UnitOrder.AttackMoveTo(p.OrderPoint, p.OrderTarget),
             _ => UnitOrder.None,
         };
     }

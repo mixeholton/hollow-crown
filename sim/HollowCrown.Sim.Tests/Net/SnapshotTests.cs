@@ -557,7 +557,7 @@ public class SnapshotTests
             }
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)
                 w.WriteVarUInt((uint)(i == 0 && r == 0 && l.Regalia >= 0 ? l.Regalia : p.Regalia[r]));
-            w.WriteRanged((int)p.Order, 0, (int)OrderType.Recall);
+            w.WriteRanged((int)p.Order, 0, (int)Snapshot.LastOrder);
             if (p.Order == OrderType.Cast) w.WriteRanged(p.OrderSlot, 0, CommandCodec.MaxCastSlot);
             w.WriteBool(!p.OrderTarget.IsNone);
             if (!p.OrderTarget.IsNone)

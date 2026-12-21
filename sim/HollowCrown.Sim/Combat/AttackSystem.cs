@@ -27,7 +27,7 @@ namespace HollowCrown.Sim.Combat
                 AutoAttack timer = unit.AutoAttack;
                 timer.CooldownLeft = Math.Max(0f, timer.CooldownLeft - StepSeconds);
 
-                if (unit.Order.Type != OrderType.Attack || unit.IsDead || unit.Displacement.IsActive || !unit.CanAttack(world.Tick))
+                if (!unit.Order.IsAttack || unit.IsDead || unit.Displacement.IsActive || !unit.CanAttack(world.Tick))
                 {
                     timer.CancelWindup();
                     continue;
@@ -37,7 +37,8 @@ namespace HollowCrown.Sim.Combat
                     !world.CanSee(unit.Team, target))
                 {
                     timer.CancelWindup();
-                    unit.Order = UnitOrder.None;
+                    // An attack ends with its target; an attack-move walks on to its point.
+                    unit.Order = unit.Order.Type == OrderType.AttackMove ? UnitOrder.AttackMoveTo(unit.Order.Point) : UnitOrder.None;
                     continue;
                 }
 

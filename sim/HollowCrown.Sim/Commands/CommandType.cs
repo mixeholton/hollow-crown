@@ -6,7 +6,7 @@ namespace HollowCrown.Sim.Commands
         None = 0,
         Move,
         Stop,
-        // Not handled yet; listed so the protocol and replays are stable from day one.
+        /// <summary>Walk to a point, fighting what comes into attack range on the way.</summary>
         AttackMove,
         Attack,
         Cast,

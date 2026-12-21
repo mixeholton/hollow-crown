@@ -53,6 +53,11 @@ namespace HollowCrown.Sim.Commands
                     unit.Order = UnitOrder.MoveTo(command.Point);
                     return true;
 
+                case CommandType.AttackMove:
+                    if (!command.Point.IsFinite) return false;
+                    unit.Order = UnitOrder.AttackMoveTo(command.Point); // a target is picked in the AI phase, this tick
+                    return true;
+
                 case CommandType.Attack:
                     if (!world.Units.TryGet(command.Target, out Unit? target)) return false;
                     if (target == unit || target.Team == unit.Team || target.IsDead || target.Hidden.IsActive) return false;

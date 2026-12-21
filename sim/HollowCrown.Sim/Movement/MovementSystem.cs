@@ -74,6 +74,10 @@ namespace HollowCrown.Sim.Movement
                     case OrderType.Attack:
                         ChaseIntoRange(world, nav, unit);
                         break;
+                    case OrderType.AttackMove:
+                        if (unit.Order.Target != UnitId.None) ChaseIntoRange(world, nav, unit);
+                        else MoveToPoint(world, nav, unit);
+                        break;
                     case OrderType.Cast:
                         WalkIntoCastRange(world, nav, unit);
                         break;

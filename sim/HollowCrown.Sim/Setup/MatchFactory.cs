@@ -120,7 +120,7 @@ namespace HollowCrown.Sim.Setup
         {
             new StatusSystem(),
             new CommandSystem(),
-            new LevySystem(), new BulwarkSystem(), new MonsterSystem(),
+            new LevySystem(), new BulwarkSystem(), new MonsterSystem(), new AttackMoveSystem(),
             new CastingSystem(),
             new MovementSystem(),
             new AttackSystem(),

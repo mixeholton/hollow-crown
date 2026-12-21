@@ -28,6 +28,9 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Walk to a point on the map.</summary>
         public static Command Move(UnitId unit, Vec2 point) => new Command(CommandType.Move, unit, point, UnitId.None, 0);
 
+        /// <summary>Walk to a point, fighting what comes into attack range on the way (<see cref="AttackMoveSystem"/>).</summary>
+        public static Command AttackMove(UnitId unit, Vec2 point) => new Command(CommandType.AttackMove, unit, point, UnitId.None, 0);
+
         /// <summary>Auto-attack a unit, walking into range first.</summary>
         public static Command Attack(UnitId unit, UnitId target) => new Command(CommandType.Attack, unit, Vec2.Zero, target, 0);
 

@@ -576,9 +576,12 @@ namespace HollowCrown.Net
             w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
         }
 
+        /// <summary>The highest order value on the wire (protocol 7 added attack-move).</summary>
+        public const OrderType LastOrder = OrderType.AttackMove;
+
         private static void WriteOrder(BitWriter w, ClaimantPrivate p)
         {
-            w.WriteRanged((int)p.Order, 0, (int)OrderType.Recall);
+            w.WriteRanged((int)p.Order, 0, (int)LastOrder);
             if (p.Order == OrderType.Cast) w.WriteRanged(p.OrderSlot, 0, CommandCodec.MaxCastSlot);
             WriteOptionalId(w, p.OrderTarget);
             WritePoint(w, p.OrderPoint);
@@ -586,7 +589,7 @@ namespace HollowCrown.Net
 
         private static bool ReadOrder(BitReader r, ClaimantPrivate p)
         {
-            p.Order = (OrderType)r.ReadRanged(0, (int)OrderType.Recall);
+            p.Order = (OrderType)r.ReadRanged(0, (int)LastOrder);
             p.OrderSlot = p.Order == OrderType.Cast ? r.ReadRanged(0, CommandCodec.MaxCastSlot) : 0;
             p.OrderTarget = ReadOptionalId(r);
             p.OrderPoint = ReadPoint(r);
