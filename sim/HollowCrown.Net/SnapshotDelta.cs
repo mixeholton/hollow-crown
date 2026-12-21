@@ -24,7 +24,7 @@ namespace HollowCrown.Net
 
         // Private fields.
         private const int PGold = 0, PExperience = 1, PSkillPoints = 2, PRespawn = 3, PRanks = 4, PCooldowns = 5,
-            PRegalia = 6, POrder = 7, PHit = 8, PrivateFields = 9;
+            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PrivateFields = 10;
 
         /// <summary>Slot indexes listed as gone, while decoding (no allocation).</summary>
         private readonly int[] _gone = new int[MaxUnits];
@@ -474,6 +474,7 @@ namespace HollowCrown.Net
             if (now.Order != was.Order || now.OrderSlot != was.OrderSlot || now.OrderTarget != was.OrderTarget ||
                 now.OrderPoint != was.OrderPoint) m |= 1 << POrder;
             if (now.HitTicksAgo != CountUp(was.HitTicksAgo, gap)) m |= 1 << PHit;
+            if (now.MoveSpeedMm != was.MoveSpeedMm || now.CanMove != was.CanMove || now.Displaced != was.Displaced) m |= 1 << PMotion;
             return m;
         }
 
@@ -512,6 +513,7 @@ namespace HollowCrown.Net
                     for (int s = 0; s < Inventory.Slots; s++) w.WriteVarUInt((uint)p.Regalia[s]);
                 if ((mask & 1 << POrder) != 0) WriteOrder(w, p);
                 if ((mask & 1 << PHit) != 0) w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
+                if ((mask & 1 << PMotion) != 0) WriteMotion(w, p);
             }
         }
 
@@ -558,6 +560,13 @@ namespace HollowCrown.Net
                 }
                 if ((mask & 1 << PHit) != 0) { if (!ReadHit(r, out p.HitTicksAgo)) return false; }
                 else p.HitTicksAgo = CountUp(was.HitTicksAgo, gap);
+                if ((mask & 1 << PMotion) != 0) { if (!ReadMotion(r, p)) return false; }
+                else
+                {
+                    p.MoveSpeedMm = was.MoveSpeedMm;
+                    p.CanMove = was.CanMove;
+                    p.Displaced = was.Displaced;
+                }
                 if (r.IsBad) return false;
             }
             return !r.IsBad;
@@ -606,7 +615,8 @@ namespace HollowCrown.Net
         {
             if (a.View != b.View || a.Gold != b.Gold || a.Experience != b.Experience || a.SkillPoints != b.SkillPoints ||
                 a.RespawnTicks != b.RespawnTicks || a.Order != b.Order || a.OrderSlot != b.OrderSlot ||
-                a.OrderTarget != b.OrderTarget || a.OrderPoint != b.OrderPoint || a.HitTicksAgo != b.HitTicksAgo) return false;
+                a.OrderTarget != b.OrderTarget || a.OrderPoint != b.OrderPoint || a.HitTicksAgo != b.HitTicksAgo ||
+                a.MoveSpeedMm != b.MoveSpeedMm || a.CanMove != b.CanMove || a.Displaced != b.Displaced) return false;
             for (int i = 0; i < AbilitySlots.Count; i++)
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
             for (int i = 0; i < Inventory.Slots; i++)

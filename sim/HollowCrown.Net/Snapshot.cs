@@ -95,6 +95,17 @@ namespace HollowCrown.Net
         public Vec2 OrderPoint;
         /// <summary>Ticks since something last hit it; −1 if nothing has since it last spawned.</summary>
         public int HitTicksAgo = -1;
+        /// <summary>
+        /// What its own client needs to predict its steps (protocol 8): the speed it walks at now (slows taken off), in
+        /// millimetres a second; whether it may walk (not stunned, rooted, knocked up or setting up a ballista); and
+        /// whether a dash or knockback is moving it instead of its own feet.
+        /// </summary>
+        public int MoveSpeedMm;
+        public bool CanMove;
+        public bool Displaced;
+
+        /// <summary>The move speed in metres a second, as the wire carries it.</summary>
+        public float MoveSpeed => MoveSpeedMm / 1000f;
     }
 
     /// <summary>
@@ -111,6 +122,8 @@ namespace HollowCrown.Net
         public const int MaxProjectiles = World.DefaultProjectileCapacity;
         public const int MaxAreas = World.DefaultAreaCapacity;
         public const int MaxAbilityRank = Sim.Abilities.AbilityLibrary.MaxAllowedRank;
+        /// <summary>The fastest walk the wire carries, 30 m/s, in millimetres a second: far past any Claimant's.</summary>
+        public const int MaxMoveSpeedMm = 30_000;
 
         /// <summary>The statuses a client draws, in bit order. Damage over time and stat changes show in numbers instead.</summary>
         public static readonly StatusKind[] ShownStatuses =
@@ -240,6 +253,9 @@ namespace HollowCrown.Net
                     p.OrderTarget = u.Order.Target;
                     p.OrderPoint = Quantize.Point(u.Order.Point);
                     p.HitTicksAgo = u.LastAttackedAtTick > 0 ? (int)Math.Min(int.MaxValue, Math.Max(0, tick - u.LastAttackedAtTick)) : -1;
+                    p.MoveSpeedMm = SpeedMm(u.MoveSpeed(tick));
+                    p.CanMove = u.CanMove(tick);
+                    p.Displaced = u.Displacement.IsActive;
                 }
                 Count++;
             }
@@ -560,6 +576,28 @@ namespace HollowCrown.Net
             return ReadInt(r, out v.RadiusCm) && ReadInt(r, out v.TicksLeft);
         }
 
+        /// <summary>A speed to the nearest millimetre a second, within what the wire carries (a bad number is 0).</summary>
+        public static int SpeedMm(float metresPerSecond)
+        {
+            if (!(metresPerSecond > 0f)) return 0;
+            return metresPerSecond >= MaxMoveSpeedMm / 1000f ? MaxMoveSpeedMm : (int)MathF.Round(metresPerSecond * 1000f);
+        }
+
+        private static void WriteMotion(BitWriter w, ClaimantPrivate p)
+        {
+            w.WriteVarUInt((uint)p.MoveSpeedMm);
+            w.WriteBool(p.CanMove);
+            w.WriteBool(p.Displaced);
+        }
+
+        private static bool ReadMotion(BitReader r, ClaimantPrivate p)
+        {
+            if (!ReadInt(r, out p.MoveSpeedMm) || p.MoveSpeedMm > MaxMoveSpeedMm) return false;
+            p.CanMove = r.ReadBool();
+            p.Displaced = r.ReadBool();
+            return !r.IsBad;
+        }
+
         private static void WritePrivate(BitWriter w, ClaimantPrivate p)
         {
             w.WriteVarUInt((uint)p.Gold);
@@ -574,6 +612,7 @@ namespace HollowCrown.Net
             for (int r = 0; r < Inventory.Slots; r++) w.WriteVarUInt((uint)p.Regalia[r]);
             WriteOrder(w, p);
             w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
+            WriteMotion(w, p);
         }
 
         /// <summary>The highest order value on the wire (protocol 7 added attack-move).</summary>
@@ -614,7 +653,7 @@ namespace HollowCrown.Net
             }
             for (int s = 0; s < Inventory.Slots; s++)
                 if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
-            return ReadOrder(r, p) && ReadHit(r, out p.HitTicksAgo);
+            return ReadOrder(r, p) && ReadHit(r, out p.HitTicksAgo) && ReadMotion(r, p);
         }
 
         private static bool ReadInt(BitReader r, out int value)

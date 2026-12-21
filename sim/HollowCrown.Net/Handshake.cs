@@ -12,8 +12,9 @@ namespace HollowCrown.Net
         /// 3: seat tokens. 4: session ids. 5: snapshots carry the public news (timers, sieges, Bulwarks, the scoreboard).
         /// 6: units carry their lane and whether they are invulnerable; own Claimants their order and last hit.
         /// 7: an own Claimant's order may be an attack-move.
+        /// 8: an own Claimant's move speed, whether it may walk and whether it is being moved, for prediction.
         /// </summary>
-        public const uint Version = 7;
+        public const uint Version = 8;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

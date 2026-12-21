@@ -186,7 +186,11 @@ public class SnapshotTests
             Assert.That(p.OrderTarget, Is.EqualTo(u.Order.Target));
             Assert.That(p.OrderPoint, Is.EqualTo(Quantize.Point(u.Order.Point)));
             Assert.That(p.HitTicksAgo, Is.EqualTo(u.LastAttackedAtTick > 0 ? world.Tick - u.LastAttackedAtTick : -1));
+            Assert.That(p.MoveSpeedMm, Is.EqualTo((int)MathF.Round(u.MoveSpeed(world.Tick) * 1000f)));
+            Assert.That(p.CanMove, Is.EqualTo(u.CanMove(world.Tick)));
+            Assert.That(p.Displaced, Is.EqualTo(u.Displacement.IsActive));
         }
+        Assert.That(Enumerable.Range(0, s.PrivateCount).All(i => s.Private(i).MoveSpeedMm > 3000), Is.True, "every Claimant walks at over 3 m/s");
         Assert.That(Enumerable.Range(0, s.PrivateCount).Count(i => s.Private(i).Order != OrderType.None), Is.GreaterThan(0), "someone has an order");
         Assert.That(Enumerable.Range(0, s.PrivateCount).Count(i => s.Private(i).HitTicksAgo >= 0), Is.GreaterThan(0), "someone has been hit");
         Assert.That(Enumerable.Range(0, s.PrivateCount).Sum(i => s.Private(i).Gold + s.Private(i).Regalia.Sum()), Is.GreaterThan(0),
@@ -266,6 +270,7 @@ public class SnapshotTests
             Assert.That(a.Ranks, Is.EqualTo(b.Ranks));
             Assert.That(a.CooldownTicks, Is.EqualTo(b.CooldownTicks));
             Assert.That(a.Regalia, Is.EqualTo(b.Regalia));
+            Assert.That((a.MoveSpeedMm, a.CanMove, a.Displaced), Is.EqualTo((b.MoveSpeedMm, b.CanMove, b.Displaced)));
         }
     }
 
@@ -476,6 +481,11 @@ public class SnapshotTests
         Assert.That(Rewritten(s, w => w.FlipInvulnerable = true, out Snapshot flipped) && !flipped.ContentEquals(same), Is.True, "protection");
         Assert.That(Rewritten(s, w => w.MoveOrder = true, out Snapshot ordered) && !ordered.ContentEquals(same), Is.True, "the order's point");
         Assert.That(Rewritten(s, w => w.LaterHit = true, out Snapshot hit) && !hit.ContentEquals(same), Is.True, "the last hit");
+        Assert.That(Rewritten(s, w => w.Faster = true, out Snapshot faster) && !faster.ContentEquals(same), Is.True, "the move speed");
+        Assert.That(Rewritten(s, w => w.FlipCanMove = true, out Snapshot held) && !held.ContentEquals(same), Is.True, "whether it can walk");
+        Assert.That(Rewritten(s, w => w.FlipDisplaced = true, out Snapshot pushed) && !pushed.ContentEquals(same), Is.True, "whether it is being moved");
+        Assert.That(Rewritten(s, w => w.Speed = Snapshot.MaxMoveSpeedMm), Is.True, "the fastest speed there is");
+        Assert.That(Rewritten(s, w => w.Speed = Snapshot.MaxMoveSpeedMm + 1), Is.False, "faster than any unit can walk");
         Assert.That(back.TryRead(new BitReader(new byte[] { (byte)MessageType.ClientInput, 0, 0 }, 3), Wire), Is.False, "wrong message type");
     }
 
@@ -488,7 +498,8 @@ public class SnapshotTests
     private sealed class Lie
     {
         public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1;
-        public bool SwapFirstTwo, DuplicatePrivate, FlipInvulnerable, MoveOrder, LaterHit;
+        public int Speed = -1;
+        public bool SwapFirstTwo, DuplicatePrivate, FlipInvulnerable, MoveOrder, LaterHit, Faster, FlipCanMove, FlipDisplaced;
     }
 
     /// <summary>Writes <paramref name="s"/> by hand in the wire format, with one lie, and reads it back.</summary>
@@ -567,6 +578,9 @@ public class SnapshotTests
             }
             Point(w, i == 0 && l.MoveOrder ? p.OrderPoint + new Vec2(1f, 0f) : p.OrderPoint);
             w.WriteVarUInt((uint)(p.HitTicksAgo + 1 + (i == 0 && l.LaterHit ? 1 : 0)));
+            w.WriteVarUInt((uint)(i == 0 && l.Speed >= 0 ? l.Speed : p.MoveSpeedMm + (i == 0 && l.Faster ? 1 : 0)));
+            w.WriteBool(i == 0 && l.FlipCanMove ? !p.CanMove : p.CanMove);
+            w.WriteBool(i == 0 && l.FlipDisplaced ? !p.Displaced : p.Displaced);
         }
         read = new Snapshot();
         return read.TryRead(new BitReader(buffer, w.ByteCount), Wire);

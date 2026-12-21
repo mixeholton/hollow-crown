@@ -199,6 +199,78 @@ public class DeltaTests
         Assert.That(bytes, Is.EqualTo(quietBytes));
     }
 
+    /// <summary>
+    /// What the own client needs to predict its Claimant's steps (protocol 8): the speed it walks at now, to the
+    /// millimetre a second, whether it may walk, and whether a dash or knockback is moving it instead.
+    /// </summary>
+    [Test]
+    public void Speed_a_stun_and_a_dash_cross_a_delta_and_a_full_snapshot()
+    {
+        var (world, a, b) = Pair();
+        a.Stats.SetBase(StatId.MoveSpeed, 3.45f);
+        b.Stats.SetBase(StatId.MoveSpeed, 3.3f);
+        var (before, after) = BeforeAndAfter(world, () =>
+        {
+            a.ApplyStatus(HollowCrown.Sim.Statuses.StatusKind.Slow, world.NewModifierSource(), b.Id, world.Tick, 60, 0.3f);
+            a.Displacement.Start(DisplacementKind.Dash, new Vec2(1, 0), 12f, 4f);
+            b.ApplyStatus(HollowCrown.Sim.Statuses.StatusKind.Stun, world.NewModifierSource(), a.Id, world.Tick, 60);
+        });
+        Assert.That((before.Private(0).MoveSpeedMm, before.Private(0).CanMove, before.Private(0).Displaced), Is.EqualTo((3450, true, false)));
+        Assert.That((before.Private(1).MoveSpeedMm, before.Private(1).CanMove, before.Private(1).Displaced), Is.EqualTo((3300, true, false)));
+        Assert.That((after.Private(0).MoveSpeedMm, after.Private(0).CanMove, after.Private(0).Displaced), Is.EqualTo((2415, true, true)), "slowed by 30 % and dashing");
+        Assert.That((after.Private(1).MoveSpeedMm, after.Private(1).CanMove, after.Private(1).Displaced), Is.EqualTo((3300, false, false)), "stunned");
+
+        Assert.That(RoundTrip(before, after, out Snapshot back, out _), Is.True);
+        Assert.That(back.ContentEquals(after), Is.True);
+        Assert.That((back.Private(0).MoveSpeedMm, back.Private(0).Displaced, back.Private(1).CanMove), Is.EqualTo((2415, true, false)));
+        var buffer = new byte[4096];
+        var w = new BitWriter(buffer);
+        Assert.That(after.Write(w), Is.True);
+        var whole = new Snapshot();
+        Assert.That(whole.TryRead(new BitReader(buffer, w.ByteCount), Wire), Is.True);
+        Assert.That(whole.ContentEquals(after), Is.True);
+        Assert.That((whole.Private(0).MoveSpeedMm, whole.Private(0).Displaced, whole.Private(1).CanMove), Is.EqualTo((2415, true, false)));
+
+        // Unchanged since: costs what a quiet block costs.
+        var match = new Match(world, Array.Empty<ISimSystem>());
+        while (world.Tick < 16) match.Step();
+        Snapshot later = Snap(world);
+        Assert.That(RoundTrip(after, later, out back, out int bytes), Is.True);
+        Assert.That(back.ContentEquals(later), Is.True);
+        var (quiet, qa, qb) = Pair();
+        qa.Stats.SetBase(StatId.MoveSpeed, 3.45f);
+        qb.Stats.SetBase(StatId.MoveSpeed, 3.3f);
+        var (q1, q2) = BeforeAndAfter(quiet, () => { });
+        Assert.That(RoundTrip(q1, q2, out _, out int quietBytes), Is.True);
+        Assert.That(bytes, Is.EqualTo(quietBytes));
+
+        // Each on its own: only a speed, then only the end of the dash.
+        b.Stats.SetBase(StatId.MoveSpeed, 3.5f);
+        while (world.Tick < 19) match.Step();
+        Snapshot faster = Snap(world);
+        Assert.That(RoundTrip(later, faster, out back, out _), Is.True);
+        Assert.That((back.ContentEquals(faster), back.Private(1).MoveSpeedMm), Is.EqualTo((true, 3500)));
+        a.Displacement.Clear();
+        while (world.Tick < 22) match.Step();
+        Snapshot landed = Snap(world);
+        Assert.That(RoundTrip(faster, landed, out back, out _), Is.True);
+        Assert.That((back.ContentEquals(landed), back.Private(0).Displaced), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void A_speed_goes_on_the_wire_to_the_millimetre_a_second_and_a_bad_one_as_standing_still()
+    {
+        Assert.That(Snapshot.SpeedMm(3.4567f), Is.EqualTo(3457));
+        Assert.That(Snapshot.SpeedMm(0.0004f), Is.EqualTo(0));
+        Assert.That(Snapshot.SpeedMm(0f), Is.EqualTo(0));
+        Assert.That(Snapshot.SpeedMm(-2f), Is.EqualTo(0));
+        Assert.That(Snapshot.SpeedMm(float.NaN), Is.EqualTo(0));
+        Assert.That(Snapshot.SpeedMm(29.9994f), Is.EqualTo(29_999));
+        Assert.That(Snapshot.SpeedMm(30f), Is.EqualTo(Snapshot.MaxMoveSpeedMm));
+        Assert.That(Snapshot.SpeedMm(float.PositiveInfinity), Is.EqualTo(Snapshot.MaxMoveSpeedMm));
+        Assert.That(new ClaimantPrivate { MoveSpeedMm = 3457 }.MoveSpeed, Is.EqualTo(3.457f));
+    }
+
     [Test]
     public void Nothing_changed_costs_a_few_bytes()
     {
@@ -400,6 +472,9 @@ public class DeltaTests
     /// written by hand: <paramref name="units"/> writes the gone list and the changed list. Shots, areas and private
     /// blocks are left as they were.
     /// </summary>
+    /// <summary>The private block's change mask: ten fields since protocol 8 (motion is bit 9).</summary>
+    private const int PrivateMaskBits = 10;
+
     private static bool Forged(Snapshot before, Action<BitWriter> units, Action<BitWriter>? privates = null)
     {
         var buffer = new byte[512];
@@ -425,7 +500,7 @@ public class DeltaTests
             w.WriteRanged(before.Private(i).View, 0, Snapshot.MaxUnits - 1);
             w.WriteBool(true);
             if (i == 0 && privates != null) privates(w); // the first block's mask and payload, by hand
-            else w.WriteBits(0, 9); // nothing changed
+            else w.WriteBits(0, PrivateMaskBits); // nothing changed
         }
         return new Snapshot().TryReadDelta(new BitReader(buffer, w.ByteCount), before, Wire);
     }
@@ -477,11 +552,22 @@ public class DeltaTests
         // Private mask bit 6 is Regalia: one var int per inventory slot, 0 for empty.
         void Regalia(BitWriter p, int id)
         {
-            p.WriteBits(1 << 6, 9);
+            p.WriteBits(1 << 6, PrivateMaskBits);
             for (int slot = 0; slot < Inventory.Slots; slot++) p.WriteVarUInt(slot == 0 ? (uint)id : 0);
         }
         Assert.That(Forged(before, None2, p => Regalia(p, Wire.RegaliaCount)), Is.True, "the last Regalia there is");
         Assert.That(Forged(before, None2, p => Regalia(p, Wire.RegaliaCount + 1)), Is.False, "a Regalia we do not have");
+
+        // Bit 9 is motion: the speed in mm/s, then whether it may walk and whether it is being moved.
+        void Motion(BitWriter p, uint speed)
+        {
+            p.WriteBits(1 << 9, PrivateMaskBits);
+            p.WriteVarUInt(speed);
+            p.WriteBool(true);
+            p.WriteBool(false);
+        }
+        Assert.That(Forged(before, None2, p => Motion(p, Snapshot.MaxMoveSpeedMm)), Is.True, "the fastest walk the wire carries");
+        Assert.That(Forged(before, None2, p => Motion(p, Snapshot.MaxMoveSpeedMm + 1)), Is.False, "faster than any unit walks");
     }
 
     private static void None2(BitWriter w)
