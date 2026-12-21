@@ -7,8 +7,11 @@ namespace HollowCrown.Net
     /// <summary>The protocol's version: both ends must agree, as they must on the content fingerprint.</summary>
     public static class Protocol
     {
-        /// <summary>2: unreliable inputs with frames repeated until acknowledged; snapshots carry the input acknowledgement.</summary>
-        public const uint Version = 4;
+        /// <summary>
+        /// 2: unreliable inputs with frames repeated until acknowledged; snapshots carry the input acknowledgement.
+        /// 3: seat tokens. 4: session ids. 5: snapshots carry the public news (timers, sieges, Bulwarks, the scoreboard).
+        /// </summary>
+        public const uint Version = 5;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

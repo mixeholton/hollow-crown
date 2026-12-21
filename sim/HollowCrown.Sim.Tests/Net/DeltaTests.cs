@@ -380,6 +380,7 @@ public class DeltaTests
         w.WriteRanged(0, 0, 2); // no crown
         w.WriteBool(true);
         w.WriteBool(false);
+        w.WriteBool(false); // the news as it was
         units(w);
         w.WriteVarBits(0, 4); // shots: none gone,
         w.WriteVarBits(0, 4); // none changed

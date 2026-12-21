@@ -121,7 +121,7 @@ namespace HollowCrown.Sim.Bots
         public TeamId CrownHolder { get; private set; } = TeamId.Neutral;
         public UnitId CrownCarrier { get; private set; } = UnitId.None;
 
-        internal void Update(World world)
+        public void Update(World world)
         {
             PitCount = 0;
             CampCount = 0;

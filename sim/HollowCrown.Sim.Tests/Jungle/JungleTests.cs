@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using HollowCrown.Net;
 using HollowCrown.Sim.Ai;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
@@ -428,6 +429,9 @@ public class JungleTests
         Assert.That(_world.IsSieging(TeamId.Team1), Is.True);
         Assert.That(_world.IsSieging(TeamId.Team2), Is.False);
         Assert.That(hero.Gold, Is.EqualTo(300));
+        PublicNews told = Net.SnapshotNewsTests.Told(_world, TeamId.Team2); // public news: the enemy is told too
+        Assert.That((told.SiegeUntilTick(TeamId.Team1), told.SiegeUntilTick(TeamId.Team2)), Is.EqualTo((killed + Ticks(180), 0L)));
+        Assert.That((told.Pit(0).Up, told.Pit(0).Gaoler, told.Pit(1).Up, told.Pit(1).Gaoler), Is.EqualTo((false, UnitId.None, true, Member(Pit(1), 0).Id)));
 
         _world.Combat.Deal(null, Member(Pit(1), 0), DamageType.True, 1e6f); // no killer: no siege for anyone
         _match.Step();

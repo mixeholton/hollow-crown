@@ -12,6 +12,7 @@ using HollowCrown.Sim.Pathing;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
+using HollowCrown.Net;
 using HollowCrown.Sim.Vision;
 
 namespace HollowCrown.Sim.Tests.Objectives;
@@ -168,6 +169,10 @@ public class CrownTests
         Assert.That(Crown.Holder, Is.EqualTo(TeamId.Team1));
         Assert.That(hero.Order.Type, Is.EqualTo(OrderType.None));
         Assert.That(hero.Stats.Get(StatId.MoveSpeed), Is.EqualTo(4.5f).Within(1e-4f), "10% slower");
+
+        // Public news: both teams are told who holds it and when it appeared, through the wire.
+        PublicNews told = Net.SnapshotNewsTests.Told(_world, TeamId.Team2);
+        Assert.That((told.HasCrown, told.CrownSpawnTick, told.CrownHolder), Is.EqualTo((true, Crown.SpawnTick, TeamId.Team1)));
     }
 
     [Test]

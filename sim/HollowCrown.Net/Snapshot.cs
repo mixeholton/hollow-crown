@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Areas;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Items;
@@ -107,6 +108,8 @@ namespace HollowCrown.Net
         private readonly ClaimantPrivate[] _private = new ClaimantPrivate[MaxClaimants];
         private readonly ProjectileView[] _projectiles = new ProjectileView[MaxProjectiles];
         private readonly AreaView[] _areas = new AreaView[MaxAreas];
+        private PublicNews _news = new PublicNews(), _readNews = new PublicNews();
+        [ThreadStatic] private static MatchNews? t_source; // one per capturing thread, made at its first capture
 
         public Snapshot()
         {
@@ -129,6 +132,8 @@ namespace HollowCrown.Net
         /// </summary>
         public ushort InputAck { get; set; }
 
+        /// <summary>The public news as this team is told it: timers, sieges, Bulwarks, the scoreboard.</summary>
+        public PublicNews News => _news;
         public int Count { get; private set; }
         public ref readonly UnitView this[int index]
         {
@@ -220,6 +225,9 @@ namespace HollowCrown.Net
 
             CaptureProjectiles(world, team, content);
             CaptureAreas(world, team, content);
+            MatchNews source = t_source ??= new MatchNews();
+            source.Update(world);
+            _news.Capture(source, team);
 
             CrownState? crown = world.Crown;
             CrownStatus = crown?.Status ?? CrownStatus.Absent;
@@ -296,6 +304,7 @@ namespace HollowCrown.Net
             w.WriteBits((uint)MessageType.Snapshot, 8);
             w.WriteVarUInt(Tick);
             WriteState(w);
+            _news.Write(w);
             w.WriteRanged(Count, 0, MaxUnits);
             for (int i = 0; i < Count; i++) WriteUnit(w, in _units[i]);
             w.WriteRanged(ProjectileCount, 0, MaxProjectiles);
@@ -322,6 +331,7 @@ namespace HollowCrown.Net
             if (r.ReadBits(8) != (uint)MessageType.Snapshot) return false;
             uint tick = r.ReadVarUInt();
             if (!ReadState(r, tick)) return false;
+            _readNews.Read(r); // a bad read shows in the reader, checked as the message ends
 
             int count = r.ReadRanged(0, MaxUnits);
             int last = -1;
@@ -420,6 +430,7 @@ namespace HollowCrown.Net
             CrownPosition = _readCrownPosition;
             CrownCarrier = _readCarrier;
             InputAck = _readInputAck;
+            (_news, _readNews) = (_readNews, _news);
             Count = count;
             ProjectileCount = projectileCount;
             AreaCount = areaCount;
@@ -575,13 +586,13 @@ namespace HollowCrown.Net
             w.WriteVarUInt((uint)id.Generation);
         }
 
-        private static void WriteOptionalId(BitWriter w, UnitId id)
+        internal static void WriteOptionalId(BitWriter w, UnitId id)
         {
             w.WriteBool(!id.IsNone);
             if (!id.IsNone) WriteId(w, id);
         }
 
-        private static UnitId ReadOptionalId(BitReader r) => r.ReadBool() ? ReadId(r) : UnitId.None;
+        internal static UnitId ReadOptionalId(BitReader r) => r.ReadBool() ? ReadId(r) : UnitId.None;
 
         private static UnitId ReadId(BitReader r)
         {

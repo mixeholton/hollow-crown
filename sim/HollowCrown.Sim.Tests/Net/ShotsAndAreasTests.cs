@@ -343,6 +343,7 @@ public class ShotsAndAreasTests
         w.WriteRanged(0, 0, 2); // crown absent
         w.WriteBool(true);
         w.WriteBool(false);
+        SnapshotNewsTests.WriteNoNews(w);
         w.WriteRanged(0, 0, Snapshot.MaxUnits);
         if (areas) w.WriteRanged(0, 0, Snapshot.MaxProjectiles);
         w.WriteRanged(slots.Length, 0, areas ? Snapshot.MaxAreas : Snapshot.MaxProjectiles);

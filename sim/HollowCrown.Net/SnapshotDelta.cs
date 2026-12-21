@@ -46,6 +46,9 @@ namespace HollowCrown.Net
             w.WriteVarUInt(Tick);
             w.WriteVarUInt(gap);
             WriteState(w);
+            bool news = !_news.ContentEquals(baseline._news); // the news changes seldom: one bit when it did not
+            w.WriteBool(news);
+            if (news) _news.Write(w);
             WriteUnitChanges(w, baseline);
             WriteShotChanges(w, baseline);
             WriteAreaChanges(w, baseline, gap);
@@ -69,6 +72,8 @@ namespace HollowCrown.Net
             uint gap = r.ReadVarUInt();
             if (r.IsBad || gap == 0 || gap > tick || !baseline.IsValid || baseline.Tick != tick - gap) return false;
             if (!ReadState(r, tick) || _readTeam != baseline.Team) return false;
+            if (r.ReadBool()) _readNews.Read(r);
+            else _readNews.CopyFrom(baseline._news);
 
             if (!ReadUnitChanges(r, baseline, content, out int count)) return false;
             if (!ReadShotChanges(r, baseline, content, out int projectileCount)) return false;
@@ -550,7 +555,7 @@ namespace HollowCrown.Net
             if (IsValid != other.IsValid || Tick != other.Tick || Team != other.Team || Result != other.Result ||
                 CrownStatus != other.CrownStatus || CrownSeen != other.CrownSeen || CrownPosition != other.CrownPosition ||
                 CrownCarrier != other.CrownCarrier || Count != other.Count || ProjectileCount != other.ProjectileCount ||
-                AreaCount != other.AreaCount || PrivateCount != other.PrivateCount) return false;
+                AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || !_news.ContentEquals(other._news)) return false;
             for (int i = 0; i < Count; i++)
                 if (!UnitEquals(in _units[i], in other._units[i])) return false;
             for (int i = 0; i < ProjectileCount; i++)

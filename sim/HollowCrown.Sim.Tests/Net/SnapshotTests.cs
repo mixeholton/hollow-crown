@@ -484,6 +484,7 @@ public class SnapshotTests
         w.WriteBool(s.CrownSeen);
         if (s.CrownStatus != CrownStatus.Absent && s.CrownSeen) Point(w, s.CrownPosition);
         w.WriteBool(false);
+        SnapshotNewsTests.WriteNoNews(w);
         w.WriteRanged(s.Count, 0, Snapshot.MaxUnits);
         for (int k = 0; k < s.Count; k++)
         {
