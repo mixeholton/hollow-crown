@@ -78,6 +78,11 @@ namespace HollowCrown.Tests
             var root = new GameObject("Units");
             GreyboxMaterials materials = GreyboxMaterials.CreateDefault();
             var views = new UnitViews(root.transform, materials);
+            var cameraObject = new GameObject("Camera");
+            var camera = cameraObject.AddComponent<Camera>();
+            var player = new PlayerCamera(camera, ContentSource.Load().Map);
+            using UnityEngine.InputSystem.InputActionMap map = ControlBindings.CreateDefault();
+            var driver = new ControlsDriver(map);
             try
             {
                 using var connection = new ClientConnection(ContentSource.Load(), "127.0.0.1", Port, TeamId.Team1, 0);
@@ -85,7 +90,9 @@ namespace HollowCrown.Tests
                 var clock = Stopwatch.StartNew();
                 Vector3 Frame()
                 {
-                    connection.Frame(clock.Elapsed.TotalSeconds);
+                    double at = clock.Elapsed.TotalSeconds;
+                    connection.Frame(at);
+                    player.Frame(at, driver, false, connection.Scene, connection.Session.Claimant);
                     views.Apply(connection.Scene);
                     Thread.Sleep(8);
                     return views.TryGet(connection.Session.Claimant, out UnitObject view) ? view.Root.transform.localPosition : Vector3.zero;
@@ -108,7 +115,7 @@ namespace HollowCrown.Tests
                 connection.Session.Queue(Command.Move(connection.Session.Claimant, target));
                 double clicked = clock.Elapsed.TotalSeconds, moved = double.NaN, stopped = double.NaN;
                 Vector3 goal = MapSpace.ToWorld(target), last = start;
-                float back = 0f, aheadSum = 0f;
+                float back = 0f, aheadSum = 0f, offCentre = 0f;
                 int walking = 0;
                 while (clock.Elapsed.TotalSeconds < clicked + 4)
                 {
@@ -119,6 +126,7 @@ namespace HollowCrown.Tests
                     if (double.IsNaN(stopped) && Vector3.Distance(at, goal) < 0.01f) stopped = now;
                     back = Mathf.Max(back, Vector3.Distance(at, goal) - Vector3.Distance(last, goal));
                     last = at;
+                    offCentre = Mathf.Max(offCentre, Vector3.Distance(at, MapSpace.ToWorld(player.Rig.Focus)));
                     if (now < 0.3 || !double.IsNaN(stopped)) continue;
                     for (int i = 0; i < link.Interpolator.Count; i++)
                     {
@@ -129,17 +137,20 @@ namespace HollowCrown.Tests
                 }
                 float ahead = walking > 0 ? aheadSum / walking : 0f;
                 Debug.Log($"own claimant: moved {moved * 1000:0} ms after the order, {ahead:0.00} m ahead of the snapshots drawn over {walking} frames, " +
-                          $"back by {back * 100:0.0} cm at most, there after {stopped:0.00} s; lead {link.Prediction.Lead:0.0} ticks");
+                          $"back by {back * 100:0.0} cm at most, there after {stopped:0.00} s; lead {link.Prediction.Lead:0.0} ticks; at most {offCentre:0.00} m off the camera's centre");
                 Assert.That(moved, Is.LessThan(0.1), "a frame, the input's tick and the tick it applies on");
                 Assert.That(walking, Is.GreaterThan(50));
                 Assert.That(ahead, Is.GreaterThan(0.3f), "a hundred milliseconds and the line's length ahead");
                 Assert.That(back, Is.LessThan(0.03f), "never pulled back enough to see");
                 Assert.That(stopped, Is.LessThan(2.5), "6 m at a walk");
                 Assert.That(Vector3.Distance(last, goal), Is.LessThan(0.01f), "and stands there");
+                Assert.That(offCentre, Is.InRange(0.1f, 0.6f), "the locked camera walks with it, a tenth of a second behind");
+                Assert.That(Vector3.Distance(MapSpace.ToWorld(player.Rig.Focus), goal), Is.LessThan(0.02f));
             }
             finally
             {
                 views.Dispose();
+                UnityEngine.Object.DestroyImmediate(cameraObject);
                 UnityEngine.Object.DestroyImmediate(root);
                 foreach (Material? m in materials.All)
                     if (m != null) UnityEngine.Object.DestroyImmediate(m);

@@ -2,7 +2,8 @@
 # Unity in batch mode, on a computer with the editor (docs/BLUEPRINT.md §12; the owner's, M6):
 #   tools/unity.sh setup   makes or refreshes the URP settings (HollowCrown.Editor.ProjectSetup)
 #   tools/unity.sh test    compiles the project (the sim and the wire as local packages) and runs the EditMode tests
-#   tools/unity.sh shot    draws the greybox scene through its camera into unity/Logs/greybox.png (needs a GPU)
+#   tools/unity.sh shot    draws the greybox scene into unity/Logs: greybox.png whole, greybox-fountain.png and
+#                          greybox-middle.png as a player sees them (needs a GPU)
 #   tools/unity.sh players builds Windows players (IL2CPP, Mono) into unity/Builds and plays the golden replays in
 #                          each: PASS when the IL2CPP player plays them to the server's hashes (needs the VS C++ tools)
 # The editor is the one unity/ProjectSettings/ProjectVersion.txt names, under Unity Hub's default folder, or UNITY_PATH.

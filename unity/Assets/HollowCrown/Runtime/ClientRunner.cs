@@ -1,4 +1,5 @@
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,8 +10,8 @@ namespace HollowCrown.View
     /// Joins a match server when the scene starts, runs the client every frame and draws its units (M6) as pooled
     /// objects under this one, in the scene's <see cref="MapView"/> materials (the greybox defaults without one). Each
     /// frame the player's input goes first, against the scene as last drawn (what the player saw when clicking), so
-    /// the commands leave with this frame's input message; then the client runs and the units and the click marker are
-    /// drawn.
+    /// the commands leave with this frame's input message; then the client runs, the camera moves with the own Claimant
+    /// and the units and the click marker are drawn. The pointer is kept in the window, so its edges pan.
     /// </summary>
     public sealed class ClientRunner : MonoBehaviour
     {
@@ -27,10 +28,13 @@ namespace HollowCrown.View
         public UnitViews? Views { get; private set; }
         public ClientControls? Controls { get; private set; }
         public ClickMarkerView? Marker { get; private set; }
+        /// <summary>Null without a camera in the scene.</summary>
+        public PlayerCamera? View { get; private set; }
 
         private void Start()
         {
-            Connection = new ClientConnection(ContentSource.Load(), _host, _port, _team, _pick);
+            GameContent content = ContentSource.Load();
+            Connection = new ClientConnection(content, _host, _port, _team, _pick);
             MapView? map = FindAnyObjectByType<MapView>();
             GreyboxMaterials materials = map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault();
             Views = new UnitViews(transform, materials);
@@ -38,23 +42,33 @@ namespace HollowCrown.View
             _map.Enable();
             Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
             Marker = new ClickMarkerView(transform);
+            if (_camera == null) _camera = Camera.main;
+            if (_camera != null) View = new PlayerCamera(_camera, content.Map);
+            Cursor.lockState = CursorLockMode.Confined;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused) Cursor.lockState = CursorLockMode.Confined;
         }
 
         private void Update()
         {
             if (Connection == null || Views == null || Controls == null || Marker == null) return;
             double now = Time.realtimeSinceStartupAsDouble;
-            Camera? view = _camera != null ? _camera : Camera.main;
             Vec2 ground = Vec2.Zero;
-            bool onGround = view != null && GroundPick.TryPick(view, Controls.Driver.Pointer, out ground);
+            bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground);
             Controls.Frame(Connection.Session, Connection.Scene, onGround, ground);
             Connection.Frame(now);
+            if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
             Views.Apply(Connection.Scene);
             Marker.Apply(Controls.Marker, now);
         }
 
         private void OnDestroy()
         {
+            Cursor.lockState = CursorLockMode.None;
+            View = null;
             Marker?.Dispose();
             Marker = null;
             _map?.Disable();

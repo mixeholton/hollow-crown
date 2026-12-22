@@ -5,15 +5,15 @@ here="$(cd "$(dirname "$0")/.." && pwd)"   # repository root
 fail=0
 step() { printf '== %s\n' "$1"; }
 skip() { printf 'SKIPPED: %s\n' "$1"; }
-# tests NAME LINES SLN ARGS...: dotnet test, quiet; prints the last LINES lines and, above them, every failed test by
-# name with the first lines of its message (a quiet log's tail alone lost which test failed once). The whole log stays
+# tests NAME SLN ARGS...: dotnet test, quiet; prints every failed test by name with the first lines of its message (a
+# quiet log's tail alone lost which test failed once), then the summary, or the log's end without one. The log stays
 # in sim/artifacts/verify/NAME.log.
 tests() {
-  local name="$1" lines="$2" sln="$3" out rc; shift 3
+  local name="$1" sln="$2" out rc; shift 2
   mkdir -p "$here/sim/artifacts/verify"; out="$here/sim/artifacts/verify/$name.log"
   dotnet test "$sln" --nologo -v q --logger "console;verbosity=minimal" "$@" >"$out" 2>&1; rc=$?
   grep -A6 -E '^[[:space:]]*Failed [A-Za-z_]' "$out" | grep -v -E '^[[:space:]]*(at |--$)' | head -60
-  tail -n "$lines" "$out"
+  grep -E '^(Passed|Failed)! ' "$out" || tail -n 15 "$out"
   [ "$rc" -eq 0 ] || echo "(whole log: sim/artifacts/verify/$name.log)"
   return "$rc"
 }
@@ -21,16 +21,45 @@ tests() {
 step "progress file"
 grep -q '^Current milestone:' "$here/docs/PROGRESS.md" && echo "ok" || { echo "PROGRESS.md missing 'Current milestone:'"; fail=1; }
 
-step "sim build + tests"
+# The tests in five parts, each its own process, as many at once as there are cores (a part is mostly one core's work).
+# Each pair of filters is a condition and its opposite, so a new test always falls in exactly one part. Servers in
+# tests take a free port from the system, so parts never share one. The soak runs alone after them: it times ticks.
+parts=(
+  "unit-client|Debug|TestCategory!=FullMatch&FullyQualifiedName~.Tests.Client."
+  "unit-rest|Debug|TestCategory!=FullMatch&FullyQualifiedName!~.Tests.Client."
+  "full-chaos|Release|TestCategory=FullMatch&FullyQualifiedName~.Tests.Client.ChaosTests"
+  "full-client|Release|TestCategory=FullMatch&FullyQualifiedName~.Tests.Client.&FullyQualifiedName!~.Tests.Client.ChaosTests"
+  "full-rest|Release|TestCategory=FullMatch&FullyQualifiedName!~.Tests.Client."
+)
+step "sim build (Debug, Release)"
 sln=$(find "$here" -maxdepth 3 \( -name '*.sln' -o -name '*.slnx' \) 2>/dev/null | head -1)
+built=0
 if [ -z "$sln" ]; then skip "no .NET solution yet (M1)"
 elif ! command -v dotnet >/dev/null; then skip "dotnet not installed"; fail=1
-else tests tests 15 "$sln" --filter "TestCategory!=FullMatch" || fail=1
+elif dotnet build "$sln" --nologo -v q 2>&1 | tail -15 && [ "${PIPESTATUS[0]}" -eq 0 ] &&
+     dotnet build "$sln" -c Release --nologo -v q 2>&1 | tail -15 && [ "${PIPESTATUS[0]}" -eq 0 ]; then built=1
+else fail=1
 fi
 
-step "full bot matches (Release: 1v1, 3v3, 5v5 to a winner, replay)"
-if [ -n "$sln" ] && command -v dotnet >/dev/null; then
-  tests full-matches 5 "$sln" -c Release --filter "TestCategory=FullMatch" || fail=1
+if [ "$built" -eq 1 ]; then
+  step "sim tests, and full bot matches in Release (1v1, 3v3, 5v5 to a winner, replay)"
+  mkdir -p "$here/sim/artifacts/verify"
+  cores=$(nproc 2>/dev/null || echo 1)
+  for part in "${parts[@]}"; do
+    IFS='|' read -r name config filter <<<"$part"
+    while [ "$(jobs -rp | wc -l)" -ge "$cores" ]; do sleep 0.5; done
+    rm -f "$here/sim/artifacts/verify/$name.rc"
+    { tests "$name" "$sln" -c "$config" --no-build --filter "$filter" >"$here/sim/artifacts/verify/$name.out"; echo $? >"$here/sim/artifacts/verify/$name.rc"; } &
+  done
+  wait
+  for part in "${parts[@]}"; do
+    name="${part%%|*}"
+    echo "-- $name"
+    cat "$here/sim/artifacts/verify/$name.out"
+    [ "$(cat "$here/sim/artifacts/verify/$name.rc" 2>/dev/null)" = 0 ] || fail=1
+    # A filter that matches nothing exits 0: a part that ran no test is a failure, not a pass.
+    grep -qE '^(Passed|Failed)! .*Total: +[1-9]' "$here/sim/artifacts/verify/$name.log" || { echo "$name ran no tests"; fail=1; }
+  done
 fi
 
 step "bot soak"

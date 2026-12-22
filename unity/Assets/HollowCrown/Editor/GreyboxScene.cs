@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using HollowCrown.Sim.Core;
 using HollowCrown.View;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -82,8 +83,9 @@ namespace HollowCrown.Editor
         }
 
         /// <summary>
-        /// The greybox scene drawn through its camera into unity/Logs/greybox.png, for a look without opening the editor
-        /// (tools/unity.sh shot; needs a GPU, so not with -nographics).
+        /// The greybox scene drawn through its camera into unity/Logs/greybox.png, and as a player sees Team 1's
+        /// fountain and the map's middle (greybox-fountain.png, greybox-middle.png), for a look without opening the
+        /// editor (tools/unity.sh shot; needs a GPU, so not with -nographics).
         /// </summary>
         public static void Shot()
         {
@@ -91,7 +93,16 @@ namespace HollowCrown.Editor
             var view = Object.FindAnyObjectByType<MapView>();
             view.Build(ContentSource.Load());
             Camera camera = Camera.main;
-            const int width = 1600, height = 1000;
+            Shot(camera, 1600, 1000, "greybox.png");
+            PlayerCamera.Look(camera, new Vec2(4f, 55f));
+            Shot(camera, 1920, 1080, "greybox-fountain.png");
+            PlayerCamera.Look(camera, new Vec2(80f, 55f));
+            Shot(camera, 1920, 1080, "greybox-middle.png");
+            view.Clear();
+        }
+
+        private static void Shot(Camera camera, int width, int height, string name)
+        {
             var target = new RenderTexture(width, height, 24) { antiAliasing = 4 };
             // The editor draws a stand-in while a shader compiles in the background: compile now, and draw twice.
             bool async = ShaderUtil.allowAsyncCompilation;
@@ -114,9 +125,8 @@ namespace HollowCrown.Editor
             image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             image.Apply();
             RenderTexture.active = previous;
-            string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "greybox.png"));
+            string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", name));
             File.WriteAllBytes(path, image.EncodeToPNG());
-            view.Clear();
             Object.DestroyImmediate(image);
             target.Release();
             Object.DestroyImmediate(target);

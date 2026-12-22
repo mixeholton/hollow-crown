@@ -123,8 +123,13 @@ public class LinkProxyTests
         using var echo = new Echo();
         using var proxy = new LinkProxy(echo.EndPoint, 0, 0, 40, 0, seed: 9);
         using Socket client = Client();
-        for (int i = 0; i < 300; i++) Send(client, proxy, i);
-        List<int> got = Receive(client, 300);
+        var got = new List<int>();
+        for (int i = 0; i < 300; i++)
+        {
+            Send(client, proxy, i);
+            // A hundred on the way at most: a socket buffer holds some 256, and a thread kept waiting would lose the rest.
+            if (i % 100 == 99) got.AddRange(Receive(client, 100));
+        }
         Assert.That(got, Is.EquivalentTo(System.Linq.Enumerable.Range(0, 300)), "every one came back");
         int outOfOrder = 0;
         for (int i = 1; i < got.Count; i++) if (got[i] < got[i - 1]) outOfOrder++;

@@ -14,7 +14,7 @@ namespace HollowCrown.View
     /// </summary>
     public sealed class ControlsDriver
     {
-        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast;
+        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _cameraCentre, _cameraLock;
         private readonly InputAction[] _abilities = new InputAction[ControlBindings.AbilityKeys.Length];
 
         public ControlsDriver(InputActionMap map)
@@ -27,6 +27,8 @@ namespace HollowCrown.View
             _stop = map.FindAction(ControlBindings.Stop, true);
             _cancel = map.FindAction(ControlBindings.Cancel, true);
             _selfCast = map.FindAction(ControlBindings.SelfCast, true);
+            _cameraCentre = map.FindAction(ControlBindings.CameraCentre, true);
+            _cameraLock = map.FindAction(ControlBindings.CameraLock, true);
             for (int slot = 0; slot < _abilities.Length; slot++) _abilities[slot] = map.FindAction(ControlBindings.Ability(slot), true);
         }
 
@@ -34,6 +36,10 @@ namespace HollowCrown.View
 
         /// <summary>Where the pointer is on the screen, in pixels.</summary>
         public Vector2 Pointer => _point.ReadValue<Vector2>();
+
+        /// <summary>The camera's keys (<see cref="PlayerCamera"/>): centre while held, lock on each press.</summary>
+        public bool CameraCentreHeld => _cameraCentre.IsPressed();
+        public bool CameraLockPressed => _cameraLock.WasPressedThisFrame();
 
         public void Apply(PlayerControls controls)
         {
