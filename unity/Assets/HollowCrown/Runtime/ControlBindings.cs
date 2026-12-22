@@ -6,13 +6,14 @@ namespace HollowCrown.View
     /// The player's actions and their default keys (M6 input c), built in code so the defaults live in one readable
     /// place; a player's own keys go on top as binding overrides (rebinding, M10). Mouse: right button orders (move or
     /// attack), left button confirms an aim. Keyboard: Q W E R the four abilities, D F the two spare slots, A
-    /// attack-move, S stop, Escape cancels, Alt held casts on oneself; Space held centres the camera, Y locks it.
+    /// attack-move, S stop, Escape cancels, Alt held casts on oneself, Ctrl held levels an ability up instead of casting
+    /// it, B recalls; Space held centres the camera, Y locks it.
     /// </summary>
     public static class ControlBindings
     {
         public const string MapName = "Player";
         public const string Point = "Point", Order = "Order", Confirm = "Confirm", AttackMove = "AttackMove", Stop = "Stop",
-            Cancel = "Cancel", SelfCast = "SelfCast", CameraCentre = "CameraCentre", CameraLock = "CameraLock";
+            Cancel = "Cancel", SelfCast = "SelfCast", LevelUp = "LevelUp", Recall = "Recall", CameraCentre = "CameraCentre", CameraLock = "CameraLock";
 
         /// <summary>Default keys of ability slots 0 to 5.</summary>
         public static readonly string[] AbilityKeys = { "<Keyboard>/q", "<Keyboard>/w", "<Keyboard>/e", "<Keyboard>/r", "<Keyboard>/d", "<Keyboard>/f" };
@@ -31,6 +32,9 @@ namespace HollowCrown.View
             map.AddAction(Cancel, InputActionType.Button, "<Keyboard>/escape");
             InputAction self = map.AddAction(SelfCast, InputActionType.Button, "<Keyboard>/leftAlt");
             self.AddBinding("<Keyboard>/rightAlt");
+            InputAction level = map.AddAction(LevelUp, InputActionType.Button, "<Keyboard>/leftCtrl");
+            level.AddBinding("<Keyboard>/rightCtrl");
+            map.AddAction(Recall, InputActionType.Button, "<Keyboard>/b");
             map.AddAction(CameraCentre, InputActionType.Button, "<Keyboard>/space");
             map.AddAction(CameraLock, InputActionType.Button, "<Keyboard>/y");
             for (int slot = 0; slot < AbilityKeys.Length; slot++) map.AddAction(Ability(slot), InputActionType.Button, AbilityKeys[slot]);

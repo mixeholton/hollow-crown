@@ -83,6 +83,7 @@ namespace HollowCrown.Tests
                 ControlBindings.Ability(2), "<Keyboard>/e", ControlBindings.Ability(3), "<Keyboard>/r",
                 ControlBindings.Ability(4), "<Keyboard>/d", ControlBindings.Ability(5), "<Keyboard>/f",
                 ControlBindings.CameraCentre, "<Keyboard>/space", ControlBindings.CameraLock, "<Keyboard>/y",
+                ControlBindings.Recall, "<Keyboard>/b",
             };
             for (int i = 0; i < expected.Length; i += 2)
             {
@@ -94,7 +95,11 @@ namespace HollowCrown.Tests
             Assert.That(self.bindings.Count, Is.EqualTo(2));
             Assert.That(self.bindings[0].path, Is.EqualTo("<Keyboard>/leftAlt"));
             Assert.That(self.bindings[1].path, Is.EqualTo("<Keyboard>/rightAlt"));
-            Assert.That(_map.actions.Count, Is.EqualTo(15));
+            InputAction level = _map.FindAction(ControlBindings.LevelUp, true);
+            Assert.That(level.bindings.Count, Is.EqualTo(2));
+            Assert.That(level.bindings[0].path, Is.EqualTo("<Keyboard>/leftCtrl"));
+            Assert.That(level.bindings[1].path, Is.EqualTo("<Keyboard>/rightCtrl"));
+            Assert.That(_map.actions.Count, Is.EqualTo(17));
         }
 
         [Test]
@@ -182,6 +187,33 @@ namespace HollowCrown.Tests
             Assert.That(sent.Type, Is.EqualTo(CommandType.Cast));
             Assert.That(sent.Slot, Is.EqualTo(2));
             Assert.That(sent.Target, Is.EqualTo(Me));
+        }
+
+        [Test]
+        public void Ctrl_held_levels_the_ability_up_instead_of_casting_it()
+        {
+            PlayerControls controls = Controls("claimant.quill");
+            Press(_keyboard.leftCtrlKey);
+            Press(_keyboard.wKey);
+            _driver.Apply(controls);
+            Command sent = Only(controls);
+            Assert.That((sent.Type, sent.Slot), Is.EqualTo((CommandType.LevelUp, 1)));
+            Assert.That(controls.Aiming, Is.EqualTo(-1));
+            Release(_keyboard.wKey);
+            Release(_keyboard.leftCtrlKey);
+            controls.ClearCommands();
+            Press(_keyboard.wKey);
+            _driver.Apply(controls);
+            Assert.That((controls.CommandCount, controls.Aiming), Is.EqualTo((0, 1)), "let go, it casts again");
+        }
+
+        [Test]
+        public void B_recalls()
+        {
+            PlayerControls controls = Controls("claimant.quill");
+            Press(_keyboard.bKey);
+            _driver.Apply(controls);
+            Assert.That(Only(controls).Type, Is.EqualTo(CommandType.Recall));
         }
 
         [Test]

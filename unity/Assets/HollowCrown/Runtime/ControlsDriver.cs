@@ -7,14 +7,14 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// Reads the <see cref="ControlBindings"/> actions once a frame and tells <see cref="PlayerControls"/> what was
-    /// pressed and let go, in a fixed order: abilities (down, then up), attack-move, stop, cancel, then the clicks, so a
+    /// pressed and let go, in a fixed order: abilities (down, then up), attack-move, stop, recall, cancel, then the clicks, so a
     /// key and a click in the same frame act as key first. Plain C# over an action map: EditMode tests press keys
     /// through the Input System's test devices. Call <see cref="PlayerControls.Frame(UnitScene, bool, HollowCrown.Sim.Core.Vec2)"/>
     /// with the pointer's ground point before <see cref="Apply"/>.
     /// </summary>
     public sealed class ControlsDriver
     {
-        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _cameraCentre, _cameraLock;
+        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _cameraCentre, _cameraLock;
         private readonly InputAction[] _abilities = new InputAction[ControlBindings.AbilityKeys.Length];
 
         public ControlsDriver(InputActionMap map)
@@ -27,6 +27,8 @@ namespace HollowCrown.View
             _stop = map.FindAction(ControlBindings.Stop, true);
             _cancel = map.FindAction(ControlBindings.Cancel, true);
             _selfCast = map.FindAction(ControlBindings.SelfCast, true);
+            _levelUp = map.FindAction(ControlBindings.LevelUp, true);
+            _recall = map.FindAction(ControlBindings.Recall, true);
             _cameraCentre = map.FindAction(ControlBindings.CameraCentre, true);
             _cameraLock = map.FindAction(ControlBindings.CameraLock, true);
             for (int slot = 0; slot < _abilities.Length; slot++) _abilities[slot] = map.FindAction(ControlBindings.Ability(slot), true);
@@ -44,13 +46,18 @@ namespace HollowCrown.View
         public void Apply(PlayerControls controls)
         {
             if (controls == null) throw new ArgumentNullException(nameof(controls));
-            bool self = _selfCast.IsPressed();
+            bool self = _selfCast.IsPressed(), level = _levelUp.IsPressed();
             for (int slot = 0; slot < _abilities.Length; slot++)
-                if (_abilities[slot].WasPressedThisFrame()) controls.AbilityDown(slot, self);
+            {
+                if (!_abilities[slot].WasPressedThisFrame()) continue;
+                if (level) controls.LevelUp(slot);
+                else controls.AbilityDown(slot, self);
+            }
             for (int slot = 0; slot < _abilities.Length; slot++)
                 if (_abilities[slot].WasReleasedThisFrame()) controls.AbilityUp(slot);
             if (_attackMove.WasPressedThisFrame()) controls.AttackMoveKey();
             if (_stop.WasPressedThisFrame()) controls.Stop();
+            if (_recall.WasPressedThisFrame()) controls.Recall();
             if (_cancel.WasPressedThisFrame()) controls.Cancel();
             if (_confirm.WasPressedThisFrame()) controls.Primary();
             if (_order.WasPressedThisFrame()) controls.Secondary();

@@ -1,5 +1,7 @@
 using System;
 using HollowCrown.Net;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Setup;
 
 namespace HollowCrown.Client
@@ -36,6 +38,8 @@ namespace HollowCrown.Client
         public OwnMotion Own { get; }
         /// <summary>The player's own panel, as of the newest snapshot.</summary>
         public OwnHud Hud { get; }
+        /// <summary>Where the Crown lies, for the player to claim it: null unless it is on the ground.</summary>
+        public Vec2? CrownOnGround => View.News.CrownStatus == CrownStatus.OnGround ? View.News.CrownPosition : (Vec2?)null;
         public SnapshotInterpolator Interpolator { get; } = new SnapshotInterpolator();
 
         /// <summary>The newest snapshot's tick the link has taken in (0 before the first).</summary>

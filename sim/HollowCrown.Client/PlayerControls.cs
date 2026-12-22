@@ -23,6 +23,8 @@ namespace HollowCrown.Client
         Move,
         Attack,
         AttackMove,
+        /// <summary>To the Crown lying on the ground, to take it.</summary>
+        Claim,
     }
 
     /// <summary>Where the last order click went, for the view to show at once; a new <see cref="Serial"/> is a new click.</summary>
@@ -65,7 +67,8 @@ namespace HollowCrown.Client
     /// The player's controls (M6 input b): what was pressed and what the cursor points at, as commands for the own
     /// Claimant. Each frame the view calls <see cref="Frame(int, Vec2, bool, Vec2, in Pointed)"/> with where things
     /// are, then the presses, then sends <see cref="Command(int)"/> 0 to <see cref="CommandCount"/> − 1 and clears
-    /// them. A right click attacks an enemy or monster under the cursor and otherwise moves; the attack-move key aims
+    /// them. A right click attacks an enemy or monster under the cursor, claims the Crown
+    /// where it lies, and otherwise moves; the attack-move key aims
     /// (or, with <see cref="QuickAttackMove"/>, goes at once) and a left click sends it, attacking a unit under the
     /// cursor instead; each ability key casts as its <see cref="Modes"/> entry says; a self spell goes at once; the
     /// self-cast modifier puts a spell that may target an ally on oneself. Whether a cast can happen (range, rank,
@@ -75,6 +78,8 @@ namespace HollowCrown.Client
     {
         /// <summary>Commands one frame can hold; more are dropped (and counted).</summary>
         public const int MaxCommands = 8;
+        /// <summary>A right click this near the Crown on the ground claims it, in metres.</summary>
+        public const float CrownPickRadius = 1f;
 
         private readonly ClaimantKits _kits;
         private readonly Command[] _commands = new Command[MaxCommands];
@@ -84,6 +89,7 @@ namespace HollowCrown.Client
         private bool _onGround;
         private Vec2 _ground;
         private Pointed _pointed;
+        private Vec2? _crown;
         private int _serial;
 
         public PlayerControls(ClaimantKits kits, UnitId me, TeamId team)
@@ -125,9 +131,9 @@ namespace HollowCrown.Client
 
         /// <summary>
         /// Where things are this frame: the own Claimant's wire archetype and place, whether the cursor is over the
-        /// ground and where, and the unit under it.
+        /// ground and where, the unit under it, and where the Crown lies (null unless it is on the ground).
         /// </summary>
-        public void Frame(int archetype, Vec2 self, bool onGround, Vec2 ground, in Pointed pointed)
+        public void Frame(int archetype, Vec2 self, bool onGround, Vec2 ground, in Pointed pointed, Vec2? crown = null)
         {
             _archetype = archetype;
             _kit = _kits[archetype];
@@ -135,13 +141,14 @@ namespace HollowCrown.Client
             _onGround = onGround && ground.IsFinite;
             _ground = ground;
             _pointed = pointed;
+            _crown = crown;
         }
 
         /// <summary>
         /// As the other overload, from the scene: the own Claimant as drawn (kept where it was when it is not in the
         /// scene) and the unit <see cref="UnitScene.Pick"/> finds at the ground point.
         /// </summary>
-        public void Frame(UnitScene scene, bool onGround, Vec2 ground)
+        public void Frame(UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
             int mine = scene.Find(Me);
@@ -149,7 +156,7 @@ namespace HollowCrown.Client
             Vec2 self = mine >= 0 ? scene[mine].Position : _self;
             int at = onGround && ground.IsFinite ? scene.Pick(ground) : -1;
             Pointed pointed = at >= 0 ? new Pointed(scene[at].Id, scene[at].Team, scene[at].Position) : Pointed.None;
-            Frame(archetype, self, onGround, ground, pointed);
+            Frame(archetype, self, onGround, ground, pointed, crown);
         }
 
         /// <summary>The left click: sends what is aimed; otherwise nothing (selection is not an order).</summary>
@@ -165,7 +172,7 @@ namespace HollowCrown.Client
             SendAttackMove();
         }
 
-        /// <summary>The right click: drops any aim, then attacks the enemy or monster under the cursor, or moves.</summary>
+        /// <summary>The right click: drops any aim, then attacks the enemy or monster under the cursor, claims the Crown, or moves.</summary>
         public void Secondary()
         {
             Aiming = -1;
@@ -177,6 +184,12 @@ namespace HollowCrown.Client
                 return;
             }
             if (!_onGround) return;
+            if (_crown is Vec2 crown && Vec2.DistanceSquared(crown, _ground) <= CrownPickRadius * CrownPickRadius)
+            {
+                Send(Sim.Commands.Command.Claim(Me));
+                Mark(crown, MarkerKind.Claim, UnitId.None);
+                return;
+            }
             Send(Sim.Commands.Command.Move(Me, _ground));
             Mark(_ground, MarkerKind.Move, UnitId.None);
         }
@@ -198,6 +211,20 @@ namespace HollowCrown.Client
             Aiming = -1;
             AimingAttackMove = false;
             Send(Sim.Commands.Command.Stop(Me));
+        }
+
+        /// <summary>Channel the way home; drops any aim, as any order but a level-up.</summary>
+        public void Recall()
+        {
+            Aiming = -1;
+            AimingAttackMove = false;
+            Send(Sim.Commands.Command.Recall(Me));
+        }
+
+        /// <summary>Asks for a skill point on this ability; an aim goes on, and the fallen may too.</summary>
+        public void LevelUp(int slot)
+        {
+            if (Ability(slot) != null) Send(Sim.Commands.Command.LevelUp(Me, slot));
         }
 
         /// <summary>Escape: drops any aim, sends nothing.</summary>

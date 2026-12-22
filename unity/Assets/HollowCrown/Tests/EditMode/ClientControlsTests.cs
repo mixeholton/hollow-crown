@@ -105,6 +105,29 @@ namespace HollowCrown.Tests
             Assert.That(left, Is.LessThan(0.3f), "the Claimant walked to the click");
             Assert.That(controls.Sent, Is.EqualTo(1), "one click, one order");
             Assert.That(controls.Refused, Is.Zero);
+
+            Press(_keyboard.bKey, queueEventOnly: true);
+            InputSystem.Update();
+            controls.Frame(connection.Session, connection.Scene, false, Vec2.Zero);
+            connection.Frame(clock.Elapsed.TotalSeconds);
+            bool Recalling() => connection.Session.Latest!.Private(0).Order == OrderType.Recall;
+            Run(connection, controls, clock, 3, Recalling, false, Vec2.Zero);
+            Assert.That(Recalling(), Is.True, "B: the server has the Claimant channel home");
+        }
+
+        [Test]
+        public void The_Crown_where_it_lies_reaches_the_controls()
+        {
+            using TestServer server = TestServer.Start(Port);
+            using var connection = new ClientConnection(Content, "127.0.0.1", Port, TeamId.Team1, 0);
+            var controls = new ClientControls(connection.Kits, new ControlsDriver(_map));
+            var clock = Stopwatch.StartNew();
+            Run(connection, controls, clock, 10, () => Mine(connection, out _), false, Vec2.Zero);
+            Assert.That(connection.Link.CrownOnGround, Is.Null, "20 minutes too early");
+            Press(_mouse.rightButton, queueEventOnly: true);
+            InputSystem.Update();
+            controls.Frame(connection.Session, connection.Scene, true, Centre, Centre + new Vec2(0.5f, 0f));
+            Assert.That((controls.Sent, controls.Marker.Kind), Is.EqualTo((1, MarkerKind.Claim)));
         }
 
         [Test]
@@ -212,6 +235,8 @@ namespace HollowCrown.Tests
             Assert.That(renderer.sharedMaterial.color, Is.EqualTo(ClickMarkerView.AttackMoveColour));
             Assert.That(_view.Kind, Is.EqualTo(MarkerKind.AttackMove));
             Assert.That(_view.Ring.transform.localPosition, Is.EqualTo(new Vector3(5, ClickMarkerView.Lift, 6)));
+            _view.Apply(new ClickMarker(new Vec2(5, 6), MarkerKind.Claim, UnitId.None, 6), 1.1);
+            Assert.That(renderer.sharedMaterial.color, Is.EqualTo(ClickMarkerView.ClaimColour));
             Assert.That(_view.Ring.transform.localScale.x, Is.EqualTo(ClickMarkerView.StartSize).Within(1e-5f), "starts over");
             Assert.That(ClickMarkerView.MoveColour, Is.Not.EqualTo(ClickMarkerView.AttackColour));
             Assert.That(ClickMarkerView.AttackMoveColour, Is.Not.EqualTo(ClickMarkerView.AttackColour));

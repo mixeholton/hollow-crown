@@ -6,8 +6,8 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// The click marker (M6 input c2): the moment an order click is made a flat disc shows on the ground where it went,
-    /// green for a move, red for an attack, amber for an attack-move, and shrinks away over <see cref="Lifetime"/>
-    /// seconds. It answers the click at once, before the server has said anything. One object, reused.
+    /// green for a move, red for an attack, amber for an attack-move, gold for the Crown, and shrinks away over
+    /// <see cref="Lifetime"/> seconds. It answers the click at once, before the server has said anything. One object, reused.
     /// </summary>
     public sealed class ClickMarkerView : IDisposable
     {
@@ -17,8 +17,9 @@ namespace HollowCrown.View
         public static readonly Color MoveColour = new Color(0.30f, 0.90f, 0.40f);
         public static readonly Color AttackColour = new Color(0.95f, 0.25f, 0.20f);
         public static readonly Color AttackMoveColour = new Color(1.00f, 0.62f, 0.15f);
+        public static readonly Color ClaimColour = new Color(1.00f, 0.90f, 0.35f);
 
-        private readonly Material _move, _attack, _attackMove;
+        private readonly Material _move, _attack, _attackMove, _claim;
         private readonly MeshRenderer _renderer;
         private int _serial;
         private double _shownAt;
@@ -30,6 +31,7 @@ namespace HollowCrown.View
             _move = new Material(shader) { name = "Marker Move", color = MoveColour };
             _attack = new Material(shader) { name = "Marker Attack", color = AttackColour };
             _attackMove = new Material(shader) { name = "Marker AttackMove", color = AttackMoveColour };
+            _claim = new Material(shader) { name = "Marker Claim", color = ClaimColour };
             Ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Ring.name = "Click marker";
             UnityEngine.Object.DestroyImmediate(Ring.GetComponent<Collider>());
@@ -45,7 +47,7 @@ namespace HollowCrown.View
         public MarkerKind Kind { get; private set; }
 
         public Material MaterialFor(MarkerKind kind) =>
-            kind == MarkerKind.Attack ? _attack : kind == MarkerKind.AttackMove ? _attackMove : _move;
+            kind == MarkerKind.Attack ? _attack : kind == MarkerKind.AttackMove ? _attackMove : kind == MarkerKind.Claim ? _claim : _move;
 
         /// <summary>A new serial shows the marker at its point; then it shrinks and goes once its time is up.</summary>
         public void Apply(in ClickMarker marker, double now)
@@ -76,6 +78,7 @@ namespace HollowCrown.View
             UnityEngine.Object.DestroyImmediate(_move);
             UnityEngine.Object.DestroyImmediate(_attack);
             UnityEngine.Object.DestroyImmediate(_attackMove);
+            UnityEngine.Object.DestroyImmediate(_claim);
         }
     }
 }

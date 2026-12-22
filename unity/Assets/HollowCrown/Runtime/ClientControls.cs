@@ -64,15 +64,15 @@ namespace HollowCrown.View
 
         /// <summary>
         /// One frame: the scene is what the player sees on screen (the last one drawn), the ground point where the
-        /// pointer meets the ground, if it does.
+        /// pointer meets the ground, if it does, and the Crown where it lies (<see cref="ClientLink.CrownOnGround"/>).
         /// </summary>
-        public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground)
+        public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null)
         {
             if (session == null) throw new ArgumentNullException(nameof(session));
             if (session.State != ClientState.Joined) return;
             PlayerControls? controls = Ready(session.Claimant, session.Team);
             if (controls == null) return;
-            controls.Frame(scene, onGround, ground);
+            controls.Frame(scene, onGround, ground, crown);
             Driver.Apply(controls);
             for (int i = 0; i < controls.CommandCount; i++)
             {

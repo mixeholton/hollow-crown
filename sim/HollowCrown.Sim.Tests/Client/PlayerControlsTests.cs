@@ -5,6 +5,7 @@ using HollowCrown.Server;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Setup;
 using HollowCrown.Sim.Units;
@@ -422,6 +423,123 @@ public class PlayerControlsTests
         Command cast = Only(controls);
         Vec2 expected = kit[slot]!.Targeting.Type == TargetingType.Self ? scene[mine].Position : new Vec2(40, 40);
         Assert.That((cast.Type, cast.Slot, cast.Point), Is.EqualTo((CommandType.Cast, slot, expected)));
+    }
+
+    // ------------------------------------------------- level up, recall, claim
+
+    [Test]
+    public void Levelling_asks_for_a_point_on_an_ability_he_has_and_keeps_the_aim()
+    {
+        PlayerControls c = Grael(AtFoe);
+        c.AbilityDown(1, false);
+        c.LevelUp(3);
+        Command level = Only(c);
+        Assert.That((level.Type, level.Unit, level.Slot), Is.EqualTo((CommandType.LevelUp, Me, 3)));
+        Assert.That((c.Aiming, c.Marker.Kind), Is.EqualTo((1, MarkerKind.None)));
+        c.ClearCommands();
+        foreach (int slot in new[] { 5, 99, -1 }) c.LevelUp(slot);
+        Assert.That(c.CommandCount, Is.Zero, "nothing there to level");
+        c.AttackMoveKey();
+        c.LevelUp(0);
+        Assert.That(c.AimingAttackMove, Is.True);
+    }
+
+    [Test]
+    public void Recall_drops_any_aim()
+    {
+        PlayerControls c = Grael(AtFoe);
+        c.AbilityDown(1, false);
+        c.Recall();
+        Assert.That((Only(c).Type, Only(c).Unit, c.Aiming), Is.EqualTo((CommandType.Recall, Me, -1)));
+        c.AttackMoveKey();
+        c.Recall();
+        Assert.That(c.AimingAttackMove, Is.False);
+    }
+
+    [Test]
+    public void A_right_click_on_the_Crown_where_it_lies_claims_it()
+    {
+        int grael = Archetype("claimant.grael");
+        PlayerControls c = Grael(Pointed.None);
+        void Click(Vec2 ground, Pointed at, Vec2? crown, bool onGround = true)
+        {
+            c.ClearCommands();
+            c.Frame(grael, Here, onGround, ground, at, crown);
+            c.Secondary();
+        }
+
+        Vec2 crown = Ground + new Vec2(0f, 0.99f);
+        Click(Ground, Pointed.None, crown);
+        Assert.That((Only(c).Type, Only(c).Unit), Is.EqualTo((CommandType.Claim, Me)));
+        Assert.That((c.Marker.Kind, c.Marker.Point, c.Marker.Serial), Is.EqualTo((MarkerKind.Claim, crown, 1)));
+        Click(Ground, AtFriend, crown);
+        Assert.That(Only(c).Type, Is.EqualTo(CommandType.Claim), "a friend standing on it is not in the way");
+        Click(Ground, AtFoe, crown);
+        Assert.That(Only(c).Type, Is.EqualTo(CommandType.Attack), "an enemy on it comes first");
+        Click(Ground, Pointed.None, null);
+        Assert.That(Only(c).Type, Is.EqualTo(CommandType.Move), "worn, or not yet there");
+        Click(Ground, Pointed.None, Ground + new Vec2(1.01f, 0f));
+        Assert.That(Only(c).Type, Is.EqualTo(CommandType.Move), "past it");
+        Click(Ground, Pointed.None, Ground, onGround: false);
+        Assert.That(c.CommandCount, Is.Zero);
+    }
+
+    /// <summary>Over the wire: the server spends the point, walks to the Crown to claim it, and channels home.</summary>
+    [Test]
+    public void The_server_does_what_the_player_asked()
+    {
+        // The Crown 20 s in, not 20 minutes: the match is the same otherwise.
+        GameContent content = GameContent.Load(path => path == "objectives/crown.json"
+            ? MatchFactoryTests.Read(path).Replace("\"spawnSeconds\": 1200", "\"spawnSeconds\": 20")
+            : MatchFactoryTests.Read(path));
+        Assert.That(content.Crown.SpawnSeconds, Is.EqualTo(20f));
+        var loop = new Loopback();
+        var server = new MatchServer(content, MatchConfig.Standard(1, 3), loop, new ServerOptions { Bots = null });
+        loop.Server = server;
+        ClientSession session = loop.Join(TeamId.Team1, 0);
+        var link = new ClientLink(content, session);
+        var scene = new UnitScene(new UnitLooks(content, session.Wire));
+        double now = 0;
+        void Run(int ticks)
+        {
+            for (int t = 0; t < ticks; t++, now += 1.0 / 30)
+            {
+                loop.Now = now;
+                loop.Pump();
+                link.Frame(now);
+                scene.Update(link.Interpolator);
+                server.Tick();
+            }
+        }
+        Run(10);
+        Unit me = server.Session.Team1[0];
+        var controls = new PlayerControls(Kits, session.Claimant, session.Team);
+        void Press(System.Action what)
+        {
+            Vec2? crown = link.CrownOnGround;
+            controls.Frame(scene, crown != null, crown ?? Vec2.Zero, crown);
+            what();
+            for (int i = 0; i < controls.CommandCount; i++) Assert.That(session.Queue(controls.Command(i)), Is.True);
+            controls.ClearCommands();
+            Run(6);
+        }
+
+        Assert.That((me.SkillPoints, me.Abilities[1].Rank), Is.EqualTo((1, 0)));
+        Press(() => controls.LevelUp(1));
+        Assert.That((me.SkillPoints, me.Abilities[1].Rank), Is.EqualTo((0, 1)));
+        Press(controls.Recall);
+        Assert.That(me.Order.Type, Is.EqualTo(OrderType.Recall));
+        Assert.That(link.CrownOnGround, Is.Null, "not there yet");
+
+        Run(20 * 30);
+        Assert.That(link.CrownOnGround, Is.Not.Null);
+        Assert.That(Vec2.Distance(link.CrownOnGround!.Value, server.World.Crown!.Position), Is.LessThan(0.02f));
+        Press(controls.Secondary);
+        Assert.That(me.Order.Type, Is.EqualTo(OrderType.Claim));
+        for (int t = 0; t < 60 && server.World.Crown.Carrier != me.Id && !me.IsDead; t++) Run(30);
+        Assert.That(server.World.Crown.Carrier, Is.EqualTo(me.Id));
+        Run(6);
+        Assert.That(link.CrownOnGround, Is.Null, "worn");
     }
 
     [Test]
