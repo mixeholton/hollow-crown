@@ -39,6 +39,7 @@ namespace HollowCrown.Sim.Abilities
                 Vec2 away = target.Position - origin;
                 Vec2 direction = away.LengthSquared > 0f ? away * (1f / away.Length) : ctx.Caster.Facing;
                 target.Displacement.Start(DisplacementKind.Knockback, direction, speed, distance);
+                ctx.World.Score.Acted(ctx.Caster, target, ctx.World.Tick);
             }
         }
 

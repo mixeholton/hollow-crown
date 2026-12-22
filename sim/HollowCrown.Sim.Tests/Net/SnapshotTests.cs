@@ -286,7 +286,8 @@ public class SnapshotTests
         Snapshot s = Take(TeamId.Team1);
         (_, int bytes) = Encode(s);
         TestContext.Out.WriteLine($"full snapshot at 3:00: {s.Count} units, {bytes} bytes, {bytes / (double)s.Count:0.0} bytes a unit, {s.LanternCount} lanterns");
-        Assert.That(bytes, Is.LessThan(20 * s.Count + 7 * s.LanternCount)); // a lantern takes 46 bits
+        // Beside the units: a lantern takes 46 bits, a line of the scoreboard up to 12 bytes, a death in the kill feed 6.
+        Assert.That(bytes, Is.LessThan(20 * s.Count + 7 * s.LanternCount + 12 * s.Score.SeatCount + 6 * s.Score.RecentFalls));
     }
 
     // ---------------- The Crown ----------------

@@ -156,6 +156,7 @@ namespace HollowCrown.Net
         private readonly AreaView[] _areas = new AreaView[MaxAreas];
         private readonly LanternView[] _lanterns = new LanternView[MaxLanterns];
         private PublicNews _news = new PublicNews(), _readNews = new PublicNews();
+        private PublicScore _score = new PublicScore(), _readScore = new PublicScore();
         [ThreadStatic] private static MatchNews? t_source; // one per capturing thread, made at its first capture
 
         public Snapshot()
@@ -181,6 +182,9 @@ namespace HollowCrown.Net
 
         /// <summary>The public news as this team is told it: timers, sieges, Bulwarks, the scoreboard.</summary>
         public PublicNews News => _news;
+
+        /// <summary>The scoreboard and the last deaths, the same for both teams.</summary>
+        public PublicScore Score => _score;
         public int Count { get; private set; }
         public ref readonly UnitView this[int index]
         {
@@ -292,6 +296,7 @@ namespace HollowCrown.Net
             CaptureProjectiles(world, team, content);
             CaptureAreas(world, team, content);
             CaptureLanterns(world.Lanterns, team);
+            _score.Capture(world, content);
             MatchNews source = t_source ??= new MatchNews();
             source.Update(world);
             _news.Capture(source, team);
@@ -384,6 +389,7 @@ namespace HollowCrown.Net
             w.WriteVarUInt(Tick);
             WriteState(w);
             _news.Write(w);
+            _score.Write(w);
             WriteLanterns(w);
             w.WriteRanged(Count, 0, MaxUnits);
             for (int i = 0; i < Count; i++) WriteUnit(w, in _units[i]);
@@ -412,6 +418,7 @@ namespace HollowCrown.Net
             uint tick = r.ReadVarUInt();
             if (!ReadState(r, tick)) return false;
             _readNews.Read(r); // a bad read shows in the reader, checked as the message ends
+            if (!_readScore.Read(r, content)) return false;
             if (!ReadLanterns(r)) return false;
 
             int count = r.ReadRanged(0, MaxUnits);
@@ -513,6 +520,7 @@ namespace HollowCrown.Net
             CrownCarrier = _readCarrier;
             InputAck = _readInputAck;
             (_news, _readNews) = (_readNews, _news);
+            (_score, _readScore) = (_readScore, _score);
             Count = count;
             ProjectileCount = projectileCount;
             AreaCount = areaCount;

@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Setup;
 using HollowCrown.Sim.Units;
@@ -16,8 +17,15 @@ public class SnapshotNewsTests
 
     private readonly byte[] _buffer = new byte[64 * 1024];
 
-    /// <summary>For messages written by hand: news with nothing in it (no pits, camps, Bulwarks or Crown).</summary>
+    /// <summary>For messages written by hand: news with nothing in it (no pits, camps, Bulwarks or Crown), and no one on the scoreboard.</summary>
     internal static void WriteNoNews(BitWriter w)
+    {
+        WriteEmptyNews(w);
+        w.WriteRanged(0, 0, MatchScore.MaxSeats);
+    }
+
+    /// <summary>The news part alone, for a message whose score is written after it.</summary>
+    internal static void WriteEmptyNews(BitWriter w)
     {
         w.WriteRanged(0, 0, MatchNews.MaxPits);
         w.WriteRanged(0, 0, MatchNews.MaxCamps);
@@ -168,6 +176,7 @@ public class SnapshotNewsTests
         w.WriteBool(true);
         w.WriteBool(false);
         WriteNews(w, change);
+        w.WriteRanged(0, 0, MatchScore.MaxSeats);
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxUnits);
         w.WriteRanged(0, 0, Snapshot.MaxProjectiles);

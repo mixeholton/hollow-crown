@@ -489,6 +489,7 @@ public class DeltaTests
         w.WriteBool(true);
         w.WriteBool(false);
         w.WriteBool(false); // the news as it was
+        w.WriteBool(false); // the score as well
         w.WriteBool(false); // the lanterns too
         units(w);
         w.WriteVarBits(0, 4); // shots: none gone,

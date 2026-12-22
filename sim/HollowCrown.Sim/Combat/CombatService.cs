@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
@@ -18,12 +19,14 @@ namespace HollowCrown.Sim.Combat
 
         private readonly List<IDamageHook> _hooks = new List<IDamageHook>();
         private readonly long[] _siegeUntilTick;
+        private readonly MatchScore _score;
 
-        public CombatService() : this(new long[3]) { }
+        public CombatService() : this(new long[3], new MatchScore()) { }
 
-        internal CombatService(long[] siegeUntilTick)
+        internal CombatService(long[] siegeUntilTick, MatchScore score)
         {
             _siegeUntilTick = siegeUntilTick;
+            _score = score;
         }
 
         /// <summary>The tick being simulated, kept in step by <see cref="World"/>; stamps who attacked whom.</summary>
@@ -70,6 +73,7 @@ namespace HollowCrown.Sim.Combat
                 // Remembered even if a shield took it all: brains react to being attacked, not to health lost.
                 target.LastAttacker = source.Id;
                 target.LastAttackedAtTick = Tick;
+                _score.Acted(source, target, Tick);
             }
             float absorbed = target.Shields.Absorb(mitigated);
             float healthLost = Math.Min(target.Health, mitigated - absorbed);
@@ -104,6 +108,7 @@ namespace HollowCrown.Sim.Combat
             if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount)) return 0f;
             float healed = Math.Min(amount, Math.Max(0f, target.Stats.Get(StatId.MaxHealth) - target.Health));
             target.Health += healed;
+            if (healed > 0f) _score.Acted(source, target, Tick);
             return healed;
         }
 

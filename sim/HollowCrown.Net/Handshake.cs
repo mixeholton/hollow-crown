@@ -14,8 +14,9 @@ namespace HollowCrown.Net
         /// 7: an own Claimant's order may be an attack-move.
         /// 8: an own Claimant's move speed, whether it may walk and whether it is being moved, for prediction.
         /// 9: how dark a Nearsight is, and the team's own lanterns, for the client's fog.
+        /// 10: the score: every Claimant's pick, kills, deaths, assists and respawn, and the last deaths.
         /// </summary>
-        public const uint Version = 9;
+        public const uint Version = 10;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

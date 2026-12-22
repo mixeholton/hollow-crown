@@ -33,6 +33,8 @@ namespace HollowCrown.Sim.Abilities
             float share = Share.At(ctx.Rank);
             first.Vow.Bind(second, ctx.Caster.Id, this, ctx.Rank, expires, share);
             second.Vow.Bind(first, ctx.Caster.Id, this, ctx.Rank, expires, share);
+            ctx.World.Score.Acted(ctx.Caster, first, ctx.World.Tick);
+            ctx.World.Score.Acted(ctx.Caster, second, ctx.World.Tick);
         }
 
         /// <summary>Ends <paramref name="unit"/>'s vow, if any, for its partner too.</summary>

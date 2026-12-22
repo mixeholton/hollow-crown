@@ -35,7 +35,10 @@ namespace HollowCrown.Sim.Abilities
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects, targets);
             foreach (Unit target in targets)
+            {
                 target.ApplyStatus(Status, source, ctx.Caster.Id, now, duration, magnitude, DamageType, interval);
+                ctx.World.Score.Acted(ctx.Caster, target, ctx.World.Tick);
+            }
         }
 
         public static ApplyStatusEffect Read(ObjectReader r)

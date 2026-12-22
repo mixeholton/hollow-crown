@@ -52,6 +52,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>What happens on death; see <see cref="UnitRole"/>.</summary>
         public UnitRole Role { get; set; }
 
+        /// <summary>A Claimant's seat in <see cref="Scoring.MatchScore"/>, which hands it out; <see cref="Scoring.MatchScore.NoSeat"/> for everyone else.</summary>
+        public int Seat { get; internal set; } = Scoring.MatchScore.NoSeat;
+
         /// <summary>Where a Claimant returns after death.</summary>
         public Vec2 RespawnPoint { get; set; }
 
@@ -297,6 +300,7 @@ namespace HollowCrown.Sim.Units
             SiegeBountyTicks = 0;
             ExperienceBounty = 0f;
             Role = UnitRole.Expendable;
+            Seat = Scoring.MatchScore.NoSeat;
             RespawnPoint = respawnPoint;
             RespawnAtTick = 0;
             ClaimStartTick = 0;

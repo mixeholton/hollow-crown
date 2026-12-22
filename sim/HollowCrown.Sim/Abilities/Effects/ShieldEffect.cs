@@ -23,7 +23,10 @@ namespace HollowCrown.Sim.Abilities
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects, targets);
             foreach (Unit target in targets)
+            {
                 target.Shields.Add(source, amount, expiresAt);
+                ctx.World.Score.Acted(ctx.Caster, target, ctx.World.Tick);
+            }
         }
 
         public static ShieldEffect Read(ObjectReader r)

@@ -4,7 +4,7 @@ using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Claimants
 {
-    /// <summary>Puts a Claimant into a match: level 1, full health and resource, its kit in slots 0 to 3, one skill point.</summary>
+    /// <summary>Puts a Claimant into a match: level 1, full health and resource, its kit in slots 0 to 3, one skill point, a seat in the score.</summary>
     public static class ClaimantSetup
     {
         /// <summary>Spawns <paramref name="definition"/> for <paramref name="team"/> at <paramref name="at"/>, which is also where it respawns.</summary>
@@ -25,6 +25,7 @@ namespace HollowCrown.Sim.Claimants
             u.RespawnPoint = at;
             u.RestoreFullHealth();
             u.RestoreFullResource();
+            world.Score.Seat(u);
             return u;
         }
     }

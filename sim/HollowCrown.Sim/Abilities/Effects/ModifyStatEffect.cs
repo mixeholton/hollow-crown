@@ -30,7 +30,10 @@ namespace HollowCrown.Sim.Abilities
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects, targets);
             foreach (Unit target in targets)
+            {
                 target.AddTimedModifier(modifier, ctx.Caster.Id, ctx.World.Tick, duration);
+                ctx.World.Score.Acted(ctx.Caster, target, ctx.World.Tick);
+            }
         }
 
         public static ModifyStatEffect Read(ObjectReader r)

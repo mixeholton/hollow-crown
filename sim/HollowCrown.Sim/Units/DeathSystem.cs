@@ -23,6 +23,7 @@ namespace HollowCrown.Sim.Units
                 if (!unit.DeathProcessed)
                 {
                     unit.DeathProcessed = true;
+                    world.Score.Died(unit, tick);
                     unit.ClearCombatState();
                     if (unit.Role == UnitRole.Claimant)
                         unit.RespawnAtTick = tick + SimInfo.SecondsToTicks(Progression.RespawnSeconds(unit.Stats.Level));

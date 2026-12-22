@@ -179,6 +179,7 @@ namespace HollowCrown.Sim
                 }
             }
 
+            WriteScore(world.Score);
             WriteInt(world.Camps.Count);
             for (int c = 0; c < world.Camps.Count; c++)
             {
@@ -220,6 +221,29 @@ namespace HollowCrown.Sim
             }
             WriteProjectiles(world.Projectiles);
             WriteAreas(world.Areas);
+        }
+
+        private void WriteScore(Scoring.MatchScore score)
+        {
+            WriteInt(score.SeatCount);
+            for (int s = 0; s < score.SeatCount; s++)
+            {
+                WriteInt(score.UnitAt(s).Index); // its team is the unit's
+                WriteInt(score.UnitAt(s).Generation);
+                WriteInt(score.Kills(s));
+                WriteInt(score.Deaths(s));
+                WriteInt(score.Assists(s));
+                for (int on = 0; on < score.SeatCount; on++) WriteLong(score.ActedAt(s, on));
+            }
+            WriteInt(score.FallCount);
+            for (int f = 0; f < score.RecentFalls; f++)
+            {
+                Scoring.Fall fall = score.Recent(f);
+                WriteLong(fall.Tick);
+                WriteInt(fall.Victim);
+                WriteInt(fall.Killer);
+                WriteInt(fall.Assists);
+            }
         }
 
         // Effect lists are immutable ability data and cannot be hashed by content; their length stands in for them.

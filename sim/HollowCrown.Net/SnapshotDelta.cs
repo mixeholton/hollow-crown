@@ -49,6 +49,9 @@ namespace HollowCrown.Net
             bool news = !_news.ContentEquals(baseline._news); // the news changes seldom: one bit when it did not
             w.WriteBool(news);
             if (news) _news.Write(w);
+            bool score = !_score.ContentEquals(baseline._score); // changes when a Claimant dies or returns
+            w.WriteBool(score);
+            if (score) _score.Write(w);
             bool lanterns = !SameLanterns(baseline); // nor do the lanterns: two or three at most, sent whole
             w.WriteBool(lanterns);
             if (lanterns) WriteLanterns(w);
@@ -77,6 +80,8 @@ namespace HollowCrown.Net
             if (!ReadState(r, tick) || _readTeam != baseline.Team) return false;
             if (r.ReadBool()) _readNews.Read(r);
             else _readNews.CopyFrom(baseline._news);
+            if (!r.ReadBool()) _readScore.CopyFrom(baseline._score);
+            else if (!_readScore.Read(r, content)) return false;
             if (r.ReadBool())
             {
                 if (!ReadLanterns(r)) return false;
@@ -604,7 +609,8 @@ namespace HollowCrown.Net
             if (IsValid != other.IsValid || Tick != other.Tick || Team != other.Team || Result != other.Result ||
                 CrownStatus != other.CrownStatus || CrownSeen != other.CrownSeen || CrownPosition != other.CrownPosition ||
                 CrownCarrier != other.CrownCarrier || Count != other.Count || ProjectileCount != other.ProjectileCount ||
-                AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || LanternCount != other.LanternCount || !_news.ContentEquals(other._news)) return false;
+                AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || LanternCount != other.LanternCount ||
+                !_news.ContentEquals(other._news) || !_score.ContentEquals(other._score)) return false;
             for (int i = 0; i < Count; i++)
                 if (!UnitEquals(in _units[i], in other._units[i])) return false;
             for (int i = 0; i < ProjectileCount; i++)
