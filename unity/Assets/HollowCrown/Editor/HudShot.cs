@@ -1,5 +1,7 @@
+using System;
 using HollowCrown.Client;
 using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
@@ -10,15 +12,17 @@ using HollowCrown.View;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
 
 namespace HollowCrown.Editor
 {
-    /// <summary>
-    /// The player's panel drawn over a picture (M6 HUD b, tools/unity.sh shot): a Claimant of a local match at level 7
-    /// with a piece of Regalia, hurt and shielded, two abilities cooling, points to spend, recalling.
-    /// </summary>
+    /// <summary>The HUD drawn over pictures (M6, tools/unity.sh shot), from matches played in the editor.</summary>
     public static class HudShot
     {
+        /// <summary>
+        /// The player's panel: a Claimant at level 7 with a piece of Regalia, hurt and shielded, two abilities cooling,
+        /// points to spend, recalling.
+        /// </summary>
         /// <param name="shop">Later in the match, with gold to spend and the shop open.</param>
         public static void Draw(GameContent content, RenderTexture target, bool shop = false)
         {
@@ -48,7 +52,86 @@ namespace HollowCrown.Editor
                 snapshot.Private(0).CooldownTicks[2] = 2_400 - t * 20;
                 hud.Update(snapshot, me.Id);
             }
+            Overlay(target, hud, (view, keys) =>
+            {
+                var window = new ShopView(view.Screen, hud.Shop, keys);
+                window.Show(shop);
+                window.Apply(hud);
+            });
+        }
 
+        /// <summary>
+        /// A fight as a player sees it: a Medium 5v5 up to the first moment, three minutes in or later, with five living
+        /// Claimants or more near one of Team 1's, two of each side at least; the units as drawn and the bars over them.
+        /// </summary>
+        /// <param name="shoot">Takes the picture and calls back with it, to draw the HUD over it.</param>
+        public static void Fight(GameContent content, Camera camera, GreyboxMaterials materials, Action<Action<RenderTexture>> shoot)
+        {
+            MatchConfig config = MatchConfig.Standard(5, 9);
+            MatchSession session = MatchFactory.Create(content, config);
+            var driver = new BotDriver(session.World, BotMatch.Utilities(session, content, config));
+            Unit? me = null;
+            while (me == null && session.World.Tick < 20 * 60 * 30)
+            {
+                driver.Think();
+                session.Match.Step();
+                if (session.World.Tick >= 3 * 60 * 30 && session.World.Tick % 15 == 0) me = InAFight(session);
+            }
+            if (me == null) throw new InvalidOperationException("no fight in twenty minutes");
+
+            var wire = new WireContent(content);
+            var history = new SnapshotHistory();
+            history.Capture(session.World, me.Team, wire);
+            var interpolator = new SnapshotInterpolator();
+            interpolator.Update(history, (uint)session.World.Tick, session.World.Tick);
+            var scene = new UnitScene(new UnitLooks(content, wire));
+            scene.Update(interpolator);
+            var snapshot = new Snapshot();
+            snapshot.Capture(session.World, me.Team, wire);
+            var hud = new OwnHud(content, wire);
+            hud.Update(snapshot, me.Id);
+
+            UnitId id = me.Id;
+            TeamId team = me.Team;
+            var root = new GameObject("Units");
+            using (var views = new UnitViews(root.transform, materials))
+            {
+                views.Apply(scene);
+                PlayerCamera.Look(camera, me.Position);
+                shoot(target =>
+                {
+                    camera.aspect = target.width / (float)target.height;
+                    Overlay(target, hud, (view, _) =>
+                    {
+                        var bars = new UnitBarsView(view.Screen);
+                        RuntimePanels.Layout();
+                        bars.Apply(scene, camera, id, team);
+                    });
+                    camera.ResetAspect();
+                });
+            }
+            Object.DestroyImmediate(root);
+        }
+
+        private static Unit? InAFight(MatchSession session)
+        {
+            foreach (Unit me in session.Team1)
+            {
+                if (me.IsDead) continue;
+                int allies = 0, enemies = 0;
+                foreach (Unit u in session.World.Units)
+                {
+                    if (u.Role != UnitRole.Claimant || u.IsDead || Vec2.Distance(u.Position, me.Position) > 8f || !session.World.CanSee(me.Team, u)) continue;
+                    if (u.Team == me.Team) allies++;
+                    else enemies++;
+                }
+                if (allies >= 2 && enemies >= 2 && allies + enemies >= 5) return me;
+            }
+            return null;
+        }
+
+        private static void Overlay(RenderTexture target, OwnHud hud, Action<OwnHudView, InputActionMap> more)
+        {
             using InputActionMap keys = ControlBindings.CreateDefault();
             UIDocument document = OwnHudView.CreateDocument(null);
             PanelSettings settings = Object.Instantiate(document.panelSettings);
@@ -56,9 +139,7 @@ namespace HollowCrown.Editor
             document.panelSettings = settings;
             var view = new OwnHudView(document.rootVisualElement, keys);
             view.Apply(hud);
-            var window = new ShopView(view.Screen, hud.Shop, keys);
-            window.Show(shop);
-            window.Apply(hud);
+            more(view, keys);
             for (int pass = 0; pass < 2; pass++) RuntimePanels.Draw(); // glyphs come into the atlas on the first
             Object.DestroyImmediate(document.gameObject);
             Object.DestroyImmediate(settings);

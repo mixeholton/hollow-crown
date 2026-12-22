@@ -32,6 +32,7 @@ namespace HollowCrown.View
         public CrownView? Crown { get; private set; }
         public OwnHudView? Hud { get; private set; }
         public ShopView? Shop { get; private set; }
+        public UnitBarsView? Bars { get; private set; }
         private HudInput? _hudInput;
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
@@ -41,7 +42,12 @@ namespace HollowCrown.View
             GameContent content = ContentSource.Load();
             Connection = new ClientConnection(content, _host, _port, _team, _pick);
             MapView? map = FindAnyObjectByType<MapView>();
-            GreyboxMaterials materials = map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault();
+            GreyboxMaterials materials = (map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault()).SeenBy(_team);
+            if (map != null)
+            {
+                map.Materials = materials;
+                if (map.Built != null) map.Build(content); // it started first, in the teams' own colours
+            }
             Views = new UnitViews(transform, materials);
             _map = ControlBindings.CreateDefault();
             _map.Enable();
@@ -50,6 +56,7 @@ namespace HollowCrown.View
             Crown = new CrownView(transform, materials.Objective!);
             Hud = new OwnHudView(OwnHudView.CreateDocument(transform).rootVisualElement, _map);
             Shop = new ShopView(Hud.Screen, Connection.Link.Hud.Shop, _map);
+            Bars = new UnitBarsView(Hud.Screen);
             _hudInput = new HudInput(Hud, Shop);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
@@ -75,6 +82,7 @@ namespace HollowCrown.View
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
             Hud.Apply(Connection.Link.Hud);
+            if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team);
             Shop.Apply(Connection.Link.Hud);
         }
 
@@ -83,6 +91,7 @@ namespace HollowCrown.View
             Cursor.lockState = CursorLockMode.None;
             View = null;
             _hudInput = null;
+            Bars = null;
             Shop = null;
             Hud = null; // its document is a child of this object and goes with it
             Marker?.Dispose();

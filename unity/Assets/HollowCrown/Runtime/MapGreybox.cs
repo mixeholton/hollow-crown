@@ -16,6 +16,17 @@ namespace HollowCrown.View
 
         public Material?[] All => new[] { Ground, Wall, Brush, Lane, Team1, Team2, Neutral, Objective };
 
+        /// <summary>
+        /// The same materials as a player of <paramref name="team"/> sees them: the own side in Team 1's colour (blue)
+        /// and the other in Team 2's (red), whichever team it is, as the bars over the units have it.
+        /// </summary>
+        public GreyboxMaterials SeenBy(TeamId team) => new GreyboxMaterials
+        {
+            Ground = Ground, Wall = Wall, Brush = Brush, Lane = Lane, Neutral = Neutral, Objective = Objective,
+            Team1 = team == TeamId.Team2 ? Team2 : Team1,
+            Team2 = team == TeamId.Team2 ? Team1 : Team2,
+        };
+
         public Material? ForTeam(TeamId team) => team == TeamId.Team1 ? Team1 : team == TeamId.Team2 ? Team2 : Neutral;
 
         /// <summary>Plain URP Lit materials in the greybox colours: for tests and the editor (a player build uses the assets).</summary>

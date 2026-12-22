@@ -87,6 +87,11 @@ namespace HollowCrown.Client
         public float Facing;
         /// <summary>Health over max health, 0 to 1 (0 when it has none).</summary>
         public float Health;
+        /// <summary>Shield over max health: more than 1 when it is the larger.</summary>
+        public float Shield;
+        /// <summary>Resource over max resource, and the level; 0 for every unit but a Claimant.</summary>
+        public float Resource;
+        public int Level;
         /// <summary>A Claimant waiting to respawn or a fallen structure (ruins); expendables leave when they die.</summary>
         public bool Dead;
         /// <summary>Hidden inside an allied Levy (Kesh): only ever an own unit, drawn see-through at its host.</summary>
@@ -204,6 +209,9 @@ namespace HollowCrown.Client
                 u.Position = i.Position;
                 u.Facing = i.Facing;
                 u.Health = v.MaxHealth > 0 ? (float)v.Health / v.MaxHealth : 0f;
+                u.Shield = v.MaxHealth > 0 ? (float)v.Shield / v.MaxHealth : 0f;
+                u.Resource = v.MaxResource > 0 ? (float)v.Resource / v.MaxResource : 0f;
+                u.Level = v.Level;
                 u.Dead = v.IsDead;
                 u.Hidden = v.Hidden;
                 u.Invulnerable = v.Invulnerable;

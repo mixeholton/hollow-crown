@@ -1,0 +1,254 @@
+using System.Collections.Generic;
+using HollowCrown.Client;
+using HollowCrown.Editor;
+using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+using HollowCrown.View;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools.Constraints;
+using UnityEngine.UIElements;
+using Is = NUnit.Framework.Is;
+using Object = UnityEngine.Object;
+
+namespace HollowCrown.Tests
+{
+    /// <summary>
+    /// The bars over the units (M6 HUD d): in a match of bots seen by the player's camera, every living unit on screen
+    /// has its one bar over its head and nothing else has. What a bar says is <see cref="UnitBar"/>'s, tested with the
+    /// sim.
+    /// </summary>
+    public class UnitBarsViewTests
+    {
+        private static GameContent? _content;
+        private static GameContent Content => _content ??= ContentSource.Load();
+        private static WireContent? _wire;
+        private static WireContent Wire => _wire ??= new WireContent(Content);
+
+        private GameObject _eye = null!;
+        private Camera _camera = null!;
+        private InputActionMap _keys = null!;
+        private UIDocument _document = null!;
+        private PanelSettings _settings = null!;
+        private RenderTexture _target = null!;
+        private OwnHudView _view = null!;
+        private UnitBarsView _bars = null!;
+
+        private MatchSession _session = null!;
+        private BotDriver _driver = null!;
+        private readonly SnapshotInterpolator _interpolator = new SnapshotInterpolator();
+        private SnapshotHistory _history = null!;
+        private UnitScene _scene = null!;
+        private Unit _me = null!;
+
+        [SetUp]
+        public void Build()
+        {
+            _eye = new GameObject("Eye");
+            _camera = _eye.AddComponent<Camera>();
+            _camera.aspect = 16f / 9f;
+            _keys = ControlBindings.CreateDefault();
+            _document = OwnHudView.CreateDocument(null);
+            _settings = Object.Instantiate(_document.panelSettings);
+            _document.panelSettings = _settings;
+            _target = new RenderTexture(1920, 1080, 0);
+            _settings.targetTexture = _target;
+            _view = new OwnHudView(_document.rootVisualElement, _keys);
+            _bars = new UnitBarsView(_view.Screen);
+
+            MatchConfig config = MatchConfig.Standard(3, 5);
+            _session = MatchFactory.Create(Content, config);
+            _driver = new BotDriver(_session.World, BotMatch.Utilities(_session, Content, config));
+            _history = new SnapshotHistory();
+            _scene = new UnitScene(new UnitLooks(Content, Wire));
+            _me = _session.Team1[0];
+            Play(1);
+            var hud = new OwnHud(Content, Wire);
+            var snapshot = new Snapshot();
+            snapshot.Capture(_session.World, TeamId.Team1, Wire);
+            hud.Update(snapshot, _me.Id);
+            _view.Apply(hud);
+        }
+
+        [TearDown]
+        public void Free()
+        {
+            Object.DestroyImmediate(_document.gameObject);
+            Object.DestroyImmediate(_settings);
+            _target.Release();
+            Object.DestroyImmediate(_target);
+            _keys.Dispose();
+            Object.DestroyImmediate(_eye);
+        }
+
+        private void Play(int ticks)
+        {
+            for (int t = 0; t < ticks; t++)
+            {
+                _driver.Think();
+                _session.Match.Step();
+            }
+            _history.Capture(_session.World, TeamId.Team1, Wire);
+            _interpolator.Update(_history, (uint)_session.World.Tick, _session.World.Tick);
+            _scene.Update(_interpolator);
+        }
+
+        private void Draw()
+        {
+            RuntimePanels.Layout();
+            _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1);
+        }
+
+        private int BarOf(UnitId id)
+        {
+            int found = -1;
+            for (int b = 0; b < _bars.Count; b++)
+            {
+                if (_bars.UnitAt(b) != id) continue;
+                Assert.That(found, Is.EqualTo(-1), "one bar a unit");
+                found = b;
+            }
+            return found;
+        }
+
+        [Test]
+        public void Before_the_first_layout_there_are_none_and_they_lie_under_the_panel()
+        {
+            _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1);
+            Assert.That(_bars.Count, Is.Zero);
+            Assert.That(_view.Screen.IndexOf(_bars.Layer), Is.Zero);
+        }
+
+        [Test]
+        public void Every_living_unit_on_screen_has_its_bar_over_its_head()
+        {
+            var seen = new Dictionary<UnitKind, int>();
+            int off = 0, fallen = 0;
+            for (int second = 0; second < 5 * 60; second += 2)
+            {
+                Play(60);
+                Unit eye = _session.Team1[second / 2 % 3];
+                PlayerCamera.Look(_camera, second % 20 == 0 ? _session.Team2[0].Position : eye.Position);
+                Draw();
+                int shown = 0;
+                for (int i = 0; i < _scene.Count; i++)
+                {
+                    SceneUnit u = _scene[i];
+                    int bar = BarOf(u.Id);
+                    if (u.Dead)
+                    {
+                        fallen++;
+                        Assert.That(bar, Is.EqualTo(-1));
+                        continue;
+                    }
+                    // Unity's own projection, against the view's.
+                    Vector3 p = _camera.WorldToViewportPoint(MapSpace.ToWorld(u.Position, UnitBarsView.Height(u, _scene.Looks)));
+                    Vector2 size = UnitBarsView.FrameSize(u.Kind);
+                    var foot = new Vector2(p.x * 1920f, (1f - p.y) * 1080f);
+                    bool on = p.z > 0f && foot.x > -size.x / 2f && foot.x < 1920f + size.x / 2f && foot.y > 0f && foot.y < 1080f + size.y;
+                    if (!on)
+                    {
+                        off++;
+                        Assert.That(bar, Is.EqualTo(-1), $"{u.Kind} at {foot}");
+                        continue;
+                    }
+                    shown++;
+                    Assert.That(bar, Is.GreaterThanOrEqualTo(0), $"{u.Kind} at {foot}");
+                    Rect r = _bars.FrameAt(bar);
+                    Assert.That(Vector2.Distance(new Vector2(r.center.x, r.yMax), foot), Is.LessThan(0.5f));
+                    Assert.That((r.width, r.height), Is.EqualTo((size.x, size.y)));
+                    seen[u.Kind] = seen.TryGetValue(u.Kind, out int n) ? n + 1 : 1;
+                }
+                Assert.That(_bars.Count, Is.EqualTo(shown), "and no other");
+            }
+            foreach (UnitKind kind in new[] { UnitKind.Claimant, UnitKind.Levy, UnitKind.Monster, UnitKind.Structure })
+                Assert.That(seen.ContainsKey(kind), Is.True, kind.ToString());
+            Assert.That((off > 0, fallen > 0), Is.EqualTo((true, true)));
+        }
+
+        [Test]
+        public void Claimants_lie_on_top_with_their_level_and_the_players_own_topmost()
+        {
+            int most = 0;
+            for (int second = 0; second < 4 * 60; second += 5)
+            {
+                Play(150);
+                PlayerCamera.Look(_camera, _me.Position);
+                Draw();
+                bool claimants = false;
+                int level = 0;
+                for (int b = 0; b < _bars.Count; b++)
+                {
+                    SceneUnit u = _scene[_scene.Find(_bars.UnitAt(b))];
+                    if (claimants) Assert.That(u.Kind, Is.EqualTo(UnitKind.Claimant), "nothing over them");
+                    if (u.Kind != UnitKind.Claimant) continue;
+                    claimants = true;
+                    Label label = _bars.Level(level++);
+                    Assert.That(label.text, Is.EqualTo(u.Level.ToString()));
+                    Assert.That(label.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+                    Assert.That((label.style.translate.value.x.value, label.style.translate.value.y.value), Is.EqualTo((_bars.FrameAt(b).x, _bars.FrameAt(b).y)));
+                }
+                Assert.That(_bars.LevelCount, Is.EqualTo(level));
+                for (int rest = level; rest < 10; rest++) Assert.That(_bars.Level(rest).style.display.value, Is.EqualTo(DisplayStyle.None));
+                if (!_me.IsDead) Assert.That(_bars.UnitAt(_bars.Count - 1), Is.EqualTo(_me.Id));
+                most = Mathf.Max(most, level);
+            }
+            Assert.That(most, Is.GreaterThan(1));
+        }
+
+        [Test]
+        public void A_bar_stands_over_what_is_drawn()
+        {
+            foreach (UnitKind kind in new[] { UnitKind.Claimant, UnitKind.Levy, UnitKind.Monster })
+                Assert.That(UnitBarsView.Height(new SceneUnit { Kind = kind, Radius = 0.5f }, _scene.Looks), Is.GreaterThan(UnitViews.Height(kind)));
+            Assert.That(UnitBarsView.Height(new SceneUnit { Kind = UnitKind.Claimant }, _scene.Looks),
+                Is.GreaterThan(UnitViews.ClaimantHeight + CrownView.Lift + CrownView.PointHeight * CrownView.WornSize), "the Crown worn fits under it");
+            int bulwarks = 0, thrones = 0;
+            for (int a = 0; a < _scene.Looks.Count; a++)
+            {
+                if (_scene.Looks[a].Kind != UnitKind.Structure) continue;
+                bool throne = _scene.Looks[a].Id == "throne";
+                if (throne) thrones++;
+                else bulwarks++;
+                Vector3 at = new Vector3(80f, 0f, 55f);
+                PlayerCamera.Look(_camera, MapSpace.ToSim(at));
+                float radius = _scene.Looks[a].Radius, top = throne ? MapGreybox.ThroneHeight : MapGreybox.BulwarkHeight;
+                float bar = UnitBarsView.Height(new SceneUnit { Kind = UnitKind.Structure, Archetype = a, Radius = radius }, _scene.Looks);
+                float foot = _camera.WorldToViewportPoint(at + Vector3.up * bar).y;
+                Assert.That(foot, Is.GreaterThan(_camera.WorldToViewportPoint(at + Vector3.up * top + Vector3.forward * radius).y), "past the far rim of its top");
+            }
+            Assert.That((bulwarks, thrones), Is.EqualTo((3, 1)));
+        }
+
+        [Test]
+        public void A_player_sees_the_own_side_in_the_same_colour_on_either_team()
+        {
+            GreyboxMaterials whole = GreyboxMaterials.CreateDefault();
+            foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
+            {
+                GreyboxMaterials seen = whole.SeenBy(team);
+                Assert.That(seen.ForTeam(team), Is.SameAs(whole.Team1));
+                Assert.That(seen.ForTeam(team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1), Is.SameAs(whole.Team2));
+                Assert.That(seen.ForTeam(TeamId.Neutral), Is.SameAs(whole.Neutral));
+                Assert.That(seen.All, Is.EquivalentTo(whole.All));
+                Assert.That((seen.Ground, seen.Wall, seen.Brush, seen.Lane, seen.Objective), Is.EqualTo((whole.Ground, whole.Wall, whole.Brush, whole.Lane, whole.Objective)));
+            }
+            foreach (Material? m in whole.All) Object.DestroyImmediate(m);
+        }
+
+        [Test]
+        public void A_frame_allocates_nothing()
+        {
+            Play(90 * 30);
+            PlayerCamera.Look(_camera, _me.Position);
+            Draw();
+            Draw();
+            Assert.That(_bars.Count, Is.GreaterThan(0));
+            Assert.That(() => _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1), Is.Not.AllocatingGCMemory());
+        }
+    }
+}

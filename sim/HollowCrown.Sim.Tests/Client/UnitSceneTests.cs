@@ -95,6 +95,8 @@ public class UnitSceneTests
                     Assert.That((u.Archetype, u.Team, u.Dead, u.Hidden, u.Invulnerable), Is.EqualTo((v.Archetype, v.Team, v.IsDead, v.Hidden, v.Invulnerable)));
                     Assert.That(u.Radius, Is.EqualTo(scene.Looks[v.Archetype].Radius));
                     Assert.That(u.Health, Is.EqualTo(v.MaxHealth > 0 ? (float)v.Health / v.MaxHealth : 0f));
+                    Assert.That(u.Shield, Is.EqualTo(v.MaxHealth > 0 ? (float)v.Shield / v.MaxHealth : 0f));
+                    Assert.That((u.Resource, u.Level), Is.EqualTo((v.MaxResource > 0 ? (float)v.Resource / v.MaxResource : 0f, v.Level)));
                     UnitKind expected = v.Role == UnitRole.Claimant ? UnitKind.Claimant
                         : v.Role == UnitRole.Structure ? UnitKind.Structure
                         : v.Team == TeamId.Neutral ? UnitKind.Monster : UnitKind.Levy;
