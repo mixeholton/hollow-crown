@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using HollowCrown.Client;
 using HollowCrown.Sim.Core;
@@ -33,6 +34,7 @@ namespace HollowCrown.Tests
         private ClientConnection? _other;
         private ClientRunner? _runner;
         private int _frameRate, _vSync;
+        private string _seats = "";
         private readonly List<string> _warnings = new List<string>();
 
         public override void Setup()
@@ -42,6 +44,7 @@ namespace HollowCrown.Tests
             _mouse = InputSystem.AddDevice<Mouse>();
             (_frameRate, _vSync) = (Application.targetFrameRate, QualitySettings.vSyncCount);
             (Application.targetFrameRate, QualitySettings.vSyncCount) = (60, 0);
+            _seats = Path.Combine(Application.temporaryCachePath, "seats-" + Guid.NewGuid().ToString("N"));
             _warnings.Clear();
             Application.logMessageReceived += Hear;
         }
@@ -57,6 +60,7 @@ namespace HollowCrown.Tests
             _relay = null;
             _server?.Dispose();
             _server = null;
+            if (Directory.Exists(_seats)) Directory.Delete(_seats, true);
             (Application.targetFrameRate, QualitySettings.vSyncCount) = (_frameRate, _vSync);
             base.TearDown();
         }
@@ -76,6 +80,11 @@ namespace HollowCrown.Tests
         {
             _server = TestServer.Start(Port, size: size, wait: 1);
             yield return Load(Port, team, pick);
+            yield return InTheMatch();
+        }
+
+        private IEnumerator InTheMatch()
+        {
             yield return Until(10, "joined, with its panel shown and its Claimant drawn", () => _runner!.Connection?.Session.State == ClientState.Joined && _runner.Hud!.Shown &&
                 _runner.Views!.TryGet(_runner.Connection.Session.Claimant, out _));
         }
@@ -83,10 +92,15 @@ namespace HollowCrown.Tests
         private IEnumerator Load(int port, TeamId team, int pick)
         {
             yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            yield return StartGame(port, team, pick);
+        }
+
+        private IEnumerator StartGame(int port, TeamId team, int pick)
+        {
             var holder = new GameObject("Client");
             holder.SetActive(false);
             _runner = holder.AddComponent<ClientRunner>();
-            _runner.Join("127.0.0.1", port, team, pick);
+            _runner.Join("127.0.0.1", port, team, pick, _seats);
             holder.SetActive(true);
             yield return null;
             yield return null;
@@ -284,6 +298,37 @@ namespace HollowCrown.Tests
             yield return Click(runner.Map!.PlaceOf(new Vec2(45f, 55f)), _mouse.rightButton);
             yield return Until(5, "walking", () => Vec2.Distance(Mine(), from) > 3f, () => { Other(); Assert.That(notice.Shown, Is.False); });
             Assert.That(runner.Connection.Link.Snapshots, Is.GreaterThan(snapshots + 5));
+            Assert.That(_warnings, Is.Empty);
+        }
+
+        /// <summary>M7: the game closed in the middle of a match and started again is back in its seat, with what was won there.</summary>
+        [UnityTest, Timeout(60_000)]
+        public IEnumerator A_game_closed_and_started_again_is_back_in_its_seat()
+        {
+            yield return Join(1, TeamId.Team1, 0);
+            ClientLink link = _runner!.Connection!.Link;
+            UnitId mine = _runner.Connection.Session.Claimant;
+            Press(_keyboard.leftCtrlKey, queueEventOnly: true);
+            yield return Tap(_keyboard.qKey);
+            Release(_keyboard.leftCtrlKey, queueEventOnly: true);
+            yield return Until(3, "the first ability learned", () => link.Hud.Ability(0).Rank == 1);
+            double played = link.Hud.MatchSeconds;
+
+            Object.Destroy(_runner.gameObject);
+            _runner = null;
+            yield return null;
+            yield return null;
+            Assert.That(Object.FindObjectsByType<UIDocument>(), Is.Empty);
+
+            double started = Now;
+            yield return StartGame(Port, TeamId.Team1, 0);
+            yield return InTheMatch();
+            link = _runner!.Connection!.Link;
+            Debug.Log($"restart: back in the match {Now - started:0.00} s after the game started, at {link.Hud.MatchSeconds:0.0} s");
+            Assert.That(_runner.Connection.Session.Claimant, Is.EqualTo(mine));
+            Assert.That(link.Hud.Ability(0).Rank, Is.EqualTo(1), "what was learned is learned");
+            Assert.That(link.Hud.MatchSeconds, Is.GreaterThanOrEqualTo(played), "the same match");
+            Assert.That(_runner.Notice!.Shown, Is.False);
             Assert.That(_warnings, Is.Empty);
         }
 

@@ -77,7 +77,9 @@ namespace HollowCrown.Client
 
         /// <summary>
         /// A session for one seat. <paramref name="token"/> is the seat's token from an earlier session's welcome, to
-        /// take the seat back (after a crash or a restart); 0 for a first join.
+        /// take the seat back (after a crash or a restart, <see cref="SeatMemory"/>); 0 for a first join. If the seat
+        /// turns out not to be that token's, it was another match's: it is forgotten, and the session ends as one
+        /// nobody answered, to <see cref="Retry"/> as new.
         /// </summary>
         /// <param name="id">Says which session this is to the server (see <see cref="Id"/>); 0 draws a random one.</param>
         public ClientSession(WireContent wire, IClientTransport transport, TeamId team, int pick, ulong token = 0, uint id = 0)
@@ -107,7 +109,9 @@ namespace HollowCrown.Client
         /// <summary>The server's tick when it welcomed us.</summary>
         public uint JoinedAtTick { get; private set; }
         public RefusalReason Refusal { get; private set; }
-        /// <summary>A try to connect ended with no welcome, and none has come since.</summary>
+        /// <summary>It was welcomed at least once: the seat in <see cref="Token"/> is this match's.</summary>
+        public bool HasJoined { get; private set; }
+        /// <summary>A try to connect ended without an answer, and no welcome has come yet.</summary>
         public bool Unanswered { get; private set; }
         /// <summary>The newest snapshot says the match has ended.</summary>
         public bool IsOver => Latest != null && Latest.Result != MatchResult.Ongoing;
@@ -164,6 +168,12 @@ namespace HollowCrown.Client
                 _reader.Reset(data, count);
                 if (_refusal.TryRead(_reader))
                 {
+                    if (_refusal.Reason == RefusalReason.SeatTaken && Token != 0 && !HasJoined)
+                    {
+                        Token = 0;
+                        State = ClientState.Disconnected;
+                        return;
+                    }
                     Refusal = _refusal.Reason;
                     State = ClientState.Refused;
                     return;
@@ -171,7 +181,7 @@ namespace HollowCrown.Client
                 _stats.Refused++;
             }
             State = ClientState.Disconnected;
-            if (Token == 0) Unanswered = true;
+            if (!HasJoined) Unanswered = true;
         }
 
         /// <summary>A message from the server: the welcome, a refusal, or a snapshot. Never throws on bad bytes.</summary>
@@ -201,6 +211,7 @@ namespace HollowCrown.Client
             Claimant = _welcome.Claimant;
             JoinedAtTick = _welcome.Tick;
             Token = _welcome.Token;
+            HasJoined = true;
             Unanswered = false;
             Rebase(_welcome.LastFrame, _welcome.Resumes);
             State = ClientState.Joined;

@@ -40,7 +40,7 @@ namespace HollowCrown.Client
                 case ClientState.Refused:
                     return new ClientNotice("The server turned you away", Reason(session.Refusal));
                 default:
-                    if (session.Token != 0) return new ClientNotice("Connection lost", "Coming back to your seat");
+                    if (session.HasJoined) return new ClientNotice("Connection lost", "Coming back to your seat");
                     return new ClientNotice("Connecting", session.Unanswered ? "No answer from the server yet, still trying" : "");
             }
         }

@@ -16,10 +16,17 @@ namespace HollowCrown.View
     {
         private readonly LiteNetClientTransport _transport = new LiteNetClientTransport();
 
-        public ClientConnection(GameContent content, string host, int port, TeamId team, int pick)
+        private readonly SeatMemory? _memory;
+
+        /// <param name="seats">
+        /// The folder where the seat's token is kept while the match lasts, so that the game started again gets the seat
+        /// back (<see cref="SeatMemory"/>); null to remember nothing.
+        /// </param>
+        public ClientConnection(GameContent content, string host, int port, TeamId team, int pick, string? seats = null)
         {
             var wire = new WireContent(content);
-            Session = new ClientSession(wire, _transport, team, pick);
+            if (seats != null) _memory = new SeatMemory(seats, host, port, team, pick);
+            Session = new ClientSession(wire, _transport, team, pick, _memory?.Token ?? 0);
             Link = new ClientLink(content, Session);
             Scene = new UnitScene(new UnitLooks(content, wire));
             Kits = new ClaimantKits(content, wire);
@@ -42,6 +49,7 @@ namespace HollowCrown.View
         public bool Frame(double now)
         {
             _transport.Poll();
+            _memory?.Keep(Session);
             _transport.Keep(now);
             bool drawn = Link.Frame(now);
             Scene.Update(Link.Interpolator, Link.Own);

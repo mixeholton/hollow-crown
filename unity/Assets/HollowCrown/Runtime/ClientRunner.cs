@@ -27,6 +27,7 @@ namespace HollowCrown.View
         [SerializeField] private Camera? _camera;
 
         private InputActionMap? _map;
+        private string? _seats;
 
         public ClientConnection? Connection { get; private set; }
         public UnitViews? Views { get; private set; }
@@ -44,17 +45,18 @@ namespace HollowCrown.View
         public PlayerCamera? View { get; private set; }
 
         /// <summary>Another server or seat than the scene's; before the object starts.</summary>
-        public void Join(string host, int port, TeamId team, int pick)
+        /// <param name="seats">Where the seat is remembered, for the game started again; the game's own folder when null.</param>
+        public void Join(string host, int port, TeamId team, int pick, string? seats = null)
         {
             if (Connection != null) throw new System.InvalidOperationException("it has joined already");
-            (_host, _port, _team, _pick) = (host, port, team, pick);
+            (_host, _port, _team, _pick, _seats) = (host, port, team, pick, seats);
         }
 
         private void Start()
         {
             Application.runInBackground = true;
             GameContent content = ContentSource.Load();
-            Connection = new ClientConnection(content, _host, _port, _team, _pick);
+            Connection = new ClientConnection(content, _host, _port, _team, _pick, _seats ?? Application.persistentDataPath);
             MapView? map = FindAnyObjectByType<MapView>();
             GreyboxMaterials materials = (map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault()).SeenBy(_team);
             if (map != null)
