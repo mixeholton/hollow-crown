@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Sim.Bots;
@@ -64,8 +65,9 @@ namespace HollowCrown.Editor
         /// A fight as a player sees it: a Medium 5v5 up to the first moment, three minutes in or later, with five living
         /// Claimants or more near one of Team 1's, two of each side at least; the units as drawn and the bars over them.
         /// </summary>
+        /// <param name="board">With the scoreboard up instead, at the first moment with two deaths in the kill feed.</param>
         /// <param name="shoot">Takes the picture and calls back with it, to draw the HUD over it.</param>
-        public static void Fight(GameContent content, Camera camera, GreyboxMaterials materials, Action<Action<RenderTexture>> shoot)
+        public static void Fight(GameContent content, Camera camera, GreyboxMaterials materials, bool board, Action<Action<RenderTexture>> shoot)
         {
             MatchConfig config = MatchConfig.Standard(5, 9);
             MatchSession session = MatchFactory.Create(content, config);
@@ -74,6 +76,7 @@ namespace HollowCrown.Editor
             var looks = new UnitLooks(content, wire);
             var snapshot = new Snapshot();
             var known = new ClientMatchView(content, wire, TeamId.Team1); // all along: the minimap remembers
+            var score = new ScoreHud(content, wire);
             Unit? me = null;
             while (me == null && session.World.Tick < 20 * 60 * 30)
             {
@@ -82,9 +85,11 @@ namespace HollowCrown.Editor
                 if (session.World.Tick % 15 != 0) continue;
                 snapshot.Capture(session.World, TeamId.Team1, wire);
                 known.Update(snapshot);
-                if (session.World.Tick >= 3 * 60 * 30) me = InAFight(session);
+                if (session.World.Tick < 3 * 60 * 30) continue;
+                score.Update(snapshot, UnitId.None);
+                me = !board ? InAFight(session) : score.FeedCount >= 2 ? session.Team1.FirstOrDefault(u => !u.IsDead) : null;
             }
-            if (me == null) throw new InvalidOperationException("no fight in twenty minutes");
+            if (me == null) throw new InvalidOperationException("no such moment in twenty minutes");
 
             var history = new SnapshotHistory();
             history.Capture(session.World, me.Team, wire);
@@ -96,6 +101,7 @@ namespace HollowCrown.Editor
             hud.Update(snapshot, me.Id);
             var map = new MiniMap(content.Map, looks);
             map.Update(known, me.Id);
+            score.Update(snapshot, me.Id);
             var fog = new TeamFog(content.Map, looks);
             fog.Update(snapshot);
 
@@ -114,6 +120,9 @@ namespace HollowCrown.Editor
                     {
                         var bars = new UnitBarsView(view.Screen);
                         miniMap = new MiniMapView(view.Screen, content.Map, map, fog);
+                        var tally = new ScoreView(view.Screen);
+                        tally.Show(board);
+                        tally.Apply(score);
                         RuntimePanels.Layout();
                         bars.Apply(scene, camera, id, team);
                         miniMap.Apply(camera);
@@ -142,6 +151,22 @@ namespace HollowCrown.Editor
             return null;
         }
 
+        /// <summary>Whether anything as bright as text stands inside this dark label.</summary>
+        private static bool HasText(RenderTexture target, VisualElement label)
+        {
+            Rect place = label.worldBound;
+            int margin = 4; // its border is no text
+            var part = new Texture2D((int)place.width - 2 * margin, (int)place.height - 2 * margin, TextureFormat.RGB24, false);
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            part.ReadPixels(new Rect((int)place.x + margin, target.height - (int)place.yMax + margin, part.width, part.height), 0, 0);
+            RenderTexture.active = previous;
+            bool found = false;
+            foreach (Color32 pixel in part.GetPixels32()) found |= pixel.r > 150 && pixel.g > 150 && pixel.b > 150;
+            Object.DestroyImmediate(part);
+            return found;
+        }
+
         private static void Overlay(RenderTexture target, OwnHud hud, Action<OwnHudView, InputActionMap> more)
         {
             using InputActionMap keys = ControlBindings.CreateDefault();
@@ -152,7 +177,18 @@ namespace HollowCrown.Editor
             var view = new OwnHudView(document.rootVisualElement, keys);
             view.Apply(hud);
             more(view, keys);
-            for (int pass = 0; pass < 2; pass++) RuntimePanels.Draw(); // glyphs come into the atlas on the first
+            RuntimePanels.Draw(); // glyphs come into the atlas on the first
+            // The first run after a change to the code can draw every box and not one letter: try on, and then say so.
+            int passes = 1;
+            bool text = false;
+            while (!text && passes < 20)
+            {
+                RuntimePanels.Draw();
+                passes++;
+                text = HasText(target, view.Clock);
+            }
+            if (passes > 2) Debug.Log($"Hollow Crown: {passes} passes until the HUD's text was drawn");
+            if (!text) throw new InvalidOperationException("the HUD was drawn without its text: run tools/unity.sh shot again");
             Object.DestroyImmediate(document.gameObject);
             Object.DestroyImmediate(settings);
         }

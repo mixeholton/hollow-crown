@@ -31,6 +31,13 @@ namespace HollowCrown.Client
             return name.ToString();
         }
 
+        /// <summary>A Claimant's name without the title: "Brakka, the Royal Mason" is "Brakka".</summary>
+        public static string ShortName(string name)
+        {
+            int comma = name.IndexOf(',');
+            return comma < 0 ? name : name.Substring(0, comma);
+        }
+
         /// <summary>A stat's name inside a line: "max health".</summary>
         public static string Stat(StatId stat)
         {

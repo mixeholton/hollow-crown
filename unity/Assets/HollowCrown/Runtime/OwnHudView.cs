@@ -65,6 +65,7 @@ namespace HollowCrown.View
 
             Clock = Box(new Label(), Back, Trim);
             Clock.style.fontSize = 22;
+            Clock.style.marginLeft = Clock.style.marginRight = Clock.style.marginTop = Clock.style.marginBottom = 0; // in the middle
             Clock.style.paddingLeft = Clock.style.paddingRight = 18;
             Clock.style.paddingTop = Clock.style.paddingBottom = 3;
             Screen.Add(Clock);

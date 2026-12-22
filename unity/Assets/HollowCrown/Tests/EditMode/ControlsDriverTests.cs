@@ -84,6 +84,7 @@ namespace HollowCrown.Tests
                 ControlBindings.Ability(4), "<Keyboard>/d", ControlBindings.Ability(5), "<Keyboard>/f",
                 ControlBindings.CameraCentre, "<Keyboard>/space", ControlBindings.CameraLock, "<Keyboard>/y",
                 ControlBindings.Recall, "<Keyboard>/b", ControlBindings.Shop, "<Keyboard>/p",
+                ControlBindings.Score, "<Keyboard>/tab",
             };
             for (int i = 0; i < expected.Length; i += 2)
             {
@@ -99,7 +100,7 @@ namespace HollowCrown.Tests
             Assert.That(level.bindings.Count, Is.EqualTo(2));
             Assert.That(level.bindings[0].path, Is.EqualTo("<Keyboard>/leftCtrl"));
             Assert.That(level.bindings[1].path, Is.EqualTo("<Keyboard>/rightCtrl"));
-            Assert.That(_map.actions.Count, Is.EqualTo(18));
+            Assert.That(_map.actions.Count, Is.EqualTo(19));
         }
 
         [Test]

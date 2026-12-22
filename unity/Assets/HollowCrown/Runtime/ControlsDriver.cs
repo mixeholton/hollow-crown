@@ -14,7 +14,7 @@ namespace HollowCrown.View
     /// </summary>
     public sealed class ControlsDriver
     {
-        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _shop, _cameraCentre, _cameraLock;
+        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _shop, _score, _cameraCentre, _cameraLock;
         private readonly InputAction[] _abilities = new InputAction[ControlBindings.AbilityKeys.Length];
 
         public ControlsDriver(InputActionMap map)
@@ -30,6 +30,7 @@ namespace HollowCrown.View
             _levelUp = map.FindAction(ControlBindings.LevelUp, true);
             _recall = map.FindAction(ControlBindings.Recall, true);
             _shop = map.FindAction(ControlBindings.Shop, true);
+            _score = map.FindAction(ControlBindings.Score, true);
             _cameraCentre = map.FindAction(ControlBindings.CameraCentre, true);
             _cameraLock = map.FindAction(ControlBindings.CameraLock, true);
             for (int slot = 0; slot < _abilities.Length; slot++) _abilities[slot] = map.FindAction(ControlBindings.Ability(slot), true);
@@ -44,8 +45,9 @@ namespace HollowCrown.View
         public bool CameraCentreHeld => _cameraCentre.IsPressed();
         public bool CameraLockPressed => _cameraLock.WasPressedThisFrame();
 
-        /// <summary>What the HUD goes by (<see cref="HudInput"/>): its shop key, Escape, and a click with either button.</summary>
+        /// <summary>What the HUD goes by (<see cref="HudInput"/>): its shop key, its scoreboard key while held, Escape, and a click with either button.</summary>
         public bool ShopPressed => _shop.WasPressedThisFrame();
+        public bool ScoreHeld => _score.IsPressed();
         public bool CancelPressed => _cancel.WasPressedThisFrame();
         public bool ClickPressed => ConfirmPressed || OrderPressed;
         /// <summary>The left and the right button by themselves, for the minimap; the left also while held.</summary>
