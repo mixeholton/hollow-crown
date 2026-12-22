@@ -17,19 +17,19 @@ namespace HollowCrown.Sim.Bots
     {
         // Measured, not assumed (docs/BLUEPRINT.md §6.2): the blueprint's human reaction times (400/250/150 ms) made
         // no difference, because these bots react to nothing (no dodging, no kiting). Easy and Medium are as slow
-        // as they must be to lose the ladder. Hard beat Medium 41 of 64 (wide ladder, balanced content) retreating
-        // at 40% and leaving the crown; the crown and the 30% retreat it had won 21.
+        // as they must be to lose the ladder. All retreat at 30%: since Levies let go of a Claimant (Ai/LevySystem) and
+        // count in the odds, Hard beat Medium 23 of 32 at 30%, 15 at 40% and 13 at 20%.
 
-        /// <summary>800 ms; does not last-hit, four seconds between casts. Loses 3 in 4 to Medium and to Hard.</summary>
-        public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 24, 4f, 0.3f, 0f, followsPlan: false);
+        /// <summary>1200 ms; does not last-hit, six seconds between casts. Loses 4 in 5 to Medium and 2 in 3 to Hard.</summary>
+        public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 36, 6f, 0.3f, 0f, followsPlan: false);
         /// <summary>500 ms; some last-hitting, 2.5 s between casts.</summary>
         public static readonly BotProfile Medium = new BotProfile(BotTier.Medium, 15, 2.5f, 0.3f, 0.35f, followsPlan: false);
         /// <summary>
-        /// 167 ms (150 rounded up to whole ticks); chains casts, goes hardest for the most wounded, gives up a fight at
-        /// 40% rather than 30%, and takes its team brain's duties (none of which it acts on yet: every objective
+        /// 167 ms (150 rounded up to whole ticks); chains casts, goes hardest for the most wounded, and
+        /// takes its team brain's duties (none of which it acts on yet: every objective
         /// measured as a loss).
         /// </summary>
-        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.4f, 0.7f, followsPlan: true);
+        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.7f, followsPlan: true);
 
         public static BotProfile For(BotTier tier) =>
             tier == BotTier.Easy ? Easy : tier == BotTier.Medium ? Medium : Hard;

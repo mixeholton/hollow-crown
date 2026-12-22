@@ -159,18 +159,59 @@ public class LevySystemTests
     }
 
     [Test]
-    public void A_Levy_keeps_its_target_when_a_better_one_walks_up()
+    public void A_Levy_lets_go_of_a_Claimant_as_soon_as_an_enemy_Levy_is_in_reach()
     {
         Unit levy = Levy(TeamId.Team1, V(0, 0));
         Unit claimant = Unit(TeamId.Team2, V(0, 3), role: UnitRole.Claimant);
         _match.Step();
         Assert.That(TargetOf(levy), Is.EqualTo(claimant.Id));
+        Run(LevySystem.ScanTicks * 3);
+        Assert.That(TargetOf(levy), Is.EqualTo(claimant.Id), "alone with it, it keeps at it");
 
         Unit enemyLevy = Unit(TeamId.Team2, V(0, -2));
+        Run(LevySystem.ScanTicks);
+
+        Assert.That(TargetOf(levy), Is.EqualTo(enemyLevy.Id));
+    }
+
+    [TestCase(UnitRole.Expendable)]
+    [TestCase(UnitRole.Structure)]
+    public void A_Levy_keeps_any_other_target_when_a_nearer_or_better_one_walks_up(UnitRole kept)
+    {
+        Unit levy = Levy(TeamId.Team1, V(0, 0));
+        Unit first = Unit(TeamId.Team2, V(0, 3), role: kept);
+        _match.Step();
+        Assert.That(TargetOf(levy), Is.EqualTo(first.Id));
+
+        Unit(TeamId.Team2, V(0, -1.5f));
         Run(LevySystem.ScanTicks * 3);
 
-        Assert.That(TargetOf(levy), Is.EqualTo(claimant.Id), "no switching between ordinary targets");
-        Assert.That(enemyLevy.IsDead, Is.False);
+        Assert.That(TargetOf(levy), Is.EqualTo(first.Id));
+    }
+
+    [Test]
+    public void A_Levy_that_answered_a_call_for_help_goes_back_to_the_Levies_when_the_call_is_over()
+    {
+        // Found by bots: it never did, so one trade turned a whole wave on a Claimant for good. It followed him home
+        // past every Levy of his own, at his own speed, and half of all Levy damage to Claimants was dealt that way.
+        Unit levy = Levy(TeamId.Team1, V(0, 0), damage: 1f);
+        Unit enemyLevy = Unit(TeamId.Team2, V(0, -1.5f), damage: 1f);
+        Unit ally = Unit(TeamId.Team1, V(4, 0), role: UnitRole.Claimant);
+        Unit enemyClaimant = Unit(TeamId.Team2, V(5.5f, 0), role: UnitRole.Claimant);
+        _match.Step();
+        _world.Combat.Deal(enemyClaimant, ally, DamageType.True, 1f);
+        long hit = _world.Tick;
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That(TargetOf(levy), Is.EqualTo(enemyClaimant.Id), "it came to help");
+
+        while (_world.Tick < hit + LevySystem.CallForHelpTicks)
+        {
+            _match.Step();
+            Assert.That(TargetOf(levy), Is.EqualTo(enemyClaimant.Id), "and keeps at it for as long as the call lasts");
+        }
+        Run(LevySystem.ScanTicks + 2);
+
+        Assert.That(TargetOf(levy), Is.EqualTo(enemyLevy.Id), "then back to its own fight");
     }
 
     [Test]
@@ -194,6 +235,25 @@ public class LevySystemTests
         Assert.That(ally.LastAttacker, Is.EqualTo(enemyClaimant.Id));
         Assert.That(switchedAfter, Is.GreaterThan(0), "the Levy came to its Claimant's defence");
         Assert.That(switchedAfter, Is.LessThanOrEqualTo(30 + LevySystem.ScanTicks), "within a wind-up plus one look-around");
+    }
+
+    [Test]
+    public void Helping_against_one_attacker_it_does_not_turn_to_a_second_nearer_one()
+    {
+        Unit levy = Levy(TeamId.Team1, V(0, 0), damage: 1f);
+        Unit ally = Unit(TeamId.Team1, V(1, 0), role: UnitRole.Claimant);
+        Unit second = Unit(TeamId.Team1, V(-1, 0), role: UnitRole.Claimant);
+        Unit attacker = Unit(TeamId.Team2, V(5, 0), role: UnitRole.Claimant);
+        Unit nearer = Unit(TeamId.Team2, V(-3, 0), role: UnitRole.Claimant);
+        levy.Stats.SetBase(StatId.MoveSpeed, 0f); // walking up to the first would make the second the farther one
+        _world.Combat.Deal(attacker, ally, DamageType.True, 1f);
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That(TargetOf(levy), Is.EqualTo(attacker.Id));
+
+        _world.Combat.Deal(nearer, second, DamageType.True, 1f);
+        Run(LevySystem.ScanTicks * 2);
+
+        Assert.That(TargetOf(levy), Is.EqualTo(attacker.Id));
     }
 
     [Test]

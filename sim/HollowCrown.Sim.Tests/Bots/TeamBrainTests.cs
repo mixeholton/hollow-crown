@@ -280,10 +280,6 @@ public class TeamBrainTests
             "the brain still calls for it: the bots decline");
     }
 
-    /// <summary>
-    /// Hard, also contesting the crown, at the 30% retreat the crown plan was built with (Hard now gives up at 40%):
-    /// what the plan's crown tests are about.
-    /// </summary>
-    private static readonly BotProfile Contesting =
-        new BotProfile(BotTier.Hard, BotProfile.Hard.ReactionTicks, BotProfile.Hard.ComboGapSeconds, 0.3f, BotProfile.Hard.Focus, followsPlan: true, contestsCrown: true);
+    /// <summary>Hard, also contesting the crown: what the plan's crown tests are about.</summary>
+    private static readonly BotProfile Contesting = BotProfile.Hard.ContestingTheCrown();
 }

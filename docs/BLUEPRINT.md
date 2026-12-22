@@ -379,8 +379,9 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   listed first; 0 bytes a think. `UtilityBot` weighs four actions: heal (in the fountain, until about 98%), retreat
   (logistic around 30% health; recalls, or walks when an enemy Claimant is within 8 m, and drops a recall when
   one walks up), fight each foe within 8 m that no enemy Bulwark covers (nearness, kind: Claimant 1, Levy 0.45,
-  structure 0.35, how wounded it is, the odds as the share of visible Claimant health within 10 m on its side,
-  its own health), and hold the lane (a flat 0.15). Shopping and learning are not decisions: as the Dummy.
+  structure 0.35, how wounded it is, the odds as the share of visible Claimant health within 10 m on its side, each
+  Levy within 7 m of the target counting for a fifth of the bot's own full health, its own health; a Claimant under
+  his Bulwark never, Levies there or not, since hurting him draws its fire), and hold the lane (a flat 0.15). Shopping and learning are not decisions: as the Dummy.
   **Measured, not assumed:** against Dummies over twelve 5v5 matches (three line-up splits, each brain on each
   line-up and each side) it won 7: no better than a coin. Two lessons from the first weights, which won 1 of 4:
   odds must guard every target, not only Claimants (else an outnumbered bot farms Levies while it dies), and a
@@ -476,13 +477,21 @@ delay on the team's perception), the least time between casts, the health share 
 copied frames per team; `BotDriver` sizes it to the slowest bot and hands each bot the newest frame at least its
 reaction old (its own Claimant it always sees live). 0 bytes a tick.
 
-| Tier | Reaction | Between casts | Focus | Retreats at | Wide ladder (64 matches, balanced content) |
+| Tier | Reaction | Between casts | Focus | Retreats at | Five a side |
 |---|---|---|---|---|---|
-| Easy | 24 ticks (800 ms) | 4 s | 0 | 30% | loses 53 of 64 to Hard, 50 of 64 to Medium |
-| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | 30% | beats Easy 49 of 64 (50 before the side-bias fix) |
-| Hard | 5 ticks (167 ms) | none | 0.7 | 40% | **beats Medium 42 of 64**, Easy 62 (41 and 53 before the side-bias fix) |
+| Easy | 36 ticks (1200 ms) | 6 s | 0 | 30% | loses 31 of 48 to Hard, 51 of 64 to Medium |
+| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | 30% | beats Easy 51 of 64 |
+| Hard | 5 ticks (167 ms) | none | 0.7 | 30% | **beats Medium 63 of 96**, Easy 31 of 48 |
 
-**[Certain] How Hard got there (2026-12-20, after the Quill fix in §6.1):** Hard as it was (30% retreat, going for
+**[Certain] Tuned again (M7, 2026-12-22, `soak --bots A --vs B`, both sides, seeds not used for tuning except half of
+Medium against Easy):** the first numbers (Easy 800 ms and 4 s, Hard retreating at 40%) were tuned while Levies
+never let go of a Claimant (§13). That punished whoever fought most and hid how good Easy was: once fixed, Hard at
+40% won 15 of 32 against Medium, and Easy won 13 of 32 against Hard. Hard at 30% won 23, at 20% 13; contesting the
+crown (16), grouping (17) and jungling (14) are still losses. Making Easy ignore Levies and Bulwarks as a beginner
+does was tried and dropped: 17 of 32 for Medium, no better than nothing. **Known limit:** Hard beats Easy less often
+than Medium does.
+
+**[Certain] How Hard got to 40% before that (2026-12-20, after the Quill fix in §6.1):** Hard as it was (30% retreat, going for
 the crown) beat Medium 21 of 64; leaving the crown 35; retreating at 40% and going for the crown 34; both, 41.
 So Hard follows the plan but acts on none of it: contesting the crown is its own profile flag
 (`ContestsCrown`, off for every tier, like the Gaoler, jungling and grouping). **[Likely]** Retreating earlier
@@ -499,7 +508,7 @@ the extremes they do: a 2 s reaction won 2 of 12, never casting 3 of 12. **[Like
 bots react to nothing (no dodging, kiting or interrupting), so seeing late costs little; human reaction times
 will matter once they do. Until then Easy and Medium are as slow as they must be to lose. Twelve matches of a
 chaotic game separate only big gaps (9 of 12 happens by chance about 7% of the time), so treat 6 to 8 of 12 as
-equal. Easy and Medium retreat at 30%: retreating at 20% (bravery) neither helped nor hurt (Hard: 40%, above).
+equal. Retreating at 20% (bravery) neither helped nor hurt.
 
 **Dummy as built (M3, `Bots/DummyBot`, `Bots/BotMatch`):** thinks 5×/s, staggered. It spends one skill point a
 think (ultimate first, else the lowest basic; from M4 it reads only its team's perception), buys the dearest regalia it can afford at the shop or while dead,
@@ -777,7 +786,11 @@ A Levy walks its lane toward the enemy base. Every 8 ticks (and at once when its
 enemies within 7 m and picks, in order: **(1)** an enemy Claimant who hurt an allied Claimant near it in the last
 2 s (call for help), **(2)** the nearest enemy Levy or other expendable unit, **(3)** the nearest enemy Claimant,
 **(4)** the nearest enemy structure. Ties: nearer body, then the earlier spawn of its team (`Unit.TeamSerial`, never the pool slot: §6.3). It keeps its target until the target dies
-or is more than 10 m away; only a call for help makes it switch early. Neutral monsters are never targeted. After a
+or is more than 10 m away, with two exceptions: a call for help takes over at once, and a Claimant is let go for any
+Levy in reach once the call is over. **[Certain]** Without the second, one trade turned a whole wave on a Claimant
+all the way home (they walk as fast as he does): Levies struck 54% of the killing blows between Medium bots, 24%
+after. A structure is kept: Levies that turn from a Bulwark to an arriving wave made matches 6 minutes longer and
+changed nothing else. Neutral monsters are never targeted. After a
 chase it walks on along the lane and never turns back for a waypoint it is already past. **[Guessing]** These
 numbers are first guesses for playtests; the order (defend Claimants, fight Levies, then heroes, then towers) is
 what makes "don't hit a Claimant inside their Levies" a lesson players learn.

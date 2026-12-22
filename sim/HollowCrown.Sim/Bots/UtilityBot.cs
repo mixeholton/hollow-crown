@@ -1,4 +1,5 @@
 using System;
+using HollowCrown.Sim.Ai;
 using HollowCrown.Sim.Bots.Utility;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
@@ -20,6 +21,11 @@ namespace HollowCrown.Sim.Bots
         public const float AggroRange = 8f;
         /// <summary>How far around a fight it counts Claimants for the odds.</summary>
         public const float SkirmishRadius = 10f;
+        /// <summary>
+        /// What a Levy near a fight adds to its side of the odds, in shares of the bot's own full health. Measured
+        /// (docs/BLUEPRINT.md §6.1): when only Claimants counted, bots took even fights in the middle of a wave.
+        /// </summary>
+        public const float LevyWeight = 0.2f;
         public const float CommitmentBonus = 0.25f;
         /// <summary>How recent a hit makes a recall pointless.</summary>
         public const long RecentlyHitTicks = 2 * SimInfo.TicksPerSecond;
@@ -78,6 +84,7 @@ namespace HollowCrown.Sim.Bots
         /// <summary>
         /// The share of the visible Claimant health within <see cref="SkirmishRadius"/> of the target that is on
         /// the bot's side (itself included): 0.5 is an even fight, 0.25 is one against three of the same health.
+        /// Each Levy near enough to the target to join in counts for its side too (<see cref="LevyWeight"/>).
         /// </summary>
         private static float Odds(BotContext c, int target)
         {
@@ -87,10 +94,13 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < seen.Count; i++)
             {
                 Sighting u = seen[i];
-                if (u.Role != UnitRole.Claimant || !u.Visible || u.Id == c.Me.Id) continue;
-                if (Vec2.DistanceSquared(u.Position, at) > SkirmishRadius * SkirmishRadius) continue;
-                if (u.Team == c.Me.Team) ours += u.Health;
-                else if (u.Team != TeamId.Neutral) theirs += u.Health;
+                bool levy = u.Brain == BrainKind.Levy;
+                if ((u.Role != UnitRole.Claimant && !levy) || !u.Visible || u.Id == c.Me.Id) continue;
+                float reach = levy ? LevySystem.AcquireRange : SkirmishRadius;
+                if (Vec2.DistanceSquared(u.Position, at) > reach * reach) continue;
+                float weight = levy ? LevyWeight * c.Me.MaxHealth : u.Health;
+                if (u.Team == c.Me.Team) ours += weight;
+                else if (u.Team != TeamId.Neutral) theirs += weight;
             }
             return ours / (ours + theirs);
         }
@@ -147,7 +157,7 @@ namespace HollowCrown.Sim.Bots
         /// Fights one enemy in sight: scored per target by distance, kind (Claimants over Levies over structures),
         /// how wounded it is (as much as the profile's focus says), the odds around it and the bot's own health
         /// (judged against where the profile retreats). Never what an enemy Bulwark covers with no allied Levy to
-        /// take the shots.
+        /// take the shots, and never a Claimant it covers.
         /// </summary>
         private sealed class Fight : UtilityAction
         {
@@ -174,7 +184,7 @@ namespace HollowCrown.Sim.Bots
                 if (!BotSkills.IsFoe(u, context.Me.Team)) return false;
                 float reach = AggroRange + u.Radius;
                 if (Vec2.DistanceSquared(context.Me.Position, u.Position) > reach * reach) return false;
-                return !BotSkills.Covered(context.Perception, context.Me.Team, u.Position);
+                return !BotSkills.Covered(context.Perception, context.Me.Team, u.Position, drawsFire: u.Role == UnitRole.Claimant);
             }
 
             public override void Execute(BotContext context, int target) => _bot.Engage(context, target);

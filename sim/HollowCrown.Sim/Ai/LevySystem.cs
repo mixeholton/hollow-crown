@@ -16,7 +16,9 @@ namespace HollowCrown.Sim.Ai
     /// <item>the nearest enemy structure.</item>
     /// </list>
     /// Ties go to the nearer body, then the lower team serial (<see cref="Targeting.Beats"/>). A Levy keeps its target until it dies or gets further than
-    /// <see cref="LeashRange"/>; only a call for help makes it switch early. Without a target it walks on along the
+    /// <see cref="LeashRange"/>, with two exceptions: a call for help takes over at once, and a Claimant who no longer
+    /// is one is let go for any Levy in reach (else one trade turns a whole wave on him all the way home; a structure
+    /// is kept, or sieges stall: docs/BLUEPRINT.md §13). Without a target it walks on along the
     /// lane, skipping waypoints it is already past (so a chase never makes it walk back), and stops at the last one.
     /// Neutral units (monsters) are never targeted.
     /// </summary>
@@ -50,9 +52,10 @@ namespace HollowCrown.Sim.Ai
                 {
                     if (tick < brain.NextScanTick) continue;
                     brain.NextScanTick = tick + ScanTicks;
-                    if (Rank(world, unit, current) == RankCallForHelp) continue;
-                    Unit? helper = FindTarget(world, unit, callForHelpOnly: true);
-                    if (helper != null) unit.Order = UnitOrder.AttackUnit(helper.Id);
+                    int rank = Rank(world, unit, current);
+                    if (rank == RankCallForHelp) continue;
+                    Unit? better = FindTarget(world, unit, below: rank == RankClaimant ? RankClaimant : RankExpendable);
+                    if (better != null) unit.Order = UnitOrder.AttackUnit(better.Id);
                     continue;
                 }
 
@@ -61,7 +64,7 @@ namespace HollowCrown.Sim.Ai
                 if (lostTarget || tick >= brain.NextScanTick)
                 {
                     brain.NextScanTick = tick + ScanTicks;
-                    Unit? found = FindTarget(world, unit, callForHelpOnly: false);
+                    Unit? found = FindTarget(world, unit, below: RankNone);
                     if (found != null)
                     {
                         unit.Order = UnitOrder.AttackUnit(found.Id);
@@ -80,9 +83,8 @@ namespace HollowCrown.Sim.Ai
             return unit.EdgeDistanceTo(target) <= LeashRange ? target : null;
         }
 
-        
-
-        private Unit? FindTarget(World world, Unit unit, bool callForHelpOnly)
+        /// <summary>The best enemy in reach of a rank before <paramref name="below"/>; null if there is none.</summary>
+        private Unit? FindTarget(World world, Unit unit, int below)
         {
             List<Unit> nearby = _nearby!;
             world.Spatial.QueryCircle(unit.Position, AcquireRange, nearby);
@@ -95,7 +97,7 @@ namespace HollowCrown.Sim.Ai
                 Unit other = nearby[i];
                 if (!Targeting.IsHostile(world, unit, other)) continue;
                 int rank = Rank(world, unit, other);
-                if (callForHelpOnly && rank != RankCallForHelp) continue;
+                if (rank >= below) continue;
                 float distance = unit.EdgeDistanceTo(other);
                 if (Targeting.Beats(rank, distance, other, bestRank, bestDistance, best))
                 {

@@ -1,4 +1,5 @@
 using System.Linq;
+using HollowCrown.Sim.Ai;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
@@ -127,6 +128,94 @@ public class UtilityBotTests
         Play(0.5f);
         Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("fight"));
         Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(a.Id), "the nearest of an even three");
+    }
+
+    [TestCase(0, "fight")]
+    [TestCase(8, "hold the lane")]
+    public void An_even_fight_in_the_middle_of_the_enemys_Levies_is_not_even(int levies, string expected)
+    {
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        Enemy(new Vec2(4f, 0), UnitRole.Claimant, max, max);
+        for (int i = 0; i < levies; i++) Levy(TeamId.Team2, new Vec2(5f, i - levies / 2f));
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Levies_of_its_own_make_a_fight_among_the_enemys_even_again()
+    {
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        Unit foe = Enemy(new Vec2(4f, 0), UnitRole.Claimant, max, max);
+        for (int i = 0; i < 8; i++)
+        {
+            Levy(TeamId.Team2, new Vec2(5f, i - 4f));
+            Levy(TeamId.Team1, new Vec2(1f, i - 4f));
+        }
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(foe.Id));
+    }
+
+    [Test]
+    public void A_whole_wave_with_no_Claimant_in_it_is_still_there_to_farm()
+    {
+        for (int i = 0; i < 6; i++) Levy(TeamId.Team2, new Vec2(4f, i - 3f));
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo("fight"));
+    }
+
+    [Test]
+    public void Claimants_count_further_from_the_fight_than_Levies_do()
+    {
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        Enemy(new Vec2(1.5f, 0), UnitRole.Claimant, max, max);
+        Unit more = _me;
+        for (int i = 0; i < 3; i++) more = Enemy(new Vec2(1.5f - LevySystem.AcquireRange - 1.5f, i - 1f), UnitRole.Claimant, max, max);
+        Play(0.3f);
+        Assert.That(_world.CanSee(TeamId.Team1, more), Is.True);
+        Assert.That(_bot.Reasoner.Current?.Name, Is.Not.EqualTo("fight"), "three more are a few steps away");
+    }
+
+    [Test]
+    public void Levies_too_far_from_the_fight_to_join_it_do_not_count()
+    {
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        Unit foe = Enemy(new Vec2(1.5f, 0), UnitRole.Claimant, max, max);
+        Unit levy = _me;
+        for (int i = 0; i < 16; i++) levy = Levy(TeamId.Team2, new Vec2(1.5f - LevySystem.AcquireRange - 1.5f, (i - 8f) * 0.25f));
+        Play(0.3f);
+        Assert.That(_world.CanSee(TeamId.Team1, levy), Is.True);
+        Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(foe.Id));
+    }
+
+    [TestCase(UnitRole.Claimant, false)]
+    [TestCase(UnitRole.Expendable, true)]
+    public void Under_an_enemy_Bulwark_with_Levies_to_take_the_shots_it_fights_Levies_but_no_Claimant(UnitRole role, bool fights)
+    {
+        // Hurting a Claimant there turns the Bulwark on whoever did it, Levies or not (Ai/BulwarkSystem).
+        Unit? tower = null;
+        foreach (Unit u in _world.Units)
+            if (tower == null && u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2 && !u.IsInvulnerable) tower = u;
+        Vec2 lane = (_centre - tower!.Position).Normalized;
+        _me.Position = tower.Position + lane * 9f;
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        Unit foe = Enemy(lane * -3f, role, max * 0.5f, max);
+        for (int i = 0; i < 3; i++) Levy(TeamId.Team1, lane * -2f + new Vec2(0, i));
+        TeamPerception seen = _driver.Perception(TeamId.Team1);
+        Play(0.3f);
+        Assert.That(BotSkills.Covered(seen, TeamId.Team1, foe.Position), Is.False, "the Levies tank it");
+        Assert.That(BotSkills.Covered(seen, TeamId.Team1, foe.Position, drawsFire: true), Is.True);
+        Play(0.3f);
+        Assert.That(_bot.Reasoner.CurrentTarget == foe.Id, Is.EqualTo(fights));
+    }
+
+    private Unit Levy(TeamId team, Vec2 offset)
+    {
+        Unit u = _world.Units.Spawn(team, _me.Position + offset, 0.4f);
+        u.Role = UnitRole.Expendable;
+        u.Brain.AssignLevy(MatchFactoryTests.Content().Map.Lanes[0], team);
+        u.Stats.SetBase(StatId.MaxHealth, 450f);
+        u.RestoreFullHealth();
+        return u;
     }
 
     [Test]

@@ -23,8 +23,11 @@ namespace HollowCrown.Sim.Bots
         public static bool IsFoe(in Sighting u, TeamId me) =>
             u.Visible && u.Team != me && u.Team != TeamId.Neutral && !u.IsInvulnerable;
 
-        /// <summary>True if fighting at <paramref name="at"/> means standing under an enemy Bulwark with no Levy to tank it.</summary>
-        public static bool Covered(TeamPerception seen, TeamId team, Vec2 at)
+        /// <summary>
+        /// True if fighting at <paramref name="at"/> means being shot by an enemy Bulwark: one reaches there, and no
+        /// Levy is there to tank it or the fight <paramref name="drawsFire"/> (hurting a Claimant does, Levies or not).
+        /// </summary>
+        public static bool Covered(TeamPerception seen, TeamId team, Vec2 at, bool drawsFire = false)
         {
             for (int i = 0; i < seen.Count; i++)
             {
@@ -32,7 +35,7 @@ namespace HollowCrown.Sim.Bots
                 if (tower.Brain != BrainKind.Bulwark || tower.Team == team) continue;
                 float reach = tower.AttackRange + tower.Radius + 1f;
                 if (Vec2.DistanceSquared(tower.Position, at) > reach * reach) continue;
-                if (!AlliedLevyNear(seen, team, tower.Position, reach)) return true;
+                if (drawsFire || !AlliedLevyNear(seen, team, tower.Position, reach)) return true;
             }
             return false;
         }

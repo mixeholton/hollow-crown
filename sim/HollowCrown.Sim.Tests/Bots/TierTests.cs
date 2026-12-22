@@ -12,17 +12,17 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Tests.Bots;
 
 /// <summary>
-/// Difficulty tiers (docs/BLUEPRINT.md §6.2). Reaction is a delay on perception: Easy 800 ms, Medium 500, Hard 150
-/// (rounded up to whole ticks). Easy also does not last-hit (no preference for wounded targets) and leaves four
+/// Difficulty tiers (docs/BLUEPRINT.md §6.2). Reaction is a delay on perception: Easy 1200 ms, Medium 500, Hard 150
+/// (rounded up to whole ticks). Easy also does not last-hit (no preference for wounded targets) and leaves six
 /// seconds between casts; Medium 2.5 s; Hard chains casts and focuses the most wounded. How strong each tier is
 /// comes from the ladder in <see cref="BotMatchTests"/>, not from here.
 /// </summary>
 public class TierTests
 {
     [Test]
-    public void The_tiers_react_in_twenty_four_fifteen_and_five_ticks()
+    public void The_tiers_react_in_thirty_six_fifteen_and_five_ticks()
     {
-        Assert.That(BotProfile.Easy.ReactionTicks, Is.EqualTo(24), "800 ms");
+        Assert.That(BotProfile.Easy.ReactionTicks, Is.EqualTo(36), "1200 ms");
         Assert.That(BotProfile.Medium.ReactionTicks, Is.EqualTo(15), "500 ms");
         Assert.That(BotProfile.Hard.ReactionTicks, Is.EqualTo(5), "150 ms, rounded up");
         Assert.That(BotProfile.For(BotTier.Hard), Is.SameAs(BotProfile.Hard));
@@ -30,10 +30,10 @@ public class TierTests
     }
 
     [Test]
-    public void Hard_gives_up_a_fight_at_forty_percent_and_the_others_at_thirty()
+    public void Every_tier_gives_up_a_fight_at_thirty_percent()
     {
-        // Measured (wide ladder, balanced content): Hard beat Medium 41 of 64 at 40% and 35 at 30%.
-        Assert.That(BotProfile.Hard.RetreatAt, Is.EqualTo(0.4f));
+        // Measured: Hard beat Medium 23 of 32 at 30%, 15 at 40% and 13 at 20%.
+        Assert.That(BotProfile.Hard.RetreatAt, Is.EqualTo(0.3f));
         Assert.That(BotProfile.Medium.RetreatAt, Is.EqualTo(0.3f));
         Assert.That(BotProfile.Easy.RetreatAt, Is.EqualTo(0.3f));
     }
@@ -128,7 +128,7 @@ public class TierTests
         }
         double gap = easy.Average() - hard.Average();
         TestContext.Progress.WriteLine($"mean reaction ticks: easy {easy.Average():F1}, medium {medium.Average():F1}, hard {hard.Average():F1}");
-        Assert.That(gap, Is.InRange(15.0, 23.0), "about the nineteen ticks between 800 and 150 ms");
+        Assert.That(gap, Is.InRange(27.0, 35.0), "about the thirty-one ticks between 1200 and 150 ms");
     }
 
     [Test]
@@ -139,7 +139,7 @@ public class TierTests
             var rig = new Rig(profile);
             Unit fresh = rig.Enemy(new Vec2(2.5f, 0), UnitRole.Expendable, 1000f);
             Unit wounded = rig.Enemy(new Vec2(0, 4f), UnitRole.Expendable, 150f);
-            rig.Play(1.5f); // Easy reacts in 0.8 s
+            rig.Play(1.5f); // Easy reacts in 1.2 s
             Assert.That(rig.Me.Order.Target, Is.EqualTo(profile == BotProfile.Easy ? fresh.Id : wounded.Id), profile.Tier.ToString());
         }
     }
@@ -169,14 +169,14 @@ public class TierTests
     }
 
     [Test]
-    public void Easy_leaves_four_seconds_between_casts_Medium_two_and_a_half_and_Hard_chains_them()
+    public void Easy_leaves_six_seconds_between_casts_Medium_two_and_a_half_and_Hard_chains_them()
     {
-        List<long> easy = Casts(BotProfile.Easy, 10f), medium = Casts(BotProfile.Medium, 10f), hard = Casts(BotProfile.Hard, 10f);
+        List<long> easy = Casts(BotProfile.Easy, 14f), medium = Casts(BotProfile.Medium, 14f), hard = Casts(BotProfile.Hard, 14f);
         TestContext.Progress.WriteLine($"casts: easy {string.Join(",", easy)}; medium {string.Join(",", medium)}; hard {string.Join(",", hard)}");
         Assert.That(hard.Count, Is.GreaterThanOrEqualTo(3), "Hard casts all three (and the first again off cooldown)");
         Assert.That(hard[2] - hard[0], Is.LessThan(30), "the three within a second");
-        Assert.That(easy.Count, Is.EqualTo(3), "ten seconds is time for three casts four seconds apart");
-        for (int i = 1; i < easy.Count; i++) Assert.That(easy[i] - easy[i - 1], Is.GreaterThanOrEqualTo(120));
+        Assert.That(easy.Count, Is.EqualTo(3), "fourteen seconds is time for three casts six seconds apart");
+        for (int i = 1; i < easy.Count; i++) Assert.That(easy[i] - easy[i - 1], Is.GreaterThanOrEqualTo(180));
         for (int i = 1; i < medium.Count; i++) Assert.That(medium[i] - medium[i - 1], Is.GreaterThanOrEqualTo(75));
         Assert.That(medium[2] - medium[0], Is.LessThan(easy[2] - easy[0]));
     }
