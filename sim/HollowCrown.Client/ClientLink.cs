@@ -10,13 +10,17 @@ namespace HollowCrown.Client
     /// A player's client, frame by frame, whatever draws it (the Unity client, M6; a test): its session, the match as
     /// its team knows it (<see cref="ClientMatchView"/>), and what to draw this frame (<see cref="InterpolationClock"/>
     /// and <see cref="SnapshotInterpolator"/>). The caller polls the transport, then calls <see cref="Frame"/> with
-    /// its frame time; inputs go out at the tick rate however fast the frames come. The <see cref="Prediction"/> clock
+    /// its frame time. A message goes to the server at the tick rate however fast the frames come, and an order in the
+    /// very frame it is given, unless the last message carried one too (then it waits for the next, a tick at most: no
+    /// more frames with orders than ticks, however fast someone clicks). The <see cref="Prediction"/> clock
     /// learns from the frames it sends when the server applies what is sent now, and <see cref="Own"/> draws the
     /// player's own Claimant there. No allocation per frame.
     /// </summary>
     public sealed class ClientLink
     {
         private double _nextInput = double.NegativeInfinity;
+        /// <summary>The last message carried a new order, or could not: the next one waits for its tick.</summary>
+        private bool _ordered;
         private int _reconnects;
         private double _heardAt;
 
@@ -96,7 +100,8 @@ namespace HollowCrown.Client
                 LatestTick = latest.Tick;
                 Snapshots++;
             }
-            if (now >= _nextInput)
+            bool due = now >= _nextInput;
+            if (due || Session.Queued > 0 && !_ordered)
             {
                 ushort made = Session.Sequence;
                 if (Session.SendInput()) InputsSent++;
@@ -105,8 +110,9 @@ namespace HollowCrown.Client
                     Prediction.OnSent(Session.Sequence, now);
                     Own.OnSent(Session.Sequence, now, Session.LastFrame);
                 }
-                // On the tick grid while frames keep up; after a hitch, from now (no burst to catch up).
-                _nextInput = now - _nextInput > InterpolationClock.TickSeconds ? now + InterpolationClock.TickSeconds : _nextInput + InterpolationClock.TickSeconds;
+                _ordered = Session.Sequence != made || Session.Queued > 0;
+                // On the tick grid while frames keep up; after an order or a hitch, from now (no burst to catch up).
+                _nextInput = !due || now - _nextInput > InterpolationClock.TickSeconds ? now + InterpolationClock.TickSeconds : _nextInput + InterpolationClock.TickSeconds;
             }
             if (Snapshots == 0) return false;
             Own.Draw(now);

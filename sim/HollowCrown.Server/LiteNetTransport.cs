@@ -87,6 +87,12 @@ namespace HollowCrown.Server
             p.Send(data, 0, count, reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Sequenced);
         }
 
+        /// <summary>
+        /// Everything sent so far goes out now. Call it after each tick: left alone, the library looks for something to
+        /// send every 15 ms, which holds a snapshot up by as much and makes them arrive unevenly.
+        /// </summary>
+        public void Flush() => _manager.TriggerUpdate();
+
         public void Disconnect(int peer, byte[]? data, int count)
         {
             if (!_peers.TryGetValue(peer, out NetPeer? p)) return;

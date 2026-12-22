@@ -225,6 +225,8 @@ public class PredictionClockTests
         // shows at once and the snapshot pulls it back a step, rather than the click lagging.
         Assert.That(mean, Is.InRange(-0.5, 0.1), "early, if anything");
         double roundTrip = (2 * delayMs) / 1000.0 / Tick;
-        Assert.That(link.Prediction.Lead, Is.InRange(roundTrip - 1, roundTrip + 1 + jitterMs / 1000.0 / Tick), "about a round trip");
+        // Ordered on a beat, every frame arrives at the same moment of a tick, up to one before the next; and a snapshot
+        // waits up to a frame (half a tick) for the client to take it in.
+        Assert.That(link.Prediction.Lead, Is.InRange(roundTrip - 1, roundTrip + 1.5 + jitterMs / 1000.0 / Tick), "about a round trip");
     }
 }

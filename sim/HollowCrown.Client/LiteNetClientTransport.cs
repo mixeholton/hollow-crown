@@ -108,8 +108,18 @@ namespace HollowCrown.Client
 
         public void Poll() => _manager.PollEvents();
 
-        public void Send(byte[] data, int count, bool reliable) =>
-            _peer?.Send(data, 0, count, reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Sequenced);
+        /// <summary>
+        /// Unreliable messages, the inputs, go at once: left alone, the library looks for something to send every 15 ms.
+        /// The hello, the one reliable message, must not be hurried: the server's library accepts a connection a moment
+        /// before it knows it, answers a hello that comes in that moment with "no such peer", and the connection is cut
+        /// (54 of 121,913 when it was sent at once, none of 52,668 left alone).
+        /// </summary>
+        public void Send(byte[] data, int count, bool reliable)
+        {
+            if (_peer == null) return;
+            _peer.Send(data, 0, count, reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Sequenced);
+            if (!reliable) _manager.TriggerUpdate();
+        }
 
         /// <summary>Hangs up; the session hears of it at the next poll.</summary>
         public void Disconnect() => _manager.DisconnectAll();

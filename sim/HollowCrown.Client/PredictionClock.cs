@@ -10,7 +10,9 @@ namespace HollowCrown.Client
     /// the tick it was applied on (a later one if snapshots were lost in between). A frame that arrives during a tick
     /// is applied on the next, so a sample, from the send to the tick it applied on, is never less than the true lead
     /// and at most a tick more, by where in a tick the frame arrived; jitter and loss only add to it. The least of the
-    /// recent samples is taken: the one that arrived closest before a tick, least held up. Before the
+    /// recent samples is taken: the one that arrived closest before a tick, least held up. Orders leave at any moment of a
+    /// tick, so among a few of them one arrives close before one; ordered on a steady beat they all arrive at the same
+    /// moment of it, and the lead is up to a tick long but right for that beat. Before the
     /// first sample, a snapshot that does not acknowledge a waiting frame says something too: that frame applies later
     /// than it, so the lead is at least that long. Without that, a first order over a slow line would be walked for a
     /// hundred milliseconds and then stand until the server answered. Fixed arrays: nothing allocates.

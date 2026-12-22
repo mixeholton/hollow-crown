@@ -32,6 +32,7 @@ namespace HollowCrown.Server
         /// <param name="afterTick">Called after each tick on the host thread, for tests and logging.</param>
         public void Run(long maxTicks, bool paced, CancellationToken cancel, TimeSpan linger, Action<MatchServer>? afterTick = null)
         {
+            using FineTimer? fine = paced ? new FineTimer() : null; // until the end of the run, or Windows sleeps too long
             var clock = Stopwatch.StartNew();
             var pacer = new Pacer(TicksPerSecond, Stopwatch.Frequency);
             bool running = true;
@@ -49,6 +50,7 @@ namespace HollowCrown.Server
                 {
                     long start = Stopwatch.GetTimestamp();
                     running = _server.Tick() && _server.World.Tick < maxTicks;
+                    _transport.Flush();
                     WorstTickMs = Math.Max(WorstTickMs, (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency);
                     afterTick?.Invoke(_server);
                     _transport.Poll();
