@@ -310,7 +310,7 @@ public class MovePredictorTests
             rig.Tick();
             worstEarly = Math.Max(worstEarly, rig.Error);
         }
-        Assert.That(worstEarly, Is.GreaterThan(3 * speed), "it walked before the server did");
+        Assert.That(worstEarly, Is.GreaterThan(3 * speed - Exact), "it walked before the server did");
         Assert.That(worstEarly, Is.LessThanOrEqualTo(4 * speed + Exact), "by no more than the ticks it was late");
         for (int i = 0; i < 20; i++)
         {

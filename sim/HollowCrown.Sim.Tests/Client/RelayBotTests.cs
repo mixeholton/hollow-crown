@@ -32,7 +32,7 @@ public class RelayBotTests
 
         public RelayedMatch(int size, ulong seed, BotProfile? profile = null)
         {
-            MatchConfig config = MatchConfig.Standard(size, seed);
+            MatchConfig config = Lineups.Draw(size, seed);
             Server = new MatchServer(Content, config, Loop, new ServerOptions { Bots = null });
             Loop.Server = Server;
             foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
@@ -145,7 +145,7 @@ public class RelayBotTests
     [Test]
     public void Ten_relay_clients_over_udp_have_every_input_and_command_taken()
     {
-        MatchConfig config = MatchConfig.Standard(5, 6);
+        MatchConfig config = Lineups.Draw(5, 6);
         var transport = new LiteNetTransport(maxConnections: 12);
         var server = new MatchServer(Content, config, transport, new ServerOptions { Bots = null });
         transport.Start(server, port: 0);

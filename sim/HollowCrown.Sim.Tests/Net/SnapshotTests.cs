@@ -67,7 +67,7 @@ public class SnapshotTests
     {
         List<Unit> all = Units(_match.World);
         Assert.That(all.All(u => u.Archetype.Length > 0), Is.True, string.Join(", ", all.Where(u => u.Archetype.Length == 0)));
-        Assert.That(_match.Team1.Select(u => u.Archetype), Is.EqualTo(MatchConfig.Standard(5).Team1));
+        Assert.That(_match.Team1.Select(u => u.Archetype), Is.EqualTo(Bots.Lineups.Draw(5, 4).Team1));
         Assert.That(all.Any(u => u.Archetype == "throne"), Is.True);
         Assert.That(all.Any(u => u.Archetype.StartsWith("bulwark.", StringComparison.Ordinal)), Is.True);
         Assert.That(all.Any(u => u.Archetype.StartsWith("levy.", StringComparison.Ordinal)), Is.True);

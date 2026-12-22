@@ -6,6 +6,7 @@ using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Tests.Bots;
 using HollowCrown.Sim.Tests.Setup;
 using HollowCrown.Sim.Units;
 using NUnit.Framework;
@@ -89,7 +90,7 @@ public class UnitBarTests
     public void In_a_match_every_bar_is_the_live_units()
     {
         GameContent content = MatchFactoryTests.Content();
-        MatchConfig config = MatchConfig.Standard(5, 9);
+        MatchConfig config = Lineups.Draw(5, 9);
         MatchSession session = MatchFactory.Create(content, config);
         var driver = new BotDriver(session.World, BotMatch.Utilities(session, content, config));
         var wire = new WireContent(content);

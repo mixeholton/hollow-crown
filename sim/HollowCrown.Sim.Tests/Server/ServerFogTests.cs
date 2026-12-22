@@ -126,7 +126,7 @@ public class ServerFogTests
         var transport = new MemoryTransport();
         var options = new ServerOptions { RecordReplay = false };
         if (profile != null) options.Bots = (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
-        var server = new MatchServer(Content, MatchConfig.Standard(5, 4), transport, options);
+        var server = new MatchServer(Content, Lineups.Draw(5, 4), transport, options);
         var one = new TestClient(server, transport, 1);
         var two = new TestClient(server, transport, 2);
         one.Hello(TeamId.Team1, 4);

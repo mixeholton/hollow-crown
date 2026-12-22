@@ -137,8 +137,10 @@ public class ClientBotTests
     [Test]
     public void A_snapshot_only_twin_mostly_issues_what_the_server_bot_issues()
     {
-        var (s, bots) = BotMatchTests.Seat(5, seed: 4, BotMatchTests.Utility);
-        var (_, twins) = BotMatchTests.Seat(5, seed: 4, BotMatchTests.Utility); // the same ids, seats and phases
+        // Of the 32 line-ups the one whose teams plan first, at 9:30; most start after 13:00, some after the test's end.
+        const ulong Seed = 9;
+        var (s, bots) = BotMatchTests.Seat(5, Seed, BotMatchTests.Utility);
+        var (_, twins) = BotMatchTests.Seat(5, Seed, BotMatchTests.Utility); // the same ids, seats and phases
         ClientBot[] clients = Clients(s, twins);
         var queue = new CommandQueue(256);
         var driver = new BotDriver(s.World, bots, queue);

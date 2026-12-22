@@ -22,7 +22,7 @@ public class BotMatchTests
 
     /// <summary>A standard match of <paramref name="size"/> a side with a bot in every seat (Dummies unless told).</summary>
     internal static (MatchSession Session, IBot[] Bots) Seat(int size, ulong seed, BotMatch.Factory? factory = null) =>
-        Seat(MatchConfig.Standard(size, seed), factory);
+        Seat(Lineups.Draw(size, seed), factory);
 
     internal static (MatchSession Session, IBot[] Bots) Seat(MatchConfig config, BotMatch.Factory? factory = null)
     {

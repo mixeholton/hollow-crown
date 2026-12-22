@@ -68,7 +68,7 @@ public class OwnHudTests
     {
         var match = new LiveMatch(seed);
         foreach (Unit u in match.Session.Team1.Concat(match.Session.Team2))
-            EconomySystem.GrantExperience(u, Progression.TotalExperienceFor(5));
+            EconomySystem.GrantExperience(u, Progression.TotalExperienceFor(6)); // only ultimates take time to cast
         var snapshot = new Snapshot();
         var huds = new Dictionary<UnitId, OwnHud>();
         var seen = new int[Enum.GetValues<AbilityState>().Length];

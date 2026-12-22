@@ -10,6 +10,7 @@ using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Tests.Bots;
 using HollowCrown.Sim.Tests.Setup;
 using HollowCrown.Sim.Units;
 using HollowCrown.Sim.Tests.Core;
@@ -69,7 +70,7 @@ public class MiniMapTests
     [Test]
     public void In_a_match_it_marks_what_the_team_knows_and_no_more()
     {
-        var match = new Match(Content, MatchConfig.Standard(5, 9), TeamId.Team2);
+        var match = new Match(Content, Lineups.Draw(5, 9), TeamId.Team2);
         var lastSeen = new Dictionary<UnitId, (long Tick, Vec2 At)>();
         int remembered = 0, forgotten = 0, monsters = 0, levies = 0, hiddenEnemies = 0;
         while (match.World.Tick < 8 * 60 * 30)
