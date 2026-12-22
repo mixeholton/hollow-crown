@@ -31,6 +31,12 @@ Enter ends it.
 | Tab | scoreboard, while held |
 | Space / Y | camera to yourself / camera follows you, on and off; at the screen's edge it moves |
 
+## What you see on the ground and in the air
+
+Blue is your side, red the other, always round the edge; the colour inside says whose spell it is. A circle with **teeth**
+hurts, one with a **double ring** heals its side, a dashed one is how far a lantern sees. One that fills up from the middle
+does nothing until it is full. The small ring under a flying spell is where it really is, and as wide as it hits.
+
 ## The first round: what to look at
 
 Play one whole match, then write down what comes to mind; one line each is plenty.

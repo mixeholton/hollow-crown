@@ -55,10 +55,10 @@ namespace HollowCrown.View
             }
 
             /// <summary>A box round <paramref name="centre"/>, its length along <paramref name="way"/>.</summary>
-            internal void Show(Vec2 centre, Vec2 way, float halfLength, float halfWidth, float round, Color colour)
+            internal void Show(Vec2 centre, Vec2 way, float halfLength, float halfWidth, float round, Color colour, float lift = Lift)
             {
                 Transform t = Object.transform;
-                t.localPosition = MapSpace.ToWorld(centre, Lift);
+                t.localPosition = MapSpace.ToWorld(centre, lift);
                 t.localRotation = Quaternion.LookRotation(MapSpace.ToWorld(new Vec2(-way.Y, way.X)), Vector3.up); // its x along the way
                 t.localScale = new Vector3(halfLength, 1f, halfWidth);
                 Material.SetVector(Half, new Vector4(halfLength, halfWidth));
@@ -76,16 +76,19 @@ namespace HollowCrown.View
             if (source == null) throw new InvalidOperationException($"no {MaterialName} in Resources: tools/unity.sh setup makes it");
             Root = new GameObject("Aim");
             if (parent != null) Root.transform.SetParent(parent, false);
-            _mesh = new Mesh
-            {
-                name = "Aim square",
-                vertices = new[] { new Vector3(-1, 0, -1), new Vector3(-1, 0, 1), new Vector3(1, 0, 1), new Vector3(1, 0, -1) },
-                triangles = new[] { 0, 1, 2, 0, 2, 3 },
-            };
+            _mesh = Square("Aim square");
             Reach = new Shape("Reach", Root.transform, _mesh, source, ReachEdge, ReachFill);
             Circle = new Shape("Circle", Root.transform, _mesh, source, ShapeEdge, ShapeFill);
             Bar = new Shape("Bar", Root.transform, _mesh, source, ShapeEdge, ShapeFill);
         }
+
+        /// <summary>A square on the ground from -1 to 1.</summary>
+        internal static Mesh Square(string name) => new Mesh
+        {
+            name = name,
+            vertices = new[] { new Vector3(-1, 0, -1), new Vector3(-1, 0, 1), new Vector3(1, 0, 1), new Vector3(1, 0, -1) },
+            triangles = new[] { 0, 1, 2, 0, 2, 3 },
+        };
 
         public GameObject Root { get; }
         public Shape Reach { get; }

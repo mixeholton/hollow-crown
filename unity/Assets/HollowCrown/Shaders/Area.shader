@@ -1,0 +1,82 @@
+// A circle that lies on the ground and does something to who stands in it (FieldView): its edge in its side's colour,
+// where it really ends, and inside it the ability's own colour. What harms has teeth pointing in, what heals a second
+// smooth ring, a lantern only dashes. One that has to ripen first fills from its middle outwards.
+Shader "HollowCrown/Area"
+{
+    Properties
+    {
+        [MainColor] _BaseColor("Its side's colour", Color) = (1, 1, 1, 1)
+        _Inside("The ability's colour", Color) = (1, 1, 1, 1)
+        _Radius("Radius, metres", Float) = 1
+        _Ripe("How ripe", Range(0, 1)) = 1
+        _Fade("How much of it is left to see", Range(0, 1)) = 1
+        _Kind("0 harms, 1 helps, 2 lantern", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent-110" }
+
+        Pass
+        {
+            Name "Forward"
+            Tags { "LightMode" = "UniversalForward" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Cull Off
+            Offset -1, -1
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                half4 _Inside;
+                float _Radius;
+                half _Ripe;
+                half _Fade;
+                half _Kind;
+            CBUFFER_END
+
+            struct Varyings
+            {
+                float4 position : SV_POSITION;
+                float2 metres : TEXCOORD0;
+            };
+
+            // The mesh is a square from -1 to 1 on the ground, scaled to the radius.
+            Varyings Vert(float4 position : POSITION)
+            {
+                Varyings o;
+                o.position = TransformObjectToHClip(position.xyz);
+                o.metres = position.xz * _Radius;
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                float far = length(i.metres);
+                float within = _Radius - far; // metres from the edge, inwards
+                float2 a_pixel = fwidth(i.metres);
+                float pixel = max(max(a_pixel.x, a_pixel.y), 1e-4);
+                half inside = saturate(within / pixel);
+
+                float around = atan2(i.metres.y, i.metres.x) / TWO_PI + 0.5;
+                float tooth = abs(frac(around * max(8, round(_Radius * 6))) * 2 - 1); // about one a metre
+                bool lantern = _Kind > 1.5, helps = !lantern && _Kind > 0.5;
+                float thick = max(0.1, pixel * 1.5);
+                float edge = lantern || helps ? thick : thick + 0.35 * max(0, tooth * 2 - 1);
+                half ring = saturate((edge - within) / pixel);
+                if (helps) ring = max(ring, saturate((thick * 0.5 - abs(within - 0.35)) / pixel + 0.5));
+                if (lantern) ring *= step(0.5, tooth) * 0.7;
+
+                half full = saturate((_Radius * _Ripe - far) / pixel);
+                half fill = lantern ? 0.05 : lerp(0.15, 0.5, full);
+                half4 colour = lerp(half4(_Inside.rgb, fill), half4(_BaseColor.rgb, 0.95), ring);
+                colour.a *= inside * _Fade;
+                return colour;
+            }
+            ENDHLSL
+        }
+    }
+}

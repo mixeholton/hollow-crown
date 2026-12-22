@@ -29,6 +29,7 @@ namespace HollowCrown.View
             Session = new ClientSession(wire, _transport, team, pick, _memory?.Token ?? 0);
             Link = new ClientLink(content, Session);
             Scene = new UnitScene(new UnitLooks(content, wire));
+            Field = new FieldScene(new EffectLooks(content, wire));
             Kits = new ClaimantKits(content, wire);
             _transport.Connect(Session, host, port);
         }
@@ -37,6 +38,8 @@ namespace HollowCrown.View
         public ClientLink Link { get; }
         /// <summary>The units to draw, as of the last <see cref="Frame"/>.</summary>
         public UnitScene Scene { get; }
+        /// <summary>The missiles and the circles on the ground to draw, as of the last <see cref="Frame"/>.</summary>
+        public FieldScene Field { get; }
         /// <summary>What to tell the player over the game, as of the last <see cref="Frame"/>.</summary>
         public ClientNotice Notice { get; private set; }
         /// <summary>Every Claimant's kit by wire archetype, for the player's controls.</summary>
@@ -53,6 +56,7 @@ namespace HollowCrown.View
             _transport.Keep(now);
             bool drawn = Link.Frame(now);
             Scene.Update(Link.Interpolator, Link.Own);
+            Field.Update(Link.Interpolator, Scene);
             Notice = ClientNotice.Of(Link, now);
             return drawn;
         }

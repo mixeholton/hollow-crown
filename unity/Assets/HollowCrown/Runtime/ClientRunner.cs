@@ -31,6 +31,7 @@ namespace HollowCrown.View
 
         public ClientConnection? Connection { get; private set; }
         public UnitViews? Views { get; private set; }
+        public FieldView? Field { get; private set; }
         public ClientControls? Controls { get; private set; }
         public ClickMarkerView? Marker { get; private set; }
         public AimView? Aim { get; private set; }
@@ -66,6 +67,7 @@ namespace HollowCrown.View
                 if (map.Built != null) map.Build(content); // it started first, in the teams' own colours
             }
             Views = new UnitViews(transform, materials);
+            Field = new FieldView(transform, materials);
             _map = ControlBindings.CreateDefault();
             _map.Enable();
             Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
@@ -101,6 +103,7 @@ namespace HollowCrown.View
             Connection.Frame(now);
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
             Views.Apply(Connection.Scene, now);
+            Field?.Apply(Connection.Field);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
             // Units and camera have moved since the input was taken: the aim is drawn from where they are now. Not with
@@ -136,6 +139,8 @@ namespace HollowCrown.View
             _map?.Disable();
             _map?.Dispose();
             _map = null;
+            Field?.Dispose();
+            Field = null;
             Views?.Dispose();
             Views = null;
             Connection?.Dispose();
