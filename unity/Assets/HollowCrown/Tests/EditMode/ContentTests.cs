@@ -95,6 +95,17 @@ namespace HollowCrown.Tests
                     }
                 }
                 Assert.That(string.Join("; ", misfits), Is.Empty);
+
+                // The whole panel in the game's own letters: Unity's default borrows Arial from the computer, and one
+                // start in fifty then drew no letter at all (docs/PROGRESS.md, M7).
+                List<TextElement> texts = document.rootVisualElement.Query<TextElement>().ToList();
+                Assert.That(texts.Count, Is.GreaterThan(100));
+                foreach (TextElement text in texts)
+                    Assert.That(text.resolvedStyle.unityFontDefinition.font != null ? text.resolvedStyle.unityFontDefinition.font.name : "Unity's own", Is.EqualTo(Letters), $"{text.name} '{text.text}'");
+
+                // A clock that runs does not wobble: every digit is as wide as the next.
+                float Wide(string digits) => view.Clock.MeasureTextSize(digits, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+                for (char digit = '1'; digit <= '9'; digit++) Assert.That(Wide(new string(digit, 8)), Is.EqualTo(Wide("00000000")).Within(0.5f), digit.ToString());
             }
             finally
             {
@@ -104,6 +115,8 @@ namespace HollowCrown.Tests
                 Object.DestroyImmediate(target);
             }
         }
+
+        private const string Letters = "HollowCrownSans-Medium";
 
         /// <summary>No word wider than the label, all of them no taller, and every letter in the label's font.</summary>
         private static void Fits(List<string> misfits, Label label, string what)
@@ -118,9 +131,12 @@ namespace HollowCrown.Tests
             float height = label.MeasureTextSize(label.text, room.width, VisualElement.MeasureMode.Exactly, 0, VisualElement.MeasureMode.Undefined).y;
             // The letters may stand in the label's own padding, above and below.
             if (height > label.layout.height + 0.5f) misfits.Add($"{what}: '{label.text}' is {height:0} high in {label.layout.height:0}");
-            Font font = label.resolvedStyle.unityFont;
-            if (font == null) font = label.resolvedStyle.unityFontDefinition.font;
-            if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = label.resolvedStyle.unityFontDefinition.font;
+            if (font == null || font.name != Letters)
+            {
+                misfits.Add($"{what}: not in the game's own letters");
+                return;
+            }
             foreach (char letter in label.text)
                 if (!font.HasCharacter(letter)) misfits.Add($"{what}: no '{letter}' in {font.name}");
         }

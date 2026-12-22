@@ -50,6 +50,10 @@ Tone: dark court fantasy with a gothic edge and dry wit. Masks, banners, wax, so
 | Candlelight | `#FFB454` |
 | Night of the Hollows | `#1C1A26` |
 
+**Letters:** Hollow Crown Sans, a humanist sans drawn with a broad pen: Alegreya Sans Medium with its upright digits of one width, so
+that a 0 is no o and a clock does not wobble (`art/fonts/make.py`, SIL Open Font License). The panel's theme names it; never leave a
+panel without a font of the game's own (docs/PROGRESS.md, 2026-12-22).
+
 ## 4. The ten Claimants
 
 | Claimant | Tool and mark of office | Silhouette from above | Own colours | Moves like |

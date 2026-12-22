@@ -1,1 +1,6 @@
 @import url("unity-theme://default");
+
+/* The game brings its own letters: Unity's default borrows Arial from the computer. */
+:root {
+    -unity-font-definition: url("../Fonts/HollowCrownSans-Medium.ttf");
+}
