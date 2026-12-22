@@ -1,0 +1,83 @@
+using System;
+using HollowCrown.Net;
+using HollowCrown.Sim;
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Statuses;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Client
+{
+    /// <summary>
+    /// What a cast sent now will do to its Claimant's walk, as the server's casting system will judge it
+    /// (<see cref="CastingSystem"/>): nothing, for an instant one in range and for one that cannot go off; a halt as
+    /// long as its wind-up; or something the client cannot tell. From content and the newest snapshot's private block,
+    /// so a guess: a snapshot corrects it. Nothing allocates.
+    /// </summary>
+    public sealed class CastForecast
+    {
+        /// <summary>The cast walks into range, dashes, roots or hides its Claimant: the server's to say.</summary>
+        public const int Unknown = -1;
+        /// <summary>A target's body is at least this wide, so its edge is that much nearer than its middle.</summary>
+        private const float LeastTargetRadius = 0.35f;
+
+        private readonly ClaimantKits _kits;
+        private readonly int _blocking;
+        private readonly int[] _ranks = new int[AbilitySlots.Count];
+        private readonly long[] _readyAt = new long[AbilitySlots.Count];
+        private AbilityDefinition?[]? _kit;
+        private int _resource;
+        private bool _canCast;
+
+        public CastForecast(GameContent content, WireContent wire)
+        {
+            _kits = new ClaimantKits(content, wire);
+            _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
+        }
+
+        /// <summary>Takes the Claimant's abilities from <paramref name="snapshot"/>, if it is in it.</summary>
+        public void OnSnapshot(Snapshot snapshot, UnitId claimant)
+        {
+            for (int i = 0; i < snapshot.PrivateCount; i++)
+            {
+                ClaimantPrivate p = snapshot.Private(i);
+                ref readonly UnitView v = ref snapshot[p.View];
+                if (v.Id != claimant) continue;
+                _kit = _kits[v.Archetype];
+                _resource = v.Resource;
+                _canCast = (v.Statuses & _blocking) == 0 && !p.Displaced;
+                for (int s = 0; s < AbilitySlots.Count; s++)
+                {
+                    _ranks[s] = p.Ranks[s];
+                    _readyAt[s] = snapshot.Tick + p.CooldownTicks[s];
+                }
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Ticks the Claimant will stand still for <paramref name="command"/>, a cast that applies on
+        /// <paramref name="tick"/> with the Claimant at <paramref name="from"/>: 0 if it walks on, or <see cref="Unknown"/>.
+        /// </summary>
+        public int StandTicks(in Command command, long tick, Vec2 from)
+        {
+            AbilityDefinition? ability = _kit != null && AbilitySlots.IsValidSlot(command.Slot) ? _kit[command.Slot] : null;
+            if (ability == null || !_canCast) return 0;
+            int rank = _ranks[command.Slot];
+            if (rank == 0 || _resource < ability.Cost.At(rank) || _readyAt[command.Slot] > tick + HeldCast.WaitTicks) return 0;
+
+            float gap = Vec2.Distance(from, command.Point) - ability.Targeting.Range;
+            if (ability.Targeting.Type == TargetingType.Unit) gap -= LeastTargetRadius;
+            bool ranged = ability.Targeting.Type == TargetingType.Unit || ability.Targeting.Type == TargetingType.Point;
+            if (ranged && gap > 0f) return Unknown;
+            for (int i = 0; i < ability.Effects.Count; i++)
+            {
+                IEffect effect = ability.Effects[i];
+                if (effect is DashEffect || effect is DeployEffect || effect is HideInLevyEffect || effect is ReelEffect) return Unknown;
+            }
+            return (int)SimInfo.SecondsToTicks(ability.CastTime);
+        }
+    }
+}

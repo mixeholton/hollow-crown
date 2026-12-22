@@ -15,7 +15,8 @@ namespace HollowCrown.Client
     /// last input frame the server had applied by then. On top of it the frames the server has not applied yet are
     /// replayed at the ticks they are expected to apply, each tick stepped as the server's movement system steps it:
     /// the same grid search, the same corners, the leftover distance carried round each one. A move order, an
-    /// attack-move with no target yet, a stop and a recall are predicted; a chase, a cast or a claim depend on other
+    /// attack-move with no target yet, a stop and a recall are predicted, and a cast when the caller can say how long it
+    /// stands for it (<see cref="CastForecast"/>); a chase, a claim or any other cast depend on other
     /// units, so the Claimant is held where the snapshot put it (<see cref="Predicting"/> false). A dash or knockback,
     /// a stun or death hold it too, until a snapshot shows it free.
     /// <para>
@@ -83,7 +84,20 @@ namespace HollowCrown.Client
             public ushort Sequence;
             public long Tick;
             public UnitOrder Order;
+            /// <summary>Ticks it stands for a cast; 0 for any other order, and for a cast whose length is not known.</summary>
+            public int Stands;
+            /// <summary>Another order of the same frame, for when that cast is over.</summary>
+            public UnitOrder Then;
+            public bool HasThen;
             public readonly Route Route = new Route();
+        }
+
+        /// <summary>A wind-up being stood out: until when, and the order that follows it.</summary>
+        private struct Stand
+        {
+            public long Until;
+            public UnitOrder After;
+            public bool Active => Until > 0;
         }
 
         private readonly NavGrid _nav;
@@ -98,6 +112,7 @@ namespace HollowCrown.Client
         private UnitOrder _baseOrder;
         private float _speed;
         private bool _canMove, _displaced, _dead;
+        private Stand _baseStand;
         private readonly Route _baseRoute = new Route();
 
         // The replay's walker.
@@ -133,6 +148,7 @@ namespace HollowCrown.Client
         {
             _first = _count = 0;
             _hasBase = false;
+            _baseStand = default;
             _baseRoute.Clear();
             Predicting = false;
         }
@@ -143,16 +159,30 @@ namespace HollowCrown.Client
         /// frame replaces an earlier one, as the server applies them in turn); false for the rest, and for a frame the
         /// server has already acknowledged or older than the newest one recorded.
         /// </summary>
-        public bool Issue(ushort sequence, long tick, in Command command)
+        /// <param name="castStands">For a cast, how long the Claimant stands for it (<see cref="CastForecast.StandTicks"/>).
+        /// One it walks on through changes no order, so it is not recorded.</param>
+        public bool Issue(ushort sequence, long tick, in Command command, int castStands = CastForecast.Unknown)
         {
             if (!ToOrder(in command, out UnitOrder order)) return false;
+            if (order.Type == OrderType.Cast && castStands == 0) return false;
+            int stands = order.Type == OrderType.Cast ? Math.Max(0, castStands) : 0;
             if (_hasBase && !IsNewer(sequence, _ack)) return false;
             if (_count > 0)
             {
                 Frame newest = At(_count - 1);
                 if (newest.Sequence == sequence)
                 {
+                    if (newest.Stands > 0 && order.Type != OrderType.None)
+                    {
+                        if (order.Type == OrderType.Cast) return true; // it waits for the one before
+                        newest.Then = order;
+                        newest.HasThen = true;
+                        return true;
+                    }
+                    newest.HasThen = stands > 0; // the order this frame gave before the cast is taken up again after it
+                    if (newest.HasThen) newest.Then = Resumed(newest.Order);
                     newest.Order = order;
+                    newest.Stands = stands;
                     newest.Route.Clear();
                     return true;
                 }
@@ -167,6 +197,8 @@ namespace HollowCrown.Client
             f.Sequence = sequence;
             f.Tick = tick;
             f.Order = order;
+            f.Stands = stands;
+            f.HasThen = false;
             f.Route.Clear();
             return true;
         }
@@ -184,7 +216,7 @@ namespace HollowCrown.Client
                 ClaimantPrivate p = snapshot.Private(i);
                 ref readonly UnitView v = ref snapshot[p.View];
                 if (v.Id != claimant) continue;
-                return Reconcile(snapshot.Tick, snapshot.InputAck, v.Position, Quantize.FromAngle(v.Facing), p, v.IsDead);
+                return Reconcile(snapshot.Tick, snapshot.InputAck, v.Position, Quantize.FromAngle(v.Facing), p, v.IsDead, v.CastSlot >= 0);
             }
             return false;
         }
@@ -195,15 +227,18 @@ namespace HollowCrown.Client
         /// base's when the server walks to the same point. False, changing nothing, unless the tick is newer than the
         /// base's.
         /// </summary>
-        public bool Reconcile(long tick, ushort ack, Vec2 position, Vec2 facing, ClaimantPrivate claimant, bool dead)
+        /// <param name="casting">A wind-up is running: the Claimant stands until it is over.</param>
+        public bool Reconcile(long tick, ushort ack, Vec2 position, Vec2 facing, ClaimantPrivate claimant, bool dead, bool casting = false)
         {
             if (claimant == null) throw new ArgumentNullException(nameof(claimant));
             if (_hasBase && tick <= _baseTick) return false;
 
             Frame? applied = null;
+            UnitOrder was = _baseOrder;
             while (_count > 0 && !IsNewer(At(0).Sequence, ack))
             {
                 applied = At(0);
+                Apply(applied, applied.Tick, ref was, ref _baseStand);
                 _first = (_first + 1) % MaxPending;
                 _count--;
             }
@@ -214,6 +249,9 @@ namespace HollowCrown.Client
             _basePosition = position;
             _baseFacing = facing;
             _baseOrder = Order(claimant);
+            if (!casting) _baseStand = default;
+            // A wind-up no frame told of (the first snapshot, say) ends when a snapshot says so.
+            else if (!_baseStand.Active) _baseStand.Until = long.MaxValue;
             _speed = claimant.MoveSpeed;
             _canMove = claimant.CanMove;
             _displaced = claimant.Displaced;
@@ -257,6 +295,7 @@ namespace HollowCrown.Client
             }
 
             _order = _baseOrder;
+            Stand stand = _baseStand;
             _walk.CopyFrom(_baseRoute);
             Route? owner = _baseRoute; // where a route planned on the tick its order applied is kept
             long appliedAt = _baseTick + 1;
@@ -266,8 +305,15 @@ namespace HollowCrown.Client
                 while (next < _count && At(next).Tick <= t)
                 {
                     Frame f = At(next++);
-                    _order = f.Order;
+                    Apply(f, t, ref _order, ref stand);
                     owner = f.Route;
+                    appliedAt = t;
+                }
+                if (stand.Active)
+                {
+                    if (t < stand.Until) continue;
+                    _order = stand.After;
+                    stand = default;
                     appliedAt = t;
                 }
 
@@ -279,8 +325,32 @@ namespace HollowCrown.Client
                 if (!_canMove || !Walks(_order)) continue;
                 Step(t, t == appliedAt ? owner : null);
             }
-            Predicting = Predictable(_order);
+            Predicting = stand.Active ? stand.Until < long.MaxValue : Predictable(_order);
         }
+
+        /// <summary>
+        /// What frame <paramref name="f"/> does on <paramref name="tick"/>, as <see cref="Unit.Give"/> and the casting
+        /// system have it: an order given during a wind-up waits for its end, and only a stop ends it early.
+        /// </summary>
+        private static void Apply(Frame f, long tick, ref UnitOrder order, ref Stand stand)
+        {
+            if (stand.Active && f.Order.Type != OrderType.None)
+            {
+                if (f.Order.Type != OrderType.Cast) stand.After = f.Order;
+                else if (f.HasThen) stand.After = f.Then;
+                return;
+            }
+            UnitOrder before = order;
+            order = f.Order;
+            stand = default;
+            if (f.Stands == 0) return;
+            stand.Until = tick + f.Stands;
+            stand.After = f.HasThen ? f.Then : Resumed(before);
+        }
+
+        /// <summary>What a Claimant with <paramref name="order"/> goes on with after a cast on the spot.</summary>
+        private static UnitOrder Resumed(in UnitOrder order) =>
+            order.Type == OrderType.Move || order.Type == OrderType.Attack || order.Type == OrderType.AttackMove ? order : UnitOrder.None;
 
         /// <summary>One tick of a walk to the order's point, as <c>MovementSystem.MoveToPoint</c> takes it.</summary>
         private void Step(long tick, Route? keep)

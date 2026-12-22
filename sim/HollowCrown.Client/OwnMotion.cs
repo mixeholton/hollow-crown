@@ -23,11 +23,13 @@ namespace HollowCrown.Client
 
         private readonly PredictionClock _clock;
         private readonly CorrectionBlend _blend = new CorrectionBlend();
+        private readonly CastForecast _casts;
         private Vec2 _marked;
         private bool _isMarked;
 
-        public OwnMotion(GameContent content, PredictionClock clock)
+        public OwnMotion(GameContent content, WireContent wire, PredictionClock clock)
         {
+            _casts = new CastForecast(content, wire);
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             Navigation = new ClientNavigation(content);
             Predictor = new MovePredictor(Navigation.Grid);
@@ -66,14 +68,20 @@ namespace HollowCrown.Client
         {
             if (claimant != Id && !Id.IsNone) Reset();
             Navigation.Update(view);
-            if (Predictor.Reconcile(snapshot, claimant)) Id = claimant;
+            if (!Predictor.Reconcile(snapshot, claimant)) return;
+            Id = claimant;
+            _casts.OnSnapshot(snapshot, claimant);
         }
 
         /// <summary>Frame <paramref name="sequence"/> went out at <paramref name="now"/> with these commands.</summary>
         public void OnSent(ushort sequence, double now, ReadOnlySpan<Command> commands)
         {
             long tick = _clock.ApplyTick(now);
-            for (int i = 0; i < commands.Length; i++) Predictor.Issue(sequence, tick, in commands[i]);
+            for (int i = 0; i < commands.Length; i++)
+            {
+                int stands = commands[i].Type == CommandType.Cast ? _casts.StandTicks(in commands[i], tick, Predictor.Position) : CastForecast.Unknown;
+                Predictor.Issue(sequence, tick, in commands[i], stands);
+            }
         }
 
         /// <summary>Sets the place and facing to draw at <paramref name="now"/>, after the frame's changes.</summary>

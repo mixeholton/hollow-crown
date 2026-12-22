@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HollowCrown.Harness;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
@@ -54,6 +55,32 @@ public class SoakTests
         string[] args = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         Assert.Throws<ArgumentException>(() => Program.Parse(args));
         Assert.That(Program.Main(args), Is.EqualTo(2));
+    }
+
+    // ---------------- Seeds ----------------
+
+    [Test]
+    public void A_seed_says_when_each_seats_bot_thinks()
+    {
+        int[] first = Soak.Phases(7, 5);
+        Assert.That(first, Has.Length.EqualTo(5));
+        Assert.That(Soak.Phases(7, 5), Is.EqualTo(first), "the same seed, the same match");
+        int[][] many = Enumerable.Range(1, 200).Select(s => Soak.Phases((ulong)s, 5)).ToArray();
+        Assert.That(many.SelectMany(p => p).Distinct(), Is.EquivalentTo(Enumerable.Range(0, UtilityBot.ThinkEveryTicks)), "every moment there is, and no other");
+        Assert.That(many.Select(p => string.Join(",", p)).Distinct().Count(), Is.GreaterThan(190), "neighbouring seeds are not alike");
+    }
+
+    /// <summary>
+    /// The rules roll no dice, so before the seed moved the bots' moments a second match of a line-up was the first
+    /// one again: 96 matches were 32, three times each.
+    /// </summary>
+    [Test]
+    [Category(BotMatchTests.FullMatch)] // whole matches: Release, with the other full matches
+    public void Matches_of_one_line_up_differ_by_their_seeds()
+    {
+        SoakReport report = Soak.Run(Content, new SoakOptions { Matches = 4, TeamSize = 1, Team1Bots = "dummy", Team2Bots = "dummy" });
+        Assert.That(report.Matches.Select(m => string.Join(",", m.Team1)).Distinct().Count(), Is.EqualTo(1), "one line-up");
+        Assert.That(report.Matches.Select(m => m.Ticks).Distinct().Count(), Is.GreaterThan(1), "not one match four times over");
     }
 
     // ---------------- Line-ups ----------------

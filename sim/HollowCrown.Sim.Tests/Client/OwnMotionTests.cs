@@ -5,6 +5,7 @@ using HollowCrown.Server;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Setup;
 using HollowCrown.Sim.Units;
@@ -31,10 +32,12 @@ public class OwnMotionTests
         public double Time;
         private int _frame;
 
-        public Rig(int delayMs = 0, int jitterMs = 0, int lossPercent = 0)
+        public Rig(int delayMs = 0, int jitterMs = 0, int lossPercent = 0, string? pick = null)
         {
             Loop = new Loopback();
-            Server = new MatchServer(Content, MatchConfig.Standard(1, 3), Loop, new ServerOptions());
+            MatchConfig config = MatchConfig.Standard(1, 3);
+            if (pick != null) config.Team1 = new[] { pick };
+            Server = new MatchServer(Content, config, Loop, new ServerOptions());
             Loop.Server = Server;
             Session = Loop.Join(TeamId.Team1, 0);
             Link = new ClientLink(Content, Session);
@@ -74,6 +77,51 @@ public class OwnMotionTests
     }
 
     // ---------------------------------------------------------------- against the server
+
+    /// <summary>
+    /// Casting on the way: Quill walks to and fro and writes glyphs, which cost no step, and his Final Edict, which he
+    /// stands 0.6 s for with the next click waiting. Every frame he is drawn where the server turns out to have him.
+    /// </summary>
+    [TestCase(0)]
+    [TestCase(50)]
+    [TestCase(120)]
+    public void Casts_on_the_way_are_drawn_as_the_server_has_them(int delayMs)
+    {
+        var rig = new Rig(delayMs, pick: "claimant.quill");
+        EconomySystem.GrantExperience(rig.Me, Progression.TotalExperienceFor(6));
+        for (int slot = 0; slot < 4; slot++) rig.Me.Abilities.Learn(slot);
+        rig.Me.Stats.SetBase(Sim.Stats.StatId.AbilityHaste, 1e6f);
+        rig.Me.Stats.SetBase(Sim.Stats.StatId.MaxResource, 100000);
+        rig.Me.RestoreFullResource();
+        for (int f = 0; f < 60; f++) rig.Step();
+        var random = new Random(8);
+        var drawn = new List<(double Tick, Vec2 At)>();
+        Vec2 home = rig.Me.Position;
+        int stood = 0, moved = 0;
+        for (int f = 0; f < 60 * 40; f++)
+        {
+            if (f % 40 == 0) rig.Move(home + new Vec2((float)random.NextDouble() * 4 - 1, (float)random.NextDouble() * 12));
+            if (f % 55 == 0) rig.Session.Queue(Command.Cast(rig.Me.Id, 0, rig.Link.Own.Position + new Vec2(1, 1)));
+            if (f % 230 == 30) rig.Session.Queue(Command.Cast(rig.Me.Id, 3, rig.Link.Own.Position + new Vec2(2, 0)));
+            double at = rig.Time;
+            Vec2 before = rig.Me.Position;
+            rig.Step();
+            if (rig.Me.Casting.IsActive) stood++;
+            else if (rig.Me.Position != before) moved++;
+            drawn.Add((rig.Link.Prediction.PredictTick(at), rig.Link.Own.Position));
+            Assert.That(rig.Link.Own.Snapped, Is.False);
+        }
+        for (int f = 0; f < 60; f++) rig.Step();
+        Assert.That(stood, Is.GreaterThan(8 * 30), "the Edict wound up again and again");
+        Assert.That(moved, Is.GreaterThan(600), "and he walked between");
+        var errors = new List<float>();
+        foreach (var d in drawn) errors.Add(Vec2.Distance(rig.TruthAt(d.Tick), d.At));
+        errors.Sort();
+        TestContext.Progress.WriteLine($"{delayMs} ms: median {errors[errors.Count / 2] * 100:0.0} cm, p95 {errors[errors.Count * 95 / 100] * 100:0.0} cm, worst {errors[^1] * 100:0} cm; stood {stood}, moved {moved}");
+        Assert.That(errors[errors.Count / 2], Is.LessThan(0.01f));
+        Assert.That(errors[errors.Count * 95 / 100], Is.LessThan(0.15f), "a frame or two drawn before the order was given");
+        Assert.That(errors[^1], Is.LessThan(0.5f), "the first click, before the clock has learnt the line");
+    }
 
     /// <summary>
     /// A minute of clicks, more than one a second, over a line with delay, jitter and loss: each frame the Claimant is

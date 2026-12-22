@@ -132,11 +132,11 @@ namespace HollowCrown.Sim
                 WriteVec2(unit.Position);
                 WriteVec2(unit.Facing);
                 WriteFloat(unit.Radius);
-                WriteInt((int)unit.Order.Type);
-                WriteVec2(unit.Order.Point);
-                WriteInt(unit.Order.Target.Index);
-                WriteInt(unit.Order.Target.Generation);
-                WriteInt(unit.Order.Slot);
+                WriteOrder(unit.Order);
+                WriteOrder(unit.AfterCast);
+                WriteOrder(unit.HeldCast.Order);
+                WriteLong(unit.HeldCast.UntilTick);
+                WriteInt(unit.HeldCast.IsOvertaken ? 1 : 0);
                 WriteFloat(unit.Resource);
                 for (int a = 0; a < AbilitySlots.Count; a++)
                 {
@@ -221,6 +221,15 @@ namespace HollowCrown.Sim
             }
             WriteProjectiles(world.Projectiles);
             WriteAreas(world.Areas);
+        }
+
+        private void WriteOrder(in UnitOrder order)
+        {
+            WriteInt((int)order.Type);
+            WriteVec2(order.Point);
+            WriteInt(order.Target.Index);
+            WriteInt(order.Target.Generation);
+            WriteInt(order.Slot);
         }
 
         private void WriteScore(Scoring.MatchScore score)

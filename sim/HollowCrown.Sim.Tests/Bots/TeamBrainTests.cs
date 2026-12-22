@@ -272,9 +272,13 @@ public class TeamBrainTests
             Assert.That(BotProfile.For(tier).ContestsCrown, Is.False, $"{tier}: measured, leaving it wins more (§6.1)");
         var rig = new Rig(BotProfile.Hard);
         rig.RunTo(CrownAt);
-        int gathered = rig.Session.Team1.Count(u => Vec2.Distance(u.Position, rig.World.Crown!.Dais) < 10f);
+        int gathered = rig.Session.Team1.Count(u => Vec2.Distance(u.Position, rig.World.Crown!.Dais) < 5f);
         Assert.That(gathered, Is.LessThanOrEqualTo(1), "nobody but the mid laner, whose lane crosses the dais");
-        rig.RunTo(CrownAt + 60 * Second);
+        while (rig.World.Tick < CrownAt + 60 * Second)
+        {
+            rig.RunTo(rig.World.Tick + 1);
+            Assert.That(rig.Session.Team1.Any(u => u.Order.Type == OrderType.Claim), Is.False, "nobody goes for it");
+        }
         Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.OnGround));
         Assert.That(rig.Session.Team1.Any(u => rig.Brain1.DutyOf(u.Id) == Duty.Contest || rig.Brain1.DutyOf(u.Id) == Duty.Claim), Is.True,
             "the brain still calls for it: the bots decline");

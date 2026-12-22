@@ -50,39 +50,40 @@ namespace HollowCrown.Sim.Commands
             {
                 case CommandType.Move:
                     if (!command.Point.IsFinite) return false;
-                    unit.Order = UnitOrder.MoveTo(command.Point);
+                    unit.Give(UnitOrder.MoveTo(command.Point));
                     return true;
 
                 case CommandType.AttackMove:
                     if (!command.Point.IsFinite) return false;
-                    unit.Order = UnitOrder.AttackMoveTo(command.Point); // a target is picked in the AI phase, this tick
+                    unit.Give(UnitOrder.AttackMoveTo(command.Point)); // a target is picked in the AI phase, this tick
                     return true;
 
                 case CommandType.Attack:
                     if (!world.Units.TryGet(command.Target, out Unit? target)) return false;
                     if (target == unit || target.Team == unit.Team || target.IsDead || target.Hidden.IsActive) return false;
                     if (!world.CanSee(unit.Team, target)) return false; // no clicking into the fog
-                    unit.Order = UnitOrder.AttackUnit(target.Id);
+                    unit.Give(UnitOrder.AttackUnit(target.Id));
                     return true;
 
                 case CommandType.Cast:
-                    // Only the shape is checked here; whether the cast can happen is the casting system's call.
+                    // Only the shape is checked here; whether and when the cast can happen is the casting system's call.
+                    // Until it does, the order goes on: a key pressed too soon never stops the unit.
                     if (!AbilitySlots.IsValidSlot(command.Slot) || !command.Point.IsFinite) return false;
                     if (unit.Abilities[command.Slot].Definition == null) return false;
-                    unit.Order = UnitOrder.CastAbility(command.Slot, command.Point, command.Target);
+                    unit.HeldCast = new HeldCast(UnitOrder.CastAbility(command.Slot, command.Point, command.Target), world.Tick + HeldCast.WaitTicks);
                     return true;
                 case CommandType.Claim:
                     if (unit.Role != UnitRole.Claimant || world.Crown == null || world.Crown.Status != Objectives.CrownStatus.OnGround) return false;
-                    unit.Order = UnitOrder.ClaimCrown();
+                    unit.Give(UnitOrder.ClaimCrown());
                     return true;
 
                 case CommandType.Recall:
                     if (unit.Role != UnitRole.Claimant) return false;
-                    unit.Order = UnitOrder.RecallHome(); // pressing again keeps the channel: its start tick stays
+                    unit.Give(UnitOrder.RecallHome()); // pressing again keeps the channel: its start tick stays
                     return true;
 
                 case CommandType.Stop:
-                    unit.Order = UnitOrder.None;
+                    unit.StopOrders();
                     return true;
 
                 default:

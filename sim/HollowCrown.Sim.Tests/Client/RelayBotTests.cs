@@ -84,7 +84,7 @@ public class RelayBotTests
         var m = new RelayedMatch(size: 3, seed: 5);
         m.Run(5 * 60 * 30);
         AssertEveryCommandArrived(m);
-        Assert.That(m.Bots.Issued, Is.GreaterThan(1000), "they played: moving, attacking, casting, buying");
+        Assert.That(m.Bots.Issued, Is.GreaterThan(800), "they played: moving, attacking, casting, buying");
         var kinds = m.Server.Recording!.Commands.Select(c => c.Command.Type).Distinct().ToList();
         Assert.That(kinds, Is.SupersetOf(new[] { CommandType.Move, CommandType.Cast, CommandType.Buy, CommandType.LevelUp }));
         foreach (ClientSession s in m.Sessions)

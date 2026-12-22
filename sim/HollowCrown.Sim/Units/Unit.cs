@@ -215,6 +215,37 @@ namespace HollowCrown.Sim.Units
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
 
+        /// <summary>What the unit goes on with once its cast is over; only set while <see cref="Order"/> is a cast.</summary>
+        public UnitOrder AfterCast { get; internal set; }
+
+        /// <summary>A cast asked for that waits for its moment, the order going on meanwhile; see <see cref="HeldCast"/>.</summary>
+        public HeldCast HeldCast { get; internal set; }
+
+        /// <summary>
+        /// A player's new order (not a cast). One given during a cast's wind-up waits for its end: only Stop, crowd
+        /// control or a lost target ends a wind-up early.
+        /// </summary>
+        internal void Give(UnitOrder order)
+        {
+            if (HeldCast.IsActive) HeldCast = HeldCast.Overtaken();
+            if (Casting.IsActive) AfterCast = order;
+            else SetOrder(order);
+        }
+
+        /// <summary>Drops the order and all that waits behind it, a wind-up too.</summary>
+        internal void StopOrders()
+        {
+            SetOrder(UnitOrder.None);
+            HeldCast = default;
+            Casting.Clear();
+        }
+
+        private void SetOrder(UnitOrder order)
+        {
+            Order = order;
+            AfterCast = UnitOrder.None;
+        }
+
         private readonly UnitPool _pool;
         private Vec2 _position;
 
@@ -251,8 +282,7 @@ namespace HollowCrown.Sim.Units
             Resource = 0f;
             Abilities.Clear();
             Regalia.Clear();
-            Casting.Clear();
-            Order = UnitOrder.None;
+            StopOrders();
             Archetype = "";
             ResetLife(position);
             IsAlive = true;
@@ -275,8 +305,7 @@ namespace HollowCrown.Sim.Units
             Resource = 0f;
             Abilities.Clear();
             Regalia.Clear();
-            Casting.Clear();
-            Order = UnitOrder.None;
+            StopOrders();
             Archetype = "";
             ResetLife(Vec2.Zero);
         }
@@ -336,8 +365,7 @@ namespace HollowCrown.Sim.Units
             PackBallista(0);
             ClearSentence();
             ClearTethers();
-            Order = UnitOrder.None;
-            Casting.Clear();
+            StopOrders();
             Displacement.Clear();
             Path.Clear();
             AutoAttack.CancelWindup();

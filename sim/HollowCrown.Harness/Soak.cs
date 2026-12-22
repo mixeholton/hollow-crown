@@ -163,6 +163,19 @@ namespace HollowCrown.Harness
             return new MatchConfig { Seed = seed, Team1 = swapped ? two : one, Team2 = swapped ? one : two };
         }
 
+        /// <summary>
+        /// When each seat's bot thinks, drawn from the match's seed: the only thing a seed changes, since neither the
+        /// rules nor the bots roll dice. Without it every match of a line-up was the same match, and a soak of 96 was
+        /// 32 matches three times over. The same for both teams, so neither side sees first.
+        /// </summary>
+        public static int[] Phases(ulong seed, int teamSize)
+        {
+            var random = new Pcg32(seed, stream: 0x50);
+            var phases = new int[teamSize];
+            for (int i = 0; i < teamSize; i++) phases[i] = random.NextInt(UtilityBot.ThinkEveryTicks);
+            return phases;
+        }
+
         public static BotMatch.Factory Bots(string name)
         {
             switch (name.ToLowerInvariant())
@@ -192,7 +205,8 @@ namespace HollowCrown.Harness
             {
                 MatchSession session = MatchFactory.Create(content, config);
                 BotMatch.Factory one = Bots(options.Team1Bots), two = Bots(options.Team2Bots);
-                IBot[] bots = BotMatch.Seat(session, content, config, (u, seat, phase) => u.Team == TeamId.Team1 ? one(u, seat, phase) : two(u, seat, phase));
+                int[] shift = Phases(config.Seed, options.TeamSize);
+                IBot[] bots = BotMatch.Seat(session, content, config, (u, seat, phase) => (u.Team == TeamId.Team1 ? one : two)(u, seat, shift[phase]));
                 var driver = new BotDriver(session.World, bots);
                 var watch = new Invariants();
                 World world = session.World;

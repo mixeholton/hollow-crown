@@ -1,3 +1,4 @@
+using System;
 using HollowCrown.Harness;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Setup;
@@ -128,7 +129,9 @@ public class ChaosTests
         TestContext.Out.WriteLine(report.Summary());
         Assert.That(report.Passed, Is.True, report.Summary());
         Assert.That(report.Result, Is.Not.EqualTo(MatchResult.Ongoing));
-        Assert.That(report.Drops, Is.GreaterThan(40));
+        Assert.That(report.EndTick, Is.GreaterThan(20 * options.DropEveryTicks), "ten minutes at the least");
+        long due = Math.Min(report.EndTick, options.ReturnUntilTick) / options.DropEveryTicks; // after it some are away for good
+        Assert.That(report.Drops, Is.GreaterThanOrEqualTo(due - 2), "one every 30 s, however long the match, unless the client due was still coming back");
         bool pastTheCutoff = report.EndTick > options.ReturnUntilTick + options.DropEveryTicks;
         TestContext.Out.WriteLine(pastTheCutoff ? $"past the cutoff: {report.EndedAway} away at the end" : "ended before the cutoff: nobody stays away");
         if (pastTheCutoff) Assert.That(report.EndedAway, Is.GreaterThan(0), "hang-ups after 25 min stay away, and the match ends without them");

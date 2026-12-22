@@ -4,11 +4,14 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Abilities
 {
     /// <summary>
-    /// Carries out cast orders. A cast starts once the unit is in range, is alive and may cast (not stunned, silenced or knocked up,
-    /// not being displaced), has the ability learned and off cooldown, and has the resource. It then winds up for the
-    /// ability's cast time (0 = this tick) and goes off: the cost is paid, the cooldown starts and the effects run in
-    /// order. A wind-up is cancelled, costing nothing, by crowd control, displacement, a new order, or the target
-    /// dying. Out of range the order waits while the movement system walks; any other failure drops the order.
+    /// Carries out casts. A cast asked for waits as the unit's <see cref="HeldCast"/>, its order going on, until the unit
+    /// is alive and may cast (not stunned, silenced or knocked up, not being displaced), has the ability learned and
+    /// off cooldown, and has the resource; after <see cref="HeldCast.WaitTicks"/>, or the end of a wind-up and as long
+    /// again, it is dropped. Then it is the unit's order, and starts once in range. It winds up for the ability's cast
+    /// time (0 = this tick) and goes off: the cost is paid, the cooldown starts and the effects run in order. A wind-up
+    /// is cancelled, costing nothing, by Stop, crowd control, displacement, or the target dying. Cast or not, the unit
+    /// goes on with what it did before, or was told to do since (<see cref="Unit.AfterCast"/>): an instant cast costs
+    /// a walk no step and an attack no wind-up.
     /// </summary>
     public sealed class CastingSystem : ISimSystem
     {
@@ -21,15 +24,45 @@ namespace HollowCrown.Sim.Abilities
             foreach (Unit unit in world.Units)
             {
                 CastState cast = unit.Casting;
+                if (unit.HeldCast.IsActive)
+                {
+                    if (cast.IsActive) unit.HeldCast = unit.HeldCast.WaitingUntil(tick + HeldCast.WaitTicks);
+                    else TakeUp(world, unit, tick);
+                }
                 if (unit.Order.Type != OrderType.Cast)
                 {
-                    if (cast.IsActive) cast.Clear(); // a new order cancels the wind-up
+                    if (cast.IsActive) cast.Clear(); // something else gave it an order
                     continue;
                 }
 
                 if (cast.IsActive) ContinueWindup(world, unit, tick);
                 else TryStart(world, unit, tick);
             }
+        }
+
+        /// <summary>Makes the held cast the unit's order if it can start now, and drops it once it has waited long enough.</summary>
+        private static void TakeUp(World world, Unit unit, long tick)
+        {
+            HeldCast held = unit.HeldCast;
+            UnitOrder order = held.Order;
+            AbilitySlot slot = unit.Abilities[order.Slot];
+            AbilityDefinition? ability = slot.Definition;
+            if (ability == null || !slot.IsLearned || !slot.IsReady(tick) || !CanAct(unit, tick) || unit.Resource < ability.Cost.At(slot.Rank))
+            {
+                if (tick >= held.UntilTick) unit.HeldCast = default;
+                return;
+            }
+
+            unit.HeldCast = default;
+            if (!CastRules.TryResolveAim(world, unit, ability, order.Point, order.Target, out Vec2 point, out Unit? target)) return;
+            bool inRange = CastRules.InRange(unit, ability, point, target);
+            if (held.IsOvertaken && !inRange) return; // told to go elsewhere since: it does not walk after the cast
+
+            UnitOrder before = unit.Order.Type == OrderType.Cast ? unit.AfterCast : unit.Order;
+            // A walk is taken up again where it was left, not from wherever a cast has led.
+            bool resumes = before.Type == OrderType.Attack || before.Type == OrderType.AttackMove || (before.Type == OrderType.Move && inRange);
+            unit.Order = order;
+            unit.AfterCast = resumes ? before : UnitOrder.None;
         }
 
         private static void TryStart(World world, Unit unit, long tick)
@@ -41,7 +74,7 @@ namespace HollowCrown.Sim.Abilities
                 unit.Resource < ability.Cost.At(slot.Rank) ||
                 !CastRules.TryResolveAim(world, unit, ability, order.Point, order.Target, out Vec2 point, out Unit? target))
             {
-                unit.Order = UnitOrder.None;
+                GoOn(unit);
                 return;
             }
 
@@ -70,7 +103,7 @@ namespace HollowCrown.Sim.Abilities
                               (!world.Units.TryGet(cast.Target, out target) || target.Health <= 0f);
             if (ability == null || !CanAct(unit, tick) || targetLost)
             {
-                Cancel(unit);
+                GoOn(unit);
                 return;
             }
 
@@ -86,8 +119,7 @@ namespace HollowCrown.Sim.Abilities
         {
             int rank = slot.Rank;
             float cost = ability.Cost.At(rank);
-            unit.Casting.Clear();
-            unit.Order = UnitOrder.None;
+            GoOn(unit);
             if (unit.Resource < cost) return; // drained during the wind-up: fizzles, costs nothing
 
             unit.Resource -= cost;
@@ -100,10 +132,12 @@ namespace HollowCrown.Sim.Abilities
 
         private static bool CanAct(Unit unit, long tick) => !unit.IsDead && unit.CanCast(tick) && !unit.Displacement.IsActive;
 
-        private static void Cancel(Unit unit)
+        /// <summary>The cast is over, gone off or not: on with what comes after it.</summary>
+        private static void GoOn(Unit unit)
         {
             unit.Casting.Clear();
-            unit.Order = UnitOrder.None;
+            unit.Order = unit.AfterCast;
+            unit.AfterCast = UnitOrder.None;
         }
     }
 }

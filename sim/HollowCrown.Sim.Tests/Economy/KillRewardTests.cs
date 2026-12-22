@@ -200,8 +200,9 @@ public class KillRewardTests
             if (score.FallCount == 0 || score.Recent(0).Killer == MatchScore.NoSeat) continue;
             Fall fall = score.Recent(score.RecentFalls - 1);
             if (fall.Tick != match.World.Tick - 1 && fall.Tick != match.World.Tick) continue;
+            int kills = Enumerable.Range(0, score.RecentFalls).Count(f => score.Recent(f).Tick == fall.Tick && score.Recent(f).Killer == fall.Killer);
             Assert.That(match.World.Units.TryGet(score.UnitAt(fall.Killer), out Unit? killer), Is.True);
-            Assert.That(killer!.Gold - gold[fall.Killer], Is.InRange(rules.KillGold, rules.KillGold + 50), "and perhaps a second's income or a Levy");
+            Assert.That(killer!.Gold - gold[fall.Killer], Is.InRange(kills * rules.KillGold, kills * rules.KillGold + 50), "and perhaps a second's income or a Levy");
             seen++;
         }
         Assert.That(seen, Is.EqualTo(1));

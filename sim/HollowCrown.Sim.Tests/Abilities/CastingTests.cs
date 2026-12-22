@@ -102,12 +102,10 @@ public class CastingTests
 
         Run((int)(readyAt - _world.Tick) - 2);
         Cast(Boulder, new Vec2(3, 0));
-        Run(1); // tick readyAt - 1: refused
+        Run(1); // tick readyAt - 1: not yet
         Assert.That(_hero.Abilities[Boulder].ReadyAtTick, Is.EqualTo(readyAt));
-        Assert.That(_hero.Order.Type, Is.EqualTo(OrderType.None), "a refused cast drops the order");
 
-        Cast(Boulder, new Vec2(3, 0));
-        Run(1); // tick readyAt: goes off
+        Run(1); // tick readyAt: goes off (it waited: InputBufferTests)
         Assert.That(_hero.Abilities[Boulder].ReadyAtTick, Is.EqualTo(readyAt + 120));
     }
 
@@ -278,14 +276,20 @@ public class CastingTests
     }
 
     [Test]
-    public void A_new_order_cancels_the_wind_up()
+    public void Stop_cancels_the_wind_up_and_a_move_does_not()
     {
         Unit enemy = Spawn(TeamId.Team2, new Vec2(0, 3));
         Cast(Smite, target: enemy);
         Run(5);
-        _world.Commands.Enqueue(Command.Move(_hero.Id, new Vec2(-5, 0)));
+        _world.Commands.Enqueue(Command.Stop(_hero.Id));
         Run(30);
         Assert.That(Lost(enemy), Is.Zero);
+
+        Cast(Smite, target: enemy);
+        Run(5);
+        _world.Commands.Enqueue(Command.Move(_hero.Id, new Vec2(-5, 0)));
+        Run(30);
+        Assert.That(Lost(enemy), Is.EqualTo(100f));
         Assert.That(_hero.Position.X, Is.LessThan(0f));
     }
 

@@ -33,6 +33,7 @@ namespace HollowCrown.Sim.Abilities
             rook.Stats.AddModifier(new StatModifier(StatId.AttackRange, ModifierKind.Flat, Range.At(ctx.Rank), source));
             rook.Stats.AddModifier(new StatModifier(StatId.AttackDamage, ModifierKind.PercentAdd, Damage.At(ctx.Rank), source));
             rook.BallistaDeployed = true;
+            if (rook.Order.Type == OrderType.Move) rook.Order = UnitOrder.None; // or packing would send her on an old walk
             rook.BallistaSource = source;
             rook.BallistaReadyTick = tick + SimInfo.SecondsToTicks(SetupSeconds.At(ctx.Rank));
         }

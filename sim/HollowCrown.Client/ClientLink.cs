@@ -26,7 +26,7 @@ namespace HollowCrown.Client
             View = new ClientMatchView(content, session.Wire, session.Team);
             Clock = new InterpolationClock(delaySeconds);
             Prediction = new PredictionClock(Clock);
-            Own = new OwnMotion(content, Prediction);
+            Own = new OwnMotion(content, session.Wire, Prediction);
             Hud = new OwnHud(content, session.Wire);
             var looks = new UnitLooks(content, session.Wire);
             Map = new MiniMap(content.Map, looks);

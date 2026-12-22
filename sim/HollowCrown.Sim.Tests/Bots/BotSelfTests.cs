@@ -55,7 +55,7 @@ public class BotSelfTests
         var self = new BotSelf();
         int casting = 0, cannotCast = 0, dead = 0, cooling = 0, regalia = 0, hit = 0, spare = 0;
         var orders = new HashSet<OrderType>();
-        for (int i = 0; i < 9000; i++)
+        for (int i = 0; i < 9000 || (dead == 0 && i < 36000); i++) // 5 minutes, or until someone has died
         {
             driver.Think();
             session.Match.Step();

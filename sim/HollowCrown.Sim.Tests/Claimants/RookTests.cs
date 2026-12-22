@@ -100,6 +100,23 @@ public class RookTests
     }
 
     [Test]
+    public void Setting_up_on_a_walk_forgets_the_walk_and_on_an_attack_keeps_the_attack()
+    {
+        _world.Commands.Enqueue(Command.Move(_rook.Id, V(20, 10)));
+        Run(3);
+        Toggle();
+        Assert.That(_rook.Order.Type, Is.EqualTo(OrderType.None), "or she would walk off once packed");
+
+        Run(Ticks(2));
+        Toggle();
+        Run(Ticks(2));
+        _world.Commands.Enqueue(Command.Attack(_rook.Id, Target(V(14, 10)).Id));
+        Run(3);
+        Toggle();
+        Assert.That((_rook.BallistaDeployed, _rook.Order.Type), Is.EqualTo((true, OrderType.Attack)));
+    }
+
+    [Test]
     public void Deployed_she_is_rooted_even_against_her_own_dash()
     {
         Toggle();

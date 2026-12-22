@@ -335,10 +335,18 @@ every public type has one-line doc comment saying what it owns.
 
 1. **Zero perceived input lag.** Predict the local character's movement; show the click marker instantly;
    start the cast animation on key press.
-2. **Input buffering.** A key pressed up to 150 ms before the current action ends is queued, not dropped.
-   **[Guessing]** Tune 100 to 200 ms in playtests.
-3. **Animation cancelling and attack timing.** Separate *wind-up* (cancellable) from *back-swing*
-   (cancellable by movement). Expose attack timing clearly; skilled players feel rewarded.
+2. **Input buffering (as built, M7).** A key pressed up to 5 ticks (167 ms) before its cast can start (cooldown, stun,
+   silence, too little resource) waits and goes off on the first tick it can (`Unit.HeldCast`); one pressed during a
+   wind-up waits for its end, however early. The last key counts. Until then, and if it never can, the Claimant goes
+   on with what it was doing: a key pressed too soon stops nothing. **[Guessing]** Tune 100 to 200 ms in playtests.
+3. **Going on after a cast, and attack timing (as built, M7).** After a cast the Claimant goes on by itself with the
+   walk, attack or attack-move it was on (`Unit.AfterCast`); after walking into range for the cast only with a fight,
+   not with the old walk. An instant cast costs a walk no step and an attack no wind-up. A click during an ability's
+   wind-up waits for its end (the last one counts); only Stop, crowd control or a lost target ends a wind-up early.
+   An attack's *wind-up* is cancelled by a move, its *back-swing* never holds the Claimant. The client draws all this
+   without waiting for the server (`CastForecast` tells `MovePredictor` how long a cast stands: 0.2 cm off at the
+   median with 120 ms each way, as for plain walking); casts that dash, hide or need a walk into range wait for a
+   snapshot.
 4. **Quick cast, quick cast with indicator, and normal cast** as per-key options; attack-move; self-cast modifier.
 5. **Telegraphs** that are honest: the indicator equals the real hitbox. Enemy telegraphs are team-coloured and
    readable in under 200 ms.
@@ -485,17 +493,22 @@ reaction old (its own Claimant it always sees live). 0 bytes a tick.
 
 | Tier | Reaction | Between casts | Focus | Retreats at | Five a side |
 |---|---|---|---|---|---|
-| Easy | 36 ticks (1200 ms) | 6 s | 0 | 30% | loses 31 of 48 to Hard, 51 of 64 to Medium |
-| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | 30% | beats Easy 51 of 64 |
-| Hard | 5 ticks (167 ms) | none | 0.7 | 30% | **beats Medium 63 of 96**, Easy 31 of 48 |
+| Easy | 36 ticks (1200 ms) | 6 s | 0 | 30% | loses 61 of 64 to Hard, 59 of 64 to Medium |
+| Medium | 15 ticks (500 ms) | 2.5 s | 0.35 | 30% | beats Easy 59 of 64 |
+| Hard | 5 ticks (167 ms) | none | 0.7 | 30% | **beats Medium 101 of 160**, Easy 61 of 64 |
+
+**[Certain] The table is measured on matches that differ (M7, 2026-12-22).** Neither the rules nor the bots roll
+dice, so until then a soak's second match of a line-up was its first one again, and a soak of 96 was 32 matches three
+times over (a wide ladder's 64 do differ: each line-up twice, the brains on either side). A seed now says when each seat's bot thinks (`Soak.Phases`, the same
+for both teams). An even match goes to Team 1 83 times of 160. Compare tiers over 160 matches: 32 cannot tell 15 from 20.
 
 **[Certain] Tuned again (M7, 2026-12-22, `soak --bots A --vs B`, both sides, seeds not used for tuning except half of
 Medium against Easy):** the first numbers (Easy 800 ms and 4 s, Hard retreating at 40%) were tuned while Levies
 never let go of a Claimant (§13). That punished whoever fought most and hid how good Easy was: once fixed, Hard at
 40% won 15 of 32 against Medium, and Easy won 13 of 32 against Hard. Hard at 30% won 23, at 20% 13; contesting the
 crown (16), grouping (17) and jungling (14) are still losses. Making Easy ignore Levies and Bulwarks as a beginner
-does was tried and dropped: 17 of 32 for Medium, no better than nothing. **Known limit:** Hard beats Easy less often
-than Medium does.
+does was tried and dropped: 17 of 32 for Medium, no better than nothing. (Hard
+beating Easy less often than Medium did went away when kills began to pay.)
 
 **[Certain] How Hard got to 40% before that (2026-12-20, after the Quill fix in §6.1):** Hard as it was (30% retreat, going for
 the crown) beat Medium 21 of 64; leaving the crown 35; retreating at 40% and going for the crown 34; both, 41.
@@ -539,7 +552,8 @@ bots runs at about 0.16 ms a tick in Release (9 s for 28 minutes).
 **Harness as built (M4, `sim/HollowCrown.Harness`):** `dotnet run --project sim/HollowCrown.Harness -c Release --
 soak [--matches N] [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--vs ...] [--minutes M] [--parallel P]
 [--content DIR]`. Five a side walks the 16 role splits, each also swapped (32 matches play every line-up once and
-every Claimant 16 times a side); match `i` uses seed `seed + i`. Each tick's wall time (bots thinking and the sim
+every Claimant 16 times a side); match `i` uses seed `seed + i`, which
+says when each seat's bot thinks, so two matches of one line-up differ. Each tick's wall time (bots thinking and the sim
 step) is recorded; the summary gives p50/p95/p99/max over every tick of every match, team wins, and per match the
 result, length, state hash and bytes allocated while it played. Checked every tick: no exception (caught per match
 and reported, not a crash), every position and health finite, no living Claimant held 10 s on a move order without
