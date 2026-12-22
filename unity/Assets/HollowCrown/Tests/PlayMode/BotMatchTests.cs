@@ -68,7 +68,7 @@ namespace HollowCrown.Tests
         /// <summary>The scene, then the runner in it, and frames until it has joined and drawn.</summary>
         private IEnumerator Join(int size, TeamId team, int pick)
         {
-            _server = TestServer.Start(Port, size: size);
+            _server = TestServer.Start(Port, size: size, wait: 1);
             yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
             var holder = new GameObject("Client");
             holder.SetActive(false);
@@ -144,18 +144,26 @@ namespace HollowCrown.Tests
             Assert.That(FindMap().Built, Is.Not.Null);
             Vec2 start = Mine();
 
-            // P opens the shop. The seat's bot has played since the server started and spent the first gold: a click
-            // sells its piece, another buys one.
+            // The match waited: the first gold and skill point are the player's. Ctrl + Q learns the first ability.
+            Assert.That((link.Hud.Gold, link.Hud.SkillPoints), Is.EqualTo((Content.Economy.StartingGold, 1)));
+            Press(_keyboard.leftCtrlKey, queueEventOnly: true);
+            yield return Tap(_keyboard.qKey);
+            Release(_keyboard.leftCtrlKey, queueEventOnly: true);
+            yield return Until(3, "the first ability learned", () => link.Hud.Ability(0).Rank == 1, Check);
+
+            // P opens the shop; a click buys, a click on the piece sells it, and another buys.
             yield return Tap(_keyboard.pKey);
             Assert.That(runner.Shop!.Shown, Is.True);
             yield return null;
-            Assert.That(link.Hud.Regalia(0), Is.Not.Null, "what the bot bought");
-            int gold = link.Hud.Gold;
-            yield return Click(runner.Shop.Held(0).worldBound.center, _mouse.leftButton);
-            yield return Until(3, "the piece sold", () => link.Hud.Regalia(0) == null && link.Hud.Gold > gold, Check);
             int piece = Enumerable.Range(0, link.Hud.Shop.Count).First(i => link.Hud.Shop[i].CanBuy);
             yield return Click(runner.Shop.Card(piece).Root.worldBound.center, _mouse.leftButton);
             yield return Until(3, "the piece bought", () => link.Hud.Regalia(0)?.Id == Content.Regalia[piece].Id, Check);
+            int gold = link.Hud.Gold;
+            yield return Click(runner.Shop.Held(0).worldBound.center, _mouse.leftButton);
+            yield return Until(3, "the piece sold", () => link.Hud.Regalia(0) == null && link.Hud.Gold > gold, Check);
+            piece = Enumerable.Range(0, link.Hud.Shop.Count).Last(i => link.Hud.Shop[i].CanBuy);
+            yield return Click(runner.Shop.Card(piece).Root.worldBound.center, _mouse.leftButton);
+            yield return Until(3, "another bought", () => link.Hud.Regalia(0)?.Id == Content.Regalia[piece].Id, Check);
             yield return Tap(_keyboard.pKey);
             Assert.That(runner.Shop.Shown, Is.False);
 
@@ -178,12 +186,12 @@ namespace HollowCrown.Tests
             Vector3 seen = Camera.main.WorldToViewportPoint(MapSpace.ToWorld(Mine()));
             Assert.That(seen.z > 0f && seen.x > 0.25f && seen.x < 0.75f && seen.y > 0.25f && seen.y < 0.75f, Is.True, $"the camera follows: {seen}");
 
-            // The ability the bot learned: its key aims, a left click on the ground beside the Claimant casts.
-            int slot = Enumerable.Range(0, 4).First(i => link.Hud.Ability(i).Rank > 0);
+            // The ability learned: its key aims, a left click on the ground beside the Claimant casts.
+            const int slot = 0;
             Assert.That(link.Hud.Ability(slot).CooldownSeconds, Is.Zero);
             Rect whole = runner.Hud!.Screen.worldBound;
             Set(_mouse.position, new Vector2(Screen.width * 0.6f, Screen.height * 0.5f), queueEventOnly: true);
-            yield return Tap(new[] { _keyboard.qKey, _keyboard.wKey, _keyboard.eKey, _keyboard.rKey }[slot]);
+            yield return Tap(_keyboard.qKey);
             yield return Click(whole.position + new Vector2(whole.width * 0.6f, whole.height * 0.5f), _mouse.leftButton);
             yield return Until(3, "the ability cast", () => link.Hud.Ability(slot).CooldownSeconds > 0f, Check);
 

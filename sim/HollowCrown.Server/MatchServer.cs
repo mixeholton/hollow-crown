@@ -133,6 +133,7 @@ namespace HollowCrown.Server
             _writer = new BitWriter(_buffer);
             TeamSize = _session.Team1.Count;
             if (_options.ReconnectGraceTicks < 0) throw new ArgumentOutOfRangeException(nameof(options), "ReconnectGraceTicks");
+            if (_options.WaitForPlayers < 0 || _options.WaitForPlayers > 2 * TeamSize) throw new ArgumentOutOfRangeException(nameof(options), "WaitForPlayers");
             _seats = new Peer?[2 * TeamSize];
             _tokens = new ulong[2 * TeamSize];
             _lastFrame = new ushort[2 * TeamSize];
@@ -163,6 +164,10 @@ namespace HollowCrown.Server
         public WireContent Wire => _wire;
         public int TeamSize { get; }
         public bool IsOver => World.IsOver;
+        /// <summary>Clients in seats now.</summary>
+        public int Players { get; private set; }
+        /// <summary>The match has not begun: fewer clients than <see cref="ServerOptions.WaitForPlayers"/> hold seats.</summary>
+        public bool IsWaiting => World.Tick == 0 && Players < _options.WaitForPlayers;
         /// <summary>Orders the server gave itself, in the recording beside the clients' and bots': a stop for each client that dropped.</summary>
         public int OwnCommands { get; private set; }
         /// <summary>Messages from connections that were malformed or made no sense where they came (counted, then dropped).</summary>
@@ -250,10 +255,14 @@ namespace HollowCrown.Server
 
         // ---------------- The tick ----------------
 
-        /// <summary>One server tick: bots think for empty seats, the match steps, snapshots go out. False once over.</summary>
+        /// <summary>
+        /// One server tick: bots think for empty seats, the match steps, snapshots go out. False once over. Nothing
+        /// happens, and no snapshot goes, while the match waits for its players (<see cref="IsWaiting"/>).
+        /// </summary>
         public bool Tick()
         {
             if (World.IsOver) return false;
+            if (IsWaiting) return true;
             for (int seat = 0; seat < _awaySince.Length; seat++)
                 if (_awaySince[seat] >= 0 && World.Tick - _awaySince[seat] >= _options.ReconnectGraceTicks) Release(seat);
             _driver?.Think();
@@ -309,7 +318,9 @@ namespace HollowCrown.Server
             else if (_hello.Pick >= TeamSize) reason = RefusalReason.NoSuchSeat;
             // A seat once claimed is its holder's: only its token takes it, even while the old connection lingers
             // (a dropped link is noticed only when it times out). A token for a seat never claimed is as wrong.
-            else if (_hello.Token != _tokens[Seat(_hello.Team, _hello.Pick)]) reason = RefusalReason.SeatTaken;
+            // Before the match begins a seat left is free again: nothing was played on it.
+            else if (_hello.Token != _tokens[Seat(_hello.Team, _hello.Pick)] && !(_hello.Token == 0 && IsLeft(Seat(_hello.Team, _hello.Pick))))
+                reason = RefusalReason.SeatTaken;
             if (reason != RefusalReason.None)
             {
                 Refused++;
@@ -318,9 +329,11 @@ namespace HollowCrown.Server
             }
 
             int seat = Seat(_hello.Team, _hello.Pick);
+            if (_hello.Token == 0) _tokens[seat] = 0; // a new holder: the one who left cannot take it back
             Peer? stale = _seats[seat];
             if (stale != null)
             {
+                Players--;
                 _pastStats[seat] += stale.Stats;
                 Turn(stale, RefusalReason.Replaced); // forgotten: its later time-out finds nothing
             }
@@ -328,6 +341,7 @@ namespace HollowCrown.Server
             bool resumes = _tokens[seat] != 0 && _hello.Session == _frameSession[seat];
             if (_tokens[seat] == 0) _tokens[seat] = NewToken();
             _seats[seat] = p;
+            Players++;
             _awaySince[seat] = -1;
             if (_bots != null) _bots[seat].Held = true;
             _driver?.SetHeld(_session.Team(_hello.Team)[_hello.Pick].Id, true);
@@ -351,6 +365,9 @@ namespace HollowCrown.Server
             Send(p, reliable: true);
         }
 
+        /// <summary>Left by its client before the first tick of a match that waits.</summary>
+        private bool IsLeft(int seat) => IsWaiting && _seats[seat] == null;
+
         /// <summary>Sends a refusal on the disconnect and forgets the connection.</summary>
         private void Turn(Peer p, RefusalReason reason)
         {
@@ -364,10 +381,12 @@ namespace HollowCrown.Server
         /// <summary>A seat's client dropped: its Claimant stops and waits for it (or the bot plays at once, with no grace).</summary>
         private void Unseat(Peer p)
         {
+            bool waiting = IsWaiting;
             _seats[p.Seat] = null;
+            Players--;
             _pastStats[p.Seat] += p.Stats;
             p.Seated = false;
-            if (World.Commands.Enqueue(Command.Stop(p.Claimant))) OwnCommands++; // recorded like any order; a full queue skips it
+            if (!waiting && World.Commands.Enqueue(Command.Stop(p.Claimant))) OwnCommands++; // recorded like any order; a full queue skips it
             _awaySince[p.Seat] = World.Tick;
             if (_options.ReconnectGraceTicks == 0) Release(p.Seat);
         }
@@ -426,8 +445,8 @@ namespace HollowCrown.Server
                     continue;
                 }
                 int start = _input.FrameStart(f), length = _input.FrameLength(f);
-                // Within the allowance, or the tick's first frame (so no frame can be too big ever to apply).
-                if (p.CommandsThisTick > 0 && p.CommandsThisTick + length > _options.MaxCommandsPerTick)
+                // Before the match begins every frame waits; then within the allowance, or the tick's first frame (so no frame can be too big ever to apply).
+                if (IsWaiting || p.CommandsThisTick > 0 && p.CommandsThisTick + length > _options.MaxCommandsPerTick)
                 {
                     p.Stats.FramesDeferred += _input.FrameCount - f;
                     break;

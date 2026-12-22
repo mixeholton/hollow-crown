@@ -27,9 +27,9 @@ public class ClientLinkTests
         public double Time;
         public int Frames, Drawn;
 
-        public Rig()
+        public Rig(int wait = 0)
         {
-            Server = new MatchServer(Content, MatchConfig.Standard(1, 3), Loop, new ServerOptions());
+            Server = new MatchServer(Content, MatchConfig.Standard(1, 3), Loop, new ServerOptions { WaitForPlayers = wait });
             Loop.Server = Server;
             Session = Loop.Join(TeamId.Team1, 0);
             Link = new ClientLink(Content, Session);
@@ -78,6 +78,24 @@ public class ClientLinkTests
         Assert.That(rig.Link.RenderTick, Is.InRange(rig.Link.LatestTick - 3.6, rig.Link.LatestTick - 2.4), "about three ticks behind");
         Assert.That(rig.DrawnAt(rig.Session.Claimant), Is.Not.Null, "its own Claimant is drawn");
         Assert.That(rig.Link.Clock.Snaps, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void A_client_that_waited_for_the_other_player_starts_clean_when_the_match_begins()
+    {
+        var rig = new Rig(wait: 2);
+        for (int t = 0; t < 300; t++) rig.Tick();
+        Assert.That((rig.Session.State, rig.Link.Snapshots, rig.Drawn), Is.EqualTo((ClientState.Joined, 0, 0)));
+
+        rig.Loop.Join(TeamId.Team2, 0);
+        for (int t = 0; t < 60; t++) rig.Tick();
+        Assert.That((rig.Link.Clock.Snaps, rig.Session.Unacknowledged), Is.EqualTo((0, 0)));
+        Assert.That(rig.Link.Hud.Gold, Is.EqualTo(Content.Economy.StartingGold));
+        Assert.That(rig.Link.Hud.SkillPoints, Is.EqualTo(1));
+        Assert.That(rig.Session.Queue(Command.Move(rig.Session.Claimant, new Vec2(4, 61))), Is.True);
+        for (int t = 0; t < 10; t++) rig.Tick();
+        Assert.That(rig.Session.Unacknowledged, Is.Zero, "and orders go as ever");
+        Assert.That(rig.Link.Prediction.Lead, Is.LessThan(5), "the wait taught the lead nothing");
     }
 
     [Test]

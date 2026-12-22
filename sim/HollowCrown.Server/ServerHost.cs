@@ -6,7 +6,7 @@ namespace HollowCrown.Server
 {
     /// <summary>
     /// Runs a <see cref="MatchServer"/> on a <see cref="LiteNetTransport"/>: poll, tick when due (30 Hz, or as fast as
-    /// it can for tests and soak runs), until the match ends or the tick limit or a cancel. After the end it keeps
+    /// it can for tests and soak runs) once the players it waits for are there (<see cref="MatchServer.IsWaiting"/>), until the match ends or the tick limit or a cancel. After the end it keeps
     /// polling for a moment so the last snapshots, which carry the result, reach the clients.
     /// </summary>
     public sealed class ServerHost
@@ -38,6 +38,12 @@ namespace HollowCrown.Server
             while (running && !cancel.IsCancellationRequested)
             {
                 _transport.Poll();
+                if (_server.IsWaiting)
+                {
+                    Thread.Sleep(1);
+                    clock.Restart(); // the match's first tick comes at once when the last player is in
+                    continue;
+                }
                 int due = paced ? pacer.Due(clock.ElapsedTicks) : 1;
                 for (int i = 0; i < due && running; i++)
                 {

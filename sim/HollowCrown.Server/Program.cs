@@ -13,7 +13,7 @@ namespace HollowCrown.Server
     public static class Program
     {
         public const string Usage =
-            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--ticks N] [--fast] [--replay FILE]\n" +
+            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--wait PLAYERS] [--ticks N] [--fast] [--replay FILE]\n" +
             "       [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR]";
 
         public sealed class Options
@@ -22,6 +22,8 @@ namespace HollowCrown.Server
             public int Size = 5;
             public ulong Seed = 1;
             public bool Bots = true;
+            /// <summary>Clients in seats before the match begins (0: at once); bots play the other seats.</summary>
+            public int Wait;
             public long Ticks = 60 * 60 * ServerHost.TicksPerSecond;
             public bool Fast;
             public string? Replay;
@@ -48,7 +50,7 @@ namespace HollowCrown.Server
             GameContent content = GameContent.Load(relative => File.ReadAllText(Path.Combine(root, relative)));
             MatchConfig config = MatchConfig.Standard(o.Size, o.Seed);
             using var transport = new LiteNetTransport(maxConnections: 2 * o.Size + 4);
-            var server = new MatchServer(content, config, transport, new ServerOptions { Bots = o.Bots ? new ServerOptions().Bots : null });
+            var server = new MatchServer(content, config, transport, MatchOptions(o));
             // A bad link on purpose goes through a proxy in front of the server: clients connect to the proxy.
             bool simulated = o.MaxLatency > 0 || o.Loss > 0;
             transport.Start(server, simulated ? 0 : o.Port);
@@ -57,7 +59,8 @@ namespace HollowCrown.Server
                 : null;
             Console.WriteLine($"server: {o.Size}v{o.Size}, seed {o.Seed}, listening on UDP {(proxy != null ? proxy.Port : transport.Port)}, " +
                               $"key {LiteNetTransport.Key}" + (o.Fast ? ", unpaced" : ", 30 Hz") +
-                              (proxy != null ? $", through a link of {o.MinLatency}-{o.MaxLatency} ms each way and {o.Loss}% loss" : ""));
+                              (proxy != null ? $", through a link of {o.MinLatency}-{o.MaxLatency} ms each way and {o.Loss}% loss" : "") +
+                              (o.Wait > 0 ? $"; waiting for {o.Wait} player{(o.Wait == 1 ? "" : "s")}" : ""));
 
             using var cancel = new CancellationTokenSource();
             Console.CancelKeyPress += (_, e) =>
@@ -70,6 +73,7 @@ namespace HollowCrown.Server
             long every = (long)o.StatsEvery * ServerHost.TicksPerSecond;
             host.Run(o.Ticks, paced: !o.Fast, cancel.Token, TimeSpan.FromSeconds(1), s =>
             {
+                if (o.Wait > 0 && s.World.Tick == 1) Console.WriteLine($"match: begun with {s.Players} in");
                 foreach (string line in StatsLines(bandwidth, s.World.Tick, every)) Console.WriteLine(line);
             });
 
@@ -109,6 +113,8 @@ namespace HollowCrown.Server
             return w.ToString();
         }
 
+        public static ServerOptions MatchOptions(Options o) => new ServerOptions { Bots = o.Bots ? new ServerOptions().Bots : null, WaitForPlayers = o.Wait };
+
         public static Options Parse(string[] args)
         {
             var o = new Options();
@@ -135,6 +141,7 @@ namespace HollowCrown.Server
                         if (!ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out o.Seed))
                             throw new ArgumentException($"--seed needs a whole number, not '{value}'");
                         break;
+                    case "--wait": o.Wait = Whole(flag, value, 0, 10); break;
                     case "--ticks": o.Ticks = Whole(flag, value, 1, int.MaxValue); break;
                     case "--replay": o.Replay = value; break;
                     case "--loss": o.Loss = Whole(flag, value, 0, 100); break;
@@ -149,6 +156,7 @@ namespace HollowCrown.Server
                     default: throw new ArgumentException($"unknown option {flag}");
                 }
             }
+            if (o.Wait > 2 * o.Size) throw new ArgumentException($"--wait {o.Wait}: a {o.Size}v{o.Size} has {2 * o.Size} seats");
             return o;
         }
 

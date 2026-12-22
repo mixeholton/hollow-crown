@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
+using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Server;
 using HollowCrown.Sim.Commands;
@@ -331,6 +333,45 @@ public class LiteNetServerTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_host_that_waits_takes_its_first_tick_when_the_last_player_is_in_and_drops_none(bool paced)
+    {
+        var (server, transport) = Listen(options: new ServerOptions { WaitForPlayers = 1 });
+        using (transport)
+        {
+            var host = new ServerHost(server, transport);
+            var clock = Stopwatch.StartNew();
+            double begun = 0;
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var player = new LiteNetClientTransport();
+            var session = new ClientSession(server.Wire, player, TeamId.Team1, 0);
+            var ticks = new List<long>();
+            var playing = new Thread(() =>
+            {
+                Thread.Sleep(700);
+                player.Connect(session, "127.0.0.1", transport.Port);
+                while (!stop.IsCancellationRequested && session.State != ClientState.Joined)
+                {
+                    player.Poll();
+                    Thread.Sleep(1);
+                }
+            });
+            playing.Start();
+            host.Run(maxTicks: 15, paced, stop.Token, TimeSpan.Zero, s =>
+            {
+                if (ticks.Count == 0) begun = clock.Elapsed.TotalSeconds;
+                ticks.Add(s.World.Tick);
+            });
+            double took = clock.Elapsed.TotalSeconds - begun;
+            playing.Join();
+            Assert.That(begun, Is.InRange(0.7, 5), "not before the player");
+            Assert.That(ticks, Is.EqualTo(Enumerable.Range(1, 15).Select(t => (long)t)), "called for ticks only");
+            Assert.That(host.DroppedTicks, Is.Zero, "the wait is no backlog");
+            if (paced) Assert.That(took, Is.InRange(0.4, 1.0), "at 30 a second from the first on");
+        }
+    }
+
     // ---------------- Command line ----------------
 
     [Test]
@@ -342,10 +383,16 @@ public class LiteNetServerTests
             "--replay", "r.hcr", "--latency", "60-90", "--loss", "5", "--content", "c", "--stats-every", "0" });
         Assert.That((o.Port, o.Size, o.Seed, o.Bots, o.Ticks, o.Fast, o.Replay, o.MinLatency, o.MaxLatency, o.Loss, o.Content, o.StatsEvery),
             Is.EqualTo((9000, 3, 42UL, false, 100L, true, "r.hcr", 60, 90, 5, "c", 0)));
+        ServerOptions match = Program.MatchOptions(o);
+        Assert.That((match.WaitForPlayers, match.Bots), Is.EqualTo((0, (Sim.Bots.BotMatch.Factory?)null)));
+        match = Program.MatchOptions(Program.Parse(new[] { "--wait", "2", "--size", "1" }));
+        Assert.That(match.WaitForPlayers, Is.EqualTo(2));
+        Assert.That(match.Bots, Is.Not.Null);
         foreach (string[] bad in new[]
         {
             new[] { "--size", "2" }, new[] { "--size" }, new[] { "--port", "70000" }, new[] { "--seed", "-1" },
             new[] { "--latency", "90-60" }, new[] { "--latency", "60" }, new[] { "--loss", "101" }, new[] { "--ticks", "0" }, new[] { "--what" },
+            new[] { "--wait", "11" }, new[] { "--size", "1", "--wait", "3" }, new[] { "--wait", "3", "--size", "1" },
             new[] { "--stats-every", "3601" }, new[] { "--stats-every", "-1" },
         })
             Assert.Throws<ArgumentException>(() => Program.Parse(bad), string.Join(" ", bad));

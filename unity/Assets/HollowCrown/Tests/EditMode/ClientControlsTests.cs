@@ -131,6 +131,29 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void No_order_counts_while_the_match_waits_for_the_other_player()
+        {
+            using TestServer server = TestServer.Start(Port, wait: 2);
+            using var connection = new ClientConnection(Content, "127.0.0.1", Port, TeamId.Team1, 0);
+            var controls = new ClientControls(connection.Kits, new ControlsDriver(_map));
+            var clock = Stopwatch.StartNew();
+            Run(connection, controls, clock, 10, () => connection.Session.State == ClientState.Joined, false, Vec2.Zero);
+            Assert.That(connection.Session.State, Is.EqualTo(ClientState.Joined));
+            Press(_mouse.rightButton);
+            Run(connection, controls, clock, 1, () => false, true, Open);
+            Assert.That((connection.Link.Snapshots, controls.Sent, controls.Refused, controls.Marker.Kind), Is.EqualTo((0, 0, 0, MarkerKind.None)));
+
+            using var other = new ClientConnection(Content, "127.0.0.1", Port, TeamId.Team2, 0);
+            Run(connection, controls, clock, 5, () =>
+            {
+                other.Frame(clock.Elapsed.TotalSeconds);
+                return Mine(connection, out _);
+            }, false, Vec2.Zero);
+            Assert.That(Mine(connection, out _), Is.True, "begun, and drawn");
+            Assert.That((connection.Link.Hud.Gold, connection.Link.Hud.SkillPoints), Is.EqualTo((Content.Economy.StartingGold, 1)));
+        }
+
+        [Test]
         public void Nothing_is_queued_before_the_session_joins()
         {
             using var connection = new ClientConnection(Content, "127.0.0.1", Port + 1, TeamId.Team1, 0); // nobody listens

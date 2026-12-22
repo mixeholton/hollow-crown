@@ -23,6 +23,12 @@ namespace HollowCrown.Server
         /// </summary>
         public int ReconnectGraceTicks { get; set; } = 1800;
 
+        /// <summary>
+        /// The first tick waits until this many clients hold seats at once, so nobody finds that a bot has spent their
+        /// first gold; 0: the match starts at once. Once it has started, it waits for nobody.
+        /// </summary>
+        public int WaitForPlayers { get; set; }
+
         /// <summary>Commands one connection may queue per tick; a frame that would pass it waits for a later tick (a tick's first frame always goes).</summary>
         public int MaxCommandsPerTick { get; set; } = 16;
     }

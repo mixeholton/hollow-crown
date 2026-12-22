@@ -65,12 +65,13 @@ namespace HollowCrown.View
         /// <summary>
         /// One frame: the scene is what the player sees on screen (the last one drawn), the ground point where the
         /// pointer meets the ground, if it does, and the Crown where it lies (<see cref="ClientLink.CrownOnGround"/>).
-        /// Without <paramref name="clicks"/> (the pointer is on the HUD) only the keys count.
+        /// Without <paramref name="clicks"/> (the pointer is on the HUD) only the keys count. Nothing counts before the
+        /// first snapshot: while the match waits for its players there is nothing to order.
         /// </summary>
         public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, bool clicks = true)
         {
             if (session == null) throw new ArgumentNullException(nameof(session));
-            if (session.State != ClientState.Joined) return;
+            if (session.State != ClientState.Joined || session.Latest == null) return;
             PlayerControls? controls = Ready(session.Claimant, session.Team);
             if (controls == null) return;
             controls.Frame(scene, onGround, ground, crown);

@@ -503,6 +503,103 @@ public class MatchServerTests
     }
 
     [Test]
+    public void A_match_that_waits_begins_when_enough_players_are_in_and_their_gold_and_skill_point_are_theirs()
+    {
+        var (server, transport) = Start(size: 3, options: new ServerOptions { WaitForPlayers = 2 });
+        var first = new TestClient(server, transport, 1);
+        first.Hello(TeamId.Team1, 1);
+        for (int i = 0; i < 100; i++) Assert.That(server.Tick(), Is.True);
+        first.Pump();
+        Assert.That((server.World.Tick, server.IsWaiting, server.Players, first.Snapshots), Is.EqualTo((0L, true, 1, 0)));
+        Assert.That(server.Recording!.Commands, Is.Empty, "the bots wait too");
+
+        // An order sent meanwhile is left with the client, which sends it again; it goes with the first ticks.
+        UnitId mine = server.Session.Team1[1].Id;
+        first.Send(Command.LevelUp(mine, 0));
+        Assert.That(first.Welcome!.LastFrame, Is.Zero);
+        Assert.That(server.SeatStats(TeamId.Team1, 1).FramesApplied, Is.Zero);
+        Assert.That(server.SeatStats(TeamId.Team1, 1).FramesDeferred, Is.EqualTo(1));
+
+        var second = new TestClient(server, transport, 2);
+        second.Hello(TeamId.Team2, 2);
+        Assert.That((server.IsWaiting, server.Players), Is.EqualTo((false, 2)));
+        server.Tick();
+        first.Pump();
+        second.Pump();
+        Assert.That((server.World.Tick, first.Newest, second.Newest), Is.EqualTo((1L, 1u, 1u)), "the first snapshot is the first tick's");
+        first.SendAs(first.Sequence, first.Newest, Command.LevelUp(mine, 0));
+        for (int i = 0; i < 60; i++) server.Tick();
+        Assert.That(server.SeatStats(TeamId.Team1, 1).FramesApplied, Is.EqualTo(1), "sent again, taken once");
+        var played = server.Recording.Commands.Select(c => c.Command.Unit).Distinct().ToList();
+        foreach (Unit u in server.Session.Team1.Concat(server.Session.Team2))
+        {
+            bool person = u.Id == mine || u.Id == server.Session.Team2[2].Id;
+            Assert.That(server.Recording.Commands.Any(c => c.Command.Unit == u.Id && c.Command.Type == CommandType.Buy), Is.EqualTo(!person), $"{u.Id} shops");
+            Assert.That(played.Contains(u.Id), Is.EqualTo(!person || u.Id == mine));
+        }
+
+        // Begun, it waits for nobody.
+        server.OnDisconnected(1);
+        server.OnDisconnected(2);
+        long tick = server.World.Tick;
+        server.Tick();
+        Assert.That((server.IsWaiting, server.Players, server.World.Tick), Is.EqualTo((false, 0, tick + 1)));
+    }
+
+    [Test]
+    public void A_seat_left_while_the_match_waits_is_free_for_its_holder_or_another()
+    {
+        var (server, transport) = Start(options: new ServerOptions { WaitForPlayers = 2 });
+        var first = new TestClient(server, transport, 1);
+        first.Hello(TeamId.Team1, 0);
+        server.OnDisconnected(1);
+        Assert.That((server.Players, server.OwnCommands), Is.EqualTo((0, 0)), "nothing to stop");
+        var back = new TestClient(server, transport, 2);
+        back.Hello(TeamId.Team1, 0, token: first.Welcome!.Token);
+        Assert.That(back.Welcome!.Token, Is.EqualTo(first.Welcome.Token), "its holder comes back with the token");
+        var other = new TestClient(server, transport, 3);
+        other.Hello(TeamId.Team1, 0);
+        Assert.That((other.Welcome, server.Players), Is.EqualTo(((Welcome?)null, 1)), "a seat held is taken");
+
+        // The holder again, on a new connection before the old one timed out: one player, not two.
+        var again = new TestClient(server, transport, 4);
+        again.Hello(TeamId.Team1, 0, token: first.Welcome.Token);
+        Assert.That((server.Players, server.IsWaiting, server.PeerAt(TeamId.Team1, 0)), Is.EqualTo((1, true, 4)));
+
+        server.OnDisconnected(4);
+        var late = new TestClient(server, transport, 5);
+        late.Hello(TeamId.Team1, 0);
+        Assert.That(late.Welcome, Is.Not.Null, "left, anyone takes it");
+        Assert.That(late.Welcome!.Token, Is.Not.EqualTo(first.Welcome.Token));
+        var gone = new TestClient(server, transport, 6);
+        gone.Hello(TeamId.Team1, 0, token: first.Welcome.Token);
+        Assert.That(gone.Welcome, Is.Null, "and the old token is worth nothing");
+        server.OnDisconnected(5);
+        gone = new TestClient(server, transport, 9);
+        gone.Hello(TeamId.Team1, 0, token: first.Welcome.Token);
+        Assert.That(gone.Welcome, Is.Null, "even on the seat left again");
+        new TestClient(server, transport, 10).Hello(TeamId.Team1, 0, token: late.Welcome.Token);
+        Assert.That(server.PeerAt(TeamId.Team1, 0), Is.EqualTo(10));
+
+        // Once begun, a seat left is its holder's as ever.
+        new TestClient(server, transport, 7).Hello(TeamId.Team2, 0);
+        server.Tick();
+        server.OnDisconnected(10);
+        var stranger = new TestClient(server, transport, 8);
+        stranger.Hello(TeamId.Team1, 0);
+        Assert.That(stranger.Welcome, Is.Null);
+    }
+
+    [Test]
+    public void A_match_cannot_wait_for_more_players_than_it_seats()
+    {
+        foreach (int wait in new[] { -1, 3 })
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new MatchServer(Content, MatchConfig.Standard(1, 3), new MemoryTransport(), new ServerOptions { WaitForPlayers = wait }));
+        Assert.That(Start(options: new ServerOptions { WaitForPlayers = 2 }).Server.IsWaiting, Is.True);
+    }
+
+    [Test]
     public void A_seat_left_before_the_first_tick_waits_out_its_grace_too()
     {
         var (server, transport) = Start(size: 3, options: new ServerOptions { ReconnectGraceTicks = 2 });
