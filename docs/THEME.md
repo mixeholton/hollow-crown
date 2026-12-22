@@ -1,0 +1,123 @@
+# Hollow Crown: theme for art and sound
+
+What every model, animation, effect and sound of Hollow Crown follows. The story it builds on is in
+`docs/BLUEPRINT.md` §13. Lines marked **(new)** are proposals made here and not yet agreed by the owner; the rest was in
+the game already. Tell us what to change before the second character is modelled: until then it is cheap.
+
+## 1. The theme
+
+**The king is dead, and it is the household that goes to war for his throne.**
+
+The Hollow King ruled for three hundred years and was found dead on his throne, his crown cracked and empty. Look at
+who claims it: a mason, a sworn knight, a turncloak, a headsman, a scribe, a lamplighter, a huntmistress, a siege
+engineer, a gardener and an abbess. None of them is a prince. They are the people who kept the palace standing.
+
+Three rules follow from that, and they decide most questions:
+
+1. **Every weapon is a tool of the trade.** Brakka fights with a mason's maul, Vesper with a lamplighter's pole. If a
+   weapon would suit any fantasy hero, it is wrong.
+2. **Everything is hollow.** Things have a missing middle: rings, cages, arches, cracked shells with light inside.
+   The crown is the first of them.
+3. **Candlelight against ruin.** The world is muted and cold; what is alive, magical or dangerous glows from within.
+
+Tone: dark court fantasy with a gothic edge and dry wit. Masks, banners, wax, soot, ledgers. Not gore, not horror.
+
+## 2. Threads in the story
+
+| Thread | In the game already | How it shows |
+|---|---|---|
+| The empty crown | Cracked and empty; waits on the dais until minute 20 | A broken ring of gold, lit inside. Only the crown is true gold |
+| The household | Every Claimant's title is an office | A mark of office on each: key, seal, badge, ledger |
+| The dead queen | Only in Sorrel's title and ultimate | **(new)** Her garden is the one place still growing: her pale rose is Sorrel's alone |
+| Oaths and debts | Grael's oaths, Mordaunt's Sentence, Wren's vows | Anything binding is drawn as thread, wax or chain between two people |
+| Conscripts | The Levies each house raises | Plain, patched, helmets too big. They did not ask to be here |
+| The Gaoler | A giant in the dungeons | **(new)** Nobody told him the king is dead; he still guards empty cells |
+
+## 3. Shape and colour
+
+- **Style:** stylised low poly with flat, painted-looking colour. Big hands, big tools, small faces. About five heads
+  tall. It must read from above at the game's camera, so shoulders, headgear and tool carry the character.
+- **Silhouette test:** filled black at the default zoom, all ten can be told apart.
+- **Team colours are taken.** Blue (`#336BD9`) and red (`#D14038`) mean side, and only side. Every model has one
+  `Team` material (cape lining, sash or banner, seen from above) that the game colours. No character's own colour
+  may be blue or red, and gold (`#EDC75C`) belongs to the crown.
+
+| World | Colour |
+|---|---|
+| Stone, lit / in shadow | `#8A857D` / `#3B3942` |
+| Dead grass, hedge | `#5C6654` / `#2C4A30` |
+| Old wood, iron | `#5A4433` / `#4A4C52` |
+| Candlelight | `#FFB454` |
+| Night of the Hollows | `#1C1A26` |
+
+## 4. The ten Claimants
+
+| Claimant | Tool and mark of office | Silhouette from above | Own colours | Moves like |
+|---|---|---|---|---|
+| Brakka, the Royal Mason | Mason's maul; plumb line at the belt | Widest; square slab shoulders | Limestone `#C9BC9F`, clay `#A8703F` | Lifts with the legs, sets things down with care |
+| Sir Grael, the Oathbound | Door-sized shield with vows nailed to it | Shield as a half moon | Tarnished steel `#9AA0A0`, parchment `#E6DAB8` | Stiff, straight, never turns his back |
+| Kesh, the Turncloak | Pair of tailor's blades; coat worn inside out | Small, ragged diamond | Moth grey `#7C7466`, sour green `#8C9A3C` | Low, sideways, stops dead |
+| Mordaunt, the Headsman | Broad square-tipped sword; hood | Tall wedge, sword behind | Black leather `#2A2628`, bone `#D9CFB4` | Slow, tidy, no wasted step |
+| Quill, the Court Scribe | Pen as long as a staff; ledger on a chain | Thin with a round hat brim | Ink violet `#4B3A78`, paper `#EFE6CC` | Writes in the air, dips, blots |
+| Lady Vesper, the Lamplighter | Lamp pole with a caged flame | Pole and glowing cage in front, wide hem | Soot `#33303A`, amber `#FFA63D` | Glides; the flame lags behind |
+| Ilse, the Huntmistress | Bow strung with trap wire; reel at the hip | Long bow across, antler collar | Bark `#6B4E35`, moss `#6F8248` | Springy, always sighting |
+| Rook, the Siege Engineer | Folding ballista on her back | Square frame that opens to a cross | Oak `#8A6238`, verdigris `#4F9A86` | Cranks, braces, kicks it shut |
+| Sorrel, the Dead Queen's Gardener | Long hoe and seed satchel | Broad straw hat, a perfect circle | Dead rose `#C98A94`, leaf `#7FA05A` | Kneels, pats, straightens a sore back |
+| Mother Wren, the Abbess | Bell on a crook; candles on her shoulders | Bell-shaped habit, ring of candles | Wax `#F2EAD6`, plum `#6A4058` | Barely moves; the bell swings |
+
+## 5. Models and animation
+
+- **Made in Blender, by script** (`art/blender/`), so that a model can be made again and changed by a number. The
+  scripts are the source; the `.fbx` files are what Unity reads.
+- **Size:** the body fits the sim's radius (0.45 to 0.60 m, `content/claimants/claimants.json`); about 1.9 m tall.
+  Origin on the ground, facing Unity's +Z, one unit is one metre.
+- **Budget:** Claimant up to 8,000 triangles, Levy 1,000, Bulwark 5,000, Gaoler 10,000. At most four materials: body
+  (vertex colours), `Team`, glow and one spare.
+- **One skeleton for all ten** (up to 30 bones), so that clips can be shared and only what is special is made new.
+- **Clips:** idle, run, attack, Q, W, E, R, stunned, claim, recall, death. The sim decides *when*; the animation
+  follows: the blow of `attack` lands exactly at the wind-up's end, whatever the attack speed.
+- **Nothing the sim does not know:** a model never suggests a reach or width that the hit does not have.
+
+## 6. Sound
+
+**The hollow chord (new).** An open fifth, a chord with its third left out, is what musicians call *hollow*. The
+game's music is built on D and A and leaves the third out. When someone wears the crown, it sounds at last: F, minor,
+if the enemy has it; F sharp, major, if your side does. The player hears who holds the crown without looking.
+
+- **Instruments:** hurdy-gurdy, viols, a cracked bell, a small choir on closed mouths, and the household's tools as
+  the drums: chisel, broom, shears, keys, a stamp on wax. No big brass, no electric sounds.
+- **By time:** laning is a drone and a few plucked notes; fights add the tools; from minute 20 the bell.
+
+| Claimant | Material | Signature |
+|---|---|---|
+| Brakka | Stone on stone | A wall going up is one long scrape and a thud |
+| Grael | Plate, nails | An oath sworn is a nail driven in; a broken one, wood splitting |
+| Kesh | Cloth, thin steel | Shears closing |
+| Mordaunt | Leather, a heavy blade | The Sentence: a slow drum that quickens as it fills |
+| Quill | Nib, paper, wax | Two glyphs meeting: a seal stamped |
+| Vesper | Flame, glass, iron | Her darkness is the room's sound sucked out, never a boom |
+| Ilse | Taut wire | Each tether plucks one note higher |
+| Rook | Ratchet, oak | Three clicks and a clunk: deployed |
+| Sorrel | Earth, leaves | A seed blooming is a held breath let go |
+| Wren | Bell, humming | A vow is two notes; if it holds, they meet |
+
+- **What must be heard, first to last:** danger to me, my own actions, enemy ultimates, allies, Levies, ambience.
+  The lower ones make room for the higher.
+- **Every ability:** cast, travel, impact, and a cue for enemies off screen. The same event never sounds exactly the
+  same twice (at least three variants, or small changes of pitch).
+- **Where they come from:** made for the game, or licensed for it with the licence kept beside the file
+  (`art/LICENCES.md`). Nothing taken from another game.
+
+## 7. Not ours to use
+
+No name, character, map, sound, icon or layout from League of Legends or any other game; no "in the style of" a named
+game or a living artist. If something reminds a tester of one, change it.
+
+## 8. Order of work
+
+1. **Lady Vesper alone**, modelled, rigged, animated and in the game. She shows all three rules at once: a work tool,
+   a hollow cage and a light inside.
+2. **The owner says yes, or what to change.** Nothing else is modelled before that.
+3. Levies (they are most of what is on screen), then the Bulwark and the Throne.
+4. The other nine, then the Hollows and the Gaoler, then the palace grounds.
+5. Sound beside each: a Claimant is done when it looks, moves and sounds like itself.

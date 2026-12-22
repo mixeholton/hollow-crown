@@ -152,6 +152,17 @@ Current milestone: M6
 - [x] Client match view (c3b): snapshot-only bots in clients play a whole match over UDP against the server, the replay matching
 - [x] EditMode content validation tests + PlayMode bot-match smoke test
 
+## Art and sound (asked for by the owner 2026-12-22; docs/THEME.md)
+
+- [x] The theme, from the story the game already has: docs/THEME.md
+- [ ] Lady Vesper in Blender, by script (art/blender/): model, skeleton, team material, pictures for the owner
+- [ ] Vesper's clips (idle, run, attack, Q, W, E, R, stunned, claim, recall, death) and Vesper in the game instead of her capsule, clips following the sim's ticks
+- [ ] The owner says yes to Vesper, or what to change (no other model before that)
+- [ ] Levies (footman, bowman, mangonel), then Bulwark and Throne
+- [ ] The other nine Claimants
+- [ ] The Hollows' monsters and the Gaoler; the palace grounds
+- [ ] Sound: mixer and priorities, Vesper's sounds first, then with each model; the hollow chord and the crown's third
+
 ## M7: Game feel (needs D3 and humans)
 
 - [x] A match that waits for its players: whoever joins a running one finds the first gold and skill point spent by the seat's bot (needed before the playtest)
