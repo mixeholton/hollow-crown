@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using HollowCrown.Net;
 using LiteNetLib;
 
@@ -17,8 +18,8 @@ namespace HollowCrown.Client
         private ClientSession? _session;
         private NetPeer? _peer;
         private NetPeer? _connecting;
-        private string _host = "";
-        private int _port;
+        private IPEndPoint? _server;
+        private double _nextTry = double.NegativeInfinity;
 
         public LiteNetClientTransport()
         {
@@ -49,19 +50,22 @@ namespace HollowCrown.Client
 
         public bool Connected => _peer != null;
 
-        /// <summary>Starts connecting; <paramref name="session"/> says hello once the connection is up.</summary>
+        /// <summary>
+        /// Starts connecting; <paramref name="session"/> says hello once the connection is up. The host's name is looked
+        /// up here and only here, so coming back needs no name server, which a lost network takes along. Throws when it
+        /// has no address.
+        /// </summary>
         public void Connect(ClientSession session, string host, int port)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
-            _host = host ?? throw new ArgumentNullException(nameof(host));
-            _port = port;
+            _server = NetUtils.MakeEndPoint(host ?? throw new ArgumentNullException(nameof(host)), port);
             Open();
         }
 
         private void Open()
         {
             if (!_manager.IsRunning && !_manager.Start()) throw new InvalidOperationException("could not open a socket");
-            _connecting = _manager.Connect(_host, _port, Protocol.ConnectionKey);
+            _connecting = _manager.Connect(_server!, Protocol.ConnectionKey);
         }
 
         /// <summary>
@@ -85,6 +89,21 @@ namespace HollowCrown.Client
             if (!_session.Reconnect()) return false;
             Open();
             return true;
+        }
+
+        /// <summary>Between two tries of <see cref="Keep"/>; a try at a server that is not there lasts longer by itself.</summary>
+        public const double RetrySeconds = 1.0;
+
+        /// <summary>
+        /// Call each frame, after <see cref="Poll"/>: once the connection has ended it connects again, at once and then
+        /// every <see cref="RetrySeconds"/>, back to the seat or, never welcomed, as new. Not after a refusal, nor once
+        /// the match is over.
+        /// </summary>
+        public void Keep(double now)
+        {
+            if (_session == null || _session.State != ClientState.Disconnected || _session.IsOver || now < _nextTry) return;
+            _nextTry = now + RetrySeconds;
+            if (_session.Reconnect() || _session.Retry()) Open();
         }
 
         public void Poll() => _manager.PollEvents();

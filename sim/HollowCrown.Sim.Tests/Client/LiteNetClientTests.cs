@@ -261,6 +261,80 @@ public class LiteNetClientTests
     }
 
     [Test]
+    public void Kept_a_connection_that_ends_is_made_again_and_one_that_never_was_is_tried_every_second()
+    {
+        var transport = new LiteNetTransport(maxConnections: 1);
+        var server = new MatchServer(Content, MatchConfig.Standard(1, 3), transport, new ServerOptions { Bots = null });
+        transport.Start(server, port: 0);
+        using (transport)
+        using (var one = new UdpPlayer(server.Wire, TeamId.Team1, 0, transport.Port))
+        {
+            double now = 100;
+            UdpPlayer[] players = { one };
+            Assert.That(Until(() => one.Session.State == ClientState.Joined, transport, players), Is.True);
+            ulong token = one.Session.Token;
+            one.Transport.Keep(now);
+            Assert.That(one.Session.State, Is.EqualTo(ClientState.Joined), "nothing to do while it stands");
+
+            one.Transport.Disconnect();
+            Assert.That(Until(() => one.Session.State == ClientState.Disconnected && transport.Connections == 0, transport, players), Is.True);
+            one.Transport.Keep(now);
+            Assert.That(one.Session.State, Is.EqualTo(ClientState.Connecting), "at once");
+            Assert.That(Until(() => one.Session.State == ClientState.Joined, transport, players), Is.True);
+            Assert.That((one.Session.Token, one.Session.Stats.Reconnects), Is.EqualTo((token, 1)));
+
+            // The server takes one connection: the next is turned away without a word, as one that finds nobody ends.
+            using var two = new UdpPlayer(server.Wire, TeamId.Team2, 0, transport.Port);
+            players = new[] { one, two };
+            Assert.That(Until(() => two.Session.State == ClientState.Disconnected, transport, players), Is.True);
+            Assert.That(two.Session.Unanswered, Is.True);
+            two.Transport.Keep(now);
+            Assert.That(Until(() => two.Session.State == ClientState.Disconnected, transport, players), Is.True, "tried, and turned away again");
+            two.Transport.Keep(now + 0.9 * LiteNetClientTransport.RetrySeconds);
+            Assert.That(two.Session.State, Is.EqualTo(ClientState.Disconnected), "not sooner than every second");
+            one.Transport.Disconnect();
+            Assert.That(Until(() => transport.Connections == 0, transport, players), Is.True);
+            two.Transport.Keep(now + LiteNetClientTransport.RetrySeconds);
+            Assert.That(Until(() => two.Session.State == ClientState.Joined, transport, players), Is.True);
+            Assert.That((two.Session.Stats.Reconnects, two.Session.Unanswered), Is.EqualTo((0, false)));
+        }
+    }
+
+    [Test]
+    public void Kept_a_session_refused_or_whose_match_is_over_is_left_alone()
+    {
+        var (server, transport) = Listen();
+        using (transport)
+        using (var one = new UdpPlayer(server.Wire, TeamId.Team1, 0, transport.Port))
+        using (var taken = new UdpPlayer(server.Wire, TeamId.Team1, 0, transport.Port))
+        {
+            UdpPlayer[] players = { one, taken };
+            Assert.That(Until(() => one.Session.State == ClientState.Joined && taken.Session.State == ClientState.Refused, transport, players)
+                || (one.Session.State == ClientState.Refused && taken.Session.State == ClientState.Joined), Is.True);
+            UdpPlayer inside = one.Session.State == ClientState.Joined ? one : taken, outside = inside == one ? taken : one;
+            outside.Transport.Keep(5);
+            Assert.That(outside.Session.State, Is.EqualTo(ClientState.Refused));
+
+            for (int tier = 1; tier <= 4; tier++)
+            {
+                foreach (Unit u in server.World.Units)
+                    if (u.Team == TeamId.Team2 && (tier == 4
+                            ? u.Brain.Kind == BrainKind.Throne
+                            : u.Brain.Kind == BrainKind.Bulwark && u.Brain.Lane!.Id == "orchard" && u.Brain.Tier == tier))
+                        server.World.Combat.Deal(null, u, Sim.Combat.DamageType.True, 1e7f);
+                server.Tick();
+            }
+            Assert.That(Until(() => inside.Session.IsOver, transport, players), Is.True);
+            inside.Transport.Disconnect();
+            Assert.That(Until(() => inside.Session.State == ClientState.Disconnected, transport, players), Is.True);
+            inside.Transport.Keep(5);
+            Assert.That(inside.Session.State, Is.EqualTo(ClientState.Disconnected));
+        }
+        using var idle = new LiteNetClientTransport();
+        Assert.DoesNotThrow(() => idle.Keep(0), "never connected");
+    }
+
+    [Test]
     public void Over_a_slow_lossy_link_every_order_arrives_once_in_order_and_the_session_keeps_up()
     {
         var (server, transport) = Listen();

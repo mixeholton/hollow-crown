@@ -29,6 +29,8 @@ namespace HollowCrown.Tests
         private Keyboard _keyboard = null!;
         private Mouse _mouse = null!;
         private TestServer? _server;
+        private UdpRelay? _relay;
+        private ClientConnection? _other;
         private ClientRunner? _runner;
         private int _frameRate, _vSync;
         private readonly List<string> _warnings = new List<string>();
@@ -49,6 +51,10 @@ namespace HollowCrown.Tests
             Application.logMessageReceived -= Hear;
             if (_runner != null) Object.DestroyImmediate(_runner.gameObject);
             _runner = null;
+            _other?.Dispose();
+            _other = null;
+            _relay?.Dispose();
+            _relay = null;
             _server?.Dispose();
             _server = null;
             (Application.targetFrameRate, QualitySettings.vSyncCount) = (_frameRate, _vSync);
@@ -69,14 +75,21 @@ namespace HollowCrown.Tests
         private IEnumerator Join(int size, TeamId team, int pick)
         {
             _server = TestServer.Start(Port, size: size, wait: 1);
+            yield return Load(Port, team, pick);
+            yield return Until(10, "joined, with its panel shown and its Claimant drawn", () => _runner!.Connection?.Session.State == ClientState.Joined && _runner.Hud!.Shown &&
+                _runner.Views!.TryGet(_runner.Connection.Session.Claimant, out _));
+        }
+
+        private IEnumerator Load(int port, TeamId team, int pick)
+        {
             yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
             var holder = new GameObject("Client");
             holder.SetActive(false);
             _runner = holder.AddComponent<ClientRunner>();
-            _runner.Join("127.0.0.1", Port, team, pick);
+            _runner.Join("127.0.0.1", port, team, pick);
             holder.SetActive(true);
-            yield return Until(10, "joined, with its panel shown and its Claimant drawn", () => _runner.Connection?.Session.State == ClientState.Joined && _runner.Hud!.Shown &&
-                _runner.Views!.TryGet(_runner.Connection.Session.Claimant, out _));
+            yield return null;
+            yield return null;
         }
 
         private static IEnumerator Until(double seconds, string what, Func<bool> done, Action? everyFrame = null)
@@ -221,6 +234,57 @@ namespace HollowCrown.Tests
             yield return null;
             Assert.That(Object.FindObjectsByType<UIDocument>(), Is.Empty);
             Assert.That(Object.FindObjectsByType<Transform>().Count(t => t.name == "Unit"), Is.Zero);
+        }
+
+        /// <summary>
+        /// M7: started before its server, the client says so and joins when it is there; it waits for the other player
+        /// and says so; the network cut in the middle of the match, it says so, and comes back to its seat by itself.
+        /// </summary>
+        [UnityTest, Timeout(120_000)]
+        public IEnumerator The_player_is_told_what_goes_on_and_a_lost_connection_comes_back_by_itself()
+        {
+            _relay = new UdpRelay(Port);
+            yield return Load(_relay.Port, TeamId.Team1, 0);
+            ClientRunner runner = _runner!;
+            NoticeView notice = runner.Notice!;
+            ClientSession session = runner.Connection!.Session;
+            Assert.That(Application.runInBackground, Is.True);
+            Assert.That((notice.Shown, notice.Title.text), Is.EqualTo((true, "Connecting")));
+            yield return Until(15, "told that nobody answers", () => notice.Detail.text.StartsWith("No answer", StringComparison.Ordinal));
+
+            _server = TestServer.Start(Port, size: 1, wait: 2);
+            yield return Until(15, "in, and told to wait", () => notice.Title.text == "Waiting for the other players");
+            Assert.That((session.State, runner.Hud!.Shown, notice.Shown), Is.EqualTo((ClientState.Joined, false, true)));
+
+            _other = new ClientConnection(Content, "127.0.0.1", Port, TeamId.Team2, 0);
+            void Other() => _other.Frame(Now);
+            yield return Until(10, "the match begun", () => runner.Hud.Shown && !notice.Shown, Other);
+            double begun = Now;
+            yield return Until(5, "two seconds played", () => Now > begun + 2, () => { Other(); Assert.That(notice.Shown, Is.False); });
+
+            _relay.Cut = true;
+            double cut = Now;
+            yield return Until(4, "told of the silence", () => notice.Title.text == "The server is silent" && notice.Shown, Other);
+            double silent = Now;
+            yield return Until(15, "told that the connection is lost", () => notice.Title.text == "Connection lost", Other);
+            double lost = Now;
+            Assert.That(runner.Hud.Shown, Is.True, "the match stays on screen as it was");
+            yield return Until(5, "a while longer", () => Now > lost + 1, Other);
+
+            _relay.Cut = false;
+            double mended = Now;
+            yield return Until(15, "back", () => session.State == ClientState.Joined && !notice.Shown, Other);
+            Debug.Log($"cut: silence told after {silent - cut:0.0} s, the loss after {lost - cut:0.0} s, back {Now - mended:0.0} s after the network was, " +
+                      $"{session.Stats.Reconnects} tries, {session.Stats.FramesLost} frames lost");
+            Assert.That(session.Stats.Reconnects, Is.GreaterThanOrEqualTo(1));
+
+            // And it plays on: an order given now is obeyed.
+            int snapshots = runner.Connection.Link.Snapshots;
+            Vec2 from = Mine();
+            yield return Click(runner.Map!.PlaceOf(new Vec2(45f, 55f)), _mouse.rightButton);
+            yield return Until(5, "walking", () => Vec2.Distance(Mine(), from) > 3f, () => { Other(); Assert.That(notice.Shown, Is.False); });
+            Assert.That(runner.Connection.Link.Snapshots, Is.GreaterThan(snapshots + 5));
+            Assert.That(_warnings, Is.Empty);
         }
 
         /// <summary>A Team 2 player sees the own side in blue too: the map drawn again and the units in the swapped colours.</summary>

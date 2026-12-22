@@ -18,6 +18,7 @@ namespace HollowCrown.Client
     {
         private double _nextInput = double.NegativeInfinity;
         private int _reconnects;
+        private double _heardAt;
 
         public ClientLink(GameContent content, ClientSession session, double delaySeconds = InterpolationClock.DefaultDelaySeconds)
         {
@@ -62,6 +63,9 @@ namespace HollowCrown.Client
         /// <summary>Something to draw this frame: <see cref="Interpolator"/> holds it.</summary>
         public bool Drawn { get; private set; }
 
+        /// <summary>Seconds from the last new snapshot, or from coming back to the seat, to <paramref name="now"/>.</summary>
+        public double SilentFor(double now) => now - _heardAt;
+
         /// <summary>One frame at local time <paramref name="now"/> (seconds): true when there is something to draw.</summary>
         public bool Frame(double now)
         {
@@ -73,12 +77,14 @@ namespace HollowCrown.Client
                 _reconnects = Session.Stats.Reconnects;
                 Prediction.Reset();
                 Own.Reset();
+                _heardAt = now;
             }
             Snapshot? latest = Session.Latest;
             bool newer = latest != null && (Snapshots == 0 || latest.Tick > LatestTick);
             if (newer || Session.Queued > 0) Own.Mark(now);
             if (newer)
             {
+                _heardAt = now;
                 Clock.OnSnapshot(latest!.Tick, now);
                 Prediction.OnSnapshot(latest.Tick, latest.InputAck);
                 View.Update(latest);

@@ -141,6 +141,29 @@ public class ClientLinkTests
         Assert.That(rig.Link.InputsSent - after, Is.InRange(29, 31), "then 30 a second again");
     }
 
+    [TestCase(20)]
+    [TestCase(180)]
+    public void Back_after_a_lost_connection_the_units_stay_on_screen_from_frame_to_frame(int ticksAway)
+    {
+        var rig = new Rig();
+        for (int t = 0; t < 90; t++) rig.Tick();
+        UnitId mine = rig.Session.Claimant;
+        void Play(int ticks)
+        {
+            for (int t = 0; t < ticks; t++)
+            {
+                rig.Tick();
+                Assert.That(rig.DrawnAt(mine), Is.Not.Null, $"tick {t} of {ticks}, {rig.Session.State}, drawing {rig.Link.RenderTick:0.0} of {rig.Link.LatestTick}");
+            }
+        }
+        rig.Loop.Leave(rig.Session);
+        Play(ticksAway);
+        Assert.That(rig.Session.Reconnect(), Is.True);
+        Play(60);
+        Assert.That(rig.Link.LatestTick, Is.GreaterThan(90 + ticksAway));
+        Assert.That(rig.Link.RenderTick, Is.InRange(rig.Link.LatestTick - 4.0, rig.Link.LatestTick - 2.0));
+    }
+
     [Test]
     public void A_delay_longer_than_the_kept_snapshots_draws_nothing_rather_than_something_stale()
     {
@@ -149,8 +172,9 @@ public class ClientLinkTests
         for (int t = 0; t < 200; t++)
         {
             rig.Tick();
-            Assert.That(late.Frame(rig.Time), Is.False);
-            Assert.That(late.Drawn, Is.False);
+            bool drawn = late.Frame(rig.Time);
+            Assert.That(late.Drawn, Is.EqualTo(drawn));
+            if (late.LatestTick >= SnapshotHistory.DefaultCapacity) Assert.That(drawn, Is.False); // until then the first one stands
         }
         Assert.That(late.Snapshots, Is.GreaterThan(150), "it took the snapshots in");
         Assert.That(late.RenderTick, Is.LessThan(late.LatestTick - SnapshotHistory.DefaultCapacity));

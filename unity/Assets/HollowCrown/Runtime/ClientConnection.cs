@@ -30,18 +30,22 @@ namespace HollowCrown.View
         public ClientLink Link { get; }
         /// <summary>The units to draw, as of the last <see cref="Frame"/>.</summary>
         public UnitScene Scene { get; }
+        /// <summary>What to tell the player over the game, as of the last <see cref="Frame"/>.</summary>
+        public ClientNotice Notice { get; private set; }
         /// <summary>Every Claimant's kit by wire archetype, for the player's controls.</summary>
         public ClaimantKits Kits { get; }
 
         /// <summary>
-        /// Takes in what arrived, runs <see cref="ClientLink.Frame"/> and updates <see cref="Scene"/>, the player's own
+        /// Takes in what arrived, connects again if the connection has ended, runs <see cref="ClientLink.Frame"/> and updates <see cref="Scene"/>, the player's own
         /// Claimant where it is predicted (<see cref="ClientLink.Own"/>): true when there is something to draw.
         /// </summary>
         public bool Frame(double now)
         {
             _transport.Poll();
+            _transport.Keep(now);
             bool drawn = Link.Frame(now);
             Scene.Update(Link.Interpolator, Link.Own);
+            Notice = ClientNotice.Of(Link, now);
             return drawn;
         }
 

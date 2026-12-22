@@ -25,7 +25,8 @@ namespace HollowCrown.Editor
         /// points to spend, recalling.
         /// </summary>
         /// <param name="shop">Later in the match, with gold to spend and the shop open.</param>
-        public static void Draw(GameContent content, RenderTexture target, bool shop = false)
+        /// <param name="notice">With a message of the client's over it.</param>
+        public static void Draw(GameContent content, RenderTexture target, bool shop = false, bool notice = false)
         {
             MatchSession session = MatchFactory.Create(content, MatchConfig.Standard(1, 3));
             Unit me = session.Team1[0];
@@ -58,7 +59,16 @@ namespace HollowCrown.Editor
                 var window = new ShopView(view.Screen, hud.Shop, keys);
                 window.Show(shop);
                 window.Apply(hud);
+                if (!notice) return;
+                var session = new ClientSession(wire, new Nowhere(), TeamId.Team1, 0);
+                session.OnDisconnected(null, 0); // tried once and found nobody
+                new NoticeView(view.Screen.parent).Apply(ClientNotice.Of(new ClientLink(content, session), 0));
             });
+        }
+
+        private sealed class Nowhere : IClientTransport
+        {
+            public void Send(byte[] data, int count, bool reliable) { }
         }
 
         /// <summary>

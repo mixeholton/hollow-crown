@@ -3,6 +3,8 @@ using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+using Cursor = UnityEngine.Cursor;
 
 namespace HollowCrown.View
 {
@@ -12,7 +14,8 @@ namespace HollowCrown.View
     /// frame the player's input goes first, against the scene as last drawn (what the player saw when clicking), so
     /// the commands leave with this frame's input message; then the client runs, the camera moves with the own Claimant
     /// and the units, the Crown, the click marker and the player's panel are drawn; a click on the panel is no order.
-    /// The pointer is kept in the window, so its edges pan.
+    /// The pointer is kept in the window, so its edges pan. It runs on in the background: a client that stood still while
+    /// its player looks at another window would lose its connection within seconds.
     /// </summary>
     public sealed class ClientRunner : MonoBehaviour
     {
@@ -35,6 +38,7 @@ namespace HollowCrown.View
         public UnitBarsView? Bars { get; private set; }
         public MiniMapView? Map { get; private set; }
         public ScoreView? Score { get; private set; }
+        public NoticeView? Notice { get; private set; }
         private HudInput? _hudInput;
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
@@ -48,6 +52,7 @@ namespace HollowCrown.View
 
         private void Start()
         {
+            Application.runInBackground = true;
             GameContent content = ContentSource.Load();
             Connection = new ClientConnection(content, _host, _port, _team, _pick);
             MapView? map = FindAnyObjectByType<MapView>();
@@ -63,11 +68,13 @@ namespace HollowCrown.View
             Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
             Marker = new ClickMarkerView(transform);
             Crown = new CrownView(transform, materials.Objective!);
-            Hud = new OwnHudView(OwnHudView.CreateDocument(transform).rootVisualElement, _map);
+            VisualElement root = OwnHudView.CreateDocument(transform).rootVisualElement;
+            Hud = new OwnHudView(root, _map);
             Shop = new ShopView(Hud.Screen, Connection.Link.Hud.Shop, _map);
             Bars = new UnitBarsView(Hud.Screen);
             Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map, Connection.Link.Fog);
             Score = new ScoreView(Hud.Screen);
+            Notice = new NoticeView(root);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
             _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score);
@@ -97,6 +104,7 @@ namespace HollowCrown.View
             Shop.Apply(Connection.Link.Hud);
             Map?.Apply(_camera);
             Score?.Apply(Connection.Link.Score);
+            Notice?.Apply(Connection.Notice);
         }
 
         private void OnDestroy()
@@ -108,6 +116,7 @@ namespace HollowCrown.View
             Map?.Dispose();
             Map = null;
             Score = null;
+            Notice = null;
             Shop = null;
             Hud = null; // its document is a child of this object and goes with it
             Marker?.Dispose();

@@ -24,7 +24,9 @@ namespace HollowCrown.Client
     /// rate and a lost snapshot is bridged by the next. The units are those of the older snapshot: one seen only in
     /// the newer appears when the render time reaches it; one gone from the newer stays at its last place until then.
     /// Past the newest snapshot everything holds there (<see cref="Starved"/>): no extrapolation, so nothing is ever
-    /// drawn where the server did not put it. No allocation after construction.
+    /// drawn where the server did not put it. With nothing kept from before the render time (the start, or back after a
+    /// lost connection) everything stands at the first snapshot after it until the render time is there.
+    /// No allocation after construction.
     /// </summary>
     public sealed class SnapshotInterpolator
     {
@@ -40,9 +42,9 @@ namespace HollowCrown.Client
         /// <summary>By unit index: its place in the newer snapshot + 1, or 0; cleared after each update.</summary>
         private readonly int[] _inTo = new int[Snapshot.MaxUnits];
 
-        /// <summary>The snapshot at or before the render time, or null before the first.</summary>
+        /// <summary>The snapshot at or before the render time, the first after it when there is none, or null with nothing to draw.</summary>
         public Snapshot? From { get; private set; }
-        /// <summary>The first kept snapshot after it, or null when the render time is past the newest.</summary>
+        /// <summary>The first kept snapshot after both, or null while units hold at <see cref="From"/>.</summary>
         public Snapshot? To { get; private set; }
         /// <summary>How far from <see cref="From"/> to <see cref="To"/> the render time is, 0 to 1 (0 without To).</summary>
         public float Alpha { get; private set; }
@@ -62,8 +64,8 @@ namespace HollowCrown.Client
         /// <summary>
         /// The units at <paramref name="renderTick"/> (fractional ticks) from the snapshots kept in
         /// <paramref name="history"/>, the newest of which is <paramref name="latestTick"/>. False, with nothing to
-        /// draw, before any snapshot at or before the render time is kept (the render time fell out of the history
-        /// too: the clock is then far behind and should be reset).
+        /// draw, before the first snapshot, and when the render time fell out of the history (the clock is then far
+        /// behind and should be reset).
         /// </summary>
         public bool Update(SnapshotHistory history, uint latestTick, double renderTick)
         {
@@ -82,14 +84,21 @@ namespace HollowCrown.Client
                 if (renderTick < 0) renderTick = 0; // a cast of a negative double to uint is 0 on .NET 9+, not on Mono
                 uint floor = (uint)Math.Floor(renderTick);
                 uint oldest = latestTick >= (uint)history.Capacity ? latestTick - (uint)history.Capacity + 1 : 0;
-                for (uint t = floor; ; t--)
+                if (floor < oldest) return false;
+                for (uint t = floor; From == null; t--)
                 {
-                    if (history.TryGet(t, out Snapshot s)) { From = s; break; }
-                    if (t == oldest || t == 0) return false;
+                    if (history.TryGet(t, out Snapshot s)) From = s;
+                    if (t == oldest) break;
                 }
-                for (uint t = floor + 1; t <= latestTick; t++)
-                    if (history.TryGet(t, out Snapshot s)) { To = s; break; }
-                Alpha = (float)((renderTick - From!.Tick) / (To!.Tick - From.Tick));
+                Snapshot next = latest;
+                for (uint t = floor + 1; t < latestTick; t++)
+                    if (history.TryGet(t, out Snapshot s)) { next = s; break; }
+                if (From == null) From = next;
+                else
+                {
+                    To = next;
+                    Alpha = (float)((renderTick - From.Tick) / (next.Tick - From.Tick));
+                }
             }
             Fill();
             return true;

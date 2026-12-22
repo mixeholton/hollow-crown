@@ -15,6 +15,16 @@ namespace HollowCrown.Server
         /// <summary>What a client's connection request must carry: the game and the protocol version.</summary>
         public static readonly string Key = Net.Protocol.ConnectionKey;
 
+        /// <summary>The answer to another key: a refusal the client can read, so its player learns why.</summary>
+        private static byte[] OtherVersion()
+        {
+            var bytes = new byte[8];
+            var w = new Net.BitWriter(bytes);
+            new Net.Refusal { Reason = Net.RefusalReason.Version }.Write(w);
+            Array.Resize(ref bytes, w.ByteCount);
+            return bytes;
+        }
+
         private readonly EventBasedNetListener _listener = new EventBasedNetListener();
         private readonly NetManager _manager;
         private readonly Dictionary<int, NetPeer> _peers = new Dictionary<int, NetPeer>();
@@ -30,7 +40,8 @@ namespace HollowCrown.Server
             _manager = new NetManager(_listener) { AutoRecycle = true, EnableStatistics = true };
             _listener.ConnectionRequestEvent += request =>
             {
-                if (_manager.ConnectedPeersCount < _maxConnections) request.AcceptIfKey(Key);
+                if (!request.Data.TryGetString(out string key) || key != Key) request.Reject(OtherVersion());
+                else if (_manager.ConnectedPeersCount < _maxConnections) request.Accept();
                 else request.Reject();
             };
             _listener.PeerConnectedEvent += peer =>

@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Net;
+using HollowCrown.Sim;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Units;
 
@@ -106,6 +107,10 @@ namespace HollowCrown.Client
         /// <summary>The server's tick when it welcomed us.</summary>
         public uint JoinedAtTick { get; private set; }
         public RefusalReason Refusal { get; private set; }
+        /// <summary>A try to connect ended with no welcome, and none has come since.</summary>
+        public bool Unanswered { get; private set; }
+        /// <summary>The newest snapshot says the match has ended.</summary>
+        public bool IsOver => Latest != null && Latest.Result != MatchResult.Ongoing;
         public ClientStats Stats => _stats;
         public WireContent Wire => _wire;
 
@@ -166,6 +171,7 @@ namespace HollowCrown.Client
                 _stats.Refused++;
             }
             State = ClientState.Disconnected;
+            if (Token == 0) Unanswered = true;
         }
 
         /// <summary>A message from the server: the welcome, a refusal, or a snapshot. Never throws on bad bytes.</summary>
@@ -195,6 +201,7 @@ namespace HollowCrown.Client
             Claimant = _welcome.Claimant;
             JoinedAtTick = _welcome.Tick;
             Token = _welcome.Token;
+            Unanswered = false;
             Rebase(_welcome.LastFrame, _welcome.Resumes);
             State = ClientState.Joined;
         }
@@ -240,6 +247,17 @@ namespace HollowCrown.Client
             if (State != ClientState.Disconnected || Token == 0) return false;
             State = ClientState.Connecting;
             _stats.Reconnects++;
+            return true;
+        }
+
+        /// <summary>
+        /// After a try that never got a welcome (no server there yet), starts over as new: the hello goes once the
+        /// transport connects. False in any other state; a session that had a seat comes back with <see cref="Reconnect"/>.
+        /// </summary>
+        public bool Retry()
+        {
+            if (State != ClientState.Disconnected || Token != 0) return false;
+            State = ClientState.Connecting;
             return true;
         }
 

@@ -80,7 +80,8 @@ namespace HollowCrown.Tests
             var controls = new ClientControls(connection.Kits, new ControlsDriver(_map));
             var clock = Stopwatch.StartNew();
 
-            Run(connection, controls, clock, 10, () => Mine(connection, out _), false, Vec2.Zero);
+            // Drawn from the first snapshot on; the controls, which go first in a frame, are there the frame after.
+            Run(connection, controls, clock, 10, () => Mine(connection, out _) && controls.Controls != null, false, Vec2.Zero);
             Assert.That(Mine(connection, out Vec2 start), Is.True, $"joined and drawn: {connection.Session.State} {connection.Session.Refusal}");
             Assert.That(controls.Controls, Is.Not.Null);
             Assert.That(controls.Controls!.Me, Is.EqualTo(connection.Session.Claimant));

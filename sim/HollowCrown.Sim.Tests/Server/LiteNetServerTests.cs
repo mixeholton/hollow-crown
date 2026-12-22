@@ -185,6 +185,9 @@ public class LiteNetServerTests
             Assert.That(Until(() => client.Disconnected != null, transport, client), Is.True);
             Assert.That(client.Disconnected, Is.EqualTo(DisconnectReason.ConnectionRejected));
             Assert.That(transport.Connections, Is.Zero);
+            var refusal = new Refusal();
+            Assert.That(refusal.TryRead(new BitReader(client.Farewell!, client.Farewell!.Length)), Is.True, "with a reason its player can be told");
+            Assert.That(refusal.Reason, Is.EqualTo(RefusalReason.Version));
         }
     }
 

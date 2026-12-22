@@ -203,6 +203,36 @@ public class SnapshotInterpolatorTests
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = interpolator[0]);
     }
 
+    /// <summary>After a gap longer than the history (a lost connection back), or at the start, the first new snapshot is ahead of the render time.</summary>
+    [Test]
+    public void With_nothing_kept_before_the_render_time_units_hold_at_the_first_snapshot_after_it()
+    {
+        var match = new Match(seed: 4);
+        var server = new SnapshotHistory();
+        var client = new SnapshotHistory();
+        var buffer = new byte[64 * 1024];
+        var interpolator = new SnapshotInterpolator();
+        while (match.World.Tick < 300)
+        {
+            match.Step();
+            server.Capture(match.World, TeamId.Team1, Wire);
+            uint tick = (uint)match.World.Tick;
+            if (tick <= 100 || tick >= 298) Deliver(server, tick, client, buffer);
+        }
+        client.TryGet(298, out Snapshot first);
+        foreach (uint latest in new uint[] { 298, 299, 300 })
+        {
+            Assert.That(interpolator.Update(client, latest, 295.5), Is.True);
+            Assert.That((interpolator.From, interpolator.To, interpolator.Alpha, interpolator.Starved), Is.EqualTo((first, (Snapshot?)null, 0f, false)), $"newest {latest}");
+            Assert.That(interpolator.Count, Is.EqualTo(first.Count).And.GreaterThan(10));
+            for (int i = 0; i < interpolator.Count; i++)
+                Assert.That(interpolator[i].Position, Is.EqualTo(first[interpolator[i].Index].Position), "where the server had it, not on the way from before the gap");
+        }
+        Assert.That(interpolator.Update(client, 300, 298.5), Is.True);
+        Assert.That((interpolator.From!.Tick, interpolator.To!.Tick, interpolator.Alpha), Is.EqualTo((298u, 299u, 0.5f)), "then on from there");
+        Assert.That(interpolator.Update(client, 300, 300 - client.Capacity + 0.9), Is.False, "far behind all that is kept: the clock is wrong, not the network");
+    }
+
     [Test]
     public void Interpolating_allocates_nothing()
     {

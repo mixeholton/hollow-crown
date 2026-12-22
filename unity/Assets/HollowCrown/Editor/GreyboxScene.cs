@@ -100,6 +100,7 @@ namespace HollowCrown.Editor
             Shot(camera, 1920, 1080, "greybox-fountain.png");
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             Shot(camera, 1920, 1080, "shop.png", target => HudShot.Draw(content, target, shop: true));
+            Shot(camera, 1920, 1080, "notice.png", target => HudShot.Draw(content, target, notice: true));
             HudShot.Fight(content, camera, view.Materials, false, over => Shot(camera, 1920, 1080, "bars.png", over));
             HudShot.Fight(content, camera, view.Materials, true, over => Shot(camera, 1920, 1080, "score.png", over));
             PlayerCamera.Look(camera, new Vec2(80f, 55f));
