@@ -9,7 +9,8 @@ using Object = UnityEngine.Object;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// A drawn unit: the pooled object, its body (a cylinder sized by radius) and its nose (which way it faces).
+    /// A drawn unit: the pooled object, its body (a cylinder sized by radius) and its nose (which way it faces), and
+    /// its model instead of both if there is one.
     /// </summary>
     public sealed class UnitObject
     {
@@ -28,6 +29,8 @@ namespace HollowCrown.View
 
         public UnitId Id { get; internal set; }
         public UnitKind Kind { get; internal set; }
+        public UnitModel? Model { get; internal set; }
+        internal ClipSet? Clips { get; set; }
     }
 
     /// <summary>
@@ -36,8 +39,9 @@ namespace HollowCrown.View
     /// away objects first) and places every drawn one: on the ground at its place, turned to its facing, sized by its
     /// radius. A Claimant, Levy or monster is a cylinder as tall as <see cref="Height"/> says, with a nose; a structure
     /// is a low band round its greybox body (the map draws the body), rubble once fallen. A dead Claimant waiting to
-    /// respawn is not drawn; a hidden one (Kesh in a Levy) is drawn in its team's pale colour. Nothing is allocated
-    /// per frame once the pool is as big as the most units drawn at once.
+    /// respawn is not drawn; a hidden one (Kesh in a Levy) is drawn in its team's pale colour. A Claimant with a model
+    /// (<see cref="UnitModels"/>) is that instead, in the pose <see cref="UnitClips"/> says, and lies a while where it
+    /// fell. Nothing is allocated per frame once the pool is as big as the most units drawn at once.
     /// </summary>
     public sealed class UnitViews : IDisposable
     {
@@ -56,6 +60,8 @@ namespace HollowCrown.View
         private readonly Mesh _cylinder, _nose;
         private readonly Dictionary<UnitId, UnitObject> _live = new Dictionary<UnitId, UnitObject>();
         private readonly Stack<UnitObject> _free = new Stack<UnitObject>();
+        private readonly UnitModels _models = new UnitModels();
+        private readonly UnitClips _clips = new UnitClips();
 
         public UnitViews(Transform parent, GreyboxMaterials materials)
         {
@@ -98,14 +104,19 @@ namespace HollowCrown.View
             return _materials.ForTeam(u.Team) ?? _rubble;
         }
 
-        public void Apply(UnitScene scene)
+        /// <param name="now">The frame's time in seconds, for the clips.</param>
+        public void Apply(UnitScene scene, double now)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
+            _clips.Begin(now);
             for (int i = 0; i < scene.GoneCount; i++)
             {
                 if (!_live.Remove(scene.Gone(i), out UnitObject view)) continue;
                 view.Root.SetActive(false);
                 view.Id = UnitId.None;
+                if (view.Model != null) _models.PutAway(view.Model);
+                view.Model = null;
+                view.Clips = null;
                 _free.Push(view);
             }
             for (int i = 0; i < scene.AppearedCount; i++)
@@ -113,6 +124,7 @@ namespace HollowCrown.View
                 UnitId id = scene.Appeared(i);
                 UnitObject view = _free.Count > 0 ? _free.Pop() : Make();
                 view.Id = id;
+                view.Kind = UnitKind.Unknown; // just come
                 view.Root.SetActive(true);
                 _live[id] = view;
             }
@@ -120,8 +132,17 @@ namespace HollowCrown.View
             {
                 ref readonly SceneUnit u = ref scene[i];
                 if (!_live.TryGetValue(u.Id, out UnitObject view)) continue; // cannot happen: the scene says what came
+                if (view.Kind == UnitKind.Unknown && u.Kind == UnitKind.Claimant) Model(view, scene.Looks[u.Archetype].Id);
                 Place(view, u);
             }
+        }
+
+        /// <summary>Gives a Claimant just come its model, if there is one.</summary>
+        private void Model(UnitObject view, string id)
+        {
+            if (!ClipSet.ByUnit.TryGetValue(id, out ClipSet clips)) return;
+            view.Clips = clips;
+            view.Model = _models.Take(id, view.Root.transform);
         }
 
         private void Place(UnitObject view, in SceneUnit u)
@@ -133,6 +154,12 @@ namespace HollowCrown.View
             // is (cos, 0, sin) and the rotation about +Y that turns +Z there.
             t.localRotation = Quaternion.LookRotation(new Vector3(Mathf.Cos(u.Facing), 0f, Mathf.Sin(u.Facing)), Vector3.up);
 
+            if (view.Model != null)
+            {
+                view.Body.enabled = view.Nose.enabled = false;
+                view.Model.Apply(in _clips.Pose(in u, view.Clips!), Material(u));
+                return;
+            }
             bool structure = u.Kind == UnitKind.Structure;
             bool drawn = !(u.Dead && !structure);
             view.Body.enabled = drawn;
@@ -176,6 +203,7 @@ namespace HollowCrown.View
 
         public void Dispose()
         {
+            _models.Dispose();
             foreach (UnitObject view in _live.Values) Destroy(view.Root);
             foreach (UnitObject view in _free) Destroy(view.Root);
             _live.Clear();

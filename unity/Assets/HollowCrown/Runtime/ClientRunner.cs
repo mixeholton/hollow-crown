@@ -98,7 +98,7 @@ namespace HollowCrown.View
             Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks);
             Connection.Frame(now);
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
-            Views.Apply(Connection.Scene);
+            Views.Apply(Connection.Scene, now);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
             Hud.Apply(Connection.Link.Hud);

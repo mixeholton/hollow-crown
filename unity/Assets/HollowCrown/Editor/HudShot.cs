@@ -120,7 +120,7 @@ namespace HollowCrown.Editor
             var root = new GameObject("Units");
             using (var views = new UnitViews(root.transform, materials))
             {
-                views.Apply(scene);
+                views.Apply(scene, 0);
                 PlayerCamera.Look(camera, me.Position);
                 shoot(target =>
                 {

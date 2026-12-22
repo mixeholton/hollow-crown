@@ -93,7 +93,7 @@ namespace HollowCrown.Tests
                     double at = clock.Elapsed.TotalSeconds;
                     connection.Frame(at);
                     player.Frame(at, driver, false, connection.Scene, connection.Session.Claimant);
-                    views.Apply(connection.Scene);
+                    views.Apply(connection.Scene, at);
                     Thread.Sleep(8);
                     return views.TryGet(connection.Session.Claimant, out UnitObject view) ? view.Root.transform.localPosition : Vector3.zero;
                 }

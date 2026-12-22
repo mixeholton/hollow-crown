@@ -69,6 +69,10 @@ Tone: dark court fantasy with a gothic edge and dry wit. Masks, banners, wax, so
 
 - **Made in Blender, by script** (`art/blender/`), so that a model can be made again and changed by a number. The
   scripts are the source; the `.fbx` files are what Unity reads.
+- **Into the game:** copy the script's `.fbx` to `unity/Assets/HollowCrown/Resources/Models/<content id>.fbx`
+  (`claimant.vesper.fbx`) and give its clips' lengths and blows to `ClipSet` (`sim/HollowCrown.Client/UnitClips.cs`). Its
+  surfaces are named `Body`, `Team` and `Glow`; `ModelImport` and the shader `HollowCrown/Painted` do the rest.
+  `UnitModelsTests` checks budget, facing, clips and poses; `tools/unity.sh shot` draws `model-<name>.png`, every clip once.
 - **Size:** the body fits the sim's radius (0.45 to 0.60 m, `content/claimants/claimants.json`); about 1.9 m tall.
   Origin on the ground, facing Unity's +Z, one unit is one metre.
 - **Budget:** Claimant up to 8,000 triangles, Levy 1,000, Bulwark 5,000, Gaoler 10,000. At most four materials: body
