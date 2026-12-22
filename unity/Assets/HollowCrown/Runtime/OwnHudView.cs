@@ -183,15 +183,22 @@ namespace HollowCrown.View
             return document;
         }
 
-        /// <summary>
-        /// Whether this place on the screen, in pixels from the bottom left as the pointer gives it, is on the panel.
-        /// </summary>
-        public bool Covers(Vector2 pointer, float screenWidth, float screenHeight)
+        /// <summary>Where on the HUD a place on the screen is, in pixels from the bottom left as the pointer gives it.</summary>
+        public bool TryPlace(Vector2 pointer, float screenWidth, float screenHeight, out Vector2 place)
         {
-            if (!Shown || !(screenWidth > 0f) || !(screenHeight > 0f)) return false;
+            place = default;
+            if (!(screenWidth > 0f) || !(screenHeight > 0f)) return false;
             Rect whole = Screen.worldBound;
-            var at = new Vector2(whole.x + pointer.x / screenWidth * whole.width, whole.y + (1f - pointer.y / screenHeight) * whole.height);
-            return Panel.worldBound.Contains(at);
+            place = new Vector2(whole.x + pointer.x / screenWidth * whole.width, whole.y + (1f - pointer.y / screenHeight) * whole.height);
+            return true;
+        }
+
+        /// <summary>The ability whose + is shown at this place of the HUD, or −1.</summary>
+        public int LevelAt(Vector2 place)
+        {
+            for (int s = 0; s < _abilities.Length; s++)
+                if (_abilities[s].Shown.CanLevel && _abilities[s].Level.worldBound.Contains(place)) return s;
+            return -1;
         }
 
         public void Apply(OwnHud hud)
@@ -353,7 +360,7 @@ namespace HollowCrown.View
             return b;
         }
 
-        private static T Box<T>(T element, Color back, Color border) where T : VisualElement
+        internal static T Box<T>(T element, Color back, Color border) where T : VisualElement
         {
             element.style.backgroundColor = back;
             element.style.borderLeftWidth = element.style.borderRightWidth = element.style.borderTopWidth = element.style.borderBottomWidth = 2;
@@ -361,7 +368,7 @@ namespace HollowCrown.View
             return element;
         }
 
-        private static void Border(VisualElement element, Color colour) =>
+        internal static void Border(VisualElement element, Color colour) =>
             element.style.borderLeftColor = element.style.borderRightColor = element.style.borderTopColor = element.style.borderBottomColor = colour;
 
         private static VisualElement Bar(float height, float below)

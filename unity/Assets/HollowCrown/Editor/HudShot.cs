@@ -19,7 +19,8 @@ namespace HollowCrown.Editor
     /// </summary>
     public static class HudShot
     {
-        public static void Draw(GameContent content, RenderTexture target)
+        /// <param name="shop">Later in the match, with gold to spend and the shop open.</param>
+        public static void Draw(GameContent content, RenderTexture target, bool shop = false)
         {
             MatchSession session = MatchFactory.Create(content, MatchConfig.Standard(1, 3));
             Unit me = session.Team1[0];
@@ -27,8 +28,8 @@ namespace HollowCrown.Editor
             session.World.Shop!.TryBuy(session.World, me, content.Regalia.Get("regalia.pilgrim_boots").Index);
             EconomySystem.GrantExperience(me, (Progression.TotalExperienceFor(7) + Progression.TotalExperienceFor(8)) / 2);
             foreach (int slot in new[] { 0, 1, 2, 0, 3 }) me.Abilities.Learn(slot);
-            for (int t = 0; t < 95 * 30; t++) session.Match.Step();
-            session.World.Commands.Enqueue(Command.Recall(me.Id));
+            for (int t = 0; t < (shop ? 400 : 95) * 30; t++) session.Match.Step();
+            if (!shop) session.World.Commands.Enqueue(Command.Recall(me.Id));
 
             var wire = new WireContent(content);
             var snapshot = new Snapshot();
@@ -53,7 +54,11 @@ namespace HollowCrown.Editor
             PanelSettings settings = Object.Instantiate(document.panelSettings);
             settings.targetTexture = target;
             document.panelSettings = settings;
-            new OwnHudView(document.rootVisualElement, keys).Apply(hud);
+            var view = new OwnHudView(document.rootVisualElement, keys);
+            view.Apply(hud);
+            var window = new ShopView(view.Screen, hud.Shop, keys);
+            window.Show(shop);
+            window.Apply(hud);
             for (int pass = 0; pass < 2; pass++) RuntimePanels.Draw(); // glyphs come into the atlas on the first
             Object.DestroyImmediate(document.gameObject);
             Object.DestroyImmediate(settings);

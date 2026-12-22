@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 using System.Text;
+using HollowCrown.Sim.Items;
+using HollowCrown.Sim.Stats;
 
 namespace HollowCrown.Client
 {
@@ -27,6 +29,34 @@ namespace HollowCrown.Client
                 start = false;
             }
             return name.ToString();
+        }
+
+        /// <summary>A stat's name inside a line: "max health".</summary>
+        public static string Stat(StatId stat)
+        {
+            string id = stat.ToString();
+            var name = new StringBuilder();
+            for (int i = 0; i < id.Length; i++)
+            {
+                if (i > 0 && char.IsUpper(id[i])) name.Append(' ');
+                name.Append(char.ToLowerInvariant(id[i]));
+            }
+            return name.ToString();
+        }
+
+        /// <summary>What a piece of Regalia gives, a line each: "+30 attack damage", "+25% attack speed".</summary>
+        public static string Stats(RegaliaDefinition regalia)
+        {
+            var text = new StringBuilder();
+            for (int i = 0; i < regalia.FlatStats.Length; i++) Line(regalia.FlatValues[i], "", regalia.FlatStats[i]);
+            for (int i = 0; i < regalia.PercentStats.Length; i++) Line(regalia.PercentValues[i] * 100f, "%", regalia.PercentStats[i]);
+            return text.ToString();
+
+            void Line(float value, string unit, StatId stat)
+            {
+                if (text.Length > 0) text.Append('\n');
+                text.Append('+').Append(value.ToString("0.##", CultureInfo.InvariantCulture)).Append(unit).Append(' ').Append(Stat(stat));
+            }
         }
 
         /// <summary>Minutes and seconds: "37:30".</summary>

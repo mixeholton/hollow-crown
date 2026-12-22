@@ -227,6 +227,18 @@ namespace HollowCrown.Client
             if (Ability(slot) != null) Send(Sim.Commands.Command.LevelUp(Me, slot));
         }
 
+        /// <summary>Asks for this piece of Regalia (its place in the catalogue); an aim goes on, and the fallen may too.</summary>
+        public void Buy(int regalia)
+        {
+            if (regalia >= 0) Send(Sim.Commands.Command.Buy(Me, regalia));
+        }
+
+        /// <summary>Asks to sell what this inventory slot holds.</summary>
+        public void Sell(int slot)
+        {
+            if (Sim.Items.Inventory.IsValidSlot(slot)) Send(Sim.Commands.Command.Sell(Me, slot));
+        }
+
         /// <summary>Escape: drops any aim, sends nothing.</summary>
         public void Cancel()
         {

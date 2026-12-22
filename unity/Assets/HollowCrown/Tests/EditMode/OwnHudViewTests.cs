@@ -210,7 +210,6 @@ namespace HollowCrown.Tests
         public void It_stands_at_the_foot_of_any_screen_and_a_click_on_it_is_known(int width, int height)
         {
             Size(width, height);
-            Assert.That(_view.Covers(new Vector2(width / 2f, 20f), width, height), Is.False, "not shown yet");
             Show();
             RuntimePanels.Layout();
             Rect screen = _view.Screen.worldBound, panel = _view.Panel.worldBound;
@@ -232,12 +231,14 @@ namespace HollowCrown.Tests
             Assert.That(_view.Ability(0).Name.worldBound.yMin, Is.GreaterThanOrEqualTo(_view.Ability(0).Key.worldBound.center.y));
 
             float scale = height / 1080f, top = panel.height * scale, half = panel.width * scale / 2f;
-            Assert.That(_view.Covers(new Vector2(width / 2f, 1f), width, height), Is.True);
-            Assert.That(_view.Covers(new Vector2(width / 2f, top - 3f), width, height), Is.True);
-            Assert.That(_view.Covers(new Vector2(width / 2f, top + 3f), width, height), Is.False);
-            Assert.That(_view.Covers(new Vector2(width / 2f - half + 3f, 5f), width, height), Is.True);
-            Assert.That(_view.Covers(new Vector2(width / 2f - half - 3f, 5f), width, height), Is.False);
-            Assert.That(_view.Covers(new Vector2(width / 2f, 1f), 0f, 0f), Is.False);
+            Assert.That(OnPanel(width / 2f, 1f), Is.True);
+            Assert.That(OnPanel(width / 2f, top - 3f), Is.True);
+            Assert.That(OnPanel(width / 2f, top + 3f), Is.False);
+            Assert.That(OnPanel(width / 2f - half + 3f, 5f), Is.True);
+            Assert.That(OnPanel(width / 2f - half - 3f, 5f), Is.False);
+            Assert.That(_view.TryPlace(new Vector2(width / 2f, 1f), 0f, 0f, out _), Is.False);
+
+            bool OnPanel(float x, float y) => _view.TryPlace(new Vector2(x, y), width, height, out Vector2 at) && _view.Panel.worldBound.Contains(at);
         }
 
         [Test]

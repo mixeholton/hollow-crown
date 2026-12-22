@@ -31,6 +31,8 @@ namespace HollowCrown.View
         public ClickMarkerView? Marker { get; private set; }
         public CrownView? Crown { get; private set; }
         public OwnHudView? Hud { get; private set; }
+        public ShopView? Shop { get; private set; }
+        private HudInput? _hudInput;
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
 
@@ -47,6 +49,8 @@ namespace HollowCrown.View
             Marker = new ClickMarkerView(transform);
             Crown = new CrownView(transform, materials.Objective!);
             Hud = new OwnHudView(OwnHudView.CreateDocument(transform).rootVisualElement, _map);
+            Shop = new ShopView(Hud.Screen, Connection.Link.Hud.Shop, _map);
+            _hudInput = new HudInput(Hud, Shop);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
             Cursor.lockState = CursorLockMode.Confined;
@@ -59,11 +63,11 @@ namespace HollowCrown.View
 
         private void Update()
         {
-            if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null) return;
+            if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null || Shop == null || _hudInput == null) return;
             double now = Time.realtimeSinceStartupAsDouble;
             Vec2 ground = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground);
-            bool clicks = !Hud.Covers(Controls.Driver.Pointer, Screen.width, Screen.height);
+            bool clicks = !_hudInput.Frame(Controls.Driver, Controls.Controls, Connection.Link.Hud, Screen.width, Screen.height);
             Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks);
             Connection.Frame(now);
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
@@ -71,12 +75,15 @@ namespace HollowCrown.View
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
             Hud.Apply(Connection.Link.Hud);
+            Shop.Apply(Connection.Link.Hud);
         }
 
         private void OnDestroy()
         {
             Cursor.lockState = CursorLockMode.None;
             View = null;
+            _hudInput = null;
+            Shop = null;
             Hud = null; // its document is a child of this object and goes with it
             Marker?.Dispose();
             Marker = null;

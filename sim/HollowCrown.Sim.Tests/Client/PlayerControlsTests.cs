@@ -484,7 +484,27 @@ public class PlayerControlsTests
         Assert.That(c.CommandCount, Is.Zero);
     }
 
-    /// <summary>Over the wire: the server spends the point, walks to the Crown to claim it, and channels home.</summary>
+    [Test]
+    public void Buying_and_selling_name_the_piece_and_the_slot_and_keep_the_aim()
+    {
+        PlayerControls c = Controls("claimant.quill", out int quill);
+        c.Frame(quill, Here, true, Ground, Pointed.None);
+        c.AbilityDown(0, false);
+        c.Buy(7);
+        c.Sell(5);
+        c.Buy(-1);
+        c.Sell(-1);
+        c.Sell(6);
+        c.Buy(0);
+        c.Sell(0);
+        Assert.That(c.CommandCount, Is.EqualTo(4));
+        Assert.That((c.Command(2).Type, c.Command(2).Slot, c.Command(3).Type, c.Command(3).Slot), Is.EqualTo((CommandType.Buy, 0, CommandType.Sell, 0)));
+        Assert.That((c.Command(0).Type, c.Command(0).Unit, c.Command(0).Slot), Is.EqualTo((CommandType.Buy, Me, 7)));
+        Assert.That((c.Command(1).Type, c.Command(1).Unit, c.Command(1).Slot), Is.EqualTo((CommandType.Sell, Me, 5)));
+        Assert.That(c.Aiming, Is.EqualTo(0));
+    }
+
+    /// <summary>Over the wire: the server spends the point, sells and buys back a piece, walks to the Crown to claim it, and channels home.</summary>
     [Test]
     public void The_server_does_what_the_player_asked()
     {
@@ -527,6 +547,15 @@ public class PlayerControlsTests
         Assert.That((me.SkillPoints, me.Abilities[1].Rank), Is.EqualTo((1, 0)));
         Press(() => controls.LevelUp(1));
         Assert.That((me.SkillPoints, me.Abilities[1].Rank), Is.EqualTo((0, 1)));
+        int gauntlet = content.Regalia.Get("regalia.quick_gauntlet").Index;
+        Assert.That(link.Hud.Shop[gauntlet].CanBuy, Is.True);
+        Press(() => controls.Buy(gauntlet));
+        Assert.That(me.Regalia[0], Is.SameAs(content.Regalia[gauntlet]));
+        Assert.That(me.Gold, Is.EqualTo(content.Economy.StartingGold - 300));
+        Assert.That((link.Hud.Regalia(0), link.Hud.Shop.SellPrice(0)), Is.EqualTo((content.Regalia[gauntlet], 210)));
+        Press(() => controls.Sell(0));
+        Assert.That(me.Regalia[0], Is.Null);
+        Assert.That(me.Gold, Is.EqualTo(content.Economy.StartingGold - 90));
         Press(controls.Recall);
         Assert.That(me.Order.Type, Is.EqualTo(OrderType.Recall));
         Assert.That(link.CrownOnGround, Is.Null, "not there yet");

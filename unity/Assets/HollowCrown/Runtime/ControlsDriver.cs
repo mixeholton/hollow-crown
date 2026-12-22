@@ -14,7 +14,7 @@ namespace HollowCrown.View
     /// </summary>
     public sealed class ControlsDriver
     {
-        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _cameraCentre, _cameraLock;
+        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _shop, _cameraCentre, _cameraLock;
         private readonly InputAction[] _abilities = new InputAction[ControlBindings.AbilityKeys.Length];
 
         public ControlsDriver(InputActionMap map)
@@ -29,6 +29,7 @@ namespace HollowCrown.View
             _selfCast = map.FindAction(ControlBindings.SelfCast, true);
             _levelUp = map.FindAction(ControlBindings.LevelUp, true);
             _recall = map.FindAction(ControlBindings.Recall, true);
+            _shop = map.FindAction(ControlBindings.Shop, true);
             _cameraCentre = map.FindAction(ControlBindings.CameraCentre, true);
             _cameraLock = map.FindAction(ControlBindings.CameraLock, true);
             for (int slot = 0; slot < _abilities.Length; slot++) _abilities[slot] = map.FindAction(ControlBindings.Ability(slot), true);
@@ -42,6 +43,11 @@ namespace HollowCrown.View
         /// <summary>The camera's keys (<see cref="PlayerCamera"/>): centre while held, lock on each press.</summary>
         public bool CameraCentreHeld => _cameraCentre.IsPressed();
         public bool CameraLockPressed => _cameraLock.WasPressedThisFrame();
+
+        /// <summary>What the HUD goes by (<see cref="HudInput"/>): its shop key, Escape, and a click with either button.</summary>
+        public bool ShopPressed => _shop.WasPressedThisFrame();
+        public bool CancelPressed => _cancel.WasPressedThisFrame();
+        public bool ClickPressed => _confirm.WasPressedThisFrame() || _order.WasPressedThisFrame();
 
         /// <param name="clicks">False while the pointer is on the HUD: its clicks are no orders; the keys still are.</param>
         public void Apply(PlayerControls controls, bool clicks = true)

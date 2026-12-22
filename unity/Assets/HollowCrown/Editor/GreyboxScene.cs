@@ -99,6 +99,7 @@ namespace HollowCrown.Editor
             PlayerCamera.Look(camera, new Vec2(4f, 55f));
             Shot(camera, 1920, 1080, "greybox-fountain.png");
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
+            Shot(camera, 1920, 1080, "shop.png", target => HudShot.Draw(content, target, shop: true));
             PlayerCamera.Look(camera, new Vec2(80f, 55f));
             Shot(camera, 1920, 1080, "greybox-middle.png");
             view.Clear();

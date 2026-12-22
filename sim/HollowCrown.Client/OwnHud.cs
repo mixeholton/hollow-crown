@@ -72,6 +72,7 @@ namespace HollowCrown.Client
         {
             _kits = new ClaimantKits(content, wire);
             _catalogue = content.Regalia;
+            Shop = new OwnShop(content);
             _recallTicks = (int)SimInfo.SecondsToTicks(content.Economy.RecallSeconds);
             _claimTicks = (int)SimInfo.SecondsToTicks(content.Crown.ChannelSeconds);
             _claimRange = content.Crown.ClaimRange;
@@ -109,6 +110,7 @@ namespace HollowCrown.Client
 
         public ref readonly HudAbility Ability(int slot) => ref _abilities[slot];
         public RegaliaDefinition? Regalia(int slot) => _regalia[slot];
+        public OwnShop Shop { get; }
 
         /// <summary>Takes in a snapshot: false, showing nothing, if this Claimant's private block is not in it.</summary>
         public bool Update(Snapshot snapshot, UnitId claimant)
@@ -133,6 +135,7 @@ namespace HollowCrown.Client
             ChannelShare = 0f;
             Array.Clear(_abilities, 0, _abilities.Length);
             Array.Clear(_regalia, 0, _regalia.Length);
+            Shop.Close();
             return false;
         }
 
@@ -154,6 +157,7 @@ namespace HollowCrown.Client
             AbilityDefinition?[]? kit = _kits[v.Archetype];
             for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, v.CastSlot == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
+            Shop.Update(in v, _regalia, Gold);
         }
 
         private void Watch(Snapshot snapshot, in UnitView v, ClaimantPrivate p, bool afresh)

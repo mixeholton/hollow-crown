@@ -54,6 +54,20 @@ namespace HollowCrown.Sim.Items
             return price;
         }
 
+        /// <summary>Where a bought piece goes: the first slot free once the used ones are; −1 without room.</summary>
+        public static int SlotFor(System.ReadOnlySpan<RegaliaDefinition?> inventory, int usedSlots)
+        {
+            for (int s = 0; s < Inventory.Slots; s++)
+                if ((usedSlots & (1 << s)) != 0 || inventory[s] == null) return s;
+            return -1;
+        }
+
+        /// <summary>
+        /// The gold paid back for <paramref name="regalia"/>. The cast to float is needed: Unity's Mono multiplies wider
+        /// and would show 209 for the 210 the server pays (300 at 0.7).
+        /// </summary>
+        public int SellPriceOf(RegaliaDefinition regalia) => (int)(float)(regalia.Cost * Catalogue.SellRefund);
+
         public bool TryBuy(World world, Unit unit, int regaliaIndex)
         {
             if (regaliaIndex < 0 || regaliaIndex >= Catalogue.Count || !CanShop(unit)) return false;
@@ -61,10 +75,7 @@ namespace HollowCrown.Sim.Items
             int price = PriceFor(unit, regalia, out int used);
             if (unit.Gold < price) return false;
 
-            Inventory inventory = unit.Regalia;
-            int target = -1;
-            for (int s = 0; s < Inventory.Slots && target < 0; s++)
-                if ((used & (1 << s)) != 0 || inventory[s] == null) target = s;
+            int target = SlotFor(unit.Regalia.AsSpan(), used);
             if (target < 0) return false; // no room
 
             for (int s = 0; s < Inventory.Slots; s++)
@@ -80,7 +91,7 @@ namespace HollowCrown.Sim.Items
             RegaliaDefinition? regalia = unit.Regalia[slot];
             if (regalia == null) return false;
             Remove(unit, slot);
-            unit.Gold += (int)(regalia.Cost * Catalogue.SellRefund);
+            unit.Gold += SellPriceOf(regalia);
             return true;
         }
 
