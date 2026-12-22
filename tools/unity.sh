@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Unity in batch mode, on a computer with the editor (docs/BLUEPRINT.md §12; the owner's, M6):
 #   tools/unity.sh setup   makes or refreshes the URP and HUD panel settings (HollowCrown.Editor.ProjectSetup)
-#   tools/unity.sh test    compiles the project (the sim and the wire as local packages) and runs the EditMode tests
+#   tools/unity.sh test    compiles the project (the sim and the wire as local packages) and runs the EditMode tests,
+#                          then the PlayMode tests: the client in its scene on a real server (needs a GPU)
+#                          tools/unity.sh test EditMode, or PlayMode, runs only those
 #   tools/unity.sh shot    draws the greybox scene into unity/Logs: greybox.png whole, greybox-fountain.png and
 #                          greybox-middle.png as a player sees them, hud.png and shop.png with the player's panel and
 #                          the shop, bars.png a fight with the bars and the minimap,
@@ -32,23 +34,32 @@ case "${1:-test}" in
   test)
     # The client tests join the real server, run as its own process: build it first.
     dotnet build "$root/sim/HollowCrown.Server" -c Release -v q --nologo > "$logs/server-build.log" 2>&1 || { tail -20 "$logs/server-build.log"; echo "UNITY: FAIL (server build)"; exit 1; }
-    results="$logs/editmode-results.xml"
-    rm -f "$results"
-    set +e
-    "$unity" -batchmode -nographics -projectPath "$root/unity" -runTests -testPlatform EditMode -testResults "$results" -logFile "$logs/editmode.log"
-    code=$?
-    set -e
-    if [ ! -f "$results" ]; then
-      grep -hE "error CS|error UAL|Scripts have compiler errors" "$logs/editmode.log" | sort -u | head -20 || true
-      echo "no test results (Unity exit $code; see unity/Logs/editmode.log)"
-      echo "UNITY: FAIL"
-      exit 1
-    fi
-    run=$(grep -o '<test-run [^>]*>' "$results" | head -1)
     attr() { echo "$run" | sed -n "s/.* $1=\"\([^\"]*\)\".*/\1/p"; }
-    echo "editmode: $(attr passed) passed, $(attr failed) failed, $(attr skipped) skipped of $(attr total) in $(attr duration) s"
-    grep -o '<test-case [^>]*result="Failed"[^>]*>' "$results" | sed -n 's/.* fullname="\([^"]*\)".*/  failed: \1/p' || true
-    if [ "$code" -eq 0 ] && [ "$(attr failed)" = "0" ]; then echo "UNITY: PASS"; else echo "UNITY: FAIL"; exit 1; fi
+    ok=1
+    for platform in ${2:-EditMode PlayMode}; do
+      name=$(echo "$platform" | tr '[:upper:]' '[:lower:]')
+      results="$logs/$name-results.xml"
+      rm -f "$results"
+      graphics=$([ "$platform" = EditMode ] && echo -nographics || true)
+      set +e
+      # Only the project's own: play mode finds the Input System package's tests too.
+      # shellcheck disable=SC2086
+      "$unity" -batchmode $graphics -projectPath "$root/unity" -runTests -testPlatform "$platform" -assemblyNames "HollowCrown.Tests.$platform" -testResults "$results" -logFile "$logs/$name.log"
+      code=$?
+      set -e
+      if [ ! -f "$results" ]; then
+        grep -hE "error CS|error UAL|Scripts have compiler errors" "$logs/$name.log" | sort -u | head -20 || true
+        echo "$name: no test results (Unity exit $code; see unity/Logs/$name.log)"
+        echo "UNITY: FAIL"
+        exit 1
+      fi
+      run=$(grep -o '<test-run [^>]*>' "$results" | head -1)
+      echo "$name: $(attr passed) passed, $(attr failed) failed, $(attr skipped) skipped of $(attr total) in $(attr duration) s"
+      grep -o '<test-case [^>]*result="Failed"[^>]*>' "$results" | sed -n 's/.* fullname="\([^"]*\)".*/  failed: \1/p' || true
+      # No test found is no pass.
+      if [ "$code" -ne 0 ] || [ "$(attr failed)" != "0" ] || [ "$(attr passed)" = "0" ]; then ok=0; fi
+    done
+    if [ "$ok" -eq 1 ]; then echo "UNITY: PASS"; else echo "UNITY: FAIL"; exit 1; fi
     ;;
   players)
     # The IL2CPP player is the one that must match; the Mono player's report is shown beside it.
@@ -82,7 +93,7 @@ case "${1:-test}" in
     if [ "$il2cpp" -eq 1 ]; then echo "UNITY PLAYERS: PASS (the IL2CPP player matches the server)"; else echo "UNITY PLAYERS: FAIL (the IL2CPP player does not match)"; exit 1; fi
     ;;
   *)
-    echo "usage: tools/unity.sh [setup|test|shot|players]"
+    echo "usage: tools/unity.sh [setup|test [EditMode|PlayMode]|shot|players]"
     exit 2
     ;;
 esac

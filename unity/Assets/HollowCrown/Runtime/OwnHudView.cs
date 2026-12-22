@@ -310,7 +310,8 @@ namespace HollowCrown.View
 
             Cover(b.Name);
             b.Name.style.top = b.Name.style.bottom = 15; // clear of the key and the cost
-            b.Name.style.fontSize = 13;
+            b.Name.style.marginTop = b.Name.style.marginBottom = 0;
+            b.Name.style.fontSize = 12; // three lines fit: Sorrel's Dead Queens Garden
             b.Name.style.whiteSpace = WhiteSpace.Normal;
             b.Root.Add(b.Name);
             Cover(b.Sweep);

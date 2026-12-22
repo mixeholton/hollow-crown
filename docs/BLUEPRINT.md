@@ -673,7 +673,13 @@ M1 to M5 are fully automatable in a cloud loop. M6+ need Unity on an attached ma
 5. **Bot soak + invariants** (§6.3).
 6. **Network chaos tests** (§3).
 7. **Unity EditMode tests:** content export validates every ScriptableObject; no missing references.
+   **As built (M6, `ContentTests`):** the content is JSON that the sim's own tests check, so Unity checks what it must show:
+   every archetype has a look, every ability, Regalia and Claimant name fits its place on the HUD in letters the font
+   has, and no asset under `Assets/HollowCrown` points at something that is gone.
 8. **Unity PlayMode tests:** load the map, spawn views, run 60 s of a bot match in a scene, assert no errors.
+   **As built (M6, `BotMatchTests`):** the greybox scene with a `ClientRunner`, on the real server in its own process,
+   bots in the other nine seats; a test mouse and keyboard sell, buy, open the board, walk by the minimap, cast and
+   attack-move for a minute. Every logged error or warning fails it. `tools/unity.sh test` runs it after EditMode.
 9. **Performance tests** (Unity Performance Testing package): fixed camera team-fight scene, record frame times;
    fail on regressions.
 10. **Human playtests** (§11.6). Nothing replaces them.

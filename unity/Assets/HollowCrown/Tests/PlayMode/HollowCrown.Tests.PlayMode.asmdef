@@ -1,0 +1,28 @@
+{
+  "name": "HollowCrown.Tests.PlayMode",
+  "rootNamespace": "HollowCrown.Tests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "HollowCrown.Sim",
+    "HollowCrown.Net",
+    "HollowCrown.Client",
+    "HollowCrown.View",
+    "HollowCrown.Tests.Shared",
+    "Unity.InputSystem",
+    "Unity.InputSystem.TestFramework"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

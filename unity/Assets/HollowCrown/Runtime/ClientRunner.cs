@@ -39,6 +39,13 @@ namespace HollowCrown.View
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
 
+        /// <summary>Another server or seat than the scene's; before the object starts.</summary>
+        public void Join(string host, int port, TeamId team, int pick)
+        {
+            if (Connection != null) throw new System.InvalidOperationException("it has joined already");
+            (_host, _port, _team, _pick) = (host, port, team, pick);
+        }
+
         private void Start()
         {
             GameContent content = ContentSource.Load();

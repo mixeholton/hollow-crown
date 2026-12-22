@@ -81,10 +81,7 @@ proj=$(find "$here" -maxdepth 3 -name ProjectVersion.txt -path '*ProjectSettings
 if [ -z "$proj" ]; then skip "no Unity project yet (M6)"
 elif [ -z "${UNITY_PATH:-}" ] || [ ! -x "$UNITY_PATH" ]; then skip "UNITY_PATH not set; Unity tests not run"
 else
-  up="$(dirname "$(dirname "$proj")")"
-  for p in EditMode PlayMode; do
-    "$UNITY_PATH" -batchmode -nographics -projectPath "$up" -runTests -testPlatform $p -testResults "/tmp/unity-$p.xml" -logFile - >/dev/null 2>&1 || { echo "Unity $p tests failed"; fail=1; }
-  done
+  bash "$here/tools/unity.sh" test || fail=1
 fi
 
 [ $fail -eq 0 ] && echo "VERIFY: PASS" || echo "VERIFY: FAIL"

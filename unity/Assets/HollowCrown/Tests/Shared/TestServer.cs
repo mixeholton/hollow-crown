@@ -17,11 +17,11 @@ namespace HollowCrown.Tests
 
         private TestServer(Process process) => _process = process;
 
-        /// <summary>A 1v1 on this port; returns once the server says it listens.</summary>
-        public static TestServer Start(int port, int seed = 2)
+        /// <summary>A match on this port, bots in every seat nobody joins; returns once the server says it listens.</summary>
+        public static TestServer Start(int port, int seed = 2, int size = 1)
         {
             Assert.That(File.Exists(ServerDll), Is.True, $"no server at {ServerDll}: tools/unity.sh test builds it");
-            var start = new ProcessStartInfo("dotnet", $"\"{ServerDll}\" --port {port} --size 1 --seed {seed} --stats-every 0 --content \"{Path.Combine(Root, "content")}\"")
+            var start = new ProcessStartInfo("dotnet", $"\"{ServerDll}\" --port {port} --size {size} --seed {seed} --stats-every 0 --content \"{Path.Combine(Root, "content")}\"")
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,

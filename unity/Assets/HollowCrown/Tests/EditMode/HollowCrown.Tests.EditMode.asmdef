@@ -11,6 +11,7 @@
     "HollowCrown.View",
     "HollowCrown.Client",
     "HollowCrown.Editor",
+    "HollowCrown.Tests.Shared",
     "Unity.InputSystem",
     "Unity.InputSystem.TestFramework"
   ],
