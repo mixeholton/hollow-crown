@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Client;
+using HollowCrown.Sim.Core;
 using UnityEngine;
 
 namespace HollowCrown.View
@@ -8,6 +9,7 @@ namespace HollowCrown.View
     /// The pointer on the HUD (M6 HUD c). Each frame, before the orders: the shop key opens and closes the shop, Escape
     /// closes it, and a click on the HUD, with either button, buys the piece under it, sells the piece held, or spends a
     /// skill point on the ability whose + it hits. It asks only for what the HUD shows as possible; the server decides.
+    /// On the minimap the left button looks there while held and the right one walks there (M6 HUD e).
     /// It goes by the layout last drawn, what the player saw when clicking, and through the same input actions as every
     /// key, so a rebound button works here too.
     /// </summary>
@@ -15,11 +17,18 @@ namespace HollowCrown.View
     {
         private readonly OwnHudView _hud;
         private readonly ShopView _shop;
+        private readonly MiniMapView? _map;
+        private readonly CameraRig? _rig;
+        /// <summary>The left button went down on the minimap to look, and has not come up.</summary>
+        private bool _looking;
 
-        public HudInput(OwnHudView hud, ShopView shop)
+        /// <param name="rig">The camera a click on the minimap moves; call <see cref="Frame"/> before its own frame.</param>
+        public HudInput(OwnHudView hud, ShopView shop, MiniMapView? map = null, CameraRig? rig = null)
         {
             _hud = hud ?? throw new ArgumentNullException(nameof(hud));
             _shop = shop ?? throw new ArgumentNullException(nameof(shop));
+            _map = map;
+            _rig = rig;
         }
 
         /// <summary>
@@ -30,12 +39,26 @@ namespace HollowCrown.View
         {
             if (driver == null) throw new ArgumentNullException(nameof(driver));
             if (model == null) throw new ArgumentNullException(nameof(model));
+            if (!driver.ConfirmHeld) _looking = false;
             if (!_hud.Shown || !_hud.TryPlace(driver.Pointer, screenWidth, screenHeight, out Vector2 at)) return false;
+            bool onMap = _map != null && _map.Window.worldBound.Contains(at);
+            if (_map != null) OnMap(_map, driver, controls, at);
             bool on = _hud.Panel.worldBound.Contains(at) || (_shop.Shown && _shop.Window.worldBound.Contains(at));
             if (on && controls != null && driver.ClickPressed) Click(controls, model, at);
             if (driver.ShopPressed) _shop.Show(!_shop.Shown);
             else if (driver.CancelPressed) _shop.Show(false);
-            return on;
+            return on || onMap;
+        }
+
+        private void OnMap(MiniMapView map, ControlsDriver driver, PlayerControls? controls, Vector2 at)
+        {
+            Vec2 ground = map.GroundAt(at);
+            if (map.Map.worldBound.Contains(at))
+            {
+                if (driver.ConfirmPressed && (controls == null || !controls.MapConfirm(ground))) _looking = true;
+                if (driver.OrderPressed) controls?.MapOrder(ground);
+            }
+            if (_looking) _rig?.Look(ground);
         }
 
         private void Click(PlayerControls controls, OwnHud model, Vector2 at)

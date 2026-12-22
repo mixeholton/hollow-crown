@@ -1,0 +1,113 @@
+using System;
+using HollowCrown.Net;
+using HollowCrown.Sim;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Maps;
+using HollowCrown.Sim.Objectives;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Client
+{
+    /// <summary>One mark on the minimap.</summary>
+    public struct MapDot
+    {
+        public UnitId Id;
+        public UnitKind Kind;
+        /// <summary>Own, ally, enemy or neutral; never protected: whose it is matters here.</summary>
+        public BarSide Side;
+        /// <summary>On the ground, in metres.</summary>
+        public Vec2 Position;
+        /// <summary>The unit's own, in metres.</summary>
+        public float Radius;
+        /// <summary>An enemy Claimant out of sight, where it was last seen.</summary>
+        public bool Remembered;
+    }
+
+    /// <summary>
+    /// What the minimap shows (M6 HUD e), from the match as the player's team knows it: every living unit in sight, both
+    /// sides' standing structures (one that fell in the fog is told by the news), an enemy Claimant for
+    /// <see cref="RememberTicks"/> after it was last seen, and the Crown while it lies or is worn. In drawing order, so
+    /// the ones that matter lie on top: structures, monsters, Levies, the remembered, Claimants, the player's own. It
+    /// also turns ground into places on the map and back. Fixed arrays: updating allocates nothing.
+    /// </summary>
+    public sealed class MiniMap
+    {
+        public const int RememberTicks = 6 * SimInfo.TicksPerSecond;
+        private const int Orders = 6;
+
+        private readonly UnitLooks _looks;
+        private readonly float _width, _height;
+        // A structure out of sight is no unit of the snapshot, so both together can pass the wire's unit limit.
+        private readonly MapDot[] _dots = new MapDot[2 * Snapshot.MaxUnits];
+
+        public MiniMap(MapDefinition map, UnitLooks looks)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            _looks = looks ?? throw new ArgumentNullException(nameof(looks));
+            _width = map.Width;
+            _height = map.Height;
+        }
+
+        public int Count { get; private set; }
+        public ref readonly MapDot this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(index));
+                return ref _dots[index];
+            }
+        }
+
+        /// <summary>Where the Crown is, on the ground or worn; null while it is neither.</summary>
+        public Vec2? Crown { get; private set; }
+
+        /// <summary>A ground point as shares of the map from its top left corner, as a screen counts.</summary>
+        public Vec2 ToMap(Vec2 ground) => new Vec2(ground.X / _width, 1f - ground.Y / _height);
+
+        /// <summary>The ground at such a place; off the map, the nearest on it.</summary>
+        public Vec2 ToGround(Vec2 share) => new Vec2(Math.Clamp(share.X, 0f, 1f) * _width, (1f - Math.Clamp(share.Y, 0f, 1f)) * _height);
+
+        /// <param name="view">The match as of the newest snapshot.</param>
+        /// <param name="me">The player's Claimant, or none before it is known.</param>
+        public void Update(ClientMatchView view, UnitId me)
+        {
+            if (view == null) throw new ArgumentNullException(nameof(view));
+            Count = 0;
+            for (int i = 0; i < view.StructureCount; i++)
+            {
+                if (view.HasFallen(i)) continue;
+                ref readonly UnitView s = ref view.Structure(i);
+                Add(in s, UnitKind.Structure, view.Team, me, false);
+            }
+            for (int order = 1; order < Orders; order++)
+                for (int i = 0; i < view.Count; i++)
+                {
+                    ref readonly KnownUnit k = ref view[i];
+                    UnitKind kind = _looks[k.View.Archetype].Kind;
+                    if (kind == UnitKind.Structure || k.View.IsDead || Order(in k, kind, me) != order) continue;
+                    if (!k.Visible && view.Tick - k.SeenAtTick > RememberTicks) continue;
+                    Add(in k.View, kind, view.Team, me, !k.Visible);
+                }
+            CrownStatus crown = view.News.CrownStatus;
+            Crown = crown == CrownStatus.OnGround || (crown == CrownStatus.Carried && !view.News.CrownCarrier.IsNone) ? view.News.CrownPosition : (Vec2?)null;
+        }
+
+        private static int Order(in KnownUnit k, UnitKind kind, UnitId me) => kind switch
+        {
+            UnitKind.Monster => 1,
+            UnitKind.Claimant => k.View.Id == me ? 5 : k.Visible ? 4 : 3,
+            _ => 2,
+        };
+
+        private void Add(in UnitView v, UnitKind kind, TeamId team, UnitId me, bool remembered)
+        {
+            ref MapDot d = ref _dots[Count++];
+            d.Id = v.Id;
+            d.Kind = kind;
+            d.Side = v.Id == me ? BarSide.Own : v.Team == team ? BarSide.Ally : v.Team == TeamId.Neutral ? BarSide.Neutral : BarSide.Enemy;
+            d.Position = v.Position;
+            d.Radius = _looks[v.Archetype].Radius;
+            d.Remembered = remembered;
+        }
+    }
+}

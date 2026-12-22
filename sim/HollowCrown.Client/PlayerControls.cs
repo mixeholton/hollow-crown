@@ -194,6 +194,29 @@ namespace HollowCrown.Client
             Mark(_ground, MarkerKind.Move, UnitId.None);
         }
 
+        /// <summary>A right click on the minimap: drops any aim and walks there; too small a picture to pick a target on.</summary>
+        public void MapOrder(Vec2 ground)
+        {
+            if (!ground.IsFinite) return;
+            Aiming = -1;
+            AimingAttackMove = false;
+            Send(Sim.Commands.Command.Move(Me, ground));
+            Mark(ground, MarkerKind.Move, UnitId.None);
+        }
+
+        /// <summary>
+        /// A left click on the minimap: sends an attack-move being aimed there. False when none is, and the click is
+        /// the camera's; an ability being aimed waits.
+        /// </summary>
+        public bool MapConfirm(Vec2 ground)
+        {
+            if (!AimingAttackMove || !ground.IsFinite) return false;
+            AimingAttackMove = false;
+            Send(Sim.Commands.Command.AttackMove(Me, ground));
+            Mark(ground, MarkerKind.AttackMove, UnitId.None);
+            return true;
+        }
+
         public void AttackMoveKey()
         {
             Aiming = -1;

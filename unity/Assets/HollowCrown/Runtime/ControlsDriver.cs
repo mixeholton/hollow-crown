@@ -47,7 +47,11 @@ namespace HollowCrown.View
         /// <summary>What the HUD goes by (<see cref="HudInput"/>): its shop key, Escape, and a click with either button.</summary>
         public bool ShopPressed => _shop.WasPressedThisFrame();
         public bool CancelPressed => _cancel.WasPressedThisFrame();
-        public bool ClickPressed => _confirm.WasPressedThisFrame() || _order.WasPressedThisFrame();
+        public bool ClickPressed => ConfirmPressed || OrderPressed;
+        /// <summary>The left and the right button by themselves, for the minimap; the left also while held.</summary>
+        public bool ConfirmPressed => _confirm.WasPressedThisFrame();
+        public bool ConfirmHeld => _confirm.IsPressed();
+        public bool OrderPressed => _order.WasPressedThisFrame();
 
         /// <param name="clicks">False while the pointer is on the HUD: its clicks are no orders; the keys still are.</param>
         public void Apply(PlayerControls controls, bool clicks = true)

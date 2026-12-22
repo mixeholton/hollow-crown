@@ -70,26 +70,32 @@ namespace HollowCrown.Editor
             MatchConfig config = MatchConfig.Standard(5, 9);
             MatchSession session = MatchFactory.Create(content, config);
             var driver = new BotDriver(session.World, BotMatch.Utilities(session, content, config));
+            var wire = new WireContent(content);
+            var looks = new UnitLooks(content, wire);
+            var snapshot = new Snapshot();
+            var known = new ClientMatchView(content, wire, TeamId.Team1); // all along: the minimap remembers
             Unit? me = null;
             while (me == null && session.World.Tick < 20 * 60 * 30)
             {
                 driver.Think();
                 session.Match.Step();
-                if (session.World.Tick >= 3 * 60 * 30 && session.World.Tick % 15 == 0) me = InAFight(session);
+                if (session.World.Tick % 15 != 0) continue;
+                snapshot.Capture(session.World, TeamId.Team1, wire);
+                known.Update(snapshot);
+                if (session.World.Tick >= 3 * 60 * 30) me = InAFight(session);
             }
             if (me == null) throw new InvalidOperationException("no fight in twenty minutes");
 
-            var wire = new WireContent(content);
             var history = new SnapshotHistory();
             history.Capture(session.World, me.Team, wire);
             var interpolator = new SnapshotInterpolator();
             interpolator.Update(history, (uint)session.World.Tick, session.World.Tick);
-            var scene = new UnitScene(new UnitLooks(content, wire));
+            var scene = new UnitScene(looks);
             scene.Update(interpolator);
-            var snapshot = new Snapshot();
-            snapshot.Capture(session.World, me.Team, wire);
             var hud = new OwnHud(content, wire);
             hud.Update(snapshot, me.Id);
+            var map = new MiniMap(content.Map, looks);
+            map.Update(known, me.Id);
 
             UnitId id = me.Id;
             TeamId team = me.Team;
@@ -104,8 +110,10 @@ namespace HollowCrown.Editor
                     Overlay(target, hud, (view, _) =>
                     {
                         var bars = new UnitBarsView(view.Screen);
+                        var miniMap = new MiniMapView(view.Screen, content.Map, map);
                         RuntimePanels.Layout();
                         bars.Apply(scene, camera, id, team);
+                        miniMap.Apply(camera);
                     });
                     camera.ResetAspect();
                 });

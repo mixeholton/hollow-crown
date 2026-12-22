@@ -61,6 +61,39 @@ public class PlayerControlsTests
     }
 
     [Test]
+    public void A_right_click_on_the_minimap_walks_there_and_never_attacks()
+    {
+        PlayerControls c = Grael(AtFoe);
+        c.AttackMoveKey();
+        c.MapOrder(new Vec2(80, 55));
+        Command sent = Only(c);
+        Assert.That((sent.Type, sent.Unit, sent.Point), Is.EqualTo((CommandType.Move, Me, new Vec2(80, 55))));
+        Assert.That((c.AimingAttackMove, c.Marker.Kind, c.Marker.Point), Is.EqualTo((false, MarkerKind.Move, new Vec2(80, 55))));
+        c.AbilityDown(0, false);
+        Assert.That(c.Aiming, Is.Zero);
+        c.MapOrder(new Vec2(81, 55));
+        Assert.That((c.Aiming, c.CommandCount), Is.EqualTo((-1, 2)));
+        c.MapOrder(new Vec2(float.NaN, 55));
+        Assert.That(c.CommandCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void A_left_click_on_the_minimap_sends_only_an_aimed_attack_move()
+    {
+        PlayerControls c = Grael(AtFoe);
+        Assert.That(c.MapConfirm(new Vec2(80, 55)), Is.False, "the camera's");
+        c.AbilityDown(0, false);
+        Assert.That(c.MapConfirm(new Vec2(80, 55)), Is.False);
+        Assert.That((c.Aiming, c.CommandCount), Is.EqualTo((0, 0)), "the aim waits");
+        c.AttackMoveKey();
+        Assert.That(c.MapConfirm(new Vec2(80, float.NaN)), Is.False);
+        Assert.That(c.MapConfirm(new Vec2(80, 55)), Is.True);
+        Command sent = Only(c);
+        Assert.That((sent.Type, sent.Point, c.Marker.Kind), Is.EqualTo((CommandType.AttackMove, new Vec2(80, 55), MarkerKind.AttackMove)), "the ground there, not the foe under the cursor");
+        Assert.That(c.MapConfirm(new Vec2(80, 55)), Is.False, "once");
+    }
+
+    [Test]
     public void The_kits_are_each_claimants_abilities_by_wire_archetype()
     {
         AbilityDefinition?[]? grael = Kits[Archetype("claimant.grael")];

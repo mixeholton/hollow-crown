@@ -27,6 +27,7 @@ namespace HollowCrown.Client
 
         private Vec2 _speed, _followed;
         private bool _following;
+        private Vec2? _look;
 
         public CameraRig(Vec2 min, Vec2 max)
         {
@@ -63,6 +64,15 @@ namespace HollowCrown.Client
         public bool Locked { get; set; } = true;
 
         /// <summary>
+        /// The next frame looks here, whatever else would move it: a click on the minimap, called again each frame while
+        /// the button is held. After the last, a locked camera goes back to the own Claimant and a free one stays.
+        /// </summary>
+        public void Look(Vec2 ground)
+        {
+            if (ground.IsFinite) _look = ground;
+        }
+
+        /// <summary>
         /// One frame of <paramref name="seconds"/>: <paramref name="pan"/> from <see cref="EdgePan"/>,
         /// <paramref name="centre"/> while its key is held, the own Claimant where it is drawn (null when it is not) and
         /// whether it lives.
@@ -75,6 +85,14 @@ namespace HollowCrown.Client
                 if (own == null) return;
                 IsPlaced = true;
                 CutTo(own.Value);
+                return;
+            }
+            if (_look is Vec2 look)
+            {
+                _look = null;
+                _speed = Vec2.Zero;
+                _following = false;
+                CutTo(look);
                 return;
             }
             if (!(seconds > 0f)) return;

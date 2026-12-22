@@ -39,6 +39,48 @@ public class CameraRigTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_look_holds_against_everything_and_after_it_a_locked_camera_goes_back(bool locked)
+    {
+        CameraRig rig = Rig(locked);
+        Vec2 far = new Vec2(120f, 20f);
+        for (int f = 0; f < 10; f++) rig.Frame(Frame, East, false, Start, true); // panning, if it is free
+        for (int f = 0; f < 5; f++)
+        {
+            rig.Look(far);
+            rig.Frame(f == 4 ? 0f : Frame, East, true, Start, true);
+            Assert.That((rig.Focus, rig.Cut), Is.EqualTo((far, true)), "against pan, lock and centre, in a frame of no time too");
+        }
+        rig.Frame(Frame, Vec2.Zero, false, Start, true);
+        Assert.That(rig.Focus, Is.EqualTo(locked ? Start : far), "no coasting on from the pan before it");
+        rig.Look(new Vec2(-5f, 200f));
+        rig.Frame(Frame, Vec2.Zero, false, Start, true);
+        Assert.That(rig.Focus, Is.EqualTo(new Vec2(0f, 110f)), "kept to the map");
+        rig.Look(new Vec2(float.NaN, 1f));
+        rig.Frame(Frame, Vec2.Zero, false, Start, true);
+        Assert.That(rig.Focus, Is.EqualTo(locked ? Start : new Vec2(0f, 110f)), "nowhere is no look");
+    }
+
+    [Test]
+    public void A_look_near_the_own_Claimant_glides_back()
+    {
+        CameraRig rig = Rig();
+        rig.Frame(Frame, Vec2.Zero, false, Start, true); // following
+        rig.Look(Start + new Vec2(8f, 0f));
+        rig.Frame(Frame, Vec2.Zero, false, Start, true);
+        float last = rig.Focus.X;
+        for (int f = 0; f < 60; f++)
+        {
+            rig.Frame(Frame, Vec2.Zero, false, Start, true);
+            if (f == 0) Assert.That(rig.Focus.X - Start.X, Is.EqualTo(8f * MathF.Exp(-Frame / CameraRig.FollowSeconds)).Within(1e-3f), "as behind one who stood still, not one who ran 8 m");
+            Assert.That(rig.Cut, Is.False);
+            Assert.That(last - rig.Focus.X, Is.InRange(0f, 1.5f));
+            last = rig.Focus.X;
+        }
+        Assert.That(Vec2.Distance(rig.Focus, Start), Is.LessThan(0.01f));
+    }
+
     [Test]
     public void The_pan_starts_and_stops_softly_and_runs_at_its_speed()
     {

@@ -33,6 +33,7 @@ namespace HollowCrown.View
         public OwnHudView? Hud { get; private set; }
         public ShopView? Shop { get; private set; }
         public UnitBarsView? Bars { get; private set; }
+        public MiniMapView? Map { get; private set; }
         private HudInput? _hudInput;
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
@@ -57,9 +58,10 @@ namespace HollowCrown.View
             Hud = new OwnHudView(OwnHudView.CreateDocument(transform).rootVisualElement, _map);
             Shop = new ShopView(Hud.Screen, Connection.Link.Hud.Shop, _map);
             Bars = new UnitBarsView(Hud.Screen);
-            _hudInput = new HudInput(Hud, Shop);
+            Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
+            _hudInput = new HudInput(Hud, Shop, Map, View?.Rig);
             Cursor.lockState = CursorLockMode.Confined;
         }
 
@@ -84,6 +86,7 @@ namespace HollowCrown.View
             Hud.Apply(Connection.Link.Hud);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team);
             Shop.Apply(Connection.Link.Hud);
+            Map?.Apply(_camera);
         }
 
         private void OnDestroy()
@@ -92,6 +95,7 @@ namespace HollowCrown.View
             View = null;
             _hudInput = null;
             Bars = null;
+            Map = null;
             Shop = null;
             Hud = null; // its document is a child of this object and goes with it
             Marker?.Dispose();
