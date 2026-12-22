@@ -80,6 +80,8 @@ namespace HollowCrown.Client
         public const int MaxCommands = 8;
         /// <summary>A right click this near the Crown on the ground claims it, in metres.</summary>
         public const float CrownPickRadius = 1f;
+        /// <summary>The size of the spot shown where an attack-move being aimed would go, in metres.</summary>
+        public const float AttackMoveSpot = 0.4f;
 
         private readonly ClaimantKits _kits;
         private readonly Command[] _commands = new Command[MaxCommands];
@@ -301,6 +303,35 @@ namespace HollowCrown.Client
             if (slot != Aiming || Modes[slot] != CastMode.QuickWithIndicator) return;
             TryCast(slot);
             Aiming = -1; // let go without a fitting target: no cast, and no aim left behind
+        }
+
+        /// <summary>
+        /// What to draw for the aim, if there is one, with things where they are drawn now: the pointer over
+        /// <paramref name="ground"/>, and the own panel for the ability's rank and whether it could go off. An
+        /// attack-move being aimed shows only where it would go. Nothing without a pointer on the ground, for the fallen
+        /// or for a Claimant not in the scene.
+        /// </summary>
+        public AimPicture Aim(UnitScene scene, OwnHud hud, bool onGround, Vec2 ground)
+        {
+            if (scene == null) throw new ArgumentNullException(nameof(scene));
+            if (hud == null) throw new ArgumentNullException(nameof(hud));
+            int mine = scene.Find(Me);
+            if (mine < 0 || scene[mine].Dead || !onGround || !ground.IsFinite) return default;
+            Vec2 self = scene[mine].Position;
+            if (AimingAttackMove) return new AimPicture { State = AimState.Ready, From = self, Centre = ground, Radius = AttackMoveSpot };
+            AbilityDefinition? ability = Ability(Aiming);
+            if (ability == null) return default;
+
+            AimPicture picture;
+            if (ability.Targeting.Type == TargetingType.Unit)
+            {
+                int at = scene.Pick(ground);
+                bool fits = at >= 0 && Fits(ability.Targeting.Filter, scene[at].Team);
+                picture = AimPicture.On(ability.Targeting.Range, self, fits ? scene[at].Position : ground, fits ? scene[at].Radius : 0f);
+            }
+            else picture = AimPicture.At(ability, hud.Ability(Aiming).Rank, self, scene[mine].Radius, ground);
+            if (hud.Ability(Aiming).State != AbilityState.Ready) picture.State = AimState.NotNow;
+            return picture;
         }
 
         private AbilityDefinition? Ability(int slot) => _kit != null && (uint)slot < (uint)_kit.Length ? _kit[slot] : null;

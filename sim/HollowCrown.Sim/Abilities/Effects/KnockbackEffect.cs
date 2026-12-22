@@ -18,7 +18,7 @@ namespace HollowCrown.Sim.Abilities
     /// Pushes each affected unit straight away from the origin over time, interrupting any dash. A unit standing
     /// exactly on the origin is pushed the way the caster faces.
     /// </summary>
-    public sealed class KnockbackEffect : IEffect
+    public sealed class KnockbackEffect : IAreaEffect
     {
         public RankedValue Distance { get; private set; }
         public RankedValue Speed { get; private set; }

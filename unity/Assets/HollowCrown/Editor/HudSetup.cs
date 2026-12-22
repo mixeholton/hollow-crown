@@ -35,6 +35,8 @@ namespace HollowCrown.Editor
             panel.referenceResolution = new Vector2Int(1920, 1080);
             panel.match = 1f;
             EditorUtility.SetDirty(panel);
+            string aim = $"{Folder}/{AimView.MaterialName}.mat"; // in Resources, or a build would leave its shader out
+            if (AssetDatabase.LoadAssetAtPath<Material>(aim) == null) AssetDatabase.CreateAsset(new Material(Shader.Find("HollowCrown/Aim")), aim);
             AssetDatabase.SaveAssets();
             Debug.Log($"Hollow Crown: HUD panel set up ({PanelPath})");
         }

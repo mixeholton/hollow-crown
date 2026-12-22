@@ -8,7 +8,7 @@ namespace HollowCrown.Sim.Abilities
     /// <c>{ "type": "Damage", "damageType": "Magic", "amount": [80, 120], "scaling": { "abilityPower": 0.6 },
     /// "area": { … }, "affects": "Enemies" }</c>
     /// </summary>
-    public sealed class DamageEffect : IEffect
+    public sealed class DamageEffect : IAreaEffect
     {
         public DamageType DamageType { get; private set; }
         public RankedValue Amount { get; private set; }

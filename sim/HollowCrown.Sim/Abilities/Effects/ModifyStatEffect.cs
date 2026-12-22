@@ -10,7 +10,7 @@ namespace HollowCrown.Sim.Abilities
     /// such as armour shred). Recasting stacks a new modifier; each can be cleansed alone. A lost max-health buff
     /// lowers health to the new maximum.
     /// </summary>
-    public sealed class ModifyStatEffect : IEffect
+    public sealed class ModifyStatEffect : IAreaEffect
     {
         public StatId Stat { get; private set; }
         public ModifierKind Kind { get; private set; }

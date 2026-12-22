@@ -247,8 +247,14 @@ namespace HollowCrown.Tests
             Assert.That(link.Hud.Ability(slot).CooldownSeconds, Is.Zero);
             Rect whole = runner.Hud!.Screen.worldBound;
             Set(_mouse.position, new Vector2(Screen.width * 0.6f, Screen.height * 0.5f), queueEventOnly: true);
+            Assert.That(runner.Aim!.Bar.Shown, Is.False);
             yield return Tap(_keyboard.qKey);
+            yield return null;
+            Assert.That(runner.Aim.Bar.Shown, Is.True, "where it would go is seen before the click");
+            Assert.That(runner.Aim.Bar.Material.GetColor("_BaseColor"), Is.EqualTo(AimView.ReadyColour));
             yield return Click(whole.position + new Vector2(whole.width * 0.6f, whole.height * 0.5f), _mouse.leftButton);
+            yield return null;
+            Assert.That(runner.Aim.Bar.Shown, Is.False, "and no longer after it");
             yield return Until(3, "the ability cast", () => link.Hud.Ability(slot).CooldownSeconds > 0f, Check);
 
             // A and a left click on the minimap: on toward the middle, fighting what comes.

@@ -7,7 +7,7 @@ namespace HollowCrown.Sim.Abilities
     /// <c>{ "type": "Shield", "amount": 100, "duration": 2, "scaling": { … }, "area": { … }, "affects": "Allies" }</c>.
     /// Every cast is its own shield source, so recasting stacks rather than refreshing.
     /// </summary>
-    public sealed class ShieldEffect : IEffect
+    public sealed class ShieldEffect : IAreaEffect
     {
         public RankedValue Amount { get; private set; }
         public RankedValue Duration { get; private set; }

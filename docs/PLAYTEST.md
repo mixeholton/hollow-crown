@@ -21,7 +21,7 @@ Enter ends it.
 | Key | |
 |---|---|
 | Right mouse button | walk, or attack what you point at |
-| Q W E R | aim an ability, then the **left mouse button** casts it there; right button calls it off |
+| Q W E R | aim an ability, then the **left mouse button** casts it there; right button calls it off. Drawn on the ground while you aim: the thin ring is how far it reaches, the filled shape what it hits. White: it goes off. Orange: too far, you walk there first. Grey: not now |
 | Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
 | A, then left button | walk there and attack what you meet |
 | S | stop |

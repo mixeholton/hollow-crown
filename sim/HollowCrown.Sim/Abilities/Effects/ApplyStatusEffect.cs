@@ -12,7 +12,7 @@ namespace HollowCrown.Sim.Abilities
     /// when applied. Every application is its own source, so it can be cleansed alone. Timed stat changes use
     /// <see cref="ModifyStatEffect"/>.
     /// </summary>
-    public sealed class ApplyStatusEffect : IEffect
+    public sealed class ApplyStatusEffect : IAreaEffect
     {
         public StatusKind Status { get; private set; }
         public RankedValue Duration { get; private set; }

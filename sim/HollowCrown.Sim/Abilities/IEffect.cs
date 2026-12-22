@@ -12,6 +12,12 @@ namespace HollowCrown.Sim.Abilities
         void Apply(in EffectContext context);
     }
 
+    /// <summary>An effect that lands on an <see cref="Abilities.Area"/>, or on the aimed unit without one.</summary>
+    public interface IAreaEffect : IEffect
+    {
+        Area Area { get; }
+    }
+
     /// <summary>Everything an effect needs to know about one cast.</summary>
     public readonly struct EffectContext
     {

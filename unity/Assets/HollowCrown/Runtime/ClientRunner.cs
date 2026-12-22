@@ -33,6 +33,7 @@ namespace HollowCrown.View
         public UnitViews? Views { get; private set; }
         public ClientControls? Controls { get; private set; }
         public ClickMarkerView? Marker { get; private set; }
+        public AimView? Aim { get; private set; }
         public CrownView? Crown { get; private set; }
         public OwnHudView? Hud { get; private set; }
         public ShopView? Shop { get; private set; }
@@ -69,6 +70,7 @@ namespace HollowCrown.View
             _map.Enable();
             Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
             Marker = new ClickMarkerView(transform);
+            Aim = new AimView(transform);
             Crown = new CrownView(transform, materials.Objective!);
             VisualElement root = OwnHudView.CreateDocument(transform).rootVisualElement;
             Hud = new OwnHudView(root, _map);
@@ -101,6 +103,10 @@ namespace HollowCrown.View
             Views.Apply(Connection.Scene, now);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
+            // Units and camera have moved since the input was taken: the aim is drawn from where they are now. Not with
+            // the pointer on the panel or the map, where a click casts nothing.
+            bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground);
+            Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground) ?? default);
             Hud.Apply(Connection.Link.Hud);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team);
             Shop.Apply(Connection.Link.Hud);
@@ -123,6 +129,8 @@ namespace HollowCrown.View
             Hud = null; // its document is a child of this object and goes with it
             Marker?.Dispose();
             Marker = null;
+            Aim?.Dispose();
+            Aim = null;
             Crown?.Dispose();
             Crown = null;
             _map?.Disable();

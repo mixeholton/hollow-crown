@@ -4,7 +4,7 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Abilities
 {
     /// <summary><c>{ "type": "Heal", "amount": 60, "scaling": { … }, "area": { … }, "affects": "Allies" }</c></summary>
-    public sealed class HealEffect : IEffect
+    public sealed class HealEffect : IAreaEffect
     {
         public RankedValue Amount { get; private set; }
         public Scaling Scaling { get; private set; } = Scaling.None;
