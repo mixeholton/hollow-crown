@@ -248,4 +248,5 @@ def export(path, objects):
         o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False,
                              axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', colors_type='SRGB',
-                             mesh_smooth_type='FACE', bake_anim=False)
+                             mesh_smooth_type='FACE', bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False,
+                             bake_anim_use_all_bones=True, bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0)

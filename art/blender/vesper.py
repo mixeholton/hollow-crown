@@ -1,6 +1,6 @@
 """Lady Vesper, the Lamplighter (docs/THEME.md §4).
 
-    blender --background --factory-startup --python art/blender/vesper.py -- <folder for pictures>
+    blender --background --factory-startup --python art/blender/vesper.py -- <folder for pictures and the game's file> [--film]
 
 She wears a candle snuffer for a hat and carries her lamp on a pole: the only light in the picture is hers.
 """
@@ -11,7 +11,9 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clips
 import hc
+import vesper_clips
 from hc import FRONT, GLOW, TEAM, from_front
 
 SOOT, SOOT_LIGHT, SOOT_DARK = '#3D3947', '#575064', '#26232C'
@@ -181,6 +183,13 @@ def main(folder):
     hc.turn(rig, 'cape', x=18)
     hc.turn(rig, 'thigh_L', x=-20)
     hc.picture(folder + '/f.png', (-2.9, -5.0, 1.9), (-.08, -.25, 1.12))
+    made = vesper_clips.make(rig)
+    print('CLIPS', ', '.join(f'{a.name} {a.frame_end / clips.FPS:.2f} s' for a in made))
+    bpy.context.scene.render.fps = clips.FPS
+    if '--film' in sys.argv:
+        clips.film(rig, made, folder + '/film')
+    clips.still(rig)
+    hc.export(folder + '/vesper.fbx', [rig, body])
 
 
 if __name__ == '__main__':
