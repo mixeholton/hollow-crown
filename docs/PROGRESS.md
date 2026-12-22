@@ -155,7 +155,7 @@ Current milestone: M6
 ## Art and sound (asked for by the owner 2026-12-22; docs/THEME.md)
 
 - [x] The theme, from the story the game already has: docs/THEME.md
-- [ ] Lady Vesper in Blender, by script (art/blender/): model, skeleton, team material, pictures for the owner
+- [x] Lady Vesper in Blender, by script (art/blender/): model, skeleton, team material, pictures for the owner (docs/art/vesper.jpg; 3,306 triangles, 25 bones; a candle snuffer for a hat, after a pointed one read as a Halloween witch)
 - [ ] Vesper's clips (idle, run, attack, Q, W, E, R, stunned, claim, recall, death) and Vesper in the game instead of her capsule, clips following the sim's ticks
 - [ ] The owner says yes to Vesper, or what to change (no other model before that)
 - [ ] Levies (footman, bowman, mangonel), then Bulwark and Throne
