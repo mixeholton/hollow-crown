@@ -122,9 +122,15 @@ hollow-crown/
   monster or nothing did, to the enemy Claimant who last acted on the victim within 10 s; else to no one. An assist
   goes to every teammate of the killer who within 10 s acted on the victim (damage, even into a shield; crowd control;
   a stat change; a push) or helped the killer (a heal that restored health, a shield, a buff, Wren's vow). The last
-  eight deaths are kept for the kill feed. It only counts: **gold still goes to whoever strikes the killing blow and
-  to no one if that was not a Claimant**, and there is no assist gold yet (an M7 box). **[Certain]** Counting changes
-  no match: both golden replays keep every checkpoint when the score is left out of the hash.
+  eight deaths are kept for the kill feed.
+- **Kill rewards (as built, M7, `EconomySystem`, numbers in `content/economy/economy.json`):** 300 gold to whoever the
+  score names, 150 shared by the assists (rounded down), and 40 experience per level of the fallen, shared by that
+  Claimant's team near the body; with no one named, no gold, and the experience to the team that struck the blow.
+  Until then a Claimant's fall paid **nothing to anyone**: no code set a bounty on one, and the tests set it by hand.
+  **[Certain]** 48 Medium 5v5s on the same seeds, before and after: gold a minute each 154 to 197, level at 20
+  minutes 7.7 to 8.2, length 28.0 to 28.2 min, deaths a minute 1.42 to 1.34. **[Likely]** no runaway: whoever led in
+  gold at 15 minutes won 28 of 48. Half the rewards, gold alone and experience alone could not be told apart from
+  this at 48 matches, so 300 is the genre's habit, not a finding. No bounty for streaks: nothing asks for one yet.
 - **Map:** three lanes, jungle camps, the Hollow Crown and the Gaoler as neutral objectives, a Throne per team (§13).
 - **Pathfinding:** the sim builds a **0.5 m walkability grid from the map's walls** (cells within a 0.6 m
   clearance of stone are shut) and runs **Lazy Theta\*** over it: A\* whose nodes link to any earlier node in line
@@ -677,8 +683,8 @@ M1 to M5 are fully automatable in a cloud loop. M6+ need Unity on an attached ma
    kept in the note), `replay check FILE...` (verify.sh runs it on `replays/golden/*.hcr`; exit 1 on a difference),
    `replay rerecord FILE...` (records each again from its note; byte-identical when nothing changed, so an
    unintended rerecord shows no diff; that holds on one runtime: Linux with .NET 10 and Windows with .NET 11 record the
-   same content but gzip packs it differently, so compare unpacked). **[Certain]** Golden set: a 1v1 Medium mirror of roles (Vesper v Quill, 23:01,
-   11 KB) and a 5v5 Hard v Medium (37:30, 14,139 commands, 88 KB); checking both takes about 20 s. Every gameplay
+   same content but gzip packs it differently, so compare unpacked). **[Certain]** Golden set: a 1v1 Medium mirror of roles (Vesper v Quill, 24:28,
+   14 KB) and a 5v5 Hard v Medium (37:17, 13,760 commands, 89 KB); checking both takes about 20 s. Every gameplay
    or content change now needs `replay rerecord replays/golden/*.hcr` in the same commit.
 5. **Bot soak + invariants** (§6.3).
 6. **Network chaos tests** (§3).
@@ -709,7 +715,12 @@ M1 to M5 are fully automatable in a cloud loop. M6+ need Unity on an attached ma
 
 ### 11.6 Playtests (the only test for fun)
 
-- Every two weeks once M7 starts; 3 to 6 people; record screen + voice; a short questionnaire (most fun moment,
+- **The owner alone first (2026-12-22: no other testers to be had):** one Claimant played by hand, bots in the other nine
+  seats, for controls, camera and feel; then a second window in another seat, for joining, leaving and coming back.
+  **[Certain]** one person steers one window at a time, so people against people stays untested until there is at
+  least one other. First round when input buffering, clicks in their own frame and hit feedback are in; again before
+  release.
+- With others, when there are any: every two weeks; 3 to 6 people; record screen + voice; a short questionnaire (most fun moment,
   most frustrating moment, which character felt bad, did you understand why you died).
 - Results go into `PROGRESS.md` as tasks. The loop does not mark M7 or M10 done without a logged playtest.
 

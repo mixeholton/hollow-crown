@@ -28,7 +28,8 @@ namespace HollowCrown.Sim.Scoring
     /// killing blow; if a Levy, a Bulwark, a monster or nothing did, to the enemy Claimant who last acted on the victim
     /// within <see cref="CreditSeconds"/>; else to no one. An assist goes to every other Claimant of the killer's
     /// team who, within the same time, acted on the victim (damage, crowd control, a stat change) or helped the
-    /// killer (a heal that restored health, a shield, a buff). It only counts: gold and experience do not follow it.
+    /// killer (a heal that restored health, a shield, a buff). Gold and experience follow it
+    /// (<see cref="Economy.EconomySystem"/>).
     /// </summary>
     public sealed class MatchScore
     {
@@ -90,13 +91,13 @@ namespace HollowCrown.Sim.Scoring
             _acted[by.Seat, on.Seat] = tick;
         }
 
-        /// <summary>Counts a death. Call once per death, while <see cref="Unit.Killer"/> still names the killing blow.</summary>
-        internal void Died(Unit victim, long tick)
+        /// <summary>
+        /// Who gets the kill of <paramref name="victim"/>, a Claimant with a seat, and who the assists, if it fell this
+        /// tick. Changes nothing. Ask while <see cref="Unit.Killer"/> still names the killing blow.
+        /// </summary>
+        internal Fall Judge(Unit victim, long tick)
         {
             int v = victim.Seat;
-            if (v < 0) return;
-            _deaths[v]++;
-
             int killer = NoSeat;
             long latest = 0;
             for (int s = 0; s < SeatCount; s++)
@@ -116,17 +117,25 @@ namespace HollowCrown.Sim.Scoring
 
             int assists = 0;
             if (killer != NoSeat)
-            {
-                _kills[killer]++;
                 for (int s = 0; s < SeatCount; s++)
                 {
                     if (s == killer || _teams[s] != _teams[killer]) continue;
-                    if (!Recently(s, v, tick) && !Recently(s, killer, tick)) continue;
-                    _assists[s]++;
-                    assists |= 1 << s;
+                    if (Recently(s, v, tick) || Recently(s, killer, tick)) assists |= 1 << s;
                 }
-            }
-            _falls[FallCount % MaxFalls] = new Fall(tick, v, killer, assists);
+            return new Fall(tick, v, killer, assists);
+        }
+
+        /// <summary>Counts a death. Call once per death, while <see cref="Unit.Killer"/> still names the killing blow.</summary>
+        internal void Died(Unit victim, long tick)
+        {
+            int v = victim.Seat;
+            if (v < 0) return;
+            Fall fall = Judge(victim, tick);
+            _deaths[v]++;
+            if (fall.Killer != NoSeat) _kills[fall.Killer]++;
+            for (int s = 0; s < SeatCount; s++)
+                if ((fall.Assists & (1 << s)) != 0) _assists[s]++;
+            _falls[FallCount % MaxFalls] = fall;
             FallCount++;
             for (int s = 0; s < SeatCount; s++) _acted[s, v] = 0; // the next life starts clean
         }

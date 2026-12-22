@@ -3,6 +3,9 @@
   "startingGold": 500,
   "passiveGoldPerSecond": 2,
   "passiveGoldFromSeconds": 90,
+  "killGold": 300,
+  "assistGold": 150,
+  "killExperiencePerLevel": 40,
   "recallSeconds": 8,
   "fountainRestorePerSecond": 0.2
 }

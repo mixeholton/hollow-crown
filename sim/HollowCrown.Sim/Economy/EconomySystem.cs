@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
@@ -9,14 +10,21 @@ namespace HollowCrown.Sim.Economy
     /// the killer gets the gold bounty if it is a Claimant, and the killer's living Claimants within
     /// <see cref="Progression.ExperienceShareRange"/> of the body, plus a Claimant killer anywhere, split the
     /// experience bounty equally; a siege bounty (the Gaoler) goes to the killer's team, whoever the killer is. A kill
-    /// with no killer pays nothing. Living units regenerate health and resource
-    /// from their regen stats every tick.
+    /// with no killer pays nothing.
+    /// <para>A Claimant with a seat has no bounty: its fall pays by the rules (<see cref="EconomyRules.KillGold"/>) and
+    /// by the score's judgement, so the gold goes to whoever the kill feed names, a Levy's blow or not. Its experience
+    /// goes to that Claimant's team, or with no one named to the team of whatever struck the blow.</para>
+    /// Living units regenerate health and resource from their regen stats every tick.
     /// </summary>
     public sealed class EconomySystem : ISimSystem
     {
         private const float StepSeconds = (float)SimInfo.SecondsPerTick;
 
+        private readonly EconomyRules? _rules;
         private List<Unit>? _sharers;
+
+        /// <param name="rules">What a Claimant's fall pays; nothing if none.</param>
+        public EconomySystem(EconomyRules? rules = null) => _rules = rules;
 
         public SimPhase Phase => SimPhase.Economy;
         public string Name => "economy";
@@ -47,12 +55,41 @@ namespace HollowCrown.Sim.Economy
 
         private void PayForKill(World world, Unit victim)
         {
-            if (!world.Units.TryGet(victim.Killer, out Unit? killer)) return;
-
+            world.Units.TryGet(victim.Killer, out Unit? killer);
+            if (_rules != null && victim.Seat >= 0)
+            {
+                Unit? credited = PayForClaimant(world, victim, _rules);
+                if (credited != null) killer = credited;
+                if (killer != null) ShareExperience(world, victim, killer, _rules.KillExperiencePerLevel * victim.Stats.Level);
+                return;
+            }
+            if (killer == null) return;
             if (killer.Role == UnitRole.Claimant && victim.GoldBounty > 0) killer.Gold += victim.GoldBounty;
             if (victim.SiegeBountyTicks > 0) world.GrantSiege(killer.Team, victim.SiegeBountyTicks);
-            if (!(victim.ExperienceBounty > 0f)) return;
+            ShareExperience(world, victim, killer, victim.ExperienceBounty);
+        }
 
+        /// <summary>Pays the kill and the assists as the score will count them this tick; returns who got the kill.</summary>
+        private static Unit? PayForClaimant(World world, Unit victim, EconomyRules rules)
+        {
+            MatchScore score = world.Score;
+            Fall fall = score.Judge(victim, world.Tick);
+            if (fall.Killer == MatchScore.NoSeat || !world.Units.TryGet(score.UnitAt(fall.Killer), out Unit? killer)) return null;
+            killer.Gold += rules.KillGold;
+
+            int helpers = 0;
+            for (int s = 0; s < score.SeatCount; s++)
+                if ((fall.Assists & (1 << s)) != 0) helpers++;
+            for (int s = 0; s < score.SeatCount; s++)
+                if ((fall.Assists & (1 << s)) != 0 && world.Units.TryGet(score.UnitAt(s), out Unit? helper))
+                    helper.Gold += rules.AssistGold / helpers;
+            return killer;
+        }
+
+        /// <summary>Splits <paramref name="experience"/> among <paramref name="killer"/>'s living Claimants near the body, and itself anywhere.</summary>
+        private void ShareExperience(World world, Unit victim, Unit killer, float experience)
+        {
+            if (!(experience > 0f)) return;
             List<Unit> sharers = _sharers!;
             sharers.Clear();
             float rangeSquared = Progression.ExperienceShareRange * Progression.ExperienceShareRange;
@@ -63,7 +100,7 @@ namespace HollowCrown.Sim.Economy
             }
             if (sharers.Count == 0) return;
 
-            float share = victim.ExperienceBounty / sharers.Count;
+            float share = experience / sharers.Count;
             for (int i = 0; i < sharers.Count; i++) GrantExperience(sharers[i], share);
         }
 
