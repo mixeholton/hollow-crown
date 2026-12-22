@@ -125,7 +125,7 @@ namespace HollowCrown.Client
                 IsShown = true;
                 Id = claimant;
                 MatchSeconds = snapshot.Tick / (double)SimInfo.TicksPerSecond;
-                Show(in v, p, afresh);
+                Show(in v, p, afresh, v.CastingSlot(snapshot.Tick));
                 Watch(snapshot, in v, p, afresh);
                 return true;
             }
@@ -139,7 +139,7 @@ namespace HollowCrown.Client
             return false;
         }
 
-        private void Show(in UnitView v, ClaimantPrivate p, bool afresh)
+        private void Show(in UnitView v, ClaimantPrivate p, bool afresh, int casting)
         {
             Health = v.Health;
             MaxHealth = v.MaxHealth;
@@ -155,7 +155,7 @@ namespace HollowCrown.Client
             RespawnSeconds = p.RespawnTicks / (float)SimInfo.TicksPerSecond;
             bool blocked = v.IsDead || (v.Statuses & _blocking) != 0 || p.Displaced;
             AbilityDefinition?[]? kit = _kits[v.Archetype];
-            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, v.CastSlot == s);
+            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, casting == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
             Shop.Update(in v, _regalia, Gold);
         }

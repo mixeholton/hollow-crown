@@ -5,11 +5,14 @@ using HollowCrown.Net;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Areas;
 using HollowCrown.Sim.Claimants;
+using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Maps;
+using HollowCrown.Sim.Movement;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Tests.Bots;
@@ -164,6 +167,89 @@ public class DeltaTests
         bytes = w.ByteCount;
         back = new Snapshot();
         return back.TryReadDelta(new BitReader(buffer, w.ByteCount), before, Wire);
+    }
+
+    /// <summary>
+    /// What a unit is seen to begin (protocol 11). Lady Vesper attacks, casts, attacks again, recalls and is stopped;
+    /// each tick crosses a delta against three ticks before and must say what the server has her doing.
+    /// </summary>
+    [Test]
+    public void What_a_unit_does_crosses_a_delta_with_its_tick_and_wind_up()
+    {
+        var world = new World(8, seed: 1);
+        var match = new Match(world, new ISimSystem[] { new CommandSystem(), new CastingSystem(), new MovementSystem(), new AttackSystem(), new RecallSystem(MatchFactoryTests.Content().Economy) });
+        Unit vesper = ClaimantSetup.Spawn(world, ClaimantCatalogueTests.Roster().Get("claimant.vesper"), TeamId.Team1, new Vec2(10, 10));
+        for (int slot = 0; slot < 3; slot++) vesper.Abilities.Learn(slot);
+        Unit foe = world.Units.Spawn(TeamId.Team2, new Vec2(13, 10), 0.5f);
+        foe.Stats.SetBase(StatId.MaxHealth, 100_000);
+        foe.RestoreFullHealth();
+
+        var history = new List<Snapshot>();
+        var again = new Snapshot();
+        var seen = new List<(ActKind Act, int Slot, uint Tick, int Windup)>();
+        void Play(int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                match.Step();
+                Snapshot now = Snap(world);
+                again.Capture(world, TeamId.Team1, Wire);
+                Assert.That(again.ContentEquals(now), Is.True, "nothing left over from the tick before");
+                history.Add(now);
+                if (history.Count < 4) continue;
+                Assert.That(RoundTrip(history[^4], now, out Snapshot back, out _), Is.True);
+                Assert.That(back.ContentEquals(now), Is.True);
+                UnitView v = back[0];
+                (ActKind, int, uint, int) told = (v.Act, v.ActSlot, v.ActTick, v.ActWindup);
+                UnitAct act = vesper.Act;
+                Assert.That(told, Is.EqualTo(vesper.RecallStartTick != 0 ? (ActKind.Recall, 0, (uint)vesper.RecallStartTick, 0)
+                    : act.Kind == UnitActKind.None || world.Tick > act.BeganAtTick + act.WindupTicks + 60 ? (ActKind.None, 0, 0u, 0)
+                    : (act.Kind == UnitActKind.Cast ? ActKind.Cast : ActKind.Attack, act.Slot, (uint)act.BeganAtTick, act.WindupTicks)), $"tick {world.Tick}");
+                if (seen.Count == 0 || seen[^1] != told) seen.Add(told);
+            }
+        }
+
+        Play(5);
+        world.Commands.Enqueue(Command.Attack(vesper.Id, foe.Id));
+        Play(60);
+        world.Commands.Enqueue(Command.Cast(vesper.Id, 1, new Vec2(12, 12), UnitId.None));
+        Play(2);
+        world.Commands.Enqueue(Command.Cast(vesper.Id, 2, new Vec2(12, 12), UnitId.None));
+        Play(60);
+        world.Commands.Enqueue(Command.Recall(vesper.Id));
+        Play(20);
+        world.Commands.Enqueue(Command.Stop(vesper.Id));
+        Play(5);
+
+        // Every 1/0.63 s an attack, its blow a quarter of that in (12 ticks, the first of them its own).
+        Assert.That(seen.Select(s => (s.Act, s.Slot, s.Windup)), Is.EqualTo(new[]
+        {
+            (ActKind.None, 0, 0), (ActKind.Attack, 0, 11), (ActKind.Attack, 0, 11), (ActKind.Cast, 1, 0), (ActKind.Cast, 2, 0),
+            (ActKind.Attack, 0, 11), (ActKind.Recall, 0, 0), (ActKind.Attack, 0, 11),
+        }), string.Join(" ", seen));
+        Assert.That(seen[^1].Tick, Is.EqualTo(seen[^3].Tick), "the recall broken off, her last attack is the last thing she did");
+
+        // Told once: with nothing new, the same as if she had done nothing at all.
+        Play(3);
+        Assert.That(RoundTrip(history[^4], history[^1], out _, out int bytes), Is.True);
+        var (quiet, _, _) = Pair();
+        var (one, two) = BeforeAndAfter(quiet, () => { });
+        Assert.That(RoundTrip(one, two, out _, out int quietBytes), Is.True);
+        Assert.That(bytes, Is.LessThanOrEqualTo(quietBytes));
+
+        // Two seconds after its blow nobody is told of it any more: an enemy in the fog may have done it.
+        int before = seen.Count;
+        Play(70);
+        Assert.That(seen.Skip(before), Is.EqualTo(new[] { (ActKind.None, 0, 0u, 0) }));
+        Assert.That(vesper.Act.Kind, Is.EqualTo(UnitActKind.Attack), "though she did nothing since");
+
+        vesper.Stats.SetBase(StatId.AttackSpeed, 0.02f);
+        world.Commands.Enqueue(Command.Attack(vesper.Id, foe.Id));
+        match.Step();
+        Assert.That(vesper.Act.WindupTicks, Is.GreaterThan(255));
+        Snapshot slow = Snap(world);
+        Assert.That((slow[0].Act, slow[0].ActWindup), Is.EqualTo((ActKind.Attack, 255)), "the longest told");
+        Assert.That(RoundTrip(history[^1], slow, out Snapshot told255, out _) && told255.ContentEquals(slow), Is.True);
     }
 
     [Test]
@@ -549,6 +635,26 @@ public class DeltaTests
             "a step off the far end");
         Assert.That(Forged(before, w => { None(w); Changed(w, 0, 1 << 2, p => { p.WriteBool(false); p.WriteSigned(-501, 6); }); }), Is.False,
             "health below zero");
+        // Mask bit 9 is the act: kind (3 bits), age and wind-up in groups of 4, a cast's slot (3 bits) between them.
+        bool Acts(int kind, uint age, uint windup, int slot = -1) => Forged(before, w =>
+        {
+            None(w);
+            Changed(w, 0, 1 << 9, p =>
+            {
+                p.WriteBits((uint)kind, 3);
+                p.WriteVarBits(age, 4);
+                if (slot >= 0) p.WriteBits((uint)slot, 3);
+                if (kind < 3) p.WriteVarBits(windup, 4);
+            });
+        });
+        Assert.That(Acts(1, 13, 255), Is.True, "an attack begun on tick 0, with the longest wind-up told");
+        Assert.That(Acts(2, 0, 0, 7), Is.True);
+        Assert.That(Acts(4, 5, 0), Is.True);
+        Assert.That(Acts(1, 14, 0), Is.False, "begun before the match");
+        Assert.That(Acts(3, uint.MaxValue, 0), Is.False);
+        Assert.That(Acts(1, 0, 256), Is.False, "a wind-up longer than any told");
+        Assert.That(Acts(2, 0, uint.MaxValue, 0), Is.False);
+        Assert.That(Acts(5, 0, 0), Is.False, "no such act");
         Assert.That(Forged(before, w => { Gone(w, 0, 0); None(w); }), Is.False, "the same slot gone twice can't be written: gaps only rise");
 
         // Private mask bit 6 is Regalia: one var int per inventory slot, 0 for empty.

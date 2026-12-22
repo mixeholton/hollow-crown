@@ -29,14 +29,14 @@ namespace HollowCrown.Sim.Combat
 
                 if (!unit.Order.IsAttack || unit.IsDead || unit.Displacement.IsActive || !unit.CanAttack(world.Tick))
                 {
-                    timer.CancelWindup();
+                    CallOff(unit);
                     continue;
                 }
 
                 if (!world.Units.TryGet(unit.Order.Target, out Unit? target) || target.Health <= 0f || target.IsDead ||
                     !world.CanSee(unit.Team, target))
                 {
-                    timer.CancelWindup();
+                    CallOff(unit);
                     // An attack ends with its target; an attack-move walks on to its point.
                     unit.Order = unit.Order.Type == OrderType.AttackMove ? UnitOrder.AttackMoveTo(unit.Order.Point) : UnitOrder.None;
                     continue;
@@ -44,14 +44,14 @@ namespace HollowCrown.Sim.Combat
 
                 if (!InRange(unit, target))
                 {
-                    timer.CancelWindup();
+                    CallOff(unit);
                     continue;
                 }
 
                 if (!timer.IsWindingUp)
                 {
                     if (timer.CooldownLeft > Epsilon) continue;
-                    StartAttack(unit, target);
+                    StartAttack(unit, target, world.Tick);
                 }
 
                 timer.WindupLeft -= StepSeconds;
@@ -61,6 +61,14 @@ namespace HollowCrown.Sim.Combat
                     LandAttack(world, unit, target);
                 }
             }
+        }
+
+        /// <summary>Ends a wind-up without a blow, if there is one.</summary>
+        private static void CallOff(Unit unit)
+        {
+            if (!unit.AutoAttack.IsWindingUp) return;
+            unit.AutoAttack.CancelWindup();
+            if (unit.Act.Kind == UnitActKind.Attack) unit.Act = default; // not a cast begun since
         }
 
         /// <summary>Melee hits instantly; ranged launches a homing projectile with damage fixed now.</summary>
@@ -89,7 +97,7 @@ namespace HollowCrown.Sim.Combat
         public static bool InRange(Unit attacker, Unit target) =>
             attacker.EdgeDistanceTo(target) <= attacker.Stats.Get(StatId.AttackRange) + Epsilon;
 
-        private static void StartAttack(Unit unit, Unit target)
+        private static void StartAttack(Unit unit, Unit target, long tick)
         {
             float attackSpeed = unit.Stats.Get(StatId.AttackSpeed);
             float period = attackSpeed > 0f ? 1f / attackSpeed : float.PositiveInfinity;
@@ -97,6 +105,8 @@ namespace HollowCrown.Sim.Combat
 
             unit.AutoAttack.CooldownLeft = period;
             unit.AutoAttack.WindupLeft = Math.Max(StepSeconds, period * unit.AutoAttack.WindupFraction);
+            // This tick already counts towards the wind-up, so the blow falls one tick sooner than its length.
+            unit.Act = UnitAct.Attack(tick, (long)Math.Ceiling((unit.AutoAttack.WindupLeft - Epsilon) / StepSeconds) - 1);
 
             Vec2 toTarget = target.Position - unit.Position;
             if (toTarget.LengthSquared > 0f) unit.Facing = toTarget.Normalized;

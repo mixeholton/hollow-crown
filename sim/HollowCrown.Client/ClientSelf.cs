@@ -66,7 +66,7 @@ namespace HollowCrown.Client
             self.Gold = p.Gold;
             self.LastAttackedAtTick = p.HitTicksAgo < 0 ? 0 : tick - p.HitTicksAgo;
             self.Order = Order(p);
-            self.Casting = v.CastSlot >= 0;
+            self.Casting = v.CastingSlot(tick) >= 0;
             self.CanCast = (v.Statuses & _blocking) == 0;
             AbilityDefinition?[]? kit = _kits[v.Archetype];
             for (int s = 0; s < AbilitySlots.Count; s++)

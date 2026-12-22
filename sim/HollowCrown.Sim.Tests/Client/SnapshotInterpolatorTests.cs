@@ -185,6 +185,7 @@ public class SnapshotInterpolatorTests
 
         Assert.That(interpolator.Update(client, latest, latest + 2.5), Is.True);
         Assert.That(interpolator.Starved, Is.True);
+        Assert.That(interpolator.RenderTick, Is.EqualTo(latest), "no later moment is known");
         Assert.That((interpolator.From, interpolator.To, interpolator.Alpha), Is.EqualTo((newest, (Snapshot?)null, 0f)));
         Assert.That(interpolator.Count, Is.EqualTo(newest.Count));
         for (int i = 0; i < interpolator.Count; i++)
@@ -200,6 +201,7 @@ public class SnapshotInterpolatorTests
         Assert.That(interpolator.Update(client, latest, oldest - 0.5), Is.False, "fell out of the history");
         Assert.That(interpolator.Count, Is.EqualTo(0));
         Assert.That(interpolator.Update(client, latest + 1, latest), Is.False, "no snapshot of the newest tick given");
+        Assert.That(interpolator.RenderTick, Is.Zero, "nothing is drawn");
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = interpolator[0]);
     }
 
@@ -212,22 +214,39 @@ public class SnapshotInterpolatorTests
         var client = new SnapshotHistory();
         var buffer = new byte[64 * 1024];
         var interpolator = new SnapshotInterpolator();
+        UnitId recalls = UnitId.None;
+        static UnitId Claimant(World world)
+        {
+            foreach (Unit u in world.Units)
+                if (u.Role == UnitRole.Claimant && u.Team == TeamId.Team1) return u.Id;
+            return UnitId.None;
+        }
         while (match.World.Tick < 300)
         {
             match.Step();
             server.Capture(match.World, TeamId.Team1, Wire);
             uint tick = (uint)match.World.Tick;
             if (tick <= 100 || tick >= 298) Deliver(server, tick, client, buffer);
+            if (tick == 296) match.World.Commands.Enqueue(Command.Recall(recalls = Claimant(match.World)));
         }
         client.TryGet(298, out Snapshot first);
+        var scene = new UnitScene(new UnitLooks(MatchFactoryTests.Content(), Wire));
+        int later = 0;
         foreach (uint latest in new uint[] { 298, 299, 300 })
         {
             Assert.That(interpolator.Update(client, latest, 295.5), Is.True);
             Assert.That((interpolator.From, interpolator.To, interpolator.Alpha, interpolator.Starved), Is.EqualTo((first, (Snapshot?)null, 0f, false)), $"newest {latest}");
             Assert.That(interpolator.Count, Is.EqualTo(first.Count).And.GreaterThan(10));
+            scene.Update(interpolator);
+            for (int i = 0; i < scene.Count; i++)
+            {
+                Assert.That(scene[i].ActAge, Is.GreaterThanOrEqualTo(0f), "nobody is seen before the beginning of what it does");
+                if (scene[i].Id == recalls && scene[i].Act == ActKind.Recall && first[interpolator[i].Index].ActTick == 297) later++;
+            }
             for (int i = 0; i < interpolator.Count; i++)
                 Assert.That(interpolator[i].Position, Is.EqualTo(first[interpolator[i].Index].Position), "where the server had it, not on the way from before the gap");
         }
+        Assert.That(later, Is.EqualTo(3), "one began to after the moment drawn");
         Assert.That(interpolator.Update(client, 300, 298.5), Is.True);
         Assert.That((interpolator.From!.Tick, interpolator.To!.Tick, interpolator.Alpha), Is.EqualTo((298u, 299u, 0.5f)), "then on from there");
         Assert.That(interpolator.Update(client, 300, 300 - client.Capacity + 0.9), Is.False, "far behind all that is kept: the clock is wrong, not the network");

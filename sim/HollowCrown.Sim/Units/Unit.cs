@@ -232,9 +232,13 @@ namespace HollowCrown.Sim.Units
             else SetOrder(order);
         }
 
+        /// <summary>What it was last seen to begin; see <see cref="UnitAct"/>.</summary>
+        public UnitAct Act { get; internal set; }
+
         /// <summary>Drops the order and all that waits behind it, a wind-up too.</summary>
         internal void StopOrders()
         {
+            if (Casting.IsActive) Act = default;
             SetOrder(UnitOrder.None);
             HeldCast = default;
             Casting.Clear();
@@ -346,6 +350,7 @@ namespace HollowCrown.Sim.Units
             TetherTicks = 0;
             ClearTethers();
             HasCrownAura = false;
+            Act = default;
         }
 
         /// <summary>
@@ -369,6 +374,7 @@ namespace HollowCrown.Sim.Units
             Displacement.Clear();
             Path.Clear();
             AutoAttack.CancelWindup();
+            Act = default;
             for (int i = 0; i < Statuses.Count; i++)
                 if (Statuses.At(i).Kind == StatusKind.StatModifier) Stats.RemoveSource(Statuses.At(i).Source);
             Statuses.Clear();

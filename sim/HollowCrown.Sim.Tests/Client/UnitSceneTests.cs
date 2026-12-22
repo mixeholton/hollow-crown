@@ -7,6 +7,8 @@ using HollowCrown.Server;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Tests.Setup;
 using HollowCrown.Sim.Units;
 using NUnit.Framework;
@@ -63,6 +65,27 @@ public class UnitSceneTests
         }
     }
 
+    [TestCase(StatusKind.Stun, true)]
+    [TestCase(StatusKind.KnockUp, true)]
+    [TestCase(StatusKind.Slow, false)]
+    [TestCase(StatusKind.Root, false)]
+    public void Who_can_do_nothing_is_shown_so(StatusKind status, bool stunned)
+    {
+        var world = new World(4, seed: 1);
+        Unit u = world.Units.Spawn(TeamId.Team1, new Vec2(10, 10), 0.5f);
+        u.Stats.SetBase(StatId.MaxHealth, 100);
+        u.RestoreFullHealth();
+        u.ApplyStatus(status, world.NewModifierSource(), u.Id, world.Tick, 30, 0.3f);
+        var wire = new WireContent(Content);
+        var history = new SnapshotHistory();
+        history.Capture(world, TeamId.Team1, wire);
+        var interpolator = new SnapshotInterpolator();
+        var scene = new UnitScene(new UnitLooks(Content, wire));
+        Assert.That(interpolator.Update(history, (uint)world.Tick, world.Tick), Is.True);
+        scene.Update(interpolator);
+        Assert.That((scene.Count, scene[0].Stunned), Is.EqualTo((1, stunned)));
+    }
+
     /// <summary>
     /// A 1v1 through the server, the client in Team 1's seat at 60 fps: every frame the scene holds exactly the
     /// interpolator's units, each as its snapshot shows it, and its appeared and gone lists, applied to a pool, give
@@ -81,6 +104,8 @@ public class UnitSceneTests
 
         var pool = new HashSet<UnitId>();
         var kinds = new Dictionary<UnitKind, int>();
+        var acts = new Dictionary<ActKind, int>();
+        int winding = 0;
         int frames = 0, reused = 0, appeared = 0, gone = 0, dead = 0, hidden = 0, snapped = 0, later = 0;
         var left = new HashSet<int>();
         double time = 0;
@@ -102,6 +127,13 @@ public class UnitSceneTests
                     UnitView v = interp.From![i.Index];
                     Assert.That((u.Id, u.Position, u.Facing, u.Snapped), Is.EqualTo((i.Id, i.Position, i.Facing, i.Snapped)));
                     Assert.That((u.Archetype, u.Team, u.Dead, u.Hidden, u.Invulnerable), Is.EqualTo((v.Archetype, v.Team, v.IsDead, v.Hidden, v.Invulnerable)));
+                    Assert.That((u.Act, u.ActSlot), Is.EqualTo((v.Act, v.ActSlot)));
+                    Assert.That(u.Stunned, Is.EqualTo((v.Statuses & (1 << 0 | 1 << 4)) != 0), "stunned or knocked up, by bit");
+                    Assert.That(u.ActWindup, Is.EqualTo(v.ActWindup / 30f).Within(1e-6f));
+                    double age = v.Act == ActKind.None ? 0 : (interp.From.Tick + (interp.To == null ? 0f : interp.Alpha * (interp.To.Tick - interp.From.Tick)) - v.ActTick) / 30.0;
+                    Assert.That(u.ActAge, Is.EqualTo(Math.Max(0, age)).Within(1e-3), "since when, at the moment drawn");
+                    if (v.Act != ActKind.None) acts[v.Act] = acts.GetValueOrDefault(v.Act) + 1;
+                    if (v.Act == ActKind.Attack && u.ActAge < u.ActWindup) winding++;
                     Assert.That(u.Radius, Is.EqualTo(scene.Looks[v.Archetype].Radius));
                     Assert.That(u.Health, Is.EqualTo(v.MaxHealth > 0 ? (float)v.Health / v.MaxHealth : 0f));
                     Assert.That(u.Shield, Is.EqualTo(v.MaxHealth > 0 ? (float)v.Shield / v.MaxHealth : 0f));
@@ -142,6 +174,9 @@ public class UnitSceneTests
         Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.GreaterThan(0));
         Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.GreaterThan(0));
         Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.GreaterThan(0));
+        Assert.That(acts.GetValueOrDefault(ActKind.Attack), Is.GreaterThan(1000));
+        Assert.That(acts.GetValueOrDefault(ActKind.Cast), Is.GreaterThan(100));
+        Assert.That(winding, Is.GreaterThan(500), "seen before the blow falls, not only after");
         Assert.That(gone, Is.GreaterThan(50), "Levies fall and leave");
         Assert.That(later, Is.GreaterThan(0), "a fallen Levy's slot taken by a new one later is a new unit");
     }

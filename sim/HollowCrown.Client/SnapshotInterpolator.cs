@@ -50,6 +50,8 @@ namespace HollowCrown.Client
         public float Alpha { get; private set; }
         /// <summary>The render time is past the newest snapshot: units hold.</summary>
         public bool Starved { get; private set; }
+        /// <summary>The moment drawn, in ticks; never past the newest snapshot, whose world is all that is known.</summary>
+        public double RenderTick { get; private set; }
         public int Count { get; private set; }
 
         public ref readonly InterpolatedUnit this[int index]
@@ -73,7 +75,9 @@ namespace HollowCrown.Client
             From = To = null;
             Alpha = 0f;
             Starved = false;
+            RenderTick = 0;
             if (!history.TryGet(latestTick, out Snapshot latest)) return false;
+            RenderTick = Math.Min(Math.Max(0, renderTick), latestTick);
             if (renderTick >= latestTick)
             {
                 From = latest;

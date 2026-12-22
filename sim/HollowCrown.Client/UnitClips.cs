@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using HollowCrown.Net;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Client
+{
+    /// <summary>A Claimant's animations (docs/THEME.md §5). Q to R are its ability slots 0 to 3.</summary>
+    public enum Clip : byte
+    {
+        Idle,
+        Run,
+        Attack,
+        Q,
+        W,
+        E,
+        R,
+        Stunned,
+        Claim,
+        Recall,
+        Death,
+    }
+
+    /// <summary>How long one clip of a model is, and when in it the blow falls (attacks and abilities), in seconds.</summary>
+    public readonly struct ClipTiming
+    {
+        public readonly float Length;
+        public readonly float Blow;
+
+        public ClipTiming(float length, float blow = 0f)
+        {
+            if (!(length > 0f) || !(blow >= 0f && blow < length)) throw new ArgumentOutOfRangeException(nameof(length));
+            Length = length;
+            Blow = blow;
+        }
+    }
+
+    /// <summary>The timing of one model's clips, as its Blender script makes them, and how far a stride of its run goes.</summary>
+    public sealed class ClipSet
+    {
+        public const int Count = (int)Clip.Death + 1;
+
+        private readonly ClipTiming[] _timings;
+
+        /// <param name="stride">Metres walked in one round of the run clip.</param>
+        /// <param name="timings">One for each <see cref="Clip"/>, in order.</param>
+        public ClipSet(float stride, params ClipTiming[] timings)
+        {
+            if (!(stride > 0f)) throw new ArgumentOutOfRangeException(nameof(stride));
+            if (timings == null || timings.Length != Count) throw new ArgumentException($"{Count} clips", nameof(timings));
+            Stride = stride;
+            _timings = timings;
+        }
+
+        public float Stride { get; }
+        public ClipTiming this[Clip clip] => _timings[(int)clip];
+
+        /// <summary>art/blender/vesper_clips.py. Her abilities go off as the key is pressed: their clips begin at the blow.</summary>
+        public static readonly ClipSet Vesper = new ClipSet(2.1f,
+            new ClipTiming(2.4f), new ClipTiming(0.6f), new ClipTiming(32f / 30f, 8f / 30f),
+            new ClipTiming(0.6f), new ClipTiming(0.7f), new ClipTiming(0.8f), new ClipTiming(1.2f),
+            new ClipTiming(1.2f), new ClipTiming(2f), new ClipTiming(2f), new ClipTiming(1.3f));
+
+        /// <summary>By content id; a unit without a set here has no model yet.</summary>
+        public static readonly IReadOnlyDictionary<string, ClipSet> ByUnit = new Dictionary<string, ClipSet>(StringComparer.Ordinal)
+        {
+            ["claimant.vesper"] = Vesper,
+        };
+    }
+
+    /// <summary>What to show of a unit now: a clip at a time in it, and while one goes over into the next, the one before.</summary>
+    public struct ClipPose
+    {
+        public Clip Clip;
+        /// <summary>Seconds into it, from 0 to its length.</summary>
+        public float Time;
+        public Clip From;
+        public float FromTime;
+        /// <summary>The share of <see cref="Clip"/>, from 0 to 1; the rest is <see cref="From"/>'s.</summary>
+        public float Weight;
+        /// <summary>False once a fallen one has lain long enough: it is taken away until it returns.</summary>
+        public bool Shown;
+    }
+
+    /// <summary>
+    /// Says which clip shows what a unit does, from the acts the server tells (docs/BLUEPRINT.md §3). A clip follows the
+    /// act's own clock, never its own: however late the act was heard of, the blow is seen when it falls. A wind-up
+    /// stretches the clip's first part to its length, whatever the attack speed; walking breaks off what follows a
+    /// blow, as it does in the rules. The run goes round by the ground covered, so feet do not slide. One a scene; no
+    /// allocation after construction.
+    /// </summary>
+    public sealed class UnitClips
+    {
+        /// <summary>Seconds one clip takes to go over into the next.</summary>
+        public const float FadeSeconds = 0.1f;
+        /// <summary>Seconds a cast that went off at once is seen on somebody walking.</summary>
+        public const float WalkingCastSeconds = 0.25f;
+        /// <summary>Seconds a fallen Claimant lies there after its last clip.</summary>
+        public const float LiesSeconds = 1.5f;
+        /// <summary>Metres a second above which it runs, and below which it stands again.</summary>
+        public const float RunsAbove = 0.8f, StandsBelow = 0.4f;
+        /// <summary>Seconds over which its speed is evened out: positions come 30 times a second, frames oftener.</summary>
+        private const float SpeedSeconds = 0.06f;
+
+        private struct Track
+        {
+            public UnitId Id;
+            public Vec2 Position;
+            public float Speed;
+            public bool Runs;
+            public float RunTime;
+            public bool Dead;
+            public double DeadSince;
+            public double ChangedAt;
+            public ClipPose Pose;
+        }
+
+        private readonly Track[] _tracks = new Track[Snapshot.MaxUnits];
+        private double _last = double.NaN;
+
+        /// <summary>Call once a frame, before asking for poses. <paramref name="now"/> is the frame's time in seconds.</summary>
+        public void Begin(double now)
+        {
+            Elapsed = double.IsNaN(_last) ? 0f : (float)Math.Max(0, now - _last);
+            _last = now;
+        }
+
+        private float Elapsed { get; set; }
+
+        /// <summary>The pose of <paramref name="u"/> this frame. Ask once a frame for each unit drawn.</summary>
+        public ref readonly ClipPose Pose(in SceneUnit u, ClipSet set)
+        {
+            if (set == null) throw new ArgumentNullException(nameof(set));
+            ref Track t = ref _tracks[u.Id.Index];
+            double now = _last;
+            bool fresh = t.Id != u.Id;
+            if (fresh)
+            {
+                t = default;
+                t.Id = u.Id;
+                t.Position = u.Position;
+                t.Dead = u.Dead;
+                t.DeadSince = double.NegativeInfinity; // one first seen dead fell before
+            }
+            else if (u.Dead && !t.Dead) t.DeadSince = now;
+            bool returns = t.Dead && !u.Dead;
+            t.Dead = u.Dead;
+            Walk(ref t, in u, set);
+
+            Clip clip = Choose(in t, in u, set, now, out float time);
+            if (fresh || returns) // nothing to go over from
+            {
+                t.Pose = new ClipPose { Clip = clip, From = clip, Weight = 1f };
+                t.ChangedAt = double.NegativeInfinity;
+            }
+            else if (clip != t.Pose.Clip)
+            {
+                t.Pose.From = t.Pose.Clip;
+                t.Pose.FromTime = t.Pose.Time;
+                t.Pose.Clip = clip;
+                t.ChangedAt = now;
+            }
+            t.Pose.Time = time;
+            t.Pose.Weight = (float)Math.Min(1, (now - t.ChangedAt) / FadeSeconds);
+            t.Pose.Shown = !u.Dead || now - t.DeadSince < set[Clip.Death].Length + LiesSeconds;
+            return ref t.Pose;
+        }
+
+        private void Walk(ref Track t, in SceneUnit u, ClipSet set)
+        {
+            float distance = u.Snapped ? 0f : Vec2.Distance(u.Position, t.Position);
+            t.Position = u.Position;
+            if (Elapsed <= 0f) return;
+            t.Speed += (distance / Elapsed - t.Speed) * Math.Min(1f, Elapsed / SpeedSeconds);
+            t.Runs = t.Speed > (t.Runs ? StandsBelow : RunsAbove);
+            ClipTiming run = set[Clip.Run];
+            t.RunTime = t.Runs ? (t.RunTime + distance / set.Stride * run.Length) % run.Length : 0f;
+        }
+
+        private static Clip Choose(in Track t, in SceneUnit u, ClipSet set, double now, out float time)
+        {
+            if (u.Dead)
+            {
+                time = (float)Math.Min(set[Clip.Death].Length, now - t.DeadSince);
+                return Clip.Death;
+            }
+            if (u.Stunned) return Round(Clip.Stunned, now, set, out time);
+            switch (u.Act)
+            {
+                case ActKind.Recall:
+                    return Round(Clip.Recall, u.ActAge, set, out time);
+                case ActKind.Claim:
+                    return Round(Clip.Claim, u.ActAge, set, out time);
+                case ActKind.Attack:
+                    // The rest of the cycle goes at the wind-up's pace: a quick attacker is quick to the end of it.
+                    if (Struck(in u, set[Clip.Attack], t.Runs ? u.ActWindup : float.PositiveInfinity, inStep: true, out time)) return Clip.Attack;
+                    break;
+                case ActKind.Cast when u.ActSlot <= Clip.R - Clip.Q:
+                    Clip cast = Clip.Q + (byte)u.ActSlot;
+                    float until = !t.Runs ? float.PositiveInfinity : u.ActWindup > 0f ? u.ActWindup : WalkingCastSeconds;
+                    if (Struck(in u, set[cast], until, inStep: false, out time)) return cast;
+                    break;
+            }
+            if (t.Runs)
+            {
+                time = t.RunTime;
+                return Clip.Run;
+            }
+            return Round(Clip.Idle, now + u.Id.Index * 0.37, set, out time); // no two breathe as one
+        }
+
+        /// <summary>Where an act's clip is, its blow on the act's own; false once it is over or <paramref name="until"/> has passed.</summary>
+        private static bool Struck(in SceneUnit u, ClipTiming clip, float until, bool inStep, out float time)
+        {
+            float pace = u.ActWindup > 0f ? clip.Blow / u.ActWindup : 1f;
+            time = u.ActAge < u.ActWindup ? u.ActAge * pace : clip.Blow + (u.ActAge - u.ActWindup) * (inStep && pace > 0f ? pace : 1f);
+            return time < clip.Length && u.ActAge <= until;
+        }
+
+        private static Clip Round(Clip clip, double seconds, ClipSet set, out float time)
+        {
+            time = (float)(seconds % set[clip].Length);
+            return clip;
+        }
+    }
+}

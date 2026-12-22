@@ -13,6 +13,17 @@ using HollowCrown.Sim.Vision;
 
 namespace HollowCrown.Net
 {
+    /// <summary>What a unit is seen to be doing (protocol 11).</summary>
+    public enum ActKind : byte
+    {
+        None,
+        Attack,
+        Cast,
+        Recall,
+        /// <summary>Channelling the Hollow Crown.</summary>
+        Claim,
+    }
+
     /// <summary>What one team is shown of one unit: everything a client draws, nothing it may not know.</summary>
     public struct UnitView
     {
@@ -31,8 +42,6 @@ namespace HollowCrown.Net
         public int Statuses;
         /// <summary>How much of its sight a Nearsight takes, in percent (protocol 9); 0 without one.</summary>
         public int Dim;
-        /// <summary>The ability slot being cast, or −1.</summary>
-        public int CastSlot;
         /// <summary>
         /// Hidden inside an allied Levy (Kesh's Turncloak, <see cref="HiddenState"/>). The enemy cannot see a hidden unit,
         /// so only its own team is ever sent one with this set. Brush is not on the wire: the map says where it is.
@@ -42,6 +51,20 @@ namespace HollowCrown.Net
         public int Lane;
         /// <summary>Takes no damage now (a monster walking home to reset, say): on screen, so on the wire.</summary>
         public bool Invulnerable;
+        /// <summary>
+        /// What it last began, kept <see cref="Snapshot.ActTicksAfterBlow"/> after the blow for what follows it; None if
+        /// it was called off. The rest is 0 without one.
+        /// </summary>
+        public ActKind Act;
+        /// <summary>The ability slot of a cast; 0 for anything else.</summary>
+        public int ActSlot;
+        /// <summary>The first snapshot tick that shows it.</summary>
+        public uint ActTick;
+        /// <summary>Ticks from <see cref="ActTick"/> to the blow of an attack or a cast; 0 for a channel.</summary>
+        public int ActWindup;
+
+        /// <summary>The ability slot being wound up on <paramref name="tick"/> (the snapshot's), or −1.</summary>
+        public readonly int CastingSlot(long tick) => Act == ActKind.Cast && tick < (long)ActTick + ActWindup ? ActSlot : -1;
     }
 
     /// <summary>One projectile as a team is shown it.</summary>
@@ -257,10 +280,10 @@ namespace HollowCrown.Net
                 for (int s = 0; s < ShownStatuses.Length; s++)
                     if (u.Statuses.Has(ShownStatuses[s], tick)) v.Statuses |= 1 << s;
                 v.Dim = (int)MathF.Round(100f * u.Statuses.Strongest(StatusKind.Nearsight, tick)); // 0 to 1, as the list keeps it
-                v.CastSlot = u.Casting.IsActive ? u.Casting.Slot : -1;
                 v.Hidden = u.Hidden.IsActive;
                 v.Lane = content.LaneIndex(u.Brain.Lane);
                 v.Invulnerable = u.IsInvulnerable;
+                CaptureAct(u, ref v, tick);
 
                 if (claimant && u.Team == team && PrivateCount < MaxClaimants)
                 {
@@ -392,7 +415,7 @@ namespace HollowCrown.Net
             _score.Write(w);
             WriteLanterns(w);
             w.WriteRanged(Count, 0, MaxUnits);
-            for (int i = 0; i < Count; i++) WriteUnit(w, in _units[i]);
+            for (int i = 0; i < Count; i++) WriteUnit(w, in _units[i], Tick);
             w.WriteRanged(ProjectileCount, 0, MaxProjectiles);
             for (int i = 0; i < ProjectileCount; i++) WriteShot(w, in _projectiles[i]);
             w.WriteRanged(AreaCount, 0, MaxAreas);
@@ -425,7 +448,7 @@ namespace HollowCrown.Net
             int last = -1;
             for (int i = 0; i < count; i++)
             {
-                if (!ReadUnit(r, content, ref _units[i]) || _units[i].Id.Index <= last) return false;
+                if (!ReadUnit(r, content, ref _units[i], tick) || _units[i].Id.Index <= last) return false;
                 last = _units[i].Id.Index;
             }
             int projectileCount = r.ReadRanged(0, MaxProjectiles);
@@ -530,7 +553,58 @@ namespace HollowCrown.Net
             return true;
         }
 
-        private static void WriteUnit(BitWriter w, in UnitView v)
+        /// <summary>The longest wind-up told; a longer one is shown as this long (8.5 s, where no ability has over 2).</summary>
+        public const int MaxActWindup = 255;
+        /// <summary>
+        /// Ticks an attack or a cast is told after its blow (2 s, longer than any clip follows one). No longer: who comes
+        /// out of the fog must not say what it cast there a while ago.
+        /// </summary>
+        public const int ActTicksAfterBlow = 60;
+
+        private static void CaptureAct(Unit u, ref UnitView v, long tick)
+        {
+            v.ActSlot = v.ActWindup = 0;
+            long since = u.RecallStartTick;
+            if (since != 0) v.Act = ActKind.Recall;
+            else if ((since = u.ClaimStartTick) != 0) v.Act = ActKind.Claim;
+            else if (u.Act.Kind == UnitActKind.None || tick - u.Act.BeganAtTick - u.Act.WindupTicks > ActTicksAfterBlow) v.Act = ActKind.None;
+            else
+            {
+                v.Act = u.Act.Kind == UnitActKind.Attack ? ActKind.Attack : ActKind.Cast;
+                v.ActSlot = u.Act.Slot;
+                v.ActWindup = Math.Min(MaxActWindup, u.Act.WindupTicks);
+                since = u.Act.BeganAtTick;
+            }
+            v.ActTick = (uint)since;
+        }
+
+        /// <summary>An act is told by its age: small when it changes, which is when a delta carries it.</summary>
+        private static void WriteAct(BitWriter w, in UnitView v, uint tick)
+        {
+            w.WriteRanged((int)v.Act, 0, (int)ActKind.Claim);
+            if (v.Act == ActKind.None) return;
+            w.WriteVarBits(tick - v.ActTick, GapBits);
+            if (v.Act == ActKind.Cast) w.WriteRanged(v.ActSlot, 0, CommandCodec.MaxCastSlot);
+            if (v.Act == ActKind.Attack || v.Act == ActKind.Cast) w.WriteVarBits((uint)v.ActWindup, GapBits);
+        }
+
+        private static bool ReadAct(BitReader r, ref UnitView v, uint tick)
+        {
+            v.Act = (ActKind)r.ReadRanged(0, (int)ActKind.Claim);
+            v.ActSlot = v.ActWindup = 0;
+            v.ActTick = 0;
+            if (v.Act == ActKind.None) return true;
+            uint age = r.ReadVarBits(GapBits);
+            if (age > tick) return false; // before the match began
+            v.ActTick = tick - age;
+            if (v.Act == ActKind.Cast) v.ActSlot = r.ReadRanged(0, CommandCodec.MaxCastSlot);
+            if (v.Act != ActKind.Attack && v.Act != ActKind.Cast) return true;
+            uint windup = r.ReadVarBits(GapBits);
+            v.ActWindup = (int)Math.Min(windup, MaxActWindup);
+            return windup <= MaxActWindup;
+        }
+
+        private static void WriteUnit(BitWriter w, in UnitView v, uint tick)
         {
             WriteId(w, v.Id);
             w.WriteVarUInt((uint)v.Archetype);
@@ -549,13 +623,13 @@ namespace HollowCrown.Net
                 w.WriteVarUInt((uint)v.Level);
             }
             WriteStatuses(w, in v);
-            w.WriteRanged(v.CastSlot, -1, CommandCodec.MaxCastSlot);
             w.WriteBool(v.Hidden);
             w.WriteVarUInt((uint)v.Lane);
             w.WriteBool(v.Invulnerable);
+            WriteAct(w, in v, tick);
         }
 
-        private static bool ReadUnit(BitReader r, WireContent content, ref UnitView v)
+        private static bool ReadUnit(BitReader r, WireContent content, ref UnitView v, uint tick)
         {
             v.Id = ReadId(r);
             if (!ReadInt(r, out v.Archetype) || v.Archetype >= content.ArchetypeCount) return false;
@@ -571,11 +645,10 @@ namespace HollowCrown.Net
             if (v.Role == UnitRole.Claimant &&
                 (!ReadInt(r, out v.Resource) || !ReadInt(r, out v.MaxResource) || !ReadInt(r, out v.Level))) return false;
             ReadStatuses(r, ref v);
-            v.CastSlot = r.ReadRanged(-1, CommandCodec.MaxCastSlot);
             v.Hidden = r.ReadBool();
             if (!ReadInt(r, out v.Lane) || v.Lane > content.LaneCount) return false;
             v.Invulnerable = r.ReadBool();
-            return !r.IsBad;
+            return ReadAct(r, ref v, tick) && !r.IsBad;
         }
 
         private static readonly int NearsightBit = StatusBit(StatusKind.Nearsight);

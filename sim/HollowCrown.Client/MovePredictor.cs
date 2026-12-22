@@ -216,7 +216,7 @@ namespace HollowCrown.Client
                 ClaimantPrivate p = snapshot.Private(i);
                 ref readonly UnitView v = ref snapshot[p.View];
                 if (v.Id != claimant) continue;
-                return Reconcile(snapshot.Tick, snapshot.InputAck, v.Position, Quantize.FromAngle(v.Facing), p, v.IsDead, v.CastSlot >= 0);
+                return Reconcile(snapshot.Tick, snapshot.InputAck, v.Position, Quantize.FromAngle(v.Facing), p, v.IsDead, v.CastingSlot(snapshot.Tick) >= 0);
             }
             return false;
         }

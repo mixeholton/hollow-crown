@@ -20,7 +20,7 @@ namespace HollowCrown.Net
 
         // Unit fields, one bit each in a changed unit's mask.
         private const int FPosition = 0, FFacing = 1, FLife = 2, FMaxHealth = 3, FShield = 4, FResource = 5,
-            FMaxResource = 6, FLevel = 7, FStatuses = 8, FCast = 9, FHidden = 10, FInvulnerable = 11, UnitFields = 12;
+            FMaxResource = 6, FLevel = 7, FStatuses = 8, FAct = 9, FHidden = 10, FInvulnerable = 11, UnitFields = 12;
 
         // Private fields.
         private const int PGold = 0, PExperience = 1, PSkillPoints = 2, PRespawn = 3, PRanks = 4, PCooldowns = 5,
@@ -119,6 +119,9 @@ namespace HollowCrown.Net
         private static bool SameUnit(in UnitView a, in UnitView b) =>
             a.Id == b.Id && a.Archetype == b.Archetype && a.Team == b.Team && a.Role == b.Role;
 
+        private static bool SameAct(in UnitView a, in UnitView b) =>
+            a.Act == b.Act && a.ActSlot == b.ActSlot && a.ActTick == b.ActTick && a.ActWindup == b.ActWindup;
+
         private static int UnitMask(in UnitView now, in UnitView was)
         {
             int m = 0;
@@ -131,7 +134,7 @@ namespace HollowCrown.Net
             if (now.MaxResource != was.MaxResource) m |= 1 << FMaxResource;
             if (now.Level != was.Level) m |= 1 << FLevel;
             if (now.Statuses != was.Statuses || now.Dim != was.Dim) m |= 1 << FStatuses;
-            if (now.CastSlot != was.CastSlot) m |= 1 << FCast;
+            if (!SameAct(in now, in was)) m |= 1 << FAct;
             if (now.Hidden != was.Hidden) m |= 1 << FHidden;
             if (now.Invulnerable != was.Invulnerable) m |= 1 << FInvulnerable;
             return m;
@@ -174,12 +177,12 @@ namespace HollowCrown.Net
                 w.WriteVarBits((uint)(now.Id.Index - last - 1), GapBits);
                 last = now.Id.Index;
                 w.WriteBool(fresh);
-                if (fresh) WriteUnit(w, in now);
-                else WriteUnitDelta(w, in now, in baseline._units[b], mask);
+                if (fresh) WriteUnit(w, in now, Tick);
+                else WriteUnitDelta(w, in now, in baseline._units[b], mask, Tick);
             }
         }
 
-        private static void WriteUnitDelta(BitWriter w, in UnitView now, in UnitView was, int mask)
+        private static void WriteUnitDelta(BitWriter w, in UnitView now, in UnitView was, int mask, uint tick)
         {
             w.WriteBits((uint)mask, UnitFields);
             if ((mask & 1 << FPosition) != 0)
@@ -199,11 +202,11 @@ namespace HollowCrown.Net
             if ((mask & 1 << FMaxResource) != 0) w.WriteVarUInt((uint)now.MaxResource);
             if ((mask & 1 << FLevel) != 0) w.WriteVarUInt((uint)now.Level);
             if ((mask & 1 << FStatuses) != 0) WriteStatuses(w, in now);
-            if ((mask & 1 << FCast) != 0) w.WriteRanged(now.CastSlot, -1, CommandCodec.MaxCastSlot);
+            if ((mask & 1 << FAct) != 0) WriteAct(w, in now, tick);
             // FHidden and FInvulnerable flip their flags: no payload.
         }
 
-        private static bool ReadUnitDelta(BitReader r, ref UnitView v, in UnitView was)
+        private static bool ReadUnitDelta(BitReader r, ref UnitView v, in UnitView was, uint tick)
         {
             v = was;
             int mask = (int)r.ReadBits(UnitFields);
@@ -225,7 +228,7 @@ namespace HollowCrown.Net
             if ((mask & 1 << FMaxResource) != 0 && !ReadInt(r, out v.MaxResource)) return false;
             if ((mask & 1 << FLevel) != 0 && !ReadInt(r, out v.Level)) return false;
             if ((mask & 1 << FStatuses) != 0) ReadStatuses(r, ref v);
-            if ((mask & 1 << FCast) != 0) v.CastSlot = r.ReadRanged(-1, CommandCodec.MaxCastSlot);
+            if ((mask & 1 << FAct) != 0 && !ReadAct(r, ref v, tick)) return false;
             if ((mask & 1 << FHidden) != 0) v.Hidden = !was.Hidden;
             if ((mask & 1 << FInvulnerable) != 0) v.Invulnerable = !was.Invulnerable;
             return mask != 0 && !r.IsBad; // an empty change is never sent
@@ -255,9 +258,9 @@ namespace HollowCrown.Net
                     ref UnitView v = ref _units[count];
                     if (r.ReadBool())
                     {
-                        if (!ReadUnit(r, content, ref v) || v.Id.Index != nextChanged) return false;
+                        if (!ReadUnit(r, content, ref v, _readTick) || v.Id.Index != nextChanged) return false;
                     }
-                    else if (!hasBase || !ReadUnitDelta(r, ref v, in baseline._units[b])) return false;
+                    else if (!hasBase || !ReadUnitDelta(r, ref v, in baseline._units[b], _readTick)) return false;
                     if (hasBase) b++;
                     count++;
                     c++;
@@ -629,7 +632,8 @@ namespace HollowCrown.Net
             a.Position == b.Position && a.Facing == b.Facing && a.IsDead == b.IsDead && a.Health == b.Health &&
             a.MaxHealth == b.MaxHealth && a.Shield == b.Shield && a.Resource == b.Resource &&
             a.MaxResource == b.MaxResource && a.Level == b.Level && a.Statuses == b.Statuses && a.Dim == b.Dim &&
-            a.CastSlot == b.CastSlot && a.Hidden == b.Hidden && a.Lane == b.Lane && a.Invulnerable == b.Invulnerable;
+            a.Hidden == b.Hidden && a.Lane == b.Lane && a.Invulnerable == b.Invulnerable &&
+            SameAct(in a, in b);
 
         private static bool ShotEquals(in ProjectileView a, in ProjectileView b) =>
             a.Slot == b.Slot && a.Kind == b.Kind && a.Team == b.Team && a.Ability == b.Ability && a.Rank == b.Rank &&

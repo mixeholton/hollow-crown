@@ -15,8 +15,10 @@ namespace HollowCrown.Net
         /// 8: an own Claimant's move speed, whether it may walk and whether it is being moved, for prediction.
         /// 9: how dark a Nearsight is, and the team's own lanterns, for the client's fog.
         /// 10: the score: every Claimant's pick, kills, deaths, assists and respawn, and the last deaths.
+        /// 11: what each unit is doing (an attack, a cast, a recall, a claim), since when, and when its blow falls,
+        /// in place of the slot being cast.
         /// </summary>
-        public const uint Version = 10;
+        public const uint Version = 11;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

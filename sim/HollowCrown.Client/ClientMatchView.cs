@@ -242,7 +242,7 @@ namespace HollowCrown.Client
                 structures[i++] = new UnitView
                 {
                     Id = u.Id, Archetype = wire.ArchetypeIndex(u.Archetype), Team = u.Team, Role = UnitRole.Structure,
-                    Position = Quantize.Point(u.Position) /* as the wire would carry it */, Health = health, MaxHealth = health, CastSlot = -1,
+                    Position = Quantize.Point(u.Position) /* as the wire would carry it */, Health = health, MaxHealth = health,
                     Lane = wire.LaneIndex(u.Brain.Lane), Invulnerable = u.IsInvulnerable,
                 };
             }

@@ -31,7 +31,11 @@ namespace HollowCrown.Sim.Abilities
                 }
                 if (unit.Order.Type != OrderType.Cast)
                 {
-                    if (cast.IsActive) cast.Clear(); // something else gave it an order
+                    if (cast.IsActive) // something else gave it an order
+                    {
+                        cast.Clear();
+                        unit.Act = default;
+                    }
                     continue;
                 }
 
@@ -84,6 +88,7 @@ namespace HollowCrown.Sim.Abilities
             if (toAim.LengthSquared > 0f) unit.Facing = toAim.Normalized;
 
             long windup = SimInfo.SecondsToTicks(ability.CastTime);
+            unit.Act = UnitAct.Cast(order.Slot, tick, windup);
             if (windup <= 0)
             {
                 Release(world, unit, slot, ability, point, target, tick);
@@ -103,6 +108,7 @@ namespace HollowCrown.Sim.Abilities
                               (!world.Units.TryGet(cast.Target, out target) || target.Health <= 0f);
             if (ability == null || !CanAct(unit, tick) || targetLost)
             {
+                unit.Act = default;
                 GoOn(unit);
                 return;
             }
@@ -120,7 +126,11 @@ namespace HollowCrown.Sim.Abilities
             int rank = slot.Rank;
             float cost = ability.Cost.At(rank);
             GoOn(unit);
-            if (unit.Resource < cost) return; // drained during the wind-up: fizzles, costs nothing
+            if (unit.Resource < cost) // drained during the wind-up: fizzles, costs nothing
+            {
+                unit.Act = default;
+                return;
+            }
 
             unit.Resource -= cost;
             slot.ReadyAtTick = tick + CastRules.CooldownTicks(ability, rank, unit.Stats);

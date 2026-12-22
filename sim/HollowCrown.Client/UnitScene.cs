@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using HollowCrown.Net;
+using HollowCrown.Sim;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
@@ -106,6 +108,16 @@ namespace HollowCrown.Client
         /// <summary>Hidden inside an allied Levy (Kesh): only ever an own unit, drawn see-through at its host.</summary>
         public bool Hidden;
         public bool Invulnerable;
+        /// <summary>Stunned or in the air: it can do nothing.</summary>
+        public bool Stunned;
+        /// <summary>What it last began, for its animation: kept a while after the blow, so an old one may be over.</summary>
+        public ActKind Act;
+        /// <summary>The ability slot of a cast.</summary>
+        public int ActSlot;
+        /// <summary>Seconds since it began, at the moment drawn.</summary>
+        public float ActAge;
+        /// <summary>Seconds from its beginning to its blow; 0 for one that comes at once, and for a channel.</summary>
+        public float ActWindup;
         /// <summary>Jumped (recall, respawn) between the two snapshots rather than walked.</summary>
         public bool Snapped;
     }
@@ -119,6 +131,8 @@ namespace HollowCrown.Client
     /// </summary>
     public sealed class UnitScene
     {
+        private static readonly int StunnedBits = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.KnockUp);
+
         private readonly UnitLooks _looks;
         private readonly SceneUnit[] _units = new SceneUnit[Snapshot.MaxUnits];
         /// <summary>By unit index: the unit shown there after the last update, or none.</summary>
@@ -224,6 +238,12 @@ namespace HollowCrown.Client
                 u.Dead = v.IsDead;
                 u.Hidden = v.Hidden;
                 u.Invulnerable = v.Invulnerable;
+                u.Stunned = (v.Statuses & StunnedBits) != 0;
+                u.Act = v.Act;
+                u.ActSlot = v.ActSlot;
+                // The snapshot drawn from may be newer than the moment drawn, before the second one has come.
+                u.ActAge = v.Act == ActKind.None ? 0f : (float)Math.Max(0, (interpolator.RenderTick - v.ActTick) * SimInfo.SecondsPerTick);
+                u.ActWindup = (float)(v.ActWindup * SimInfo.SecondsPerTick);
                 u.Snapped = i.Snapped;
                 if (own != null && own.Id == i.Id)
                 {
