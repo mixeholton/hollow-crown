@@ -29,11 +29,7 @@ namespace HollowCrown.Client
             _regalia = content.Regalia;
             _kits = new ClaimantKits(content, wire);
             // The statuses that stop a cast, as Unit.CanCast reads them, by their bit in the snapshot.
-            for (int s = 0; s < Snapshot.ShownStatuses.Length; s++)
-            {
-                StatusKind kind = Snapshot.ShownStatuses[s];
-                if (kind == StatusKind.Stun || kind == StatusKind.Silence || kind == StatusKind.KnockUp) _blocking |= 1 << s;
-            }
+            _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
         }
 
         /// <summary>

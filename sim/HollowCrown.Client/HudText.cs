@@ -1,0 +1,47 @@
+using System;
+using System.Globalization;
+using System.Text;
+
+namespace HollowCrown.Client
+{
+    /// <summary>Numbers and names as the HUD writes them. Each call makes a string: call when the value shown changes.</summary>
+    public static class HudText
+    {
+        /// <summary>
+        /// A name to show from a content id until there are texts to translate: the last part, its words with capitals
+        /// ("brakka.chisel_strike" is "Chisel Strike").
+        /// </summary>
+        public static string Name(string id)
+        {
+            var name = new StringBuilder();
+            bool start = true;
+            for (int i = id.LastIndexOf('.') + 1; i < id.Length; i++)
+            {
+                if (id[i] == '_')
+                {
+                    start = true;
+                    continue;
+                }
+                if (start && name.Length > 0) name.Append(' ');
+                name.Append(start ? char.ToUpperInvariant(id[i]) : id[i]);
+                start = false;
+            }
+            return name.ToString();
+        }
+
+        /// <summary>Minutes and seconds: "37:30".</summary>
+        public static string Clock(double seconds)
+        {
+            int whole = (int)Math.Max(0, Math.Floor(seconds));
+            return string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", whole / 60, whole % 60);
+        }
+
+        /// <summary>Whole seconds, tenths in the last one, both rounded up (never 0 while it waits); nothing when ready.</summary>
+        public static string Cooldown(float seconds)
+        {
+            if (!(seconds > 0f)) return "";
+            if (seconds > 1f) return ((int)MathF.Ceiling(seconds)).ToString(CultureInfo.InvariantCulture);
+            return (MathF.Ceiling(seconds * 10f) / 10f).ToString("0.0", CultureInfo.InvariantCulture);
+        }
+    }
+}

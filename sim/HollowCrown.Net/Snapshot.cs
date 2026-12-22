@@ -131,6 +131,13 @@ namespace HollowCrown.Net
             StatusKind.Stun, StatusKind.Root, StatusKind.Slow, StatusKind.Silence, StatusKind.KnockUp, StatusKind.Nearsight,
         };
 
+        /// <summary>A status's bit in <see cref="UnitView.Statuses"/>; 0 for one that is not shown.</summary>
+        public static int StatusBit(StatusKind kind)
+        {
+            int index = Array.IndexOf(ShownStatuses, kind);
+            return index < 0 ? 0 : 1 << index;
+        }
+
         private readonly UnitView[] _units = new UnitView[MaxUnits];
         private readonly ClaimantPrivate[] _private = new ClaimantPrivate[MaxClaimants];
         private readonly ProjectileView[] _projectiles = new ProjectileView[MaxProjectiles];

@@ -24,6 +24,7 @@ namespace HollowCrown.Client
             Clock = new InterpolationClock(delaySeconds);
             Prediction = new PredictionClock(Clock);
             Own = new OwnMotion(content, Prediction);
+            Hud = new OwnHud(content, session.Wire);
         }
 
         public ClientSession Session { get; }
@@ -33,6 +34,8 @@ namespace HollowCrown.Client
         public PredictionClock Prediction { get; }
         /// <summary>Where the player's own Claimant is drawn: predicted, not interpolated.</summary>
         public OwnMotion Own { get; }
+        /// <summary>The player's own panel, as of the newest snapshot.</summary>
+        public OwnHud Hud { get; }
         public SnapshotInterpolator Interpolator { get; } = new SnapshotInterpolator();
 
         /// <summary>The newest snapshot's tick the link has taken in (0 before the first).</summary>
@@ -66,6 +69,7 @@ namespace HollowCrown.Client
                 Prediction.OnSnapshot(latest.Tick, latest.InputAck);
                 View.Update(latest);
                 Own.OnSnapshot(latest, View, Session.Claimant);
+                Hud.Update(latest, Session.Claimant);
                 LatestTick = latest.Tick;
                 Snapshots++;
             }

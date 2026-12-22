@@ -1,0 +1,161 @@
+using System;
+using HollowCrown.Net;
+using HollowCrown.Sim;
+using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Economy;
+using HollowCrown.Sim.Items;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Statuses;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Client
+{
+    /// <summary>What an ability's button shows; the first that applies, top to bottom.</summary>
+    public enum AbilityState : byte
+    {
+        /// <summary>No ability in this slot.</summary>
+        Empty,
+        Unlearned,
+        /// <summary>On cooldown: <see cref="HudAbility.CooldownShare"/> of the sweep left.</summary>
+        Cooling,
+        /// <summary>Dead, stunned, silenced, knocked up or being moved: nothing casts now.</summary>
+        Blocked,
+        NoResource,
+        /// <summary>The server would let the cast start (the aim and the range are another matter).</summary>
+        Ready,
+    }
+
+    public struct HudAbility
+    {
+        public AbilityDefinition? Definition;
+        public AbilityState State;
+        public int Rank;
+        /// <summary>At this rank, or at the first before it is learned; rounded up.</summary>
+        public int Cost;
+        /// <summary>A skill point may go here now.</summary>
+        public bool CanLevel;
+        /// <summary>Winding up.</summary>
+        public bool Casting;
+        public float CooldownSeconds;
+        /// <summary>Of the whole cooldown, the share still to wait: 1 just cast, 0 ready.</summary>
+        public float CooldownShare;
+    }
+
+    /// <summary>
+    /// The player's own panel (M6 HUD a): bars, level, gold, abilities and Regalia of one Claimant, from its team's
+    /// snapshots alone, by the server's own rules (<see cref="CastingSystem"/>, <see cref="Progression"/>). The wire
+    /// carries only what is left of a cooldown, so its whole length is remembered from when it began; joined midway, it
+    /// is taken from the ability (haste not counted). No Unity, no allocation per update.
+    /// </summary>
+    public sealed class OwnHud
+    {
+        private readonly ClaimantKits _kits;
+        private readonly RegaliaCatalogue _catalogue;
+        private readonly int _blocking;
+        private readonly HudAbility[] _abilities = new HudAbility[AbilitySlots.Count];
+        private readonly int[] _left = new int[AbilitySlots.Count], _whole = new int[AbilitySlots.Count];
+        private readonly RegaliaDefinition?[] _regalia = new RegaliaDefinition?[Inventory.Slots];
+
+        public OwnHud(GameContent content, WireContent wire)
+        {
+            _kits = new ClaimantKits(content, wire);
+            _catalogue = content.Regalia;
+            _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
+        }
+
+        /// <summary>The last update found its Claimant.</summary>
+        public bool IsShown { get; private set; }
+        public UnitId Id { get; private set; }
+        public double MatchSeconds { get; private set; }
+
+        public int Health { get; private set; }
+        public int MaxHealth { get; private set; }
+        public int Shield { get; private set; }
+        public int Resource { get; private set; }
+        public int MaxResource { get; private set; }
+        public float HealthShare => Share(Health, MaxHealth);
+        public float ResourceShare => Share(Resource, MaxResource);
+
+        public int Level { get; private set; }
+        /// <summary>Of the way from this level to the next; 1 at the last.</summary>
+        public float LevelShare { get; private set; }
+        public int SkillPoints { get; private set; }
+        public int Gold { get; private set; }
+
+        public bool IsDead { get; private set; }
+        public float RespawnSeconds { get; private set; }
+
+        public ref readonly HudAbility Ability(int slot) => ref _abilities[slot];
+        public RegaliaDefinition? Regalia(int slot) => _regalia[slot];
+
+        /// <summary>Takes in a snapshot: false, showing nothing, if this Claimant's private block is not in it.</summary>
+        public bool Update(Snapshot snapshot, UnitId claimant)
+        {
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            for (int i = 0; i < snapshot.PrivateCount; i++)
+            {
+                ClaimantPrivate p = snapshot.Private(i);
+                ref readonly UnitView v = ref snapshot[p.View];
+                if (v.Id != claimant) continue;
+                bool afresh = Id != claimant;
+                IsShown = true;
+                Id = claimant;
+                MatchSeconds = snapshot.Tick / (double)SimInfo.TicksPerSecond;
+                Show(in v, p, afresh);
+                return true;
+            }
+            IsShown = false;
+            Id = UnitId.None;
+            Array.Clear(_abilities, 0, _abilities.Length);
+            Array.Clear(_regalia, 0, _regalia.Length);
+            return false;
+        }
+
+        private void Show(in UnitView v, ClaimantPrivate p, bool afresh)
+        {
+            Health = v.Health;
+            MaxHealth = v.MaxHealth;
+            Shield = v.Shield;
+            Resource = v.Resource;
+            MaxResource = v.MaxResource;
+            Level = v.Level;
+            LevelShare = Level >= Progression.MaxLevel ? 1f
+                : Math.Clamp((p.Experience - Progression.TotalExperienceFor(Level)) / Progression.ExperienceForNextLevel(Level), 0f, 1f);
+            SkillPoints = p.SkillPoints;
+            Gold = p.Gold;
+            IsDead = v.IsDead;
+            RespawnSeconds = p.RespawnTicks / (float)SimInfo.TicksPerSecond;
+            bool blocked = v.IsDead || (v.Statuses & _blocking) != 0 || p.Displaced;
+            AbilityDefinition?[]? kit = _kits[v.Archetype];
+            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, v.CastSlot == s);
+            for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
+        }
+
+        private HudAbility Slot(int s, AbilityDefinition? ability, ClaimantPrivate p, bool afresh, bool blocked, bool casting)
+        {
+            if (ability == null) return default;
+            int rank = p.Ranks[s], left = p.CooldownTicks[s];
+            if (afresh) _whole[s] = Math.Max(left, (int)SimInfo.SecondsToTicks(ability.Cooldown.At(Math.Max(1, rank))));
+            else if (left > _left[s]) _whole[s] = left; // it only ever counts down: this one is new
+            _left[s] = left;
+            var a = new HudAbility
+            {
+                Definition = ability,
+                Rank = rank,
+                Cost = (int)MathF.Ceiling(ability.Cost.At(Math.Max(1, rank))),
+                CanLevel = SkillPoints > 0 && rank < ability.MaxRank && rank < Progression.MaxRankAt(s, Level),
+                Casting = casting,
+                CooldownSeconds = left / (float)SimInfo.TicksPerSecond,
+                CooldownShare = Share(left, _whole[s]),
+            };
+            a.State = rank == 0 ? AbilityState.Unlearned
+                : left > 0 ? AbilityState.Cooling
+                : blocked ? AbilityState.Blocked
+                : Resource < a.Cost ? AbilityState.NoResource
+                : AbilityState.Ready;
+            return a;
+        }
+
+        private static float Share(int part, int whole) => whole > 0 ? Math.Clamp(part / (float)whole, 0f, 1f) : 0f;
+    }
+}
