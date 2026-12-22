@@ -96,6 +96,8 @@ namespace HollowCrown.Editor
             hud.Update(snapshot, me.Id);
             var map = new MiniMap(content.Map, looks);
             map.Update(known, me.Id);
+            var fog = new TeamFog(content.Map, looks);
+            fog.Update(snapshot);
 
             UnitId id = me.Id;
             TeamId team = me.Team;
@@ -107,14 +109,16 @@ namespace HollowCrown.Editor
                 shoot(target =>
                 {
                     camera.aspect = target.width / (float)target.height;
+                    MiniMapView? miniMap = null;
                     Overlay(target, hud, (view, _) =>
                     {
                         var bars = new UnitBarsView(view.Screen);
-                        var miniMap = new MiniMapView(view.Screen, content.Map, map);
+                        miniMap = new MiniMapView(view.Screen, content.Map, map, fog);
                         RuntimePanels.Layout();
                         bars.Apply(scene, camera, id, team);
                         miniMap.Apply(camera);
                     });
+                    miniMap?.Dispose(); // drawn by now
                     camera.ResetAspect();
                 });
             }

@@ -49,6 +49,9 @@ namespace HollowCrown.Net
             bool news = !_news.ContentEquals(baseline._news); // the news changes seldom: one bit when it did not
             w.WriteBool(news);
             if (news) _news.Write(w);
+            bool lanterns = !SameLanterns(baseline); // nor do the lanterns: two or three at most, sent whole
+            w.WriteBool(lanterns);
+            if (lanterns) WriteLanterns(w);
             WriteUnitChanges(w, baseline);
             WriteShotChanges(w, baseline);
             WriteAreaChanges(w, baseline, gap);
@@ -74,12 +77,29 @@ namespace HollowCrown.Net
             if (!ReadState(r, tick) || _readTeam != baseline.Team) return false;
             if (r.ReadBool()) _readNews.Read(r);
             else _readNews.CopyFrom(baseline._news);
+            if (r.ReadBool())
+            {
+                if (!ReadLanterns(r)) return false;
+            }
+            else
+            {
+                _readLanternCount = baseline.LanternCount;
+                Array.Copy(baseline._lanterns, _lanterns, _readLanternCount);
+            }
 
             if (!ReadUnitChanges(r, baseline, content, out int count)) return false;
             if (!ReadShotChanges(r, baseline, content, out int projectileCount)) return false;
             if (!ReadAreaChanges(r, baseline, content, gap, out int areaCount)) return false;
             if (!ReadPrivateChanges(r, baseline, content, gap, count, out int privateCount)) return false;
             return Finish(r, count, projectileCount, areaCount, privateCount);
+        }
+
+        private bool SameLanterns(Snapshot other)
+        {
+            if (LanternCount != other.LanternCount) return false;
+            for (int i = 0; i < LanternCount; i++)
+                if (_lanterns[i].Center != other._lanterns[i].Center || _lanterns[i].RadiusCm != other._lanterns[i].RadiusCm) return false;
+            return true;
         }
 
         // ---------------- Units ----------------
@@ -105,7 +125,7 @@ namespace HollowCrown.Net
             if (now.Resource != was.Resource) m |= 1 << FResource;
             if (now.MaxResource != was.MaxResource) m |= 1 << FMaxResource;
             if (now.Level != was.Level) m |= 1 << FLevel;
-            if (now.Statuses != was.Statuses) m |= 1 << FStatuses;
+            if (now.Statuses != was.Statuses || now.Dim != was.Dim) m |= 1 << FStatuses;
             if (now.CastSlot != was.CastSlot) m |= 1 << FCast;
             if (now.Hidden != was.Hidden) m |= 1 << FHidden;
             if (now.Invulnerable != was.Invulnerable) m |= 1 << FInvulnerable;
@@ -173,7 +193,7 @@ namespace HollowCrown.Net
             if ((mask & 1 << FResource) != 0) w.WriteSigned(now.Resource - was.Resource, AmountBits);
             if ((mask & 1 << FMaxResource) != 0) w.WriteVarUInt((uint)now.MaxResource);
             if ((mask & 1 << FLevel) != 0) w.WriteVarUInt((uint)now.Level);
-            if ((mask & 1 << FStatuses) != 0) w.WriteBits((uint)now.Statuses, ShownStatuses.Length);
+            if ((mask & 1 << FStatuses) != 0) WriteStatuses(w, in now);
             if ((mask & 1 << FCast) != 0) w.WriteRanged(now.CastSlot, -1, CommandCodec.MaxCastSlot);
             // FHidden and FInvulnerable flip their flags: no payload.
         }
@@ -199,7 +219,7 @@ namespace HollowCrown.Net
             if ((mask & 1 << FResource) != 0 && !Add(r, was.Resource, out v.Resource)) return false;
             if ((mask & 1 << FMaxResource) != 0 && !ReadInt(r, out v.MaxResource)) return false;
             if ((mask & 1 << FLevel) != 0 && !ReadInt(r, out v.Level)) return false;
-            if ((mask & 1 << FStatuses) != 0) v.Statuses = (int)r.ReadBits(ShownStatuses.Length);
+            if ((mask & 1 << FStatuses) != 0) ReadStatuses(r, ref v);
             if ((mask & 1 << FCast) != 0) v.CastSlot = r.ReadRanged(-1, CommandCodec.MaxCastSlot);
             if ((mask & 1 << FHidden) != 0) v.Hidden = !was.Hidden;
             if ((mask & 1 << FInvulnerable) != 0) v.Invulnerable = !was.Invulnerable;
@@ -584,13 +604,15 @@ namespace HollowCrown.Net
             if (IsValid != other.IsValid || Tick != other.Tick || Team != other.Team || Result != other.Result ||
                 CrownStatus != other.CrownStatus || CrownSeen != other.CrownSeen || CrownPosition != other.CrownPosition ||
                 CrownCarrier != other.CrownCarrier || Count != other.Count || ProjectileCount != other.ProjectileCount ||
-                AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || !_news.ContentEquals(other._news)) return false;
+                AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || LanternCount != other.LanternCount || !_news.ContentEquals(other._news)) return false;
             for (int i = 0; i < Count; i++)
                 if (!UnitEquals(in _units[i], in other._units[i])) return false;
             for (int i = 0; i < ProjectileCount; i++)
                 if (!ShotEquals(in _projectiles[i], in other._projectiles[i])) return false;
             for (int i = 0; i < AreaCount; i++)
                 if (!AreaEquals(in _areas[i], in other._areas[i])) return false;
+            for (int i = 0; i < LanternCount; i++)
+                if (!LanternEquals(in _lanterns[i], in other._lanterns[i])) return false;
             for (int i = 0; i < PrivateCount; i++)
                 if (!PrivateEquals(_private[i], other._private[i])) return false;
             return true;
@@ -600,7 +622,7 @@ namespace HollowCrown.Net
             a.Id == b.Id && a.Archetype == b.Archetype && a.Team == b.Team && a.Role == b.Role &&
             a.Position == b.Position && a.Facing == b.Facing && a.IsDead == b.IsDead && a.Health == b.Health &&
             a.MaxHealth == b.MaxHealth && a.Shield == b.Shield && a.Resource == b.Resource &&
-            a.MaxResource == b.MaxResource && a.Level == b.Level && a.Statuses == b.Statuses &&
+            a.MaxResource == b.MaxResource && a.Level == b.Level && a.Statuses == b.Statuses && a.Dim == b.Dim &&
             a.CastSlot == b.CastSlot && a.Hidden == b.Hidden && a.Lane == b.Lane && a.Invulnerable == b.Invulnerable;
 
         private static bool ShotEquals(in ProjectileView a, in ProjectileView b) =>
@@ -610,6 +632,8 @@ namespace HollowCrown.Net
         private static bool AreaEquals(in AreaView a, in AreaView b) =>
             a.Slot == b.Slot && a.Team == b.Team && a.Ability == b.Ability && a.Rank == b.Rank && a.Source == b.Source &&
             a.Center == b.Center && a.RadiusCm == b.RadiusCm && a.TicksLeft == b.TicksLeft;
+
+        private static bool LanternEquals(in LanternView a, in LanternView b) => a.Center == b.Center && a.RadiusCm == b.RadiusCm;
 
         private static bool PrivateEquals(ClaimantPrivate a, ClaimantPrivate b)
         {

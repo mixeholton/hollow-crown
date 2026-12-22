@@ -26,11 +26,15 @@ namespace HollowCrown.Client
         /// <summary>The content id ("" for unknown).</summary>
         public readonly string Id;
 
-        public UnitLook(UnitKind kind, float radius, string id)
+        /// <summary>How far it sees for its team, in metres, in good light; 0 for one that shows it nothing.</summary>
+        public readonly float Sight;
+
+        public UnitLook(UnitKind kind, float radius, string id, float sight = 0f)
         {
             Kind = kind;
             Radius = radius;
             Id = id;
+            Sight = sight;
         }
     }
 
@@ -50,7 +54,12 @@ namespace HollowCrown.Client
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             var claimants = new Dictionary<string, float>(StringComparer.Ordinal);
-            for (int i = 0; i < content.Claimants.Count; i++) claimants[content.Claimants[i].Id] = content.Claimants[i].Radius;
+            var sights = new Dictionary<string, float>(StringComparer.Ordinal);
+            for (int i = 0; i < content.Claimants.Count; i++)
+            {
+                claimants[content.Claimants[i].Id] = content.Claimants[i].Radius;
+                sights[content.Claimants[i].Id] = content.Claimants[i].Sight;
+            }
             var levies = new HashSet<string>(content.Levies.Ids, StringComparer.Ordinal);
             var monsters = new HashSet<string>(content.Monsters.MonsterIds, StringComparer.Ordinal);
 
@@ -59,9 +68,9 @@ namespace HollowCrown.Client
             for (int i = 1; i < _looks.Length; i++)
             {
                 string id = wire.Archetype(i);
-                if (claimants.TryGetValue(id, out float radius)) _looks[i] = new UnitLook(UnitKind.Claimant, radius, id);
-                else if (levies.Contains(id)) _looks[i] = new UnitLook(UnitKind.Levy, content.Levies.Get(id).Radius, id);
-                else if (content.Structures.TryGet(id, out var structure)) _looks[i] = new UnitLook(UnitKind.Structure, structure!.Radius, id);
+                if (claimants.TryGetValue(id, out float radius)) _looks[i] = new UnitLook(UnitKind.Claimant, radius, id, sights[id]);
+                else if (levies.Contains(id)) _looks[i] = new UnitLook(UnitKind.Levy, content.Levies.Get(id).Radius, id, content.Levies.Get(id).Sight);
+                else if (content.Structures.TryGet(id, out var structure)) _looks[i] = new UnitLook(UnitKind.Structure, structure!.Radius, id, structure.Sight);
                 else if (monsters.Contains(id)) _looks[i] = new UnitLook(UnitKind.Monster, content.Monsters.Monster(id).Radius, id);
                 else _looks[i] = new UnitLook(UnitKind.Unknown, UnknownRadius, id);
             }

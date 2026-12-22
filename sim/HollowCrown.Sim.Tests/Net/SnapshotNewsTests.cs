@@ -168,6 +168,7 @@ public class SnapshotNewsTests
         w.WriteBool(true);
         w.WriteBool(false);
         WriteNews(w, change);
+        w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxUnits);
         w.WriteRanged(0, 0, Snapshot.MaxProjectiles);
         w.WriteRanged(0, 0, Snapshot.MaxAreas);

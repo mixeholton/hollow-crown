@@ -9,6 +9,7 @@ using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
+using HollowCrown.Sim.Vision;
 
 namespace HollowCrown.Net
 {
@@ -28,6 +29,8 @@ namespace HollowCrown.Net
         public int Resource, MaxResource, Level;
         /// <summary>One bit per entry of <see cref="Snapshot.ShownStatuses"/>.</summary>
         public int Statuses;
+        /// <summary>How much of its sight a Nearsight takes, in percent (protocol 9); 0 without one.</summary>
+        public int Dim;
         /// <summary>The ability slot being cast, or −1.</summary>
         public int CastSlot;
         /// <summary>
@@ -73,6 +76,14 @@ namespace HollowCrown.Net
         /// <summary>Radius in centimetres.</summary>
         public int RadiusCm;
         public int TicksLeft;
+    }
+
+    /// <summary>One of the team's own lanterns (<see cref="VisionSources"/>): a circle it sees whoever stands there.</summary>
+    public struct LanternView
+    {
+        public Vec2 Center;
+        /// <summary>Radius in centimetres.</summary>
+        public int RadiusCm;
     }
 
     /// <summary>What only a Claimant's own team is shown: purse, experience, cooldowns, Regalia.</summary>
@@ -121,6 +132,7 @@ namespace HollowCrown.Net
         public const int MaxRank = 7;
         public const int MaxProjectiles = World.DefaultProjectileCapacity;
         public const int MaxAreas = World.DefaultAreaCapacity;
+        public const int MaxLanterns = VisionSources.DefaultCapacity;
         public const int MaxAbilityRank = Sim.Abilities.AbilityLibrary.MaxAllowedRank;
         /// <summary>The fastest walk the wire carries, 30 m/s, in millimetres a second: far past any Claimant's.</summary>
         public const int MaxMoveSpeedMm = 30_000;
@@ -142,6 +154,7 @@ namespace HollowCrown.Net
         private readonly ClaimantPrivate[] _private = new ClaimantPrivate[MaxClaimants];
         private readonly ProjectileView[] _projectiles = new ProjectileView[MaxProjectiles];
         private readonly AreaView[] _areas = new AreaView[MaxAreas];
+        private readonly LanternView[] _lanterns = new LanternView[MaxLanterns];
         private PublicNews _news = new PublicNews(), _readNews = new PublicNews();
         [ThreadStatic] private static MatchNews? t_source; // one per capturing thread, made at its first capture
 
@@ -192,6 +205,14 @@ namespace HollowCrown.Net
             return ref _areas[index];
         }
 
+        /// <summary>This team's burning lanterns. The enemy's are never sent: nobody is told they are being watched.</summary>
+        public int LanternCount { get; private set; }
+        public ref readonly LanternView Lantern(int index)
+        {
+            if ((uint)index >= (uint)LanternCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return ref _lanterns[index];
+        }
+
         public int PrivateCount { get; private set; }
         public ClaimantPrivate Private(int index)
         {
@@ -231,6 +252,7 @@ namespace HollowCrown.Net
                 v.Statuses = 0;
                 for (int s = 0; s < ShownStatuses.Length; s++)
                     if (u.Statuses.Has(ShownStatuses[s], tick)) v.Statuses |= 1 << s;
+                v.Dim = (int)MathF.Round(100f * u.Statuses.Strongest(StatusKind.Nearsight, tick)); // 0 to 1, as the list keeps it
                 v.CastSlot = u.Casting.IsActive ? u.Casting.Slot : -1;
                 v.Hidden = u.Hidden.IsActive;
                 v.Lane = content.LaneIndex(u.Brain.Lane);
@@ -269,6 +291,7 @@ namespace HollowCrown.Net
 
             CaptureProjectiles(world, team, content);
             CaptureAreas(world, team, content);
+            CaptureLanterns(world.Lanterns, team);
             MatchNews source = t_source ??= new MatchNews();
             source.Update(world);
             _news.Capture(source, team);
@@ -336,6 +359,18 @@ namespace HollowCrown.Net
             }
         }
 
+        private void CaptureLanterns(VisionSources lanterns, TeamId team)
+        {
+            LanternCount = 0;
+            for (int i = 0; i < lanterns.Capacity && LanternCount < MaxLanterns; i++)
+            {
+                if (!lanterns.IsActive(i) || lanterns.TeamAt(i) != team) continue;
+                ref LanternView v = ref _lanterns[LanternCount++];
+                v.Center = Quantize.Point(lanterns.CentreAt(i));
+                v.RadiusCm = (int)MathF.Round(lanterns.RadiusAt(i) * Quantize.CoordinateScale);
+            }
+        }
+
         private static bool SeesPoint(World world, TeamId team, Vec2 point) => world.Vision == null || world.Vision.Sees(team, point);
 
         /// <summary><paramref name="id"/> if that unit is alive and <paramref name="team"/> can see it, else none.</summary>
@@ -349,6 +384,7 @@ namespace HollowCrown.Net
             w.WriteVarUInt(Tick);
             WriteState(w);
             _news.Write(w);
+            WriteLanterns(w);
             w.WriteRanged(Count, 0, MaxUnits);
             for (int i = 0; i < Count; i++) WriteUnit(w, in _units[i]);
             w.WriteRanged(ProjectileCount, 0, MaxProjectiles);
@@ -376,6 +412,7 @@ namespace HollowCrown.Net
             uint tick = r.ReadVarUInt();
             if (!ReadState(r, tick)) return false;
             _readNews.Read(r); // a bad read shows in the reader, checked as the message ends
+            if (!ReadLanterns(r)) return false;
 
             int count = r.ReadRanged(0, MaxUnits);
             int last = -1;
@@ -414,7 +451,7 @@ namespace HollowCrown.Net
         private void Invalidate()
         {
             IsValid = false;
-            Count = ProjectileCount = AreaCount = PrivateCount = 0;
+            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = 0;
         }
 
         // The fields read before the lists are kept here until the whole message has been read and checked.
@@ -426,6 +463,7 @@ namespace HollowCrown.Net
         private Vec2 _readCrownPosition;
         private UnitId _readCarrier;
         private ushort _readInputAck;
+        private int _readLanternCount;
 
         /// <summary>The input acknowledgement, team, result and the Crown: sent whole in full snapshots and deltas alike (a few bytes).</summary>
         private void WriteState(BitWriter w)
@@ -479,6 +517,7 @@ namespace HollowCrown.Net
             ProjectileCount = projectileCount;
             AreaCount = areaCount;
             PrivateCount = privateCount;
+            LanternCount = _readLanternCount;
             IsValid = true;
             return true;
         }
@@ -501,7 +540,7 @@ namespace HollowCrown.Net
                 w.WriteVarUInt((uint)v.MaxResource);
                 w.WriteVarUInt((uint)v.Level);
             }
-            w.WriteBits((uint)v.Statuses, ShownStatuses.Length);
+            WriteStatuses(w, in v);
             w.WriteRanged(v.CastSlot, -1, CommandCodec.MaxCastSlot);
             w.WriteBool(v.Hidden);
             w.WriteVarUInt((uint)v.Lane);
@@ -523,11 +562,47 @@ namespace HollowCrown.Net
             v.Resource = v.MaxResource = v.Level = 0;
             if (v.Role == UnitRole.Claimant &&
                 (!ReadInt(r, out v.Resource) || !ReadInt(r, out v.MaxResource) || !ReadInt(r, out v.Level))) return false;
-            v.Statuses = (int)r.ReadBits(ShownStatuses.Length);
+            ReadStatuses(r, ref v);
             v.CastSlot = r.ReadRanged(-1, CommandCodec.MaxCastSlot);
             v.Hidden = r.ReadBool();
             if (!ReadInt(r, out v.Lane) || v.Lane > content.LaneCount) return false;
             v.Invulnerable = r.ReadBool();
+            return !r.IsBad;
+        }
+
+        private static readonly int NearsightBit = StatusBit(StatusKind.Nearsight);
+
+        /// <summary>The status bits, and under a Nearsight how dark it is.</summary>
+        private static void WriteStatuses(BitWriter w, in UnitView v)
+        {
+            w.WriteBits((uint)v.Statuses, ShownStatuses.Length);
+            if ((v.Statuses & NearsightBit) != 0) w.WriteRanged(v.Dim, 0, 100);
+        }
+
+        private static void ReadStatuses(BitReader r, ref UnitView v)
+        {
+            v.Statuses = (int)r.ReadBits(ShownStatuses.Length);
+            v.Dim = (v.Statuses & NearsightBit) != 0 ? r.ReadRanged(0, 100) : 0;
+        }
+
+        private void WriteLanterns(BitWriter w)
+        {
+            w.WriteRanged(LanternCount, 0, MaxLanterns);
+            for (int i = 0; i < LanternCount; i++)
+            {
+                WritePoint(w, _lanterns[i].Center);
+                w.WriteVarUInt((uint)_lanterns[i].RadiusCm);
+            }
+        }
+
+        private bool ReadLanterns(BitReader r)
+        {
+            _readLanternCount = r.ReadRanged(0, MaxLanterns);
+            for (int i = 0; i < _readLanternCount; i++)
+            {
+                _lanterns[i].Center = ReadPoint(r);
+                if (!ReadInt(r, out _lanterns[i].RadiusCm)) return false;
+            }
             return !r.IsBad;
         }
 

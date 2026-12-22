@@ -58,7 +58,7 @@ namespace HollowCrown.View
             Hud = new OwnHudView(OwnHudView.CreateDocument(transform).rootVisualElement, _map);
             Shop = new ShopView(Hud.Screen, Connection.Link.Hud.Shop, _map);
             Bars = new UnitBarsView(Hud.Screen);
-            Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map);
+            Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map, Connection.Link.Fog);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
             _hudInput = new HudInput(Hud, Shop, Map, View?.Rig);
@@ -95,6 +95,7 @@ namespace HollowCrown.View
             View = null;
             _hudInput = null;
             Bars = null;
+            Map?.Dispose();
             Map = null;
             Shop = null;
             Hud = null; // its document is a child of this object and goes with it

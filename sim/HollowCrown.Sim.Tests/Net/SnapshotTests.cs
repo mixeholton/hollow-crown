@@ -225,6 +225,7 @@ public class SnapshotTests
         UnitView sv = Enumerable.Range(0, s.Count).Select(i => s[i]).Single(v => v.Id == struck.Id);
         Assert.That(cv.CastSlot, Is.EqualTo(caster.Casting.Slot));
         Assert.That(sv.Statuses, Is.EqualTo(1 << 0 | 1 << 2 | 1 << 5), "stun, slow and nearsight, by bit");
+        Assert.That((sv.Dim, cv.Dim), Is.EqualTo((50, 0)));
         Assert.That(sv.Shield, Is.EqualTo((int)Math.Ceiling(struck.Shields.Total)));
         Assert.That(sv.Shield, Is.GreaterThanOrEqualTo(124));
 
@@ -262,6 +263,8 @@ public class SnapshotTests
         for (int i = 0; i < sent.ProjectileCount; i++) Assert.That(got.Projectile(i), Is.EqualTo(sent.Projectile(i)), $"projectile {i}");
         Assert.That(got.AreaCount, Is.EqualTo(sent.AreaCount));
         for (int i = 0; i < sent.AreaCount; i++) Assert.That(got.Area(i), Is.EqualTo(sent.Area(i)), $"area {i}");
+        Assert.That(got.LanternCount, Is.EqualTo(sent.LanternCount));
+        for (int i = 0; i < sent.LanternCount; i++) Assert.That(got.Lantern(i), Is.EqualTo(sent.Lantern(i)), $"lantern {i}");
         Assert.That(got.PrivateCount, Is.EqualTo(sent.PrivateCount));
         for (int i = 0; i < sent.PrivateCount; i++)
         {
@@ -282,8 +285,8 @@ public class SnapshotTests
         // reconnecting, over the reliable channel (which splits them); play runs on deltas (BLUEPRINT §3).
         Snapshot s = Take(TeamId.Team1);
         (_, int bytes) = Encode(s);
-        TestContext.Out.WriteLine($"full snapshot at 3:00: {s.Count} units, {bytes} bytes, {bytes / (double)s.Count:0.0} bytes a unit");
-        Assert.That(bytes, Is.LessThan(20 * s.Count));
+        TestContext.Out.WriteLine($"full snapshot at 3:00: {s.Count} units, {bytes} bytes, {bytes / (double)s.Count:0.0} bytes a unit, {s.LanternCount} lanterns");
+        Assert.That(bytes, Is.LessThan(20 * s.Count + 7 * s.LanternCount)); // a lantern takes 46 bits
     }
 
     // ---------------- The Crown ----------------
@@ -475,6 +478,14 @@ public class SnapshotTests
         Assert.That(Rewritten(s, w => w.DuplicatePrivate = true), Is.False, "the same Claimant twice");
         Assert.That(Rewritten(s, _ => { }, out Snapshot same), Is.True, "the rewriter itself writes a valid snapshot");
         Assert.That(Rewritten(s, _ => { }, out Snapshot again) && again.ContentEquals(same), Is.True, "and the same each time");
+        Assert.That(Rewritten(s, w => w.LanternRadius = 700, out Snapshot lit), Is.True);
+        Assert.That((lit.LanternCount, lit.Lantern(0).RadiusCm, lit.ContentEquals(same)), Is.EqualTo((1, 700, false)));
+        Assert.That(Rewritten(s, w => w.LanternRadius = 701, out Snapshot wider) && !wider.ContentEquals(lit), Is.True);
+        Assert.That(Rewritten(s, w => w.LanternRadius = uint.MaxValue, out Snapshot huge), Is.False, "a radius past an int");
+        Assert.That(huge.LanternCount, Is.Zero);
+        Assert.That(Rewritten(s, w => w.Dim = 100, out Snapshot dark) && dark[0].Dim == 100, Is.True);
+        Assert.That(Rewritten(s, w => w.Dim = 99, out Snapshot dusk) && !dusk.ContentEquals(dark), Is.True);
+        Assert.That(Rewritten(s, w => w.Dim = 101), Is.False, "darker than dark");
         int otherLane = s[0].Lane == 1 ? 2 : 1;
         Assert.That(Rewritten(s, w => w.Lane = otherLane, out Snapshot moved) && !moved.ContentEquals(same), Is.True, "another lane is another snapshot");
         // Each field the comparison must not miss: it is the oracle every delta test leans on.
@@ -498,7 +509,8 @@ public class SnapshotTests
     private sealed class Lie
     {
         public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1;
-        public int Speed = -1;
+        public int Speed = -1, Dim = -1;
+        public uint? LanternRadius;
         public bool SwapFirstTwo, DuplicatePrivate, FlipInvulnerable, MoveOrder, LaterHit, Faster, FlipCanMove, FlipDisplaced;
     }
 
@@ -521,6 +533,12 @@ public class SnapshotTests
         if (s.CrownStatus != CrownStatus.Absent && s.CrownSeen) Point(w, s.CrownPosition);
         w.WriteBool(false);
         SnapshotNewsTests.WriteNoNews(w);
+        w.WriteRanged(l.LanternRadius.HasValue ? 1 : 0, 0, Snapshot.MaxLanterns);
+        if (l.LanternRadius is uint radius)
+        {
+            Point(w, new Vec2(10, 10));
+            w.WriteVarUInt(radius);
+        }
         w.WriteRanged(s.Count, 0, Snapshot.MaxUnits);
         for (int k = 0; k < s.Count; k++)
         {
@@ -543,7 +561,10 @@ public class SnapshotTests
                 w.WriteVarUInt((uint)v.MaxResource);
                 w.WriteVarUInt((uint)v.Level);
             }
-            w.WriteBits((uint)v.Statuses, Snapshot.ShownStatuses.Length);
+            bool dim = k == 0 && l.Dim >= 0;
+            int statuses = dim ? v.Statuses | Snapshot.StatusBit(StatusKind.Nearsight) : v.Statuses;
+            w.WriteBits((uint)statuses, Snapshot.ShownStatuses.Length);
+            if ((statuses & Snapshot.StatusBit(StatusKind.Nearsight)) != 0) w.WriteBits((uint)(dim ? l.Dim : v.Dim), 7);
             w.WriteRanged(v.CastSlot, -1, CommandCodec.MaxCastSlot);
             w.WriteBool(v.Hidden);
             w.WriteVarUInt((uint)(k == 0 && l.Lane >= 0 ? l.Lane : v.Lane));

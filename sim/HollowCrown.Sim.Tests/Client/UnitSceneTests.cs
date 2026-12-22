@@ -51,6 +51,15 @@ public class UnitSceneTests
             };
             Assert.That(look.Radius, Is.EqualTo(radius), look.Id);
             Assert.That(look.Radius, Is.GreaterThan(0f), look.Id);
+            float sight = look.Kind switch
+            {
+                UnitKind.Claimant => content.Claimants.Get(look.Id).Sight,
+                UnitKind.Levy => content.Levies.Get(look.Id).Sight,
+                UnitKind.Structure => content.Structures.Get(look.Id).Sight,
+                _ => 0f,
+            };
+            Assert.That(look.Sight, Is.EqualTo(sight), look.Id);
+            Assert.That(look.Sight > 0f, Is.EqualTo(look.Kind != UnitKind.Monster), look.Id);
         }
     }
 

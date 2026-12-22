@@ -38,6 +38,9 @@ namespace HollowCrown.Tests
         private OwnHud _hud = null!;
         private ClientMatchView _match = null!;
         private MiniMap _model = null!;
+        private TeamFog _fog = null!;
+        private MatchSession _session = null!;
+        private Snapshot _snapshot = null!;
         private UIDocument _document = null!;
         private PanelSettings _settings = null!;
         private RenderTexture _target = null!;
@@ -58,13 +61,13 @@ namespace HollowCrown.Tests
             _keys = ControlBindings.CreateDefault();
             _keys.Enable();
             _driver = new ControlsDriver(_keys);
-            MatchSession session = MatchFactory.Create(Content, MatchConfig.Standard(1, 3));
+            MatchSession session = _session = MatchFactory.Create(Content, MatchConfig.Standard(1, 3));
             _me = session.Team1[0];
             _controls = new PlayerControls(new ClaimantKits(Content, Wire), _me.Id, TeamId.Team1);
             for (int a = 0; a < Wire.ArchetypeCount; a++)
                 if (Wire.Archetype(a) == _me.Archetype) _controls.Frame(a, _me.Position, true, new Vec2(20, 55), Pointed.None);
             session.Match.Step();
-            var snapshot = new Snapshot();
+            Snapshot snapshot = _snapshot = new Snapshot();
             snapshot.Capture(session.World, TeamId.Team1, Wire);
             _hud = new OwnHud(Content, Wire);
             _hud.Update(snapshot, _me.Id);
@@ -72,6 +75,7 @@ namespace HollowCrown.Tests
             _match.Update(snapshot);
             _model = new MiniMap(Content.Map, new UnitLooks(Content, Wire));
             _model.Update(_match, _me.Id);
+            _fog = new TeamFog(Content.Map, new UnitLooks(Content, Wire));
 
             _document = OwnHudView.CreateDocument(null);
             _settings = Object.Instantiate(_document.panelSettings);
@@ -81,7 +85,7 @@ namespace HollowCrown.Tests
             _view = new OwnHudView(_document.rootVisualElement, _keys);
             _view.Apply(_hud);
             _shop = new ShopView(_view.Screen, _hud.Shop, _keys);
-            _map = new MiniMapView(_view.Screen, Content.Map, _model);
+            _map = new MiniMapView(_view.Screen, Content.Map, _model, _fog);
 
             _eye = new GameObject("Eye");
             _lens = _eye.AddComponent<Camera>();
@@ -96,6 +100,7 @@ namespace HollowCrown.Tests
 
         public override void TearDown()
         {
+            _map.Dispose();
             Object.DestroyImmediate(_eye);
             Object.DestroyImmediate(_document.gameObject);
             Object.DestroyImmediate(_settings);
@@ -220,6 +225,68 @@ namespace HollowCrown.Tests
             Assert.That(Vec2.Distance(_controls.Command(0).Point, far), Is.LessThan(0.5f));
             Frame();
             Assert.That(_camera.Rig.Focus, Is.EqualTo(_me.Position), "that click was the order's, held or not");
+        }
+
+        /// <summary>The match some ticks on, and its fog.</summary>
+        private void Step(int ticks)
+        {
+            for (int i = 0; i < ticks; i++) _session.Match.Step();
+            _snapshot.Capture(_session.World, TeamId.Team1, Wire);
+            _fog.Update(_snapshot);
+        }
+
+        [Test]
+        public void The_fog_lies_on_every_cell_the_team_does_not_see_and_moves_with_it()
+        {
+            Assert.That((_map.Fog.width, _map.Fog.height), Is.EqualTo((_fog.Columns, _fog.Rows)));
+            Assert.That(_map.Fog.GetPixels32(), Is.All.EqualTo(MiniMapView.FogColour), "nothing seen before the first snapshot");
+            var middle = new Vec2(80.5f, 55.5f);
+            int Clear()
+            {
+                Color32[] cells = _map.Fog.GetPixels32();
+                int clear = 0;
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    bool seen = _fog.Sees(i % _fog.Columns, i / _fog.Columns);
+                    if (cells[i].a != (seen ? 0 : MiniMapView.FogColour.a)) Assert.Fail($"cell {i % _fog.Columns}, {i / _fog.Columns}: seen {seen}, alpha {cells[i].a}");
+                    if (seen) clear++;
+                }
+                return clear;
+            }
+            Step(3);
+            Frame();
+            Assert.That(Clear(), Is.GreaterThan(500), "the own half's structures see");
+            Assert.That(_map.Fog.GetPixel((int)_me.Position.X, (int)_me.Position.Y).a, Is.Zero);
+            Assert.That(_map.Fog.GetPixel(80, 55).a, Is.GreaterThan(0f));
+            _session.World.Lanterns.Add(TeamId.Team1, middle, 7f, _session.World.Tick + 300);
+            Step(3);
+            Frame();
+            Clear();
+            Assert.That(_map.Fog.GetPixel(80, 55).a, Is.Zero);
+        }
+
+        [Test]
+        public void New_fog_allocates_nothing()
+        {
+            Step(3);
+            Frame();
+            Step(3);
+            Assert.That(() => { _map.Apply(_lens); }, Is.Not.AllocatingGCMemory());
+            Step(3);
+            for (int i = 0; i < 3; i++) _session.Match.Step();
+            _snapshot.Capture(_session.World, TeamId.Team1, Wire);
+            Assert.That(() => { _fog.Update(_snapshot); }, Is.Not.AllocatingGCMemory());
+            var watch = new System.Diagnostics.Stopwatch();
+            for (int i = 0; i < 20; i++)
+            {
+                for (int t = 0; t < 3; t++) _session.Match.Step();
+                _snapshot.Capture(_session.World, TeamId.Team1, Wire);
+                watch.Start();
+                _fog.Update(_snapshot);
+                _map.Apply(_lens);
+                watch.Stop();
+            }
+            TestContext.WriteLine($"new fog, worked out and drawn: {watch.Elapsed.TotalMilliseconds / 20:0.00} ms");
         }
 
         [Test]

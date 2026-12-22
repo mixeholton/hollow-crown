@@ -76,13 +76,24 @@ namespace HollowCrown.Sim.Vision
             return TryCell(p, out int col, out int row) && _seenStamp[t][row * Columns + col] == _stamp && _stamp > 0;
         }
 
+        /// <summary>The same for one cell; false off the grid.</summary>
+        public bool Sees(TeamId team, int col, int row)
+        {
+            int t = TeamIndex(team);
+            if (t < 0) return true;
+            return col >= 0 && row >= 0 && col < Columns && row < Rows && _seenStamp[t][row * Columns + col] == _stamp && _stamp > 0;
+        }
+
         private static int TeamIndex(TeamId team) => team == TeamId.Team1 ? 0 : (team == TeamId.Team2 ? 1 : -1);
 
-        /// <summary>Starts a new update: everything becomes unseen until revealed again.</summary>
-        internal void BeginUpdate() => _stamp++;
+        /// <summary>
+        /// Starts a new update: everything becomes unseen until revealed again. The world's own grid is
+        /// <see cref="VisionSystem"/>'s alone to update; a client keeps one of its own.
+        /// </summary>
+        public void BeginUpdate() => _stamp++;
 
         /// <summary>Reveals what a unit of <paramref name="team"/> at <paramref name="position"/> sees.</summary>
-        internal void Reveal(TeamId team, Vec2 position, float sight)
+        public void Reveal(TeamId team, Vec2 position, float sight)
         {
             int t = TeamIndex(team);
             if (t < 0 || !(sight > 0f) || !TryCell(position, out int oc, out int or)) return;

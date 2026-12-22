@@ -27,7 +27,9 @@ namespace HollowCrown.Client
             Prediction = new PredictionClock(Clock);
             Own = new OwnMotion(content, Prediction);
             Hud = new OwnHud(content, session.Wire);
-            Map = new MiniMap(content.Map, new UnitLooks(content, session.Wire));
+            var looks = new UnitLooks(content, session.Wire);
+            Map = new MiniMap(content.Map, looks);
+            Fog = new TeamFog(content.Map, looks);
         }
 
         public ClientSession Session { get; }
@@ -41,6 +43,8 @@ namespace HollowCrown.Client
         public OwnHud Hud { get; }
         /// <summary>The minimap, as of the newest snapshot.</summary>
         public MiniMap Map { get; }
+        /// <summary>What the team sees of the ground, as of the newest snapshot.</summary>
+        public TeamFog Fog { get; }
         /// <summary>Where the Crown lies, for the player to claim it: null unless it is on the ground.</summary>
         public Vec2? CrownOnGround => View.News.CrownStatus == CrownStatus.OnGround ? View.News.CrownPosition : (Vec2?)null;
         public SnapshotInterpolator Interpolator { get; } = new SnapshotInterpolator();
@@ -78,6 +82,7 @@ namespace HollowCrown.Client
                 Own.OnSnapshot(latest, View, Session.Claimant);
                 Hud.Update(latest, Session.Claimant);
                 Map.Update(View, Session.Claimant);
+                Fog.Update(latest);
                 LatestTick = latest.Tick;
                 Snapshots++;
             }

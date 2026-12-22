@@ -5,16 +5,17 @@ using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Maps;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
 
 namespace HollowCrown.View
 {
     /// <summary>
-    /// The minimap (M6 HUD e) in the bottom right corner: the map's walls, brush and lanes, drawn once; a mark for each
-    /// <see cref="MapDot"/> of the <see cref="MiniMap"/> in the colours of the bars; the Crown in gold; and the ground
+    /// The minimap (M6 HUD e) in the bottom right corner: the map's walls, brush and lanes, drawn once; the fog
+    /// over what the team does not see now (<see cref="TeamFog"/>), a pixel to a cell; a mark for each <see cref="MapDot"/> of the <see cref="MiniMap"/> in the colours of the bars; the Crown in gold; and the ground
     /// the camera shows, outlined. Call <see cref="Apply"/> after the camera has moved. The clicks on it are
     /// <see cref="HudInput"/>'s. Nothing is allocated per frame.
     /// </summary>
-    public sealed class MiniMapView
+    public sealed class MiniMapView : IDisposable
     {
         /// <summary>HUD units (1080 to the screen's height) to a metre of map.</summary>
         public const float Scale = 2.2f;
@@ -24,16 +25,20 @@ namespace HollowCrown.View
         public const float RememberedAlpha = 0.45f;
 
         public static readonly Color32
-            GroundColour = new Color32(44, 52, 46, 255), LaneColour = new Color32(98, 90, 70, 255), BrushColour = new Color32(34, 88, 42, 255),
+            GroundColour = new Color32(74, 88, 76, 255), LaneColour = new Color32(140, 128, 98, 255), BrushColour = new Color32(44, 122, 56, 255),
             WallColour = new Color32(20, 19, 25, 255), OutlineColour = new Color32(8, 8, 12, 255), OwnOutline = new Color32(245, 245, 250, 255),
-            CrownColour = new Color32(244, 206, 84, 255), EyeColour = new Color32(240, 240, 245, 220);
+            CrownColour = new Color32(244, 206, 84, 255), EyeColour = new Color32(240, 240, 245, 220),
+            FogColour = new Color32(6, 6, 12, 165), ClearColour = new Color32(6, 6, 12, 0);
 
         private static readonly Vector2[] Square = Polygon(4, Mathf.PI / 4f, Mathf.Sqrt(2f)), Diamond = Polygon(4, 0f, 1.25f), Disc = Polygon(14, 0f, 1f);
 
         private readonly MiniMap _map;
         private readonly MeshData _ground = new MeshData();
         private readonly Color32[] _groundColours;
-        private readonly VisualElement _marks, _eye;
+        private readonly VisualElement _marks, _eye, _veil;
+        private readonly TeamFog _fog;
+        private readonly Color32[] _cells;
+        private int _fogUpdate = -1;
         // Two squares a unit, two discs a Claimant, the Crown.
         private readonly Vector2[] _points = new Vector2[2 * Snapshot.MaxUnits * 8 + 4 * Snapshot.MaxClaimants * 2 * 14 + 8];
         private readonly Color32[] _colours = new Color32[2 * Snapshot.MaxUnits * 8 + 4 * Snapshot.MaxClaimants * 2 * 14 + 8];
@@ -42,11 +47,12 @@ namespace HollowCrown.View
         private readonly Vec2[] _corners = new Vec2[4];
 
         /// <param name="screen">The HUD's screen (<see cref="OwnHudView.Screen"/>).</param>
-        public MiniMapView(VisualElement screen, MapDefinition map, MiniMap model)
+        public MiniMapView(VisualElement screen, MapDefinition map, MiniMap model, TeamFog fog)
         {
             if (screen == null) throw new ArgumentNullException(nameof(screen));
             if (map == null) throw new ArgumentNullException(nameof(map));
             _map = model ?? throw new ArgumentNullException(nameof(model));
+            _fog = fog ?? throw new ArgumentNullException(nameof(fog));
 
             Window = OwnHudView.Box(new VisualElement { name = "minimap" }, OwnHudView.Back, OwnHudView.Trim);
             Window.style.position = Position.Absolute;
@@ -68,6 +74,20 @@ namespace HollowCrown.View
             for (int i = 0; i < _groundColours.Length; i++) _groundColours[i] = i < lanes ? LaneColour : i < brush ? BrushColour : WallColour;
 
             Layer(DrawGround);
+            // Bigger than UI Toolkit takes into its atlas, so a change to the texture is a change on screen.
+            Fog = new Texture2D(fog.Columns, fog.Rows, TextureFormat.RGBA32, false)
+            {
+                name = "Fog", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
+            };
+            _cells = new Color32[fog.Columns * fog.Rows];
+            _veil = new VisualElement { pickingMode = PickingMode.Ignore };
+            _veil.style.position = Position.Absolute;
+            _veil.style.left = _veil.style.bottom = 0; // cells count from the south west; the last ones may hang over
+            _veil.style.width = fog.Columns * fog.CellSize * Scale;
+            _veil.style.height = fog.Rows * fog.CellSize * Scale;
+            _veil.style.backgroundImage = new StyleBackground(Fog);
+            _veil.style.backgroundSize = new BackgroundSize(Length.Percent(100f), Length.Percent(100f));
+            Map.Add(_veil);
             _marks = Layer(DrawMarks);
             _eye = Layer(DrawEye);
         }
@@ -76,6 +96,9 @@ namespace HollowCrown.View
         public VisualElement Window { get; }
         /// <summary>The map itself.</summary>
         public VisualElement Map { get; }
+
+        /// <summary>The fog as drawn: a pixel to a cell of <see cref="TeamFog"/>, from the south west.</summary>
+        public Texture2D Fog { get; }
 
         /// <summary>The camera's view is outlined; not before the first <see cref="Apply"/> with one.</summary>
         public bool HasEye { get; private set; }
@@ -99,6 +122,7 @@ namespace HollowCrown.View
 
         public void Apply(Camera? camera)
         {
+            ApplyFog();
             _pointCount = 0;
             _shapeCount = 0;
             for (int i = 0; i < _map.Count; i++) Mark(in _map[i]);
@@ -115,6 +139,22 @@ namespace HollowCrown.View
                 seen &= GroundPick.TryPick(camera.ViewportPointToRay(new Vector3(i < 2 ? 0f : 1f, i == 0 || i == 3 ? 0f : 1f)), out _corners[i]);
             HasEye = seen;
             _eye.MarkDirtyRepaint();
+        }
+
+        public void Dispose() => Object.DestroyImmediate(Fog);
+
+        /// <summary>Ten times a second, when the fog has been worked out anew.</summary>
+        private void ApplyFog()
+        {
+            if (_fogUpdate == _fog.Updates) return;
+            _fogUpdate = _fog.Updates;
+            int cell = 0;
+            for (int row = 0; row < _fog.Rows; row++)
+                for (int column = 0; column < _fog.Columns; column++)
+                    _cells[cell++] = _fog.Sees(column, row) ? ClearColour : FogColour;
+            Fog.SetPixels32(_cells);
+            Fog.Apply(false);
+            _veil.MarkDirtyRepaint();
         }
 
         private void Mark(in MapDot dot)
