@@ -733,7 +733,7 @@ M1 to M5 are fully automatable in a cloud loop. M6+ need Unity on an attached ma
 - **The owner alone first (2026-12-22: no other testers to be had):** one Claimant played by hand, bots in the other nine
   seats, for controls, camera and feel; then a second window in another seat, for joining, leaving and coming back.
   **[Certain]** one person steers one window at a time, so people against people stays untested until there is at
-  least one other. First round when input buffering, clicks in their own frame and hit feedback are in; again before
+  least one other. Started with `play.cmd` (docs/PLAYTEST.md). First round when input buffering, clicks in their own frame and hit feedback are in; again before
   release.
 - With others, when there are any: every two weeks; 3 to 6 people; record screen + voice; a short questionnaire (most fun moment,
   most frustrating moment, which character felt bad, did you understand why you died).

@@ -106,6 +106,35 @@ namespace HollowCrown.Tests
             yield return null;
         }
 
+        /// <summary>As tools/play.sh starts it: by name into that seat; and its picture shows the match, letters and all.</summary>
+        [UnityTest]
+        public IEnumerator Started_with_a_name_it_is_in_that_seat_and_takes_its_picture()
+        {
+            _server = TestServer.Start(Port, size: 5, wait: 1);
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            _runner = PlayerLaunch.Start(LaunchOptions.Parse(new[] { "-hc-join", "127.0.0.1:" + Port, "-hc-seat", "Quill" }), _seats);
+            yield return InTheMatch();
+            ClientConnection connection = _runner.Connection!;
+            Assert.That(connection.Session.Team, Is.EqualTo(TeamId.Team2));
+            SceneUnit me = default;
+            for (int i = 0; i < connection.Scene.Count; i++)
+                if (connection.Scene[i].Id == connection.Session.Claimant) me = connection.Scene[i];
+            Assert.That(connection.Scene.Looks[me.Archetype].Id, Is.EqualTo("claimant.quill"));
+
+            string file = Path.Combine(Application.temporaryCachePath, "launch-" + Guid.NewGuid().ToString("N") + ".png");
+            int done = -1;
+            yield return PlayerLaunch.TakePicture(_runner, file, 1, code => done = code);
+            Assert.That(done, Is.EqualTo(0), "6: it had no letters");
+            var picture = new Texture2D(2, 2);
+            Assert.That(picture.LoadImage(File.ReadAllBytes(file)), Is.True);
+            File.Delete(file);
+            Assert.That((picture.width, picture.height), Is.EqualTo((1920, 1080)));
+            Assert.That(picture.GetPixels32().Select(p => (p.r / 16, p.g / 16, p.b / 16)).Distinct().Count(), Is.GreaterThan(20), "more than an empty screen");
+            Object.Destroy(picture);
+            yield return null;
+            Assert.That(_runner.Connection!.Session.State, Is.EqualTo(ClientState.Joined), "it plays on");
+        }
+
         private static IEnumerator Until(double seconds, string what, Func<bool> done, Action? everyFrame = null)
         {
             double end = Now + seconds;

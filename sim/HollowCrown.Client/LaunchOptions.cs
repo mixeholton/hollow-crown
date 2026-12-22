@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Client
+{
+    /// <summary>
+    /// What the game was started with: the server, the seat and the window. Without any, the seat of the first of Team 1
+    /// on a server on this computer, on the whole screen. Words it does not know are left alone (Unity has its own), but
+    /// one that begins as its own do and is none of them is an error: a slip of the pen should not start another game.
+    /// </summary>
+    public sealed class LaunchOptions
+    {
+        public const int DefaultPort = 7770;
+        public const string Usage =
+            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS";
+
+        private const string Own = "-hc-";
+
+        public string Host { get; private set; } = "127.0.0.1";
+        public int Port { get; private set; } = DefaultPort;
+        public TeamId Team { get; private set; } = TeamId.Team1;
+        /// <summary>The place in the team's line-up, from 0.</summary>
+        public int Pick { get; private set; }
+        /// <summary>The window's size in pixels, or 0 for the whole screen.</summary>
+        public int Width { get; private set; }
+        public int Height { get; private set; }
+        /// <summary>Where to save one picture of the match, after which the game ends (a check of a build); null to play.</summary>
+        public string? Picture { get; private set; }
+        /// <summary>How long into the match the picture is taken, in seconds.</summary>
+        public int PictureAfter { get; private set; } = 20;
+
+        /// <exception cref="ArgumentException">What is wrong, in words for whoever typed it.</exception>
+        /// <param name="others">Flags of the game's that something else reads, each with its one value.</param>
+        public static LaunchOptions Parse(IReadOnlyList<string> args, params string[] others)
+        {
+            if (args == null) throw new ArgumentNullException(nameof(args));
+            var o = new LaunchOptions();
+            for (int i = 0; i < args.Count; i++)
+            {
+                string flag = args[i];
+                if (!flag.StartsWith(Own, StringComparison.Ordinal)) continue;
+                string Value() => ++i < args.Count && !args[i].StartsWith("-", StringComparison.Ordinal) ? args[i] : throw new ArgumentException($"{flag} needs a value");
+                switch (flag)
+                {
+                    case "-hc-join": o.Join(Value()); break;
+                    case "-hc-seat": o.Seat(Value()); break;
+                    case "-hc-window": o.Window(Value()); break;
+                    case "-hc-picture": o.Picture = Value(); break;
+                    case "-hc-picture-after": o.PictureAfter = Whole(flag, Value(), 0, 3600); break;
+                    default:
+                        if (Array.IndexOf(others, flag) < 0) throw new ArgumentException($"unknown option {flag}");
+                        Value();
+                        break;
+                }
+            }
+            return o;
+        }
+
+        private void Join(string value)
+        {
+            int colon = value.LastIndexOf(':');
+            Host = colon < 0 ? value : value.Substring(0, colon);
+            Port = colon < 0 ? DefaultPort : Whole("the port", value.Substring(colon + 1), 1, 65535);
+            if (Host.Length == 0) throw new ArgumentException($"-hc-join needs a host, not '{value}'");
+        }
+
+        /// <summary>By name in the standard line-up of five, where every Claimant has a seat, or by team and place, both from 1.</summary>
+        private void Seat(string value)
+        {
+            string[] parts = value.Split('-');
+            if (parts.Length == 2)
+            {
+                Team = Whole("the team", parts[0], 1, 2) == 1 ? TeamId.Team1 : TeamId.Team2;
+                Pick = Whole("the place", parts[1], 1, MatchFactory.MaxTeamSize) - 1;
+                return;
+            }
+            MatchConfig standard = MatchConfig.Standard(MatchFactory.MaxTeamSize);
+            string id = "claimant." + value.ToLowerInvariant();
+            if (Find(standard.Team1, id, TeamId.Team1) || Find(standard.Team2, id, TeamId.Team2)) return;
+            throw new ArgumentException($"no Claimant is called '{value}'; there are {Names(standard)}");
+        }
+
+        private bool Find(IReadOnlyList<string> team, string id, TeamId side)
+        {
+            for (int i = 0; i < team.Count; i++)
+            {
+                if (team[i] != id) continue;
+                (Team, Pick) = (side, i);
+                return true;
+            }
+            return false;
+        }
+
+        private static string Names(MatchConfig config)
+        {
+            var names = new List<string>();
+            foreach (string id in config.Team1) names.Add(id.Substring("claimant.".Length));
+            foreach (string id in config.Team2) names.Add(id.Substring("claimant.".Length));
+            return string.Join(", ", names);
+        }
+
+        private void Window(string value)
+        {
+            string[] parts = value.Split('x');
+            if (parts.Length != 2) throw new ArgumentException($"-hc-window is WIDTHxHEIGHT, e.g. 1280x720, not '{value}'");
+            Width = Whole("the width", parts[0], 320, 16384);
+            Height = Whole("the height", parts[1], 240, 16384);
+        }
+
+        private static int Whole(string what, string value, int min, int max)
+        {
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n < min || n > max)
+                throw new ArgumentException($"{what} is a whole number from {min} to {max}, not '{value}'");
+            return n;
+        }
+    }
+}

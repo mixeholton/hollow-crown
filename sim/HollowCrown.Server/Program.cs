@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Threading;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Replays;
 using HollowCrown.Sim.Setup;
 
@@ -13,8 +14,8 @@ namespace HollowCrown.Server
     public static class Program
     {
         public const string Usage =
-            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--wait PLAYERS] [--ticks N] [--fast] [--replay FILE]\n" +
-            "       [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR]";
+            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--wait PLAYERS] [--ticks N] [--fast]\n" +
+            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
 
         public sealed class Options
         {
@@ -22,6 +23,10 @@ namespace HollowCrown.Server
             public int Size = 5;
             public ulong Seed = 1;
             public bool Bots = true;
+            /// <summary>How well the bots play, where there are any.</summary>
+            public BotTier Tier = BotTier.Medium;
+            /// <summary>Ends the match, as Ctrl+C does, when a line or the end of the input comes: for whoever started the server.</summary>
+            public bool StopOnInput;
             /// <summary>Clients in seats before the match begins (0: at once); bots play the other seats.</summary>
             public int Wait;
             public long Ticks = 60 * 60 * ServerHost.TicksPerSecond;
@@ -68,6 +73,7 @@ namespace HollowCrown.Server
                 e.Cancel = true;
                 cancel.Cancel();
             };
+            if (o.StopOnInput) StopWith(Console.In, cancel);
             var host = new ServerHost(server, transport);
             var bandwidth = new BandwidthLog(server, transport);
             long every = (long)o.StatsEvery * ServerHost.TicksPerSecond;
@@ -95,6 +101,16 @@ namespace HollowCrown.Server
             return 0;
         }
 
+        private static void StopWith(TextReader input, CancellationTokenSource cancel)
+        {
+            new Thread(() =>
+            {
+                input.ReadLine();
+                try { cancel.Cancel(); }
+                catch (ObjectDisposedException) { } // the match was over first
+            }) { IsBackground = true }.Start();
+        }
+
         /// <summary>Every <paramref name="every"/> ticks (0: never), the time and a bandwidth line per client.</summary>
         public static List<string> StatsLines(BandwidthLog log, long tick, long every)
         {
@@ -113,7 +129,11 @@ namespace HollowCrown.Server
             return w.ToString();
         }
 
-        public static ServerOptions MatchOptions(Options o) => new ServerOptions { Bots = o.Bots ? new ServerOptions().Bots : null, WaitForPlayers = o.Wait };
+        public static ServerOptions MatchOptions(Options o) => new ServerOptions
+        {
+            Bots = o.Bots ? (unit, seat, phase) => new UtilityBot(unit, seat, phase, BotProfile.For(o.Tier)) : (BotMatch.Factory?)null,
+            WaitForPlayers = o.Wait,
+        };
 
         public static Options Parse(string[] args)
         {
@@ -125,6 +145,7 @@ namespace HollowCrown.Server
                 {
                     case "--no-bots": o.Bots = false; continue;
                     case "--fast": o.Fast = true; continue;
+                    case "--stop-on-input": o.StopOnInput = true; continue;
                 }
                 if (i + 1 >= args.Length) throw new ArgumentException($"{flag} needs a value");
                 string value = args[++i];
@@ -140,6 +161,15 @@ namespace HollowCrown.Server
                     case "--seed":
                         if (!ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out o.Seed))
                             throw new ArgumentException($"--seed needs a whole number, not '{value}'");
+                        break;
+                    case "--bots":
+                        o.Tier = value switch
+                        {
+                            "easy" => BotTier.Easy,
+                            "medium" => BotTier.Medium,
+                            "hard" => BotTier.Hard,
+                            _ => throw new ArgumentException($"--bots is easy, medium or hard, not '{value}'"),
+                        };
                         break;
                     case "--wait": o.Wait = Whole(flag, value, 0, 10); break;
                     case "--ticks": o.Ticks = Whole(flag, value, 1, int.MaxValue); break;

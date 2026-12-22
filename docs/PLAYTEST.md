@@ -1,0 +1,53 @@
+# Playing Hollow Crown on your own computer
+
+## Start
+
+Double-click **`play.cmd`** in this folder's root. The first time, and after every change, it builds the game first (two to
+four minutes; close Unity if this project is open in it). Then you are Lady Vesper, in the middle lane, with easy bots in
+the other nine seats.
+
+| In a terminal in the root | What it does |
+|---|---|
+| `play.cmd` | Vesper, whole screen, easy bots |
+| `play.cmd ilse` | another Claimant: brakka, mordaunt, vesper, ilse, sorrel (one side); grael, kesh, quill, rook, wren (the other). Your own side is always blue |
+| `play.cmd vesper --bots medium` | better bots: `easy`, `medium`, `hard` |
+| `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
+
+**Alt+F4** leaves the game. The match goes on without you: in the black window, Enter takes you back to your seat, `q` and
+Enter ends it.
+
+## Keys
+
+| Key | |
+|---|---|
+| Right mouse button | walk, or attack what you point at |
+| Q W E R | aim an ability, then the **left mouse button** casts it there; right button calls it off |
+| Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
+| A, then left button | walk there and attack what you meet |
+| S | stop |
+| Alt + ability | on yourself |
+| B | go home (eight seconds, standing still) |
+| P | shop, at home or dead |
+| Tab | scoreboard, while held |
+| Space / Y | camera to yourself / camera follows you, on and off; at the screen's edge it moves |
+
+## The first round: what to look at
+
+Play one whole match, then write down what comes to mind; one line each is plenty.
+
+1. **Hands:** does she go where and when you click? Does a spell come out when you press?
+2. **Eyes:** do you see who hits whom, and why you died? Can you find yourself in a fight?
+3. **Camera:** too near, too far, too fast? Did you turn the following off?
+4. **Fun:** the best moment, the most annoying one, and whether you wanted another match.
+5. **Bugs:** what happened, and the time on the clock at the top.
+
+Then, with two windows: leave with one of them in the middle of the match, come back, and see whether everything is as it
+should be.
+
+Each match leaves a replay and logs in `playtests/`, by date and time. With the clock's time, what you saw can be played
+again exactly.
+
+## Known, no need to write down
+
+Only Vesper has a body yet; the others are cylinders. No sound. No settings and no menu. A bush or a tower can hide the
+ground behind it. Selling in the shop is one click and cannot be undone.

@@ -7,6 +7,8 @@ sim/**/*.meta
 *.user
 .vs/
 TestResults/
+# What tools/play.sh keeps of each match played: the replay and the logs
+playtests/
 # Python (art/blender)
 __pycache__/
 # Unity

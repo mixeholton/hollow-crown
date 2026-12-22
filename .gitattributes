@@ -1,5 +1,8 @@
 # Content is hashed byte for byte into every replay's fingerprint (GameContent.Fingerprint): it must check out the
 # same on every machine, so LF even where git turns text into CRLF (core.autocrlf on Windows).
 content/** text eol=lf
+# Shell scripts run on Windows too, by Git's bash, which chokes on CRLF; cmd files want it.
+*.sh text eol=lf
+*.cmd text eol=crlf
 # Replays are binary.
 *.hcr binary

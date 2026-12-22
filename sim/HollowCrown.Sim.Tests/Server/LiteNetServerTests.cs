@@ -4,9 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Server;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Replays;
@@ -396,9 +398,40 @@ public class LiteNetServerTests
             new[] { "--size", "2" }, new[] { "--size" }, new[] { "--port", "70000" }, new[] { "--seed", "-1" },
             new[] { "--latency", "90-60" }, new[] { "--latency", "60" }, new[] { "--loss", "101" }, new[] { "--ticks", "0" }, new[] { "--what" },
             new[] { "--wait", "11" }, new[] { "--size", "1", "--wait", "3" }, new[] { "--wait", "3", "--size", "1" },
-            new[] { "--stats-every", "3601" }, new[] { "--stats-every", "-1" },
+            new[] { "--stats-every", "3601" }, new[] { "--stats-every", "-1" }, new[] { "--bots", "dummy" }, new[] { "--bots" },
         })
             Assert.Throws<ArgumentException>(() => Program.Parse(bad), string.Join(" ", bad));
         Assert.That(Program.Main(new[] { "--size", "4" }), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void The_bots_are_as_good_as_asked()
+    {
+        MatchConfig config = MatchConfig.Standard(1, 1);
+        MatchSession session = MatchFactory.Create(Content, config);
+        BotTier Tier(params string[] args) =>
+            BotMatch.Seat(session, Content, config, Program.MatchOptions(Program.Parse(args)).Bots!).Cast<UtilityBot>().Select(b => b.Profile.Tier).Distinct().Single();
+        Assert.That((Tier(), Tier("--bots", "easy"), Tier("--bots", "medium"), Tier("--bots", "hard")), Is.EqualTo((BotTier.Medium, BotTier.Easy, BotTier.Medium, BotTier.Hard)));
+    }
+
+    /// <summary>Whoever started the server ends it by its input, and the match so far is kept.</summary>
+    [TestCase("stop\n")]
+    [TestCase("")]
+    public void A_server_told_so_stops_with_its_input_and_keeps_the_replay(string input)
+    {
+        string file = Path.Combine(Path.GetTempPath(), "hc-stop-" + Guid.NewGuid().ToString("N") + ".hcr");
+        TextReader before = Console.In;
+        Console.SetIn(new StringReader(input));
+        try
+        {
+            Task<int> server = Task.Run(() => Program.Main(new[] { "--port", "0", "--size", "1", "--wait", "1", "--stop-on-input", "--replay", file }));
+            Assert.That(server.Wait(TimeSpan.FromSeconds(30)), Is.True, "still waiting for its player");
+            Assert.That((server.Result, File.Exists(file)), Is.EqualTo((0, true)));
+        }
+        finally
+        {
+            Console.SetIn(before);
+            File.Delete(file);
+        }
     }
 }

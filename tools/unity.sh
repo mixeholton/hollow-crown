@@ -11,6 +11,7 @@
 #                          model in all its clips, close by and as a player sees it (needs a GPU)
 #   tools/unity.sh players builds Windows players (IL2CPP, Mono) into unity/Builds and plays the golden replays in
 #                          each: PASS when the IL2CPP player plays them to the server's hashes (needs the VS C++ tools)
+#   tools/unity.sh player  builds the IL2CPP player alone, for playing (tools/play.sh does it when needed)
 # The editor is the one unity/ProjectSettings/ProjectVersion.txt names, under Unity Hub's default folder, or UNITY_PATH.
 # Logs and test results go to unity/Logs (ignored by git).
 set -euo pipefail
@@ -20,6 +21,33 @@ unity=${UNITY_PATH:-"/c/Program Files/Unity/Hub/Editor/$version/Editor/Unity.exe
 [ -x "$unity" ] || { echo "no Unity $version at $unity (set UNITY_PATH)"; exit 2; }
 logs="$root/unity/Logs"
 mkdir -p "$logs"
+
+# A player build rewrites these (URP defaults filled in, the backend written out): they are put back afterwards, so
+# they must hold no edits of the owner's before.
+rewritten="unity/Assets/DefaultVolumeProfile.asset unity/Assets/HollowCrown/Settings/HollowCrownURP.asset unity/Assets/UniversalRenderPipelineGlobalSettings.asset unity/ProjectSettings/MultiplayerManager.asset unity/ProjectSettings/ProjectSettings.asset"
+extra="$root/unity/ProjectSettings/Packages"
+guard_settings() {
+  # shellcheck disable=SC2086
+  if ! git -C "$root" diff --quiet HEAD -- $rewritten; then echo "commit or stash your changes to these first (a player build rewrites them): $rewritten"; exit 2; fi
+  had_extra=$([ -e "$extra" ] && echo 1 || echo 0)
+  trap put_back EXIT
+}
+put_back() {
+  # shellcheck disable=SC2086
+  git -C "$root" checkout -q -- $rewritten
+  [ "$had_extra" = 1 ] || rm -rf "$extra"
+}
+# build_player il2cpp|mono: into unity/Builds, or an exit
+build_player() {
+  local method
+  method=$([ "$1" = il2cpp ] && echo Il2Cpp || echo Mono)
+  if ! "$unity" -batchmode -nographics -projectPath "$root/unity" -executeMethod "HollowCrown.Editor.PlayerBuilds.$method" -logFile "$logs/build-$1.log"; then
+    grep -hE "Hollow Crown:|error |another Unity instance" "$logs/build-$1.log" | head -20 || true
+    echo "UNITY PLAYERS: FAIL ($1 build; see unity/Logs/build-$1.log)"
+    exit 1
+  fi
+  grep -h "Hollow Crown: built" "$logs/build-$1.log"
+}
 
 case "${1:-test}" in
   setup)
@@ -64,24 +92,10 @@ case "${1:-test}" in
     ;;
   players)
     # The IL2CPP player is the one that must match; the Mono player's report is shown beside it.
-    # A player build rewrites these (URP defaults filled in, the backend written out): they are put back afterwards,
-    # so they must hold no edits of the owner's before.
-    rewritten="unity/Assets/DefaultVolumeProfile.asset unity/Assets/HollowCrown/Settings/HollowCrownURP.asset unity/Assets/UniversalRenderPipelineGlobalSettings.asset unity/ProjectSettings/MultiplayerManager.asset unity/ProjectSettings/ProjectSettings.asset"
-    # shellcheck disable=SC2086
-    if ! git -C "$root" diff --quiet HEAD -- $rewritten; then echo "commit or stash your changes to these first (a player build rewrites them): $rewritten"; exit 2; fi
-    extra="$root/unity/ProjectSettings/Packages"
-    had_extra=$([ -e "$extra" ] && echo 1 || echo 0)
-    # shellcheck disable=SC2064,SC2086
-    trap "git -C '$root' checkout -- $rewritten; [ $had_extra = 1 ] || rm -rf '$extra'" EXIT
+    guard_settings
     il2cpp=1
     for backend in il2cpp mono; do
-      method=$([ "$backend" = il2cpp ] && echo Il2Cpp || echo Mono)
-      if ! "$unity" -batchmode -nographics -projectPath "$root/unity" -executeMethod "HollowCrown.Editor.PlayerBuilds.$method" -logFile "$logs/build-$backend.log"; then
-        grep -hE "Hollow Crown:|error " "$logs/build-$backend.log" | head -20 || true
-        echo "UNITY PLAYERS: FAIL ($backend build; see unity/Logs/build-$backend.log)"
-        exit 1
-      fi
-      grep -h "Hollow Crown: built" "$logs/build-$backend.log"
+      build_player "$backend"
       report="$logs/replay-check-$backend.txt"
       rm -f "$report"
       set +e
@@ -93,8 +107,16 @@ case "${1:-test}" in
     done
     if [ "$il2cpp" -eq 1 ]; then echo "UNITY PLAYERS: PASS (the IL2CPP player matches the server)"; else echo "UNITY PLAYERS: FAIL (the IL2CPP player does not match)"; exit 1; fi
     ;;
+  player)
+    guard_settings
+    build_player il2cpp
+    put_back
+    trap - EXIT
+    touch "$root/unity/Builds/il2cpp/built" # after putting back: what is newer than this is not in the build
+    echo "UNITY PLAYER: PASS"
+    ;;
   *)
-    echo "usage: tools/unity.sh [setup|test [EditMode|PlayMode]|shot|players]"
+    echo "usage: tools/unity.sh [setup|test [EditMode|PlayMode]|shot|player|players]"
     exit 2
     ;;
 esac
