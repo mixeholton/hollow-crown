@@ -10,6 +10,7 @@
     "Unity.RenderPipelines.Universal.Runtime",
     "HollowCrown.View",
     "HollowCrown.Client",
+    "HollowCrown.Editor",
     "Unity.InputSystem",
     "Unity.InputSystem.TestFramework"
   ],

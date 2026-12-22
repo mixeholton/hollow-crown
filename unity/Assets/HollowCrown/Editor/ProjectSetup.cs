@@ -7,7 +7,8 @@ namespace HollowCrown.Editor
 {
     /// <summary>
     /// The project's render settings, made once and kept (docs/BLUEPRINT.md §1, M6): one URP pipeline asset and its
-    /// Forward+ renderer under Assets/HollowCrown/Settings, the default pipeline and the pipeline of every quality level.
+    /// Forward+ renderer under Assets/HollowCrown/Settings, the default pipeline and the pipeline of every quality level;
+    /// the HUD's panel settings (<see cref="HudSetup"/>) and the greybox scene.
     /// Idempotent: <c>Unity -batchmode -projectPath unity -executeMethod HollowCrown.Editor.ProjectSetup.Run -quit</c>
     /// (tools/unity.sh setup).
     /// </summary>
@@ -46,6 +47,7 @@ namespace HollowCrown.Editor
             QualitySettings.SetQualityLevel(current, false);
             AssetDatabase.SaveAssets();
             Debug.Log($"Hollow Crown: URP set up ({PipelinePath}, {QualitySettings.names.Length} quality levels)");
+            HudSetup.Ensure();
             GreyboxScene.Ensure();
         }
     }

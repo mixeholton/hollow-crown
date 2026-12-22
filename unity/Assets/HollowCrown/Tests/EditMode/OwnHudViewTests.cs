@@ -1,0 +1,252 @@
+using System;
+using HollowCrown.Client;
+using HollowCrown.Editor;
+using HollowCrown.Net;
+using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Commands;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Economy;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
+using HollowCrown.View;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools.Constraints;
+using UnityEngine.UIElements;
+using Is = NUnit.Framework.Is;
+using Object = UnityEngine.Object;
+
+namespace HollowCrown.Tests
+{
+    /// <summary>
+    /// The player's panel on screen (M6 HUD b): what it writes for a Claimant in a real match, where it stands on
+    /// screens of several shapes, that a frame without news allocates nothing. What the values mean is
+    /// <see cref="OwnHud"/>'s, tested with the sim.
+    /// </summary>
+    public class OwnHudViewTests
+    {
+        private static GameContent? _content;
+        private static GameContent Content => _content ??= ContentSource.Load();
+        private static WireContent? _wire;
+        private static WireContent Wire => _wire ??= new WireContent(Content);
+
+        private MatchSession _session = null!;
+        private Unit _me = null!;
+        private Snapshot _snapshot = null!;
+        private OwnHud _hud = null!;
+        private InputActionMap _keys = null!;
+        private UIDocument _document = null!;
+        private PanelSettings _settings = null!;
+        private RenderTexture _target = null!;
+        private OwnHudView _view = null!;
+
+        [SetUp]
+        public void Build()
+        {
+            _session = MatchFactory.Create(Content, MatchConfig.Standard(1, 3));
+            _me = _session.Team1[0];
+            _snapshot = new Snapshot();
+            _hud = new OwnHud(Content, Wire);
+            _keys = ControlBindings.CreateDefault();
+            _document = OwnHudView.CreateDocument(null);
+            _settings = Object.Instantiate(_document.panelSettings);
+            _document.panelSettings = _settings;
+            Size(1920, 1080);
+            _view = new OwnHudView(_document.rootVisualElement, _keys);
+            _session.Match.Step();
+        }
+
+        [TearDown]
+        public void Free()
+        {
+            Object.DestroyImmediate(_document.gameObject);
+            Object.DestroyImmediate(_settings);
+            _target.Release();
+            Object.DestroyImmediate(_target);
+            _keys.Dispose();
+        }
+
+        private void Size(int width, int height)
+        {
+            RenderTexture? before = _target;
+            _target = new RenderTexture(width, height, 0);
+            _settings.targetTexture = _target;
+            if (before != null)
+            {
+                before.Release();
+                Object.DestroyImmediate(before);
+            }
+        }
+
+        private void Show(Action<ClaimantPrivate>? change = null)
+        {
+            _snapshot.Capture(_session.World, TeamId.Team1, Wire);
+            change?.Invoke(_snapshot.Private(0));
+            Assert.That(_hud.Update(_snapshot, _me.Id), Is.True);
+            _view.Apply(_hud);
+        }
+
+        private static bool Displayed(VisualElement element) => element.style.display != DisplayStyle.None;
+        private static bool Plus(AbilityButton button) => button.Level.style.visibility == Visibility.Visible;
+        private static Color Edge(VisualElement element) => element.style.borderTopColor.value;
+
+        [Test]
+        public void At_the_start_it_shows_the_Claimant_with_its_abilities_to_learn()
+        {
+            Assert.That(Displayed(_view.Screen), Is.False, "nothing before the first snapshot");
+            _view.Apply(_hud);
+            Assert.That((Displayed(_view.Screen), _view.Shown), Is.EqualTo((false, false)));
+            Show();
+            Assert.That((Displayed(_view.Screen), _view.Shown), Is.EqualTo((true, true)));
+            Assert.That(_view.LevelText.text, Is.EqualTo("1"));
+            Assert.That(_view.HealthText.text, Is.EqualTo($"{_hud.Health} / {_hud.MaxHealth}"));
+            Assert.That(_view.ResourceText.text, Is.EqualTo($"{_hud.Resource} / {_hud.MaxResource}"));
+            Assert.That(_view.GoldText.text, Is.EqualTo($"{_me.Gold} gold"));
+            Assert.That(_view.Clock.text, Is.EqualTo("0:00"));
+            Assert.That(_view.HealthFill.style.scale.value.value.x, Is.EqualTo(1f));
+            Assert.That(Displayed(_view.Channel), Is.False);
+            string[] keys = { "Q", "W", "E", "R", "D", "F" };
+            for (int s = 0; s < AbilitySlots.Count; s++)
+            {
+                AbilityButton b = _view.Ability(s);
+                Assert.That(b.Key.text, Is.EqualTo(keys[s]));
+                Assert.That(Displayed(b.Root), Is.EqualTo(s < 4), $"slot {s}");
+                Assert.That(Plus(b), Is.EqualTo(s < 3), $"slot {s}: one point, and no ultimate yet");
+                if (s >= 4) continue;
+                Assert.That(b.Name.text, Is.EqualTo(HudText.Name(_me.Abilities[s].Definition!.Id)));
+                for (int i = 0; i < b.Pips.Length; i++)
+                    Assert.That(Displayed(b.Pips[i]), Is.EqualTo(i < _me.Abilities[s].Definition!.MaxRank), $"slot {s}, rank {i + 1}");
+            }
+        }
+
+        [Test]
+        public void An_ability_shows_its_rank_its_wait_and_whether_it_can_be_cast()
+        {
+            AbilityButton b = _view.Ability(0);
+            _me.Abilities.Learn(0);
+            Show();
+            Assert.That(Edge(b.Root), Is.EqualTo(OwnHudView.Gold), "ready");
+            Assert.That(b.Pips[0].style.backgroundColor.value, Is.EqualTo(OwnHudView.Gold));
+            Assert.That(b.Pips[1].style.backgroundColor.value, Is.EqualTo(OwnHudView.NoRank));
+            Assert.That(b.Cost.text, Is.EqualTo(_hud.Ability(0).Cost.ToString()));
+            Assert.That((b.Sweep.Share, b.Seconds.text), Is.EqualTo((0f, "")));
+
+            Show(p => p.CooldownTicks[0] = 3_000);
+            Show(p => p.CooldownTicks[0] = 1_500);
+            Assert.That(b.Sweep.Share, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(b.Seconds.text, Is.EqualTo("50"));
+            Assert.That(b.Name.style.visibility.value, Is.EqualTo(Visibility.Hidden), "the number in its place");
+            Assert.That(Edge(b.Root), Is.EqualTo(OwnHudView.Trim));
+            Show(p => p.CooldownTicks[0] = 12);
+            Assert.That(b.Seconds.text, Is.EqualTo("0.4"));
+
+            _me.AddResource(-1e6f);
+            Show();
+            Assert.That((b.Sweep.Share, b.Seconds.text), Is.EqualTo((0f, "")), "over");
+            Assert.That(b.Name.style.visibility.value, Is.EqualTo(Visibility.Visible));
+            Assert.That(b.Root.style.backgroundColor.value, Is.EqualTo(OwnHudView.Lacking));
+            Assert.That(_view.ResourceFill.style.scale.value.value.x, Is.EqualTo(0f));
+            _me.RestoreFullResource();
+            Show(p => p.Displaced = true);
+            Assert.That(b.Root.style.backgroundColor.value, Is.EqualTo(OwnHudView.Barred));
+            Show();
+            Assert.That(b.Root.style.backgroundColor.value, Is.EqualTo(OwnHudView.Slot));
+        }
+
+        [Test]
+        public void Level_gold_Regalia_shield_and_clock_follow()
+        {
+            int gold = _me.Gold;
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Content.Regalia.Get("regalia.pilgrim_boots").Index), Is.True);
+            _me.Shields.Add(default, _hud.MaxHealth + 65f, _session.World.Tick + 900);
+            EconomySystem.GrantExperience(_me, Progression.TotalExperienceFor(6));
+            for (int t = 0; t < 75 * 30; t++) _session.Match.Step();
+            Show();
+            Assert.That(_view.LevelText.text, Is.EqualTo(_me.Stats.Level.ToString()));
+            Assert.That(_view.LevelFill.style.scale.value.value.y, Is.EqualTo(_hud.LevelShare));
+            Assert.That(Plus(_view.Ability(3)), Is.True, "the ultimate at 6");
+            Assert.That(_view.Clock.text, Is.EqualTo("1:15"));
+            Assert.That(_view.GoldText.text, Is.EqualTo($"{_me.Gold} gold"));
+            Assert.That(_me.Gold, Is.Not.EqualTo(gold));
+            Assert.That((_view.Regalia(0).text, _view.Regalia(1).text), Is.EqualTo(("Pilgrim Boots", "")));
+            Assert.That(Edge(_view.Regalia(0)), Is.EqualTo(OwnHudView.Gold));
+            Assert.That(_session.World.Shop!.TrySell(_me, 0), Is.True);
+            _me.Shields.Add(default, 100f, _session.World.Tick + 900);
+            Show();
+            Assert.That(_view.Regalia(0).text, Is.EqualTo(""));
+            Assert.That(_view.ShieldFill.style.scale.value.value.x, Is.EqualTo(100f / _hud.MaxHealth).Within(1e-5f));
+        }
+
+        [Test]
+        public void A_channel_has_its_bar_and_the_fallen_see_when_they_are_back()
+        {
+            _session.World.Commands.Enqueue(Command.Recall(_me.Id));
+            _session.Match.Step();
+            Show();
+            for (int t = 0; t < 30; t++) _session.Match.Step();
+            Show();
+            Assert.That(Displayed(_view.Channel), Is.True);
+            Assert.That(_view.ChannelText.text, Is.EqualTo("Recalling"));
+            Assert.That(_view.ChannelFill.style.scale.value.value.x, Is.EqualTo(_hud.ChannelShare).And.GreaterThan(0.1f));
+
+            _session.World.Combat.Deal(null, _me, DamageType.True, 1e7f);
+            _session.Match.Step();
+            _session.Match.Step();
+            Show();
+            Assert.That(Displayed(_view.Channel), Is.False);
+            Assert.That(_view.HealthText.text, Does.Match(@"^Fallen: back in \d+$"));
+            Assert.That(_view.HealthFill.style.scale.value.value.x, Is.EqualTo(0f));
+            for (int t = 0; t < 7 * 30; t++) _session.Match.Step();
+            Show();
+            Assert.That(_view.HealthText.text, Is.EqualTo($"{_hud.Health} / {_hud.MaxHealth}"));
+        }
+
+        /// <summary>16:9 small and large, 16:10 and an ultrawide: at the foot, in the middle, whole, as high in every one.</summary>
+        [TestCase(1920, 1080)]
+        [TestCase(1280, 720)]
+        [TestCase(2560, 1600)]
+        [TestCase(3440, 1440)]
+        public void It_stands_at_the_foot_of_any_screen_and_a_click_on_it_is_known(int width, int height)
+        {
+            Size(width, height);
+            Assert.That(_view.Covers(new Vector2(width / 2f, 20f), width, height), Is.False, "not shown yet");
+            Show();
+            RuntimePanels.Layout();
+            Rect screen = _view.Screen.worldBound, panel = _view.Panel.worldBound;
+            Assert.That(screen.height, Is.EqualTo(1080f).Within(1f), "laid out for 1080 lines, then scaled");
+            Assert.That(screen.width, Is.EqualTo(1080f * width / height).Within(2f));
+            Assert.That(panel.yMax, Is.EqualTo(screen.yMax).Within(1f));
+            Assert.That(panel.center.x, Is.EqualTo(screen.center.x).Within(1f));
+            Assert.That(panel.width, Is.InRange(700f, 900f));
+            Assert.That(panel.height, Is.InRange(130f, 200f), "at most a fifth of the screen");
+            foreach (VisualElement part in new VisualElement[] { _view.LevelText, _view.HealthText, _view.ResourceText, _view.GoldText, _view.Regalia(5), _view.Ability(0).Root, _view.Ability(3).Root })
+            {
+                Rect r = part.worldBound;
+                Assert.That(r.xMin >= panel.xMin && r.xMax <= panel.xMax && r.yMin >= panel.yMin && r.yMax <= panel.yMax, Is.True, $"{r} in {panel}");
+                Assert.That(r.width * r.height, Is.GreaterThan(100f));
+            }
+
+            Assert.That(_view.Regalia(2).worldBound.y, Is.EqualTo(_view.Regalia(0).worldBound.y), "three a row");
+            Assert.That(_view.Regalia(3).worldBound.y, Is.GreaterThan(_view.Regalia(0).worldBound.yMax));
+            Assert.That(_view.Ability(0).Name.worldBound.yMin, Is.GreaterThanOrEqualTo(_view.Ability(0).Key.worldBound.center.y));
+
+            float scale = height / 1080f, top = panel.height * scale, half = panel.width * scale / 2f;
+            Assert.That(_view.Covers(new Vector2(width / 2f, 1f), width, height), Is.True);
+            Assert.That(_view.Covers(new Vector2(width / 2f, top - 3f), width, height), Is.True);
+            Assert.That(_view.Covers(new Vector2(width / 2f, top + 3f), width, height), Is.False);
+            Assert.That(_view.Covers(new Vector2(width / 2f - half + 3f, 5f), width, height), Is.True);
+            Assert.That(_view.Covers(new Vector2(width / 2f - half - 3f, 5f), width, height), Is.False);
+            Assert.That(_view.Covers(new Vector2(width / 2f, 1f), 0f, 0f), Is.False);
+        }
+
+        [Test]
+        public void A_frame_without_news_allocates_nothing()
+        {
+            _me.Abilities.Learn(0);
+            Show(p => p.CooldownTicks[0] = 100);
+            _view.Apply(_hud);
+            Assert.That(() => _view.Apply(_hud), Is.Not.AllocatingGCMemory());
+        }
+    }
+}

@@ -283,6 +283,25 @@ namespace HollowCrown.Tests
             Assert.That(controls.Aiming, Is.EqualTo(0));
         }
 
+        /// <summary>The pointer on the panel: neither button orders, an aim waits, and the keys go on working.</summary>
+        [Test]
+        public void A_click_on_the_panel_is_no_order_but_a_key_is()
+        {
+            PlayerControls controls = Controls("claimant.quill");
+            Press(_keyboard.qKey);
+            _driver.Apply(controls, clicks: false);
+            Assert.That(controls.Aiming, Is.EqualTo(0));
+            Press(_mouse.leftButton);
+            _driver.Apply(controls, clicks: false);
+            Assert.That((controls.CommandCount, controls.Aiming), Is.EqualTo((0, 0)));
+            Press(_mouse.rightButton);
+            _driver.Apply(controls, clicks: false);
+            Assert.That((controls.CommandCount, controls.Aiming), Is.EqualTo((0, 0)));
+            Press(_keyboard.sKey);
+            _driver.Apply(controls, clicks: false);
+            Assert.That(Only(controls).Type, Is.EqualTo(CommandType.Stop));
+        }
+
         [Test]
         public void The_pointer_reads_the_mouse_position()
         {

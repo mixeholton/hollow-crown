@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
 using HollowCrown.View;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -91,17 +92,19 @@ namespace HollowCrown.Editor
         {
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             var view = Object.FindAnyObjectByType<MapView>();
-            view.Build(ContentSource.Load());
+            GameContent content = ContentSource.Load();
+            view.Build(content);
             Camera camera = Camera.main;
             Shot(camera, 1600, 1000, "greybox.png");
             PlayerCamera.Look(camera, new Vec2(4f, 55f));
             Shot(camera, 1920, 1080, "greybox-fountain.png");
+            Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             PlayerCamera.Look(camera, new Vec2(80f, 55f));
             Shot(camera, 1920, 1080, "greybox-middle.png");
             view.Clear();
         }
 
-        private static void Shot(Camera camera, int width, int height, string name)
+        private static void Shot(Camera camera, int width, int height, string name, System.Action<RenderTexture>? over = null)
         {
             var target = new RenderTexture(width, height, 24) { antiAliasing = 4 };
             // The editor draws a stand-in while a shader compiles in the background: compile now, and draw twice.
@@ -118,6 +121,7 @@ namespace HollowCrown.Editor
                     camera.targetTexture = null;
                 }
             }
+            over?.Invoke(target);
             ShaderUtil.allowAsyncCompilation = async;
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = target;

@@ -6,6 +6,7 @@ using HollowCrown.Net;
 using HollowCrown.Server;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
@@ -71,7 +72,8 @@ public class OwnHudTests
         var snapshot = new Snapshot();
         var huds = new Dictionary<UnitId, OwnHud>();
         var seen = new int[Enum.GetValues<AbilityState>().Length];
-        int casting = 0, levels = 0, dead = 0;
+        int casting = 0, levels = 0, dead = 0, recalls = 0;
+        long recallTicks = SimInfo.SecondsToTicks(Content.Economy.RecallSeconds);
         while (match.World.Tick < ticks && !match.World.IsOver)
         {
             match.Step();
@@ -86,6 +88,13 @@ public class OwnHudTests
                     string at = $"tick {tick}, {u.Archetype}";
                     if (hud.IsDead) dead++;
                     Assert.That((hud.IsDead, hud.Level, hud.SkillPoints, hud.Gold), Is.EqualTo((u.IsDead, u.Stats.Level, u.SkillPoints, u.Gold)), at);
+                    bool recall = u.Order.Type == OrderType.Recall;
+                    if (u.Order.Type != OrderType.Claim) Assert.That(hud.Channel, Is.EqualTo(recall ? HudChannel.Recall : HudChannel.None), at);
+                    if (recall && u.RecallStartTick != 0)
+                    {
+                        recalls++;
+                        Assert.That(hud.ChannelShare, Is.EqualTo((tick - u.RecallStartTick + 1) / (float)recallTicks).Within(1e-5f), at);
+                    }
                     for (int s = 0; s < AbilitySlots.Count; s++)
                     {
                         HudAbility a = hud.Ability(s);
@@ -109,9 +118,9 @@ public class OwnHudTests
                 }
             }
         }
-        TestContext.Progress.WriteLine($"{string.Join(", ", Enum.GetValues<AbilityState>().Select(s => $"{s} {seen[(int)s]}"))}, casting {casting}, may level {levels}, dead {dead}");
+        TestContext.Progress.WriteLine($"{string.Join(", ", Enum.GetValues<AbilityState>().Select(s => $"{s} {seen[(int)s]}"))}, casting {casting}, may level {levels}, dead {dead}, recalling {recalls}");
         Assert.That(seen, Has.All.GreaterThan(0), "every state came up");
-        Assert.That(new[] { casting, levels, dead }, Has.All.GreaterThan(0));
+        Assert.That(new[] { casting, levels, dead, recalls }, Has.All.GreaterThan(0));
     }
 
     [Test]
@@ -279,6 +288,71 @@ public class OwnHudTests
         Assert.That(rig.Hud.RespawnSeconds, Is.Zero);
     }
 
+    /// <summary>The Crown 2 s in: walking there shows no bar, taking it one that fills as the server counts.</summary>
+    [Test]
+    public void Claiming_shows_its_bar_from_when_the_Crown_is_in_reach()
+    {
+        GameContent content = GameContent.Load(path => path == "objectives/crown.json"
+            ? MatchFactoryTests.Read(path).Replace("\"spawnSeconds\": 1200", "\"spawnSeconds\": 2")
+            : MatchFactoryTests.Read(path));
+        var wire = new WireContent(content);
+        MatchSession session = MatchFactory.Create(content, MatchConfig.Standard(1, 3));
+        World world = session.World;
+        Unit me = session.Team1[0];
+        var hud = new OwnHud(content, wire);
+        var snapshot = new Snapshot();
+        for (int t = 0; t < 90; t++) session.Match.Step();
+        world.Commands.Enqueue(Command.Claim(me.Id));
+        int walking = 0, channelling = 0;
+        for (int t = 0; t < 60 * 30 && world.Crown!.Carrier != me.Id; t++)
+        {
+            session.Match.Step();
+            snapshot.Capture(world, me.Team, wire);
+            hud.Update(snapshot, me.Id);
+            if (me.ClaimStartTick == 0)
+            {
+                if (me.Order.Type == OrderType.Claim) walking++;
+                Assert.That((hud.Channel, hud.ChannelShare), Is.EqualTo((HudChannel.None, 0f)), $"tick {world.Tick}");
+                continue;
+            }
+            channelling++;
+            Assert.That(hud.Channel, Is.EqualTo(HudChannel.Claim));
+            Assert.That(hud.ChannelShare, Is.EqualTo((world.Tick - me.ClaimStartTick + 1) / 90f).Within(1e-5f));
+        }
+        Assert.That(world.Crown!.Carrier, Is.EqualTo(me.Id));
+        Assert.That(walking, Is.GreaterThan(100));
+        Assert.That(channelling, Is.EqualTo(89), "the 90th tick crowns");
+        world.Commands.Enqueue(Command.Recall(me.Id));
+        session.Match.Step();
+        snapshot.Capture(world, me.Team, wire);
+        hud.Update(snapshot, me.Id);
+        Assert.That(hud.Channel, Is.EqualTo(HudChannel.Recall));
+        Assert.That(hud.Update(snapshot, UnitId.None), Is.False);
+        Assert.That((hud.Channel, hud.ChannelShare), Is.EqualTo((HudChannel.None, 0f)));
+    }
+
+    [Test]
+    public void Another_Claimants_recall_is_timed_on_its_own()
+    {
+        MatchSession session = MatchFactory.Create(Content, MatchConfig.Standard(3, 3));
+        Unit one = session.Team1[0], two = session.Team1[1];
+        var hud = new OwnHud(Content, Wire);
+        var snapshot = new Snapshot();
+        void Step(int ticks)
+        {
+            for (int t = 0; t < ticks; t++) session.Match.Step();
+            snapshot.Capture(session.World, TeamId.Team1, Wire);
+        }
+        session.World.Commands.Enqueue(Command.Recall(one.Id));
+        session.World.Commands.Enqueue(Command.Recall(two.Id));
+        Step(1);
+        hud.Update(snapshot, one.Id);
+        Step(60);
+        hud.Update(snapshot, two.Id);
+        Assert.That(hud.Channel, Is.EqualTo(HudChannel.Recall));
+        Assert.That(hud.ChannelShare, Is.EqualTo(1f / SimInfo.SecondsToTicks(Content.Economy.RecallSeconds)).Within(1e-5f));
+    }
+
     [Test]
     public void Regalia_by_slot()
     {
@@ -377,6 +451,16 @@ public class OwnHudTests
     [TestCase(0.03f, "0.1")]
     [TestCase(0f, "")]
     public void A_cooldown(float seconds, string text) => Assert.That(HudText.Cooldown(seconds), Is.EqualTo(text));
+
+    [Test]
+    public void The_same_tenths_are_the_same_text()
+    {
+        for (int i = -10; i < 4_000; i++)
+        {
+            float a = i * 0.01f, b = a + 0.01f;
+            Assert.That(HudText.CooldownTenths(a) == HudText.CooldownTenths(b), Is.EqualTo(HudText.Cooldown(a) == HudText.Cooldown(b)), $"{a}");
+        }
+    }
 
     [Test]
     public void Every_ability_and_piece_of_Regalia_has_a_name()

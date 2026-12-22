@@ -39,9 +39,13 @@ namespace HollowCrown.Client
         /// <summary>Whole seconds, tenths in the last one, both rounded up (never 0 while it waits); nothing when ready.</summary>
         public static string Cooldown(float seconds)
         {
-            if (!(seconds > 0f)) return "";
-            if (seconds > 1f) return ((int)MathF.Ceiling(seconds)).ToString(CultureInfo.InvariantCulture);
-            return (MathF.Ceiling(seconds * 10f) / 10f).ToString("0.0", CultureInfo.InvariantCulture);
+            int tenths = CooldownTenths(seconds);
+            if (tenths == 0) return "";
+            return seconds > 1f ? (tenths / 10).ToString(CultureInfo.InvariantCulture) : (tenths / 10f).ToString("0.0", CultureInfo.InvariantCulture);
         }
+
+        /// <summary>What <see cref="Cooldown"/> writes, in tenths of a second: the same number, the same text.</summary>
+        public static int CooldownTenths(float seconds) =>
+            !(seconds > 0f) ? 0 : seconds > 1f ? 10 * (int)MathF.Ceiling(seconds) : (int)MathF.Ceiling(seconds * 10f);
     }
 }

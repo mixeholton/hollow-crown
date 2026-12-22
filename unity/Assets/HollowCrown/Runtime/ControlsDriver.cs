@@ -43,7 +43,8 @@ namespace HollowCrown.View
         public bool CameraCentreHeld => _cameraCentre.IsPressed();
         public bool CameraLockPressed => _cameraLock.WasPressedThisFrame();
 
-        public void Apply(PlayerControls controls)
+        /// <param name="clicks">False while the pointer is on the HUD: its clicks are no orders; the keys still are.</param>
+        public void Apply(PlayerControls controls, bool clicks = true)
         {
             if (controls == null) throw new ArgumentNullException(nameof(controls));
             bool self = _selfCast.IsPressed(), level = _levelUp.IsPressed();
@@ -59,6 +60,7 @@ namespace HollowCrown.View
             if (_stop.WasPressedThisFrame()) controls.Stop();
             if (_recall.WasPressedThisFrame()) controls.Recall();
             if (_cancel.WasPressedThisFrame()) controls.Cancel();
+            if (!clicks) return;
             if (_confirm.WasPressedThisFrame()) controls.Primary();
             if (_order.WasPressedThisFrame()) controls.Secondary();
         }

@@ -5,7 +5,10 @@
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime",
     "HollowCrown.Sim",
-    "HollowCrown.View"
+    "HollowCrown.Net",
+    "HollowCrown.Client",
+    "HollowCrown.View",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [
     "Editor"

@@ -11,7 +11,8 @@ namespace HollowCrown.View
     /// objects under this one, in the scene's <see cref="MapView"/> materials (the greybox defaults without one). Each
     /// frame the player's input goes first, against the scene as last drawn (what the player saw when clicking), so
     /// the commands leave with this frame's input message; then the client runs, the camera moves with the own Claimant
-    /// and the units, the Crown and the click marker are drawn. The pointer is kept in the window, so its edges pan.
+    /// and the units, the Crown, the click marker and the player's panel are drawn; a click on the panel is no order.
+    /// The pointer is kept in the window, so its edges pan.
     /// </summary>
     public sealed class ClientRunner : MonoBehaviour
     {
@@ -29,6 +30,7 @@ namespace HollowCrown.View
         public ClientControls? Controls { get; private set; }
         public ClickMarkerView? Marker { get; private set; }
         public CrownView? Crown { get; private set; }
+        public OwnHudView? Hud { get; private set; }
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
 
@@ -44,6 +46,7 @@ namespace HollowCrown.View
             Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
             Marker = new ClickMarkerView(transform);
             Crown = new CrownView(transform, materials.Objective!);
+            Hud = new OwnHudView(OwnHudView.CreateDocument(transform).rootVisualElement, _map);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
             Cursor.lockState = CursorLockMode.Confined;
@@ -56,22 +59,25 @@ namespace HollowCrown.View
 
         private void Update()
         {
-            if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null) return;
+            if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null) return;
             double now = Time.realtimeSinceStartupAsDouble;
             Vec2 ground = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground);
-            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround);
+            bool clicks = !Hud.Covers(Controls.Driver.Pointer, Screen.width, Screen.height);
+            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks);
             Connection.Frame(now);
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
             Views.Apply(Connection.Scene);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
+            Hud.Apply(Connection.Link.Hud);
         }
 
         private void OnDestroy()
         {
             Cursor.lockState = CursorLockMode.None;
             View = null;
+            Hud = null; // its document is a child of this object and goes with it
             Marker?.Dispose();
             Marker = null;
             Crown?.Dispose();

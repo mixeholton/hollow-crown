@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Net;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
@@ -23,6 +24,15 @@ namespace HollowCrown.Client
         NoResource,
         /// <summary>The server would let the cast start (the aim and the range are another matter).</summary>
         Ready,
+    }
+
+    /// <summary>What a Claimant stands still for, with a bar to watch.</summary>
+    public enum HudChannel : byte
+    {
+        None,
+        Recall,
+        /// <summary>Taking the Crown: from when it is within reach, not while walking there.</summary>
+        Claim,
     }
 
     public struct HudAbility
@@ -51,15 +61,20 @@ namespace HollowCrown.Client
     {
         private readonly ClaimantKits _kits;
         private readonly RegaliaCatalogue _catalogue;
-        private readonly int _blocking;
+        private readonly int _blocking, _recallTicks, _claimTicks;
+        private readonly float _claimRange;
         private readonly HudAbility[] _abilities = new HudAbility[AbilitySlots.Count];
         private readonly int[] _left = new int[AbilitySlots.Count], _whole = new int[AbilitySlots.Count];
+        private long _channelFrom;
         private readonly RegaliaDefinition?[] _regalia = new RegaliaDefinition?[Inventory.Slots];
 
         public OwnHud(GameContent content, WireContent wire)
         {
             _kits = new ClaimantKits(content, wire);
             _catalogue = content.Regalia;
+            _recallTicks = (int)SimInfo.SecondsToTicks(content.Economy.RecallSeconds);
+            _claimTicks = (int)SimInfo.SecondsToTicks(content.Crown.ChannelSeconds);
+            _claimRange = content.Crown.ClaimRange;
             _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
         }
 
@@ -85,6 +100,13 @@ namespace HollowCrown.Client
         public bool IsDead { get; private set; }
         public float RespawnSeconds { get; private set; }
 
+        /// <summary>
+        /// The channel going on and how much of it is done, 1 at its end. Timed here from the first snapshot that has
+        /// it (the wire tells the order, not when it began), so joined midway it starts late.
+        /// </summary>
+        public HudChannel Channel { get; private set; }
+        public float ChannelShare { get; private set; }
+
         public ref readonly HudAbility Ability(int slot) => ref _abilities[slot];
         public RegaliaDefinition? Regalia(int slot) => _regalia[slot];
 
@@ -102,10 +124,13 @@ namespace HollowCrown.Client
                 Id = claimant;
                 MatchSeconds = snapshot.Tick / (double)SimInfo.TicksPerSecond;
                 Show(in v, p, afresh);
+                Watch(snapshot, in v, p, afresh);
                 return true;
             }
             IsShown = false;
             Id = UnitId.None;
+            Channel = HudChannel.None;
+            ChannelShare = 0f;
             Array.Clear(_abilities, 0, _abilities.Length);
             Array.Clear(_regalia, 0, _regalia.Length);
             return false;
@@ -129,6 +154,17 @@ namespace HollowCrown.Client
             AbilityDefinition?[]? kit = _kits[v.Archetype];
             for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, v.CastSlot == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
+        }
+
+        private void Watch(Snapshot snapshot, in UnitView v, ClaimantPrivate p, bool afresh)
+        {
+            HudChannel channel = p.Order == OrderType.Recall ? HudChannel.Recall
+                : p.Order == OrderType.Claim && Vec2.Distance(v.Position, snapshot.CrownPosition) <= _claimRange ? HudChannel.Claim
+                : HudChannel.None;
+            if (afresh || channel != Channel) _channelFrom = snapshot.Tick;
+            Channel = channel;
+            ChannelShare = channel == HudChannel.None ? 0f
+                : Share((int)(snapshot.Tick - _channelFrom) + 1, channel == HudChannel.Recall ? _recallTicks : _claimTicks);
         }
 
         private HudAbility Slot(int s, AbilityDefinition? ability, ClaimantPrivate p, bool afresh, bool blocked, bool casting)
