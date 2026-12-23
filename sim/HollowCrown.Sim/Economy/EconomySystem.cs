@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
@@ -14,6 +15,7 @@ namespace HollowCrown.Sim.Economy
     /// <para>A Claimant with a seat has no bounty: its fall pays by the rules (<see cref="EconomyRules.KillGold"/>) and
     /// by the score's judgement, so the gold goes to whoever the kill feed names, a Levy's blow or not. Its experience
     /// goes to that Claimant's team, or with no one named to the team of whatever struck the blow.</para>
+    /// Regalia that grows does so here (<see cref="RegaliaGrowth"/>), by the same killers and assists.
     /// Living units regenerate health and resource from their regen stats every tick.
     /// </summary>
     public sealed class EconomySystem : ISimSystem
@@ -35,6 +37,7 @@ namespace HollowCrown.Sim.Economy
 
             foreach (Unit unit in world.Units)
             {
+                if (unit.Role == UnitRole.Claimant) RegaliaGrowth.Tick(unit, world.Tick);
                 if (unit.IsDead)
                 {
                     if (!unit.DeathProcessed) PayForKill(world, unit);
@@ -64,7 +67,11 @@ namespace HollowCrown.Sim.Economy
                 return;
             }
             if (killer == null) return;
-            if (killer.Role == UnitRole.Claimant && victim.GoldBounty > 0) killer.Gold += victim.GoldBounty;
+            if (killer.Role == UnitRole.Claimant && victim.GoldBounty > 0)
+            {
+                killer.Gold += victim.GoldBounty;
+                if (victim.Role == UnitRole.Expendable) RegaliaGrowth.Count(killer, GrowsWith.Blows);
+            }
             if (victim.SiegeBountyTicks > 0) world.GrantSiege(killer.Team, victim.SiegeBountyTicks);
             ShareExperience(world, victim, killer, victim.ExperienceBounty);
         }
@@ -76,13 +83,17 @@ namespace HollowCrown.Sim.Economy
             Fall fall = score.Judge(victim, world.Tick);
             if (fall.Killer == MatchScore.NoSeat || !world.Units.TryGet(score.UnitAt(fall.Killer), out Unit? killer)) return null;
             killer.Gold += rules.KillGold;
+            RegaliaGrowth.Count(killer, GrowsWith.Falls);
 
             int helpers = 0;
             for (int s = 0; s < score.SeatCount; s++)
                 if ((fall.Assists & (1 << s)) != 0) helpers++;
             for (int s = 0; s < score.SeatCount; s++)
                 if ((fall.Assists & (1 << s)) != 0 && world.Units.TryGet(score.UnitAt(s), out Unit? helper))
+                {
                     helper.Gold += rules.AssistGold / helpers;
+                    RegaliaGrowth.Count(helper, GrowsWith.Falls);
+                }
             return killer;
         }
 

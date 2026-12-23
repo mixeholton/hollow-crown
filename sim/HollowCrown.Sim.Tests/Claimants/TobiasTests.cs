@@ -95,7 +95,7 @@ public class TobiasTests
         float stored = _tobias.Peal.Stored;
         Assert.That(stored, Is.EqualTo(Most).Within(1e-3f));
         Cast(Toll);
-        Assert.That(5000 - near.Health, Is.EqualTo(empty + stored * 0.8f).Within(0.1f), "rank 1 lets out 80%");
+        Assert.That(5000 - near.Health, Is.EqualTo(empty + stored * 0.65f).Within(0.1f), "rank 1 lets out 65%");
         Assert.That(5000 - other.Health, Is.EqualTo(5000 - near.Health).Within(0.1f), "each in full");
         Assert.That((Stunned(near), Stunned(other), Stunned(far), Stunned(friend)), Is.EqualTo((true, true, false, false)));
         Assert.That((far.Health, friend.Health), Is.EqualTo((5000f, 5000f)));

@@ -577,7 +577,7 @@ namespace HollowCrown.Net
                 if (now.CooldownTicks[a] != CountDown(was.CooldownTicks[a], gap)) m |= 1 << PCooldowns;
             }
             for (int s = 0; s < Inventory.Slots; s++)
-                if (now.Regalia[s] != was.Regalia[s]) m |= 1 << PRegalia;
+                if (now.Regalia[s] != was.Regalia[s] || now.Grown[s] != was.Grown[s]) m |= 1 << PRegalia;
             if (now.Order != was.Order || now.OrderSlot != was.OrderSlot || now.OrderTarget != was.OrderTarget ||
                 now.OrderPoint != was.OrderPoint) m |= 1 << POrder;
             if (now.HitTicksAgo != CountUp(was.HitTicksAgo, gap)) m |= 1 << PHit;
@@ -618,8 +618,7 @@ namespace HollowCrown.Net
                     for (int a = 0; a < AbilitySlots.Count; a++)
                         if ((which & 1 << a) != 0) w.WriteVarUInt((uint)p.CooldownTicks[a]);
                 }
-                if ((mask & 1 << PRegalia) != 0)
-                    for (int s = 0; s < Inventory.Slots; s++) w.WriteVarUInt((uint)p.Regalia[s]);
+                if ((mask & 1 << PRegalia) != 0) WriteRegalia(w, p);
                 if ((mask & 1 << POrder) != 0) WriteOrder(w, p);
                 if ((mask & 1 << PHit) != 0) w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
                 if ((mask & 1 << PMotion) != 0) WriteMotion(w, p);
@@ -656,10 +655,11 @@ namespace HollowCrown.Net
                     if ((which & 1 << a) != 0) { if (!ReadInt(r, out p.CooldownTicks[a])) return false; }
                     else p.CooldownTicks[a] = CountDown(was.CooldownTicks[a], gap);
                 }
-                for (int s = 0; s < Inventory.Slots; s++)
+                if ((mask & 1 << PRegalia) != 0) { if (!ReadRegalia(r, content, p)) return false; }
+                else
                 {
-                    if ((mask & 1 << PRegalia) == 0) p.Regalia[s] = was.Regalia[s];
-                    else if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
+                    Array.Copy(was.Regalia, p.Regalia, Inventory.Slots);
+                    Array.Copy(was.Grown, p.Grown, Inventory.Slots);
                 }
                 if ((mask & 1 << POrder) != 0) { if (!ReadOrder(r, p)) return false; }
                 else
@@ -757,7 +757,7 @@ namespace HollowCrown.Net
             for (int i = 0; i < AbilitySlots.Count; i++)
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
             for (int i = 0; i < Inventory.Slots; i++)
-                if (a.Regalia[i] != b.Regalia[i]) return false;
+                if (a.Regalia[i] != b.Regalia[i] || a.Grown[i] != b.Grown[i]) return false;
             return OwnStats.Same(a.Stats, b.Stats);
         }
 

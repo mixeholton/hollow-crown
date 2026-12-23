@@ -42,6 +42,12 @@ namespace HollowCrown.Client
         /// <summary>A stat's name inside a line: "max health".</summary>
         public static string Stat(StatId stat)
         {
+            switch (stat)
+            {
+                case StatId.MaxResource: return "max mana";
+                case StatId.ResourceRegen: return "mana regeneration";
+                case StatId.HealthRegen: return "health regeneration";
+            }
             string id = stat.ToString();
             var name = new StringBuilder();
             for (int i = 0; i < id.Length; i++)
@@ -64,6 +70,36 @@ namespace HollowCrown.Client
             {
                 if (text.Length > 0) text.Append('\n');
                 text.Append('+').Append(value.ToString("0.##", CultureInfo.InvariantCulture)).Append(unit).Append(' ').Append(Stat(stat));
+            }
+        }
+
+        /// <summary>
+        /// How a piece grows: "Grows by 0.5 attack damage with every Levy or monster you strike down, up to 60 times.";
+        /// held, also how far it has come: "So far 12 times: +6 attack damage". Empty for one that does not.
+        /// </summary>
+        public static string Growth(RegaliaDefinition regalia, int grown = -1)
+        {
+            if (regalia.Grows == GrowsWith.Nothing) return "";
+            var text = new StringBuilder("Grows by ");
+            Gains(1, "");
+            text.Append(regalia.Grows switch
+            {
+                GrowsWith.Blows => " with every Levy or monster you strike down",
+                GrowsWith.Falls => " with every enemy Claimant you fell or help to fell",
+                _ => " every minute you hold it",
+            }).Append(", up to ").Append(regalia.GrowsMost).Append(" times.");
+            if (grown < 0) return text.ToString();
+            text.Append("\nSo far ").Append(grown).Append(grown == 1 ? " time" : " times");
+            if (grown == 0) return text.Append('.').ToString();
+            text.Append(": ");
+            Gains(grown, "+");
+            return text.Append('.').ToString();
+
+            void Gains(int times, string sign)
+            {
+                for (int i = 0; i < regalia.GrowthStats.Length; i++)
+                    text.Append(i == 0 ? "" : i == regalia.GrowthStats.Length - 1 ? " and " : ", ").Append(sign)
+                        .Append(Number(regalia.GrowthValues[i] * times, "0.##")).Append(' ').Append(Stat(regalia.GrowthStats[i]));
             }
         }
 

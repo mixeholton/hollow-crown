@@ -113,12 +113,12 @@ public class WrenTests
         while (_world.Tick < bound + SimInfo.SecondsToTicks(4) - 2) _match.Step();
         Assert.That(knight.Health, Is.EqualTo(1700f), "not a moment early");
         _match.Step();
-        Assert.That(knight.Health, Is.EqualTo(1780f), "80 at rank 1");
-        Assert.That(squire.Health, Is.EqualTo(1780f));
+        Assert.That(knight.Health, Is.EqualTo(1795f), "95 at rank 1");
+        Assert.That(squire.Health, Is.EqualTo(1795f));
         Assert.That(knight.Vow.IsActive || squire.Vow.IsActive, Is.False);
 
         _world.Combat.Deal(null, knight, DamageType.True, 100f);
-        Assert.That(squire.Health, Is.EqualTo(1780f), "no more sharing");
+        Assert.That(squire.Health, Is.EqualTo(1795f), "no more sharing");
     }
 
     [Test]

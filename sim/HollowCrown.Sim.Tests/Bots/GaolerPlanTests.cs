@@ -179,7 +179,7 @@ public class GaolerPlanTests
         foreach (Unit u in rig.Session.Team1) u.Position = home; // the others start from far away
         Unit first = rig.Session.Team1[0];
         first.Position = pit + new Vec2(-6, 0);
-        rig.RunTo(GaolerAt + 4 * Second); // time enough to walk up and swing, were it to start alone
+        rig.RunTo(GaolerAt + 3 * Second); // time enough to walk up and swing, were it to start alone
         Assert.That(rig.Driver.Brain(TeamId.Team1).GaolerPit, Is.EqualTo(chosen), "still the same pit");
         Assert.That(Vec2.Distance(rig.Session.Team1[1].Position, pit), Is.GreaterThan(TakeGaolerRadius), "the others are not there yet");
         rig.World.Units.TryGet(rig.Driver.News.Pit(chosen).Gaoler, out Unit? gaoler);

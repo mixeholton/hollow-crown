@@ -18,10 +18,18 @@ namespace HollowCrown.Editor
     {
         private const float Side = 104f, Gap = 6f;
 
-        public static void Draw(GameContent content, RenderTexture target)
+        /// <summary>How high a sheet of this width must be to hold them all.</summary>
+        public static int Height(GameContent content, int width) =>
+            Mathf.CeilToInt(Ids(content).Length / Mathf.Floor(width / (Side + Gap))) * (int)(Side + Gap);
+
+        private static string[] Ids(GameContent content)
         {
             IEnumerable<string> abilities = Enumerable.Range(0, content.Claimants.Count).SelectMany(c => content.Claimants[c].Abilities).Where(a => a != null).Select(a => a!.Id);
-            string[] ids = abilities.Concat(Enumerable.Range(0, content.Regalia.Count).Select(i => content.Regalia[i].Id)).ToArray();
+            return abilities.Concat(Enumerable.Range(0, content.Regalia.Count).Select(i => content.Regalia[i].Id)).ToArray();
+        }
+
+        public static void Draw(GameContent content, RenderTexture target)
+        {
             UIDocument document = OwnHudView.CreateDocument(null);
             PanelSettings settings = Object.Instantiate(document.panelSettings);
             settings.targetTexture = target;
@@ -36,7 +44,7 @@ namespace HollowCrown.Editor
             sheet.style.alignContent = Align.FlexStart;
             document.rootVisualElement.Add(sheet);
             var pictures = new List<PictureElement>();
-            foreach (string id in ids)
+            foreach (string id in Ids(content))
             {
                 var element = new PictureElement { Picture = Picture.Of(id) };
                 element.style.width = element.style.height = Side;

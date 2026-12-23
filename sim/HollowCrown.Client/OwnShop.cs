@@ -16,7 +16,9 @@ namespace HollowCrown.Client
         public bool Affordable;
         /// <summary>A slot is free, or becomes free as the parts are used up.</summary>
         public bool HasRoom;
-        /// <summary>The server would sell it now: the shop is open, and the gold and the room are there.</summary>
+        /// <summary>It does not double what is held: one of each finished piece, one pair of boots.</summary>
+        public bool MayHold;
+        /// <summary>The server would sell it now: the shop is open, it may be held, and the gold and the room are there.</summary>
         public bool CanBuy;
     }
 
@@ -58,7 +60,8 @@ namespace HollowCrown.Client
                 o.Price = Shop.PriceFor(regalia, o.Definition, out o.UsedSlots);
                 o.Affordable = gold >= o.Price;
                 o.HasRoom = Shop.SlotFor(regalia, o.UsedSlots) >= 0;
-                o.CanBuy = IsOpen && o.Affordable && o.HasRoom;
+                o.MayHold = Shop.MayHold(regalia, o.Definition, o.UsedSlots);
+                o.CanBuy = IsOpen && o.Affordable && o.HasRoom && o.MayHold;
             }
             for (int s = 0; s < _sell.Length; s++) _sell[s] = regalia[s] is RegaliaDefinition piece ? _shop.SellPriceOf(piece) : 0;
         }

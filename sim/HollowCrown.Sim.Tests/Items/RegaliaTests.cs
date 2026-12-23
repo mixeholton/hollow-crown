@@ -97,6 +97,7 @@ public class RegaliaTests
         """;
         string all = string.Join("\n", Assert.Throws<ContentException>(() => RegaliaCatalogue.Load(json))!.Errors);
 
+        Assert.That(all, Does.Contain("schema must be 2"));
         Assert.That(all, Does.Contain("range must be positive"));
         Assert.That(all, Does.Contain("sellRefund"));
         Assert.That(all, Does.Contain("positive whole number"));
@@ -107,7 +108,66 @@ public class RegaliaTests
         Assert.That(all, Does.Contain("sparkle"));
     }
 
+    /// <summary>
+    /// What a piece gives for its price, by what the parts cost: no finished piece is worth less than its price in parts
+    /// (or nobody would build it), and none half as much again (or everybody would).
+    /// </summary>
+    [Test]
+    public void Every_finished_piece_is_worth_its_price()
+    {
+        var worth = new System.Collections.Generic.Dictionary<StatId, float>
+        {
+            [StatId.AttackDamage] = 40f, [StatId.AttackSpeed] = 2500f, [StatId.AbilityPower] = 21.75f, [StatId.Armor] = 20f, [StatId.Resist] = 22.5f,
+            [StatId.MaxHealth] = 2.67f, [StatId.MoveSpeed] = 750f, [StatId.MaxResource] = 2f, [StatId.ResourceRegen] = 250f, [StatId.HealthRegen] = 167f,
+            [StatId.AbilityHaste] = 35f,
+        };
+        for (int i = 0; i < _regalia.Count; i++)
+        {
+            RegaliaDefinition d = _regalia[i];
+            float value = 0f, grown = 0f;
+            for (int s = 0; s < d.FlatStats.Length; s++) value += d.FlatValues[s] * worth[d.FlatStats[s]];
+            for (int s = 0; s < d.PercentStats.Length; s++) value += d.PercentValues[s] * worth[d.PercentStats[s]];
+            for (int s = 0; s < d.GrowthStats.Length; s++) grown += d.GrowthValues[s] * d.GrowsMost * worth[d.GrowthStats[s]];
+            Assert.That((value + grown) / d.Cost, Is.InRange(0.99f, 1.5f), $"{d.Id}: {value:0} and {grown:0} grown, for {d.Cost}");
+            if (d.Kind != RegaliaKind.Part && d.Components.Length > 0) Assert.That((value + grown) / d.Cost, Is.GreaterThan(1.04f), d.Id);
+        }
+    }
+
     // ---------------- Buying ----------------
+
+    [Test]
+    public void The_parts_of_a_part_count_too()
+    {
+        Unit hero = Hero(_base);
+        GiveGold(hero, 5000);
+        foreach (string part in new[] { "iron_band", "quick_gauntlet", "iron_band", "quick_gauntlet" }) Assert.That(Buy(hero, "regalia." + part), Is.True);
+        int gold = hero.Gold;
+        Assert.That(Buy(hero, "regalia.regicide"), Is.True, "through a Kingsbane it never held");
+        Assert.That(gold - hero.Gold, Is.EqualTo(2900 - 2 * 400 - 2 * 300));
+        Assert.That(hero.Regalia.Count, Is.EqualTo(1));
+
+        Assert.That(Buy(hero, "regalia.iron_band"), Is.True);
+        Assert.That(Shop.PriceFor(hero, _regalia.Get("regalia.regicide"), out int used), Is.EqualTo(2500), "one band is counted once");
+        Assert.That(used, Is.EqualTo(0b10));
+    }
+
+    [Test]
+    public void One_of_each_finished_piece_and_one_pair_of_boots()
+    {
+        Unit hero = Hero(_base);
+        GiveGold(hero, 50000);
+        Assert.That(Buy(hero, "regalia.ashen_scepter"), Is.True);
+        Assert.That(Buy(hero, "regalia.ashen_scepter"), Is.False, "a second");
+        Assert.That(Buy(hero, "regalia.pyre_scepter"), Is.True, "what is made of it");
+        Assert.That(Buy(hero, "regalia.ashen_scepter"), Is.True, "the first is gone into the pyre");
+        Assert.That(Buy(hero, "regalia.pilgrim_boots"), Is.True);
+        Assert.That(Buy(hero, "regalia.pilgrim_boots"), Is.False);
+        Assert.That(Buy(hero, "regalia.vigil_boots"), Is.True, "out of the pair it has");
+        int gold = hero.Gold;
+        Assert.That(Buy(hero, "regalia.iron_sabatons"), Is.False, "another pair");
+        Assert.That(hero.Gold, Is.EqualTo(gold));
+        Assert.That(Buy(hero, "regalia.ruby_heart") && Buy(hero, "regalia.ruby_heart"), Is.True, "parts as often as one likes");
+    }
 
     [Test]
     public void Buying_in_base_costs_gold_and_gives_stats_and_is_refused_elsewhere_or_when_poor()

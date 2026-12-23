@@ -60,7 +60,7 @@ public class PictureTests
     public void No_two_are_drawn_alike_and_none_is_left_over()
     {
         string[] all = Everything().ToArray();
-        Assert.That(all.Length, Is.GreaterThanOrEqualTo(72));
+        Assert.That(all.Length, Is.GreaterThanOrEqualTo(92));
         string Drawn(string id) => string.Join("|", Picture.Of(id)!.Layers.Select(l => $"{l.Tone} {l.Width} " + string.Join(" ", l.Steps.Select(s => $"{s.Op}{s.A}{s.B}{s.D}{s.Radius}"))));
         Assert.That(all.Select(Drawn), Is.Unique);
         Assert.That(Picture.Of("brakka.chisel"), Is.Null);

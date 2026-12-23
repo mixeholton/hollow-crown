@@ -252,6 +252,30 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void A_piece_that_grows_shows_how_often_it_has()
+        {
+            Unit purse = _session.World.Units.Spawn(TeamId.Team2, new Vec2(80f, 55f), 0.4f);
+            purse.Role = UnitRole.Expendable;
+            purse.GoldBounty = 2600;
+            purse.Stats.SetBase(StatId.MaxHealth, 100f);
+            purse.RestoreFullHealth();
+            _session.World.Combat.Deal(_me, purse, DamageType.True, 1e7f);
+            _session.Match.Step();
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Content.Regalia.Get("regalia.lasting_taper").Index), Is.True);
+            Show();
+            Assert.That((_view.Grown(0).text, _view.Grown(1).text), Is.EqualTo(("0", "")));
+            for (int t = 0; t < 2 * 60 * 30; t++) _session.Match.Step();
+            Show();
+            RuntimePanels.Layout();
+            Assert.That(_view.Grown(0).text, Is.EqualTo("2"));
+            _view.Point(_view.Regalia(0).worldBound.center, _hud);
+            Assert.That(_view.Hint.Body.text, Does.Contain("So far 2 times: +8 ability power"));
+            Assert.That(_session.World.Shop!.TrySell(_me, 0), Is.True);
+            Show();
+            Assert.That(_view.Grown(0).text, Is.EqualTo(""));
+        }
+
+        [Test]
         public void What_the_pointer_rests_on_is_said_over_the_panel()
         {
             Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Content.Regalia.Get("regalia.pilgrim_boots").Index), Is.True);

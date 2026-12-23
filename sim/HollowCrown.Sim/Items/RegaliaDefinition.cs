@@ -1,0 +1,63 @@
+using HollowCrown.Sim.Stats;
+
+namespace HollowCrown.Sim.Items
+{
+    /// <summary>What a piece of Regalia is for: its shelf in the shop.</summary>
+    public enum RegaliaKind : byte
+    {
+        /// <summary>Cheap, and what the others are made of. As many of one as one likes.</summary>
+        Part,
+        /// <summary>Attack damage and attack speed.</summary>
+        Blade,
+        /// <summary>Ability power and mana.</summary>
+        Candle,
+        /// <summary>Health, armor and resist.</summary>
+        Guard,
+        /// <summary>For those who help: haste and regeneration.</summary>
+        Aid,
+        /// <summary>One has two feet: one pair at a time, whichever.</summary>
+        Boots,
+    }
+
+    /// <summary>What a piece that grows grows with.</summary>
+    public enum GrowsWith : byte
+    {
+        Nothing,
+        /// <summary>Every Levy or monster its owner strikes down.</summary>
+        Blows,
+        /// <summary>Every enemy Claimant whose fall its owner has the kill or an assist of.</summary>
+        Falls,
+        /// <summary>Every whole minute it is held, alive or fallen.</summary>
+        Minutes,
+    }
+
+    /// <summary>One piece of Regalia (an item), from content/regalia/regalia.json.</summary>
+    public sealed class RegaliaDefinition
+    {
+        public string Id = "";
+        /// <summary>Position in the catalogue: what <c>Command.Buy</c> carries and the state hash records.</summary>
+        public int Index;
+        public RegaliaKind Kind;
+        /// <summary>Full price. Owned components count toward it and are used up.</summary>
+        public int Cost;
+        public RegaliaDefinition[] Components = System.Array.Empty<RegaliaDefinition>();
+        public StatId[] FlatStats = System.Array.Empty<StatId>();
+        public float[] FlatValues = System.Array.Empty<float>();
+        public StatId[] PercentStats = System.Array.Empty<StatId>();
+        public float[] PercentValues = System.Array.Empty<float>();
+
+        public GrowsWith Grows;
+        /// <summary>How many times it grows at most.</summary>
+        public int GrowsMost;
+        /// <summary>What it gains each time, flat.</summary>
+        public StatId[] GrowthStats = System.Array.Empty<StatId>();
+        public float[] GrowthValues = System.Array.Empty<float>();
+
+        /// <summary>
+        /// Whether one who holds <paramref name="other"/> may not have this too: a second of the same finished piece,
+        /// or a second pair of boots. Parts are held as often as one likes.
+        /// </summary>
+        public bool Excludes(RegaliaDefinition other) =>
+            Kind == RegaliaKind.Boots ? other.Kind == RegaliaKind.Boots : Kind != RegaliaKind.Part && other == this;
+    }
+}

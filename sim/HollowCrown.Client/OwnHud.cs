@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HollowCrown.Net;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Abilities;
@@ -70,6 +71,7 @@ namespace HollowCrown.Client
         private readonly float[] _stats = new float[UnitStats.StatCount];
         private long _channelFrom;
         private readonly RegaliaDefinition?[] _regalia = new RegaliaDefinition?[Inventory.Slots];
+        private readonly int[] _grown = new int[Inventory.Slots];
 
         public OwnHud(GameContent content, WireContent wire)
         {
@@ -125,6 +127,10 @@ namespace HollowCrown.Client
 
         public ref readonly HudAbility Ability(int slot) => ref _abilities[slot];
         public RegaliaDefinition? Regalia(int slot) => _regalia[slot];
+        /// <summary>How often the piece in this slot has grown.</summary>
+        public int Grown(int slot) => _grown[slot];
+        /// <summary>What to buy for this Claimant, in order: what suits its first strength.</summary>
+        public IReadOnlyList<RegaliaDefinition> Build => Claimant == null ? Array.Empty<RegaliaDefinition>() : _catalogue.BuildFor(Claimant.Strengths);
         public OwnShop Shop { get; }
 
         /// <summary>Takes in a snapshot: false, showing nothing, if this Claimant's private block is not in it.</summary>
@@ -150,6 +156,7 @@ namespace HollowCrown.Client
             ChannelShare = 0f;
             Array.Clear(_abilities, 0, _abilities.Length);
             Array.Clear(_regalia, 0, _regalia.Length);
+            Array.Clear(_grown, 0, _grown.Length);
             Shop.Close();
             return false;
         }
@@ -175,6 +182,7 @@ namespace HollowCrown.Client
             AbilityDefinition?[]? kit = _kits[v.Archetype];
             for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, casting == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
+            Array.Copy(p.Grown, _grown, _grown.Length);
             Shop.Update(in v, _regalia, Gold);
         }
 

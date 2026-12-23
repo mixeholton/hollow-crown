@@ -59,7 +59,7 @@ namespace HollowCrown.Sim.Bots
             TeamPerception seen = context.Perception;
 
             BotSkills.SpendSkillPoint(commands, me);
-            BotSkills.Shop(context.Shop, commands, me);
+            BotShopping.Shop(context.Shop, commands, me, _seat.Build);
             if (me.IsDead) return;
 
             float health = BotSkills.HealthShare(me);

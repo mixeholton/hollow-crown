@@ -311,8 +311,8 @@ public class SnapshotTests
         (_, int bytes) = Encode(s);
         TestContext.Out.WriteLine($"full snapshot at 3:00: {s.Count} units, {bytes} bytes, {bytes / (double)s.Count:0.0} bytes a unit, {s.LanternCount} lanterns");
         // Beside the units: a lantern takes 46 bits, a line of the scoreboard up to 12 bytes, a death in the kill feed 6,
-        // an own Claimant's stats (protocol 14) up to 18.
-        Assert.That(bytes, Is.LessThan(21 * s.Count + 18 * s.PrivateCount + 7 * s.LanternCount + 12 * s.Score.SeatCount + 6 * s.Score.RecentFalls));
+        // an own Claimant's stats (protocol 14) up to 18, and its six slots of Regalia a byte each.
+        Assert.That(bytes, Is.LessThan(21 * s.Count + (18 + 6) * s.PrivateCount + 7 * s.LanternCount + 12 * s.Score.SeatCount + 6 * s.Score.RecentFalls));
     }
 
     // ---------------- The Crown ----------------
@@ -641,7 +641,7 @@ public class SnapshotTests
                 w.WriteVarUInt((uint)p.CooldownTicks[a]);
             }
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)
-                w.WriteVarUInt((uint)(i == 0 && r == 0 && l.Regalia >= 0 ? l.Regalia : p.Regalia[r]));
+                w.WriteVarUInt((uint)(i == 0 && r == 0 && l.Regalia >= 0 ? l.Regalia : p.Regalia[r]) << 1); // none of them has grown
             w.WriteRanged((int)p.Order, 0, (int)Snapshot.LastOrder);
             if (p.Order == OrderType.Cast) w.WriteRanged(p.OrderSlot, 0, CommandCodec.MaxCastSlot);
             w.WriteBool(!p.OrderTarget.IsNone);

@@ -1,38 +1,29 @@
+using System;
 using System.Collections.Generic;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Data;
 using HollowCrown.Sim.Stats;
 
 namespace HollowCrown.Sim.Items
 {
-    /// <summary>One piece of Regalia (an item), from content/regalia/regalia.json.</summary>
-    public sealed class RegaliaDefinition
-    {
-        public string Id = "";
-        /// <summary>Position in the catalogue: what <c>Command.Buy</c> carries and the state hash records.</summary>
-        public int Index;
-        /// <summary>Full price. Owned components count toward it and are used up.</summary>
-        public int Cost;
-        public RegaliaDefinition[] Components = System.Array.Empty<RegaliaDefinition>();
-        public StatId[] FlatStats = System.Array.Empty<StatId>();
-        public float[] FlatValues = System.Array.Empty<float>();
-        public StatId[] PercentStats = System.Array.Empty<StatId>();
-        public float[] PercentValues = System.Array.Empty<float>();
-    }
-
     /// <summary>
     /// Every piece of Regalia and the shop rules. Strict loading, every error at once. A piece may only be built
-    /// from pieces listed above it, so build paths can never loop, and never costs less than its components.
+    /// from pieces listed above it, so build paths can never loop, and never costs less than its components. It also names
+    /// what to buy, piece after piece, for each first strength a Claimant can have (<see cref="BuildFor"/>).
     /// </summary>
     public sealed class RegaliaCatalogue
     {
-        public const int SchemaVersion = 1;
+        public const int SchemaVersion = 2;
 
         private readonly RegaliaDefinition[] _all;
         private readonly Dictionary<string, RegaliaDefinition> _byId;
+        private readonly Dictionary<ClaimantStrength, RegaliaDefinition[]> _builds;
 
-        private RegaliaCatalogue(RegaliaDefinition[] all, Dictionary<string, RegaliaDefinition> byId, float shopRange, float sellRefund)
+        private RegaliaCatalogue(RegaliaDefinition[] all, Dictionary<string, RegaliaDefinition> byId,
+            Dictionary<ClaimantStrength, RegaliaDefinition[]> builds, float shopRange, float sellRefund)
         {
+            _builds = builds;
             _all = all;
             _byId = byId;
             ShopRange = shopRange;
@@ -48,6 +39,17 @@ namespace HollowCrown.Sim.Items
 
         public RegaliaDefinition Get(string id) =>
             _byId.TryGetValue(id, out RegaliaDefinition? d) ? d : throw new KeyNotFoundException($"no regalia '{id}'");
+
+        /// <summary>
+        /// The pieces that suit a Claimant with these strengths, in the order to buy them: by the first of them that has
+        /// a build. Empty if none has.
+        /// </summary>
+        public IReadOnlyList<RegaliaDefinition> BuildFor(IReadOnlyList<ClaimantStrength> strengths)
+        {
+            for (int i = 0; i < strengths.Count; i++)
+                if (_builds.TryGetValue(strengths[i], out RegaliaDefinition[]? build)) return build;
+            return Array.Empty<RegaliaDefinition>();
+        }
 
         public static RegaliaCatalogue Load(string json)
         {
@@ -84,7 +86,7 @@ namespace HollowCrown.Sim.Items
             {
                 ObjectReader e = r.Child(list[i], $"regalia[{i}]");
                 float cost = e.RequireFloat("cost");
-                var d = new RegaliaDefinition { Id = e.RequireString("id"), Cost = (int)cost };
+                var d = new RegaliaDefinition { Id = e.RequireString("id"), Cost = (int)cost, Kind = ReadName<RegaliaKind>(e, "kind") };
                 if (!(cost > 0f) || d.Cost != cost) e.Error("cost must be a positive whole number");
 
                 var components = new List<RegaliaDefinition>();
@@ -108,6 +110,7 @@ namespace HollowCrown.Sim.Items
 
                 ReadStats(e, "stats", out d.FlatStats, out d.FlatValues);
                 ReadStats(e, "percentStats", out d.PercentStats, out d.PercentValues);
+                ReadGrowth(e, d);
                 e.ReportUnknownProperties();
 
                 if (d.Id.Length == 0) continue;
@@ -120,9 +123,68 @@ namespace HollowCrown.Sim.Items
                 all.Add(d);
                 byId.Add(d.Id, d);
             }
+            Dictionary<ClaimantStrength, RegaliaDefinition[]> builds = ReadBuilds(r, byId);
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
-            return new RegaliaCatalogue(all.ToArray(), byId, range, refund);
+            return new RegaliaCatalogue(all.ToArray(), byId, builds, range, refund);
+        }
+
+        private static void ReadGrowth(ObjectReader e, RegaliaDefinition d)
+        {
+            ObjectReader? g = e.OptionalObject("grows");
+            if (g == null) return;
+            d.Grows = ReadName<GrowsWith>(g, "with");
+            if (d.Grows == GrowsWith.Nothing) g.Error("with must say what it grows with");
+            d.GrowsMost = g.OptionalInt("most", 0);
+            if (d.GrowsMost < 1) g.Error("most must be positive");
+            ReadStats(g, "stats", out d.GrowthStats, out d.GrowthValues);
+            if (d.GrowthStats.Length == 0) g.Error("stats must say what it gains");
+            g.ReportUnknownProperties();
+        }
+
+        private static Dictionary<ClaimantStrength, RegaliaDefinition[]> ReadBuilds(ObjectReader r, Dictionary<string, RegaliaDefinition> byId)
+        {
+            var builds = new Dictionary<ClaimantStrength, RegaliaDefinition[]>();
+            ObjectReader? block = r.OptionalObject("builds");
+            if (block == null) return builds;
+            foreach (string name in block.PropertyNames)
+            {
+                IReadOnlyList<JsonValue> list = block.RequireArray(name);
+                if (!TryName(name, out ClaimantStrength strength)) block.Error($"\"{name}\" is no strength");
+                var build = new List<RegaliaDefinition>();
+                for (int i = 0; i < list.Count; i++)
+                {
+                    string id = list[i].Kind == JsonKind.String ? list[i].AsString() : "";
+                    if (!byId.TryGetValue(id, out RegaliaDefinition? piece)) block.Error($"{name}: no regalia '{id}'");
+                    else if (build.Exists(b => piece.Excludes(b))) block.Error($"{name}: '{id}' cannot be held with those before it");
+                    else build.Add(piece);
+                }
+                if (list.Count < 1 || list.Count > Inventory.Slots) block.Error($"{name} needs from 1 to {Inventory.Slots} pieces");
+                builds[strength] = build.ToArray();
+            }
+            return builds;
+        }
+
+        private static T ReadName<T>(ObjectReader e, string property) where T : struct, Enum
+        {
+            string name = e.RequireString(property);
+            if (name.Length > 0 && !TryName(name, out T _)) e.Error($"unknown {property} \"{name}\"");
+            TryName(name, out T value);
+            return value;
+        }
+
+        /// <summary>A name as content writes it, its first letter small: not a number, which Enum.TryParse would take.</summary>
+        private static bool TryName<T>(string name, out T value) where T : struct, Enum
+        {
+            foreach (T v in (T[])Enum.GetValues(typeof(T)))
+            {
+                string known = v.ToString();
+                if (name != char.ToLowerInvariant(known[0]) + known.Substring(1)) continue;
+                value = v;
+                return true;
+            }
+            value = default;
+            return false;
         }
 
         private static void ReadStats(ObjectReader e, string name, out StatId[] stats, out float[] values)

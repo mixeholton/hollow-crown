@@ -169,17 +169,54 @@ namespace HollowCrown.Tests
                 Assert.That(card.Name.text, Is.EqualTo(HudText.Name(Content.Regalia[i].Id)));
                 Assert.That(card.Price.text, Is.EqualTo(Content.Regalia[i].Cost.ToString()));
                 Assert.That(card.Picture.Picture, Is.Not.Null.And.SameAs(Picture.Of(Content.Regalia[i].Id)));
-                Assert.That(card.Gives.text, Is.EqualTo(HudText.Stats(Content.Regalia[i])));
                 Assert.That(r.xMin >= window.xMin && r.xMax <= window.xMax && r.yMin >= window.yMin && r.yMax <= window.yMax, Is.True, card.Name.text);
-                Assert.That(card.Gives.worldBound.yMax, Is.LessThanOrEqualTo(card.Parts.text == "" ? r.yMax : card.Parts.worldBound.yMin + 1f), card.Name.text + ": the lines do not run together");
-                Assert.That(card.Price.worldBound.xMax, Is.LessThanOrEqualTo(r.xMax), card.Name.text);
+                Assert.That(card.Name.worldBound.xMax, Is.LessThanOrEqualTo(r.xMax), card.Name.text + ": its name fits");
+                Assert.That(card.Name.worldBound.yMax, Is.LessThanOrEqualTo(card.Price.worldBound.yMin + 2f), card.Name.text);
+                Assert.That(card.Price.worldBound.yMax, Is.LessThanOrEqualTo(r.yMax + 1f), card.Name.text);
+                int suits = ShopText.PlaceInBuild(_hud, Content.Regalia[i]);
+                Assert.That(card.Place.text, Is.EqualTo(suits < 0 ? "" : (suits + 1).ToString()), card.Name.text);
+                if (suits >= 0) Assert.That(card.Price.worldBound.xMax, Is.LessThanOrEqualTo(card.Place.worldBound.xMin), card.Name.text);
                 Assert.That(_shop.PieceAt(r.center), Is.EqualTo(i));
                 for (int j = 0; j < i; j++) Assert.That(r.Overlaps(_shop.Card(j).Root.worldBound), Is.False);
             }
-            Assert.That(_shop.Card(Piece("kingsbane")).Parts.text, Is.EqualTo("from Iron Band + Quick Gauntlet"));
+            foreach (Label shelf in _shop.Shelves) Assert.That(shelf.worldBound.xMax, Is.LessThanOrEqualTo(window.xMax), shelf.text);
             for (int s = 0; s < Inventory.Slots; s++) Assert.That(_shop.HeldAt(_shop.Held(s).worldBound.center), Is.EqualTo(s));
             _shop.Show(false);
             Assert.That(_shop.PieceAt(_shop.Card(0).Root.worldBound.center), Is.EqualTo(-1), "shut, there is nothing to click");
+        }
+
+        [Test]
+        public void What_the_pointer_rests_on_is_told_whole_and_stays_until_the_next()
+        {
+            Open();
+            Assert.That(_shop.AboutMore.text, Does.StartWith("Rest the pointer"));
+            Rect about = _shop.About.worldBound;
+            for (int i = 0; i < Content.Regalia.Count; i++)
+            {
+                PointAt(_shop.Card(i).Root);
+                Frame();
+                RuntimePanels.Layout();
+                RegaliaDefinition piece = Content.Regalia[i];
+                Assert.That((_shop.AboutTitle.text, _shop.AboutGives.text, _shop.AboutMore.text), Is.EqualTo((HudText.Name(piece.Id), HudText.Stats(piece), ShopText.About(_hud, piece))));
+                foreach (Label said in new[] { _shop.AboutGives, _shop.AboutMore })
+                    Assert.That(said.worldBound.yMax <= about.yMax && said.worldBound.xMax <= about.xMax, Is.True, $"{piece.Id}: {said.text} at {said.worldBound} in {about}");
+                Assert.That(_shop.AboutGives.worldBound.xMax, Is.LessThanOrEqualTo(_shop.AboutMore.worldBound.xMin), piece.Id);
+            }
+            string last = _shop.AboutTitle.text;
+            PointAt(_shop.Note);
+            Frame();
+            Assert.That(_shop.AboutTitle.text, Is.EqualTo(last));
+
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Piece("pilgrim_boots")), Is.True);
+            Draw();
+            PointAt(_shop.Card(Piece("pilgrim_boots")).Root);
+            Frame();
+            Assert.That(_shop.AboutMore.text, Does.EndWith("You wear boots already."));
+            Assert.That(_shop.Card(Piece("pilgrim_boots")).Root.style.opacity.value, Is.LessThan(1f));
+            PointAt(_shop.Held(0));
+            Frame();
+            Assert.That(_shop.AboutMore.text, Is.EqualTo(ShopText.About(_hud, Content.Regalia[Piece("pilgrim_boots")], 0)));
+            Assert.That(() => { _input.Frame(_driver, _controls, _hud, Width, Height); }, Is.Not.AllocatingGCMemory());
         }
 
         [TestCase(false)]
@@ -215,14 +252,14 @@ namespace HollowCrown.Tests
         {
             Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Piece("ward_plate")), Is.True);
             Open();
-            Assert.That(_shop.Note.text, Is.EqualTo("Click a piece to buy it."));
+            Assert.That(_shop.Note.text, Does.StartWith("Click a piece to buy it."));
             _session.World.Commands.Enqueue(Command.Move(_me.Id, new Vec2(4f, 72f)));
             Step(8 * 30);
             Assert.That(_shop.Note.text, Does.StartWith("You can buy and sell at your fountain"));
             Assert.That(Asked(_shop.Held(0)), Is.Zero);
             _session.World.Combat.Deal(null, _me, DamageType.True, 1e7f);
             Step(2);
-            Assert.That(_shop.Note.text, Is.EqualTo("Click a piece to buy it."), "the fallen may shop");
+            Assert.That(_shop.Note.text, Does.StartWith("Click a piece to buy it."), "the fallen may shop");
             Assert.That(Asked(_shop.Held(0)), Is.EqualTo(1));
         }
 

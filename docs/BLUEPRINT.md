@@ -538,7 +538,7 @@ chaotic game separate only big gaps (9 of 12 happens by chance about 7% of the t
 equal. Retreating at 20% (bravery) neither helped nor hurt.
 
 **Dummy as built (M3, `Bots/DummyBot`, `Bots/BotMatch`):** thinks 5×/s, staggered. It spends one skill point a
-think (ultimate first, else the lowest basic; from M4 it reads only its team's perception), buys the dearest regalia it can afford at the shop or while dead,
+think (ultimate first, else the lowest basic; from M4 it reads only its team's perception), buys the next piece of its Claimant's build at the shop or while dead (`BotShopping`, below),
 waits in the fountain until 95% health, and below 30% recalls (or walks home if an enemy Claimant is the
 nearest threat). Otherwise it fights the best enemy it can see within 8 m (Claimants, then Levies, then
 structures; never monsters) with the first ready ability that reaches, then auto-attacks. It never picks a
@@ -583,10 +583,9 @@ that it is listed as noise. It is a report: flags never fail verify. **[Certain]
 matches):** Team 1 won 10 of 32, **flagged**: on a mirrored map with every line-up played from both sides that is a
 bias of the sim, not of a Claimant (open task in PROGRESS). Claimants: Grael and Wren 22 (flagged), Ilse 20, Kesh
 and Vesper 18, Mordaunt and Quill 14, Rook 12, Brakka and Sorrel 10 (flagged); each role pair adds to 32, since a
-Claimant always meets its pair's other half. Regalia say little yet: every bot buys the dearest piece it can
-afford, whatever its kit, so most Claimants end with the same three (Kingsbane, Quick Gauntlet, Wraith Cowl, each
-about 50%); Hollow Veil 18 of 21 is flagged on few matches. **[Guessing]** Item balance needs bots that buy for
-their kit before this table means anything.
+Claimant always meets its pair's other half. Regalia said little then: every bot bought the dearest piece it
+could afford. Since 2026-12-23 bots buy for their Claimant (Regalia and the shop, below). **[Likely]** What the table
+says of a piece is still mostly who wins: a late finished piece is held by those ahead, a part by those behind.
 
 **Map-side fairness (M4, fixed 2026-12-20).** **[Certain]** The 10-of-32 above was the sim, in seven places, each
 found by a probe that played the same Claimant and bot on both sides and compared every unit with its mirror twin
@@ -868,10 +867,32 @@ with no killer (e.g. damage from a dead source) earns nothing. The killer gets 3
 
 Six slots per Claimant. A Claimant shops within 9 m of its team's spawn point, or anywhere while dead. A piece
 lists the pieces it `buildsFrom` (only pieces above it in the file, so build paths cannot loop); buying it uses up
-one owned copy of each listed component, directly (no deeper search) and counts their prices toward the full
-price, and needs a free slot only after they are gone. Selling pays back 70% of the full price. Stats are
+one owned copy of each listed component and counts their prices toward the full price; for a component not held, the
+parts of that component count (a Regicide from two Iron Bands and two Quick Gauntlets, with no Kingsbane between). It
+needs a free slot only after they are gone. Selling pays back 70% of the full price. Stats are
 modifiers under one source per slot, so selling removes exactly that piece. A Claimant who loses max health by
 selling has health clamped to the new maximum. **[Guessing]** All prices and stats are starting points.
+
+**32 pieces, six kinds** (schema 2, 2026-12-23, after the owner ended a match with six Ashen Scepters and 3,508 gold):
+`part` (ten, cheap, held as often as one likes), `blade`, `candle`, `guard`, `aid`, `boots`. Of a finished piece one
+holds one, and one pair of boots, whichever (`RegaliaDefinition.Excludes`; the shop says so). A test weighs every
+finished piece by what its stats cost as parts: from 1.04 to 1.5 times its price, growth counted in full.
+
+**Pieces that grow** (`Items/RegaliaGrowth`, called by the economy system, which knows who felled whom): `grows` says
+with what, how often at most and by how much. `blows`: a Levy or monster its owner strikes down (Notched Axe, Hollow
+Heart, 60 times); `falls`: a kill or an assist (Black Ledger, 10 times); `minutes`: each whole minute held, dead or
+alive (Lasting Taper, 10 times). The count is kept in the slot, is part of the state hash and goes over the wire
+(protocol 15, a byte only for a piece that has grown); what it gains is full, as at a level-up; it is lost when sold.
+
+**Builds:** `builds` names six pieces in order for each first strength a Claimant can have. The shop numbers them for
+the player, and bots buy them (`Bots/BotShopping`): the next whole if the purse reaches, else its dearest part that it
+does, else they save. The client's shop has a shelf for each kind, and says of the piece under the pointer what it
+gives, how it grows, what it is made of and goes into, whom it suits, and why one may not have it (`ShopText`).
+
+**Balance with bots that buy for their Claimant** (200 Hard matches a run, each run another seed): win rates of
+Claimants ran from 28% to 72% at first, since those who scale with ability power had never had any.After five rounds
+of tuning, 40% to 61% and 101 matches to 99 between the sides (seed 31337). Still out: Tobias 61, Linnet 59, Kesh and
+Brakka 40. **[Certain]** A run of 200 puts a Claimant some 4 points off by luck alone; finer tuning waits for the new map.
 
 **Gold income and recall** (`Economy/IncomeSystem`, `Economy/RecallSystem`, `content/economy/economy.json`):
 Claimants in the match on tick 1 get 500 starting gold, then 2 gold every whole second from 1:30, alive or dead.
@@ -947,8 +968,8 @@ starting points for playtests.
 
 - **Quill** (`Glyph` effect): Q Glyph of Fire (burns in 2.2 m for 3 s), W Glyph of Binding (slows), E Blot
   (skillshot + silence), R Final Edict (big delayed blast). Writing a glyph over one of his own of a kind it
-  combines with erases both and casts the combo at their midpoint: Fire + Binding = a 3 m blast with a 1 s
-  stun. Glyphs of one kind, or of another scribe, never mix. Combos are listed on both glyphs.
+  combines with erases both and casts the combo at their midpoint: Fire + Binding = a 3 m blast with a
+  0.75 s stun. Glyphs of one kind, or of another scribe, never mix. Combos are listed on both glyphs.
 
 - **Lady Vesper** (`Reveal` effect and `Vision/VisionSources`, `Nearsight` status): Q Wick Bolt (skillshot), W
   Lantern (her team sees a 7 m circle for 6 s, through fog, whoever stands there), E Snuff (a 3.5 m darkness for
@@ -959,11 +980,11 @@ starting points for playtests.
   of them for 4 s. A target holds one huntress's tethers at a time: a rival starts over at one. Death cuts them.
   Q Piercing Arrow (skillshot through 3), W Slip the Line (3 tethers: she leaps 5 m straight away, otherwise a small
   slow), E Reel In (3 tethers: the target is hauled to her as a knockback, stopping when their bodies meet,
-  otherwise light damage), R Grand Hunt (+40-60% attack speed and +2 m range for 6 s). A reel spends all the
+  otherwise light damage), R Grand Hunt (+30-50% attack speed and +1.5 m range for 6 s). A reel spends all the
   tethers; a fallback spends none. Rooted, Slip the Line does nothing and spends nothing.
 - **Rook, the Siege Engineer** (`Deploy` effect; a stance on Rook herself, not a summoned unit): R Deploy toggles
-  a ballista. Setting up: rooted at once, +5 m attack range and +20/30/40% attack damage, but no shot may start
-  for 0.75 s. Deployed: rooted (move orders and her own dash do nothing), firing at 10 m. Packing: the bonuses go
+  a ballista. Setting up: rooted at once, +5 m attack range and +25/35/45% attack damage, but no shot may start
+  for 0.5 s. Deployed: rooted (move orders and her own dash do nothing), firing at 10 m. Packing: the bonuses go
   at once and she can neither move nor shoot for 1.25 s; pressing again then does nothing. Death packs it.
   Two fields carry it all (`BallistaDeployed`, `BallistaReadyTick`, read by `CanMove`/`CanAttack`); no system.
   Q Bolt (skillshot with a 1.5 m knockback), W Caltrops (a 2.5 m slowing field), E Recoil (a fixed 4 m dash: her
@@ -977,7 +998,7 @@ starting points for playtests.
   nearest other allied Claimant within 6 m of it (Wren herself if she is the nearest; Levies never). For 4 s, half
   of the damage either takes, after its own mitigation, lands on the other as it is: not mitigated again, never
   passed back, and Mordaunt's Sentence still counts it. If both still stand within 8 m at the end, each is healed
-  80-240 (+50% AP, Wren's cast); a death or straying apart breaks it with nothing. A shared blow can kill both.
+  95-275 (+50% AP, Wren's cast); a death or straying apart breaks it with nothing. A shared blow can kill both.
   Q Rebuke (targeted damage and a 1 s silence), E Sanctuary (a shield on an ally), R Last Rites (an 8 m heal and
   shield around her).
 
@@ -1010,7 +1031,7 @@ comes from `MatchConfig.WithPicks` (the server's `--pick`).
 - **Ysolt** (`Foretell` effect, `Units/ProphecyState` on the victim, `ProphecySystem`): any health lost counts, whoever
   deals it; what a shield takes does not. True: magic damage and a 1 s stun at once. Time out: a small slow. One
   prophecy a victim; it dies with the victim and outlives Ysolt's death. Q Falling Star (lands after 0.5 s), E Solar Wind (pushes all around her 3 m away), R Conjunction (three blasts).
-- **Gawen** (passive `{"type":"LongShot","from":3,"perMetre":0.07,"max":0.28}`, `Combat/LongShot`): attacks only,
+- **Gawen** (passive `{"type":"LongShot","from":3,"perMetre":0.06,"max":0.24}`, `Combat/LongShot`): attacks only,
   measured edge to edge when the arrow leaves the bow. Q Clothyard Shaft (13 m skillshot), W Stave (pushes all around him 3.5 m away),
   E Draw to the Ear (+1.25 m range and attack speed for 4 s), R Arrow Storm (3 s of arrows on a 4 m circle, with a slow).
 - **Blaise** (SpawnArea `"contested": true`): W Standard is a 4 m circle for 6 s that gives allies attack damage and

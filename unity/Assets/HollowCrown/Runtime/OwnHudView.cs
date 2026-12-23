@@ -32,6 +32,8 @@ namespace HollowCrown.View
         private readonly AbilityButton[] _abilities = new AbilityButton[AbilitySlots.Count];
         private readonly PictureElement[] _regalia = new PictureElement[Inventory.Slots];
         private readonly RegaliaDefinition?[] _shownRegalia = new RegaliaDefinition?[Inventory.Slots];
+        private readonly Label[] _grown = new Label[Inventory.Slots];
+        private readonly int[] _shownGrown = { -1, -1, -1, -1, -1, -1 };
         private int _health = -1, _maxHealth = -1, _resource = -1, _maxResource = -1, _level = -1, _gold = -1, _clock = -1, _respawn = -1, _points = -1;
         private float _shieldShare = -1f, _channelShare = -1f;
         private HudChannel _channel;
@@ -133,6 +135,9 @@ namespace HollowCrown.View
                 PictureElement item = Box(new PictureElement(), Slot, Trim);
                 item.style.width = item.style.height = 58;
                 item.style.marginRight = item.style.marginBottom = 6;
+                Label grown = _grown[i] = Over(item);
+                grown.style.unityTextAlign = TextAnchor.LowerRight;
+                grown.style.paddingRight = 3;
                 grid.Add(_regalia[i] = item);
             }
             GoldText = new Label();
@@ -165,6 +170,8 @@ namespace HollowCrown.View
         public Label GoldText { get; }
         public AbilityButton Ability(int slot) => _abilities[slot];
         public PictureElement Regalia(int slot) => _regalia[slot];
+        /// <summary>On a piece that grows: how often it has.</summary>
+        public Label Grown(int slot) => _grown[slot];
         public HintView Hint { get; }
         public bool Shown { get; private set; }
 
@@ -214,7 +221,8 @@ namespace HollowCrown.View
                 for (int i = 0; i < _regalia.Length; i++)
                 {
                     if (!(hud.Regalia(i) is RegaliaDefinition piece) || !_regalia[i].worldBound.Contains(at)) continue;
-                    if (!Hint.Says(piece, i)) Hint.Say(piece, i, HudText.Name(piece.Id), HudText.Stats(piece), _regalia[i]);
+                    int version = i + Inventory.Slots * hud.Grown(i);
+                    if (!Hint.Says(piece, version)) Hint.Say(piece, version, HudText.Name(piece.Id), Words(piece, hud.Grown(i)), _regalia[i]);
                     return;
                 }
                 if (Stats.Root.worldBound.Contains(at))
@@ -255,12 +263,17 @@ namespace HollowCrown.View
             for (int i = 0; i < _regalia.Length; i++)
             {
                 RegaliaDefinition? piece = hud.Regalia(i);
+                int grown = piece == null || piece.Grows == GrowsWith.Nothing ? -1 : hud.Grown(i);
+                if (grown != _shownGrown[i]) _grown[i].text = (_shownGrown[i] = grown) < 0 ? "" : Number(grown);
                 if (ReferenceEquals(piece, _shownRegalia[i])) continue;
                 _shownRegalia[i] = piece;
                 _regalia[i].Picture = piece == null ? null : Picture.Of(piece.Id);
                 Border(_regalia[i], piece == null ? Trim : Gold);
             }
         }
+
+        private static string Words(RegaliaDefinition piece, int grown) =>
+            piece.Grows == GrowsWith.Nothing ? HudText.Stats(piece) : HudText.Stats(piece) + "\n" + HudText.Growth(piece, grown);
 
         private void Bars(OwnHud hud)
         {

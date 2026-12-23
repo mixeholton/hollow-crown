@@ -9,10 +9,17 @@ namespace HollowCrown.Sim.Items
 
         private readonly RegaliaDefinition?[] _items = new RegaliaDefinition?[Slots];
         private readonly ModifierSource[] _sources = new ModifierSource[Slots];
+        private readonly int[] _grown = new int[Slots];
+        private readonly long[] _heldSince = new long[Slots];
 
         public RegaliaDefinition? this[int slot] => _items[slot];
         internal System.ReadOnlySpan<RegaliaDefinition?> AsSpan() => _items;
         public ModifierSource SourceAt(int slot) => _sources[slot];
+        /// <summary>How often the piece in this slot has grown.</summary>
+        public int Grown(int slot) => _grown[slot];
+        /// <summary>The tick the piece in this slot was bought.</summary>
+        public long HeldSince(int slot) => _heldSince[slot];
+        internal void SetGrown(int slot, int grown) => _grown[slot] = grown;
 
         public static bool IsValidSlot(int slot) => slot >= 0 && slot < Slots;
 
@@ -33,16 +40,20 @@ namespace HollowCrown.Sim.Items
             return false;
         }
 
-        internal void Put(int slot, RegaliaDefinition regalia, ModifierSource source)
+        internal void Put(int slot, RegaliaDefinition regalia, ModifierSource source, long tick)
         {
             _items[slot] = regalia;
             _sources[slot] = source;
+            _grown[slot] = 0;
+            _heldSince[slot] = tick;
         }
 
         internal void Take(int slot)
         {
             _items[slot] = null;
             _sources[slot] = default;
+            _grown[slot] = 0;
+            _heldSince[slot] = 0;
         }
 
         internal void Clear()

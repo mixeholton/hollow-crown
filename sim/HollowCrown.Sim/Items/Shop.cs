@@ -8,7 +8,8 @@ namespace HollowCrown.Sim.Items
     /// <summary>
     /// Buying and selling Regalia (docs/BLUEPRINT.md §13). A Claimant shops within the catalogue's shop range of its
     /// team's spawn point, or anywhere while dead. Buying uses up owned components of the piece (one slot each) and
-    /// charges the full price minus their prices; it needs a free slot once the components are gone. Selling pays
+    /// charges the full price minus their prices; it needs a free slot once the components are gone, and may not double a
+    /// finished piece or a pair of boots. Selling pays
     /// back the sell refund of the full price. Commands reach these through <see cref="Commands.CommandSystem"/>.
     /// </summary>
     public sealed class Shop
@@ -36,22 +37,48 @@ namespace HollowCrown.Sim.Items
         public static int PriceFor(Unit unit, RegaliaDefinition regalia, out int usedSlots) =>
             PriceFor(unit.Regalia.AsSpan(), regalia, out usedSlots);
 
-        /// <summary>The gold an owner of <paramref name="inventory"/> (Regalia by slot) would pay for <paramref name="regalia"/>.</summary>
+        /// <summary>
+        /// The gold an owner of <paramref name="inventory"/> (Regalia by slot) would pay for <paramref name="regalia"/>: its
+        /// parts held come off, and for a part not held, the parts of that part.
+        /// </summary>
         public static int PriceFor(System.ReadOnlySpan<RegaliaDefinition?> inventory, RegaliaDefinition regalia, out int usedSlots)
         {
             usedSlots = 0; // bit mask of the slots whose pieces would be used up
-            int price = regalia.Cost;
+            return regalia.Cost - PartsHeld(inventory, regalia, ref usedSlots);
+        }
+
+        private static int PartsHeld(System.ReadOnlySpan<RegaliaDefinition?> inventory, RegaliaDefinition regalia, ref int usedSlots)
+        {
+            int worth = 0;
             for (int c = 0; c < regalia.Components.Length; c++)
             {
-                for (int s = 0; s < Inventory.Slots; s++)
-                {
-                    if ((usedSlots & (1 << s)) != 0 || inventory[s] != regalia.Components[c]) continue;
-                    usedSlots |= 1 << s;
-                    price -= regalia.Components[c].Cost;
-                    break;
-                }
+                RegaliaDefinition part = regalia.Components[c];
+                worth += Take(inventory, part, ref usedSlots) ? part.Cost : PartsHeld(inventory, part, ref usedSlots);
             }
-            return price;
+            return worth;
+        }
+
+        /// <summary>Marks the first slot not yet taken that holds <paramref name="piece"/>; false if there is none.</summary>
+        internal static bool Take(System.ReadOnlySpan<RegaliaDefinition?> inventory, RegaliaDefinition piece, ref int taken)
+        {
+            for (int s = 0; s < Inventory.Slots; s++)
+            {
+                if ((taken & (1 << s)) != 0 || inventory[s] != piece) continue;
+                taken |= 1 << s;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="regalia"/> may join what is held once the used slots are empty: one of each finished
+        /// piece, one pair of boots (<see cref="RegaliaDefinition.Excludes"/>).
+        /// </summary>
+        public static bool MayHold(System.ReadOnlySpan<RegaliaDefinition?> inventory, RegaliaDefinition regalia, int usedSlots)
+        {
+            for (int s = 0; s < Inventory.Slots; s++)
+                if ((usedSlots & (1 << s)) == 0 && inventory[s] is RegaliaDefinition held && regalia.Excludes(held)) return false;
+            return true;
         }
 
         /// <summary>Where a bought piece goes: the first slot free once the used ones are; −1 without room.</summary>
@@ -73,7 +100,7 @@ namespace HollowCrown.Sim.Items
             if (regaliaIndex < 0 || regaliaIndex >= Catalogue.Count || !CanShop(unit)) return false;
             RegaliaDefinition regalia = Catalogue[regaliaIndex];
             int price = PriceFor(unit, regalia, out int used);
-            if (unit.Gold < price) return false;
+            if (unit.Gold < price || !MayHold(unit.Regalia.AsSpan(), regalia, used)) return false;
 
             int target = SlotFor(unit.Regalia.AsSpan(), used);
             if (target < 0) return false; // no room
@@ -98,11 +125,8 @@ namespace HollowCrown.Sim.Items
         private static void Add(World world, Unit unit, int slot, RegaliaDefinition regalia)
         {
             ModifierSource source = world.NewModifierSource();
-            for (int i = 0; i < regalia.FlatStats.Length; i++)
-                unit.Stats.AddModifier(new StatModifier(regalia.FlatStats[i], ModifierKind.Flat, regalia.FlatValues[i], source));
-            for (int i = 0; i < regalia.PercentStats.Length; i++)
-                unit.Stats.AddModifier(new StatModifier(regalia.PercentStats[i], ModifierKind.PercentAdd, regalia.PercentValues[i], source));
-            unit.Regalia.Put(slot, regalia, source);
+            unit.Regalia.Put(slot, regalia, source, world.Tick);
+            RegaliaGrowth.Wear(unit, regalia, source, 0);
         }
 
         private static void Remove(Unit unit, int slot)

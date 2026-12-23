@@ -61,7 +61,7 @@ public class BlaiseTests
         for (int i = 0; i < 150; i++)
         {
             _match.Step();
-            Assert.That(Damage(friend), Is.EqualTo(110f).Within(1e-3f), $"never twice, never a gap (tick {i})");
+            Assert.That(Damage(friend), Is.EqualTo(108f).Within(1e-3f), $"never twice, never a gap (tick {i})");
         }
         Assert.That((Damage(levy), Damage(far)), Is.EqualTo((Damage(friend), 100f)));
         friend.Position = new Vec2(25, 10);
@@ -77,7 +77,7 @@ public class BlaiseTests
         Unit friend = Spawn(TeamId.Team1, 15), foe = Spawn(TeamId.Team2, 16);
         Raise();
         Run(16);
-        Assert.That(Damage(friend), Is.EqualTo(110f).Within(1e-3f), "one against one");
+        Assert.That(Damage(friend), Is.EqualTo(108f).Within(1e-3f), "one against one");
         Assert.That(Damage(foe), Is.EqualTo(100f));
         Unit second = Spawn(TeamId.Team2, 14);
         Run(31);
@@ -85,7 +85,7 @@ public class BlaiseTests
         Assert.That(_world.Areas.Count, Is.EqualTo(1), "but it stands");
         _world.Combat.Deal(null, second, DamageType.True, 5000);
         Run(16);
-        Assert.That(Damage(friend), Is.EqualTo(110f).Within(1e-3f));
+        Assert.That(Damage(friend), Is.EqualTo(108f).Within(1e-3f));
     }
 
     [Test]
@@ -95,7 +95,8 @@ public class BlaiseTests
         for (int i = 0; i < 3; i++) Spawn(TeamId.Team2, 14 + i, UnitRole.Expendable);
         Raise();
         Run(31);
-        Assert.That((_world.Areas.Count, Damage(levy)), Is.EqualTo((1, 110f)), "nobody contests it");
+        Assert.That(_world.Areas.Count, Is.EqualTo(1), "nobody contests it");
+        Assert.That(Damage(levy), Is.EqualTo(108f).Within(1e-3f));
         Spawn(TeamId.Team2, 16);
         Run(15);
         Assert.That(_world.Areas.Count, Is.Zero);
@@ -112,6 +113,6 @@ public class BlaiseTests
         Assert.That(standard.Contested, Is.True);
         _world.Areas.Spawn(_blaise, Ground, 4, Affects.Allies, 1, _world.Tick, 1, 15, 60, standard.OnPulse);
         Run(5);
-        Assert.That(Damage(friend), Is.EqualTo(110f).Within(1e-3f));
+        Assert.That(Damage(friend), Is.EqualTo(108f).Within(1e-3f));
     }
 }

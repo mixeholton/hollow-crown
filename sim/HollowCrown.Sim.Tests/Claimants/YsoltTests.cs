@@ -61,9 +61,9 @@ public class YsoltTests
         _match.Step();
         Assert.That(_foe.Prophecy.IsActive, Is.False);
         Assert.That(Has(StatusKind.Stun), Is.True);
-        Assert.That(_foe.Health, Is.EqualTo(800f - 80f).Within(0.1f), "the stars' own 80, on no resistance");
+        Assert.That(_foe.Health, Is.EqualTo(800f - 90f).Within(0.1f), "the stars' own 90, on no resistance");
         for (int i = 0; i < 150; i++) _match.Step();
-        Assert.That(_foe.Health, Is.EqualTo(720f).Within(0.1f), "once");
+        Assert.That(_foe.Health, Is.EqualTo(710f).Within(0.1f), "once");
         Assert.That(Has(StatusKind.Slow), Is.False, "and nothing for the time running out");
     }
 

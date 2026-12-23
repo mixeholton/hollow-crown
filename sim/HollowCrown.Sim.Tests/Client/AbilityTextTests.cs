@@ -51,7 +51,7 @@ public class AbilityTextTests
         Assert.That(unlearned, Does.Not.Contain("Next rank"));
         Assert.That(AbilityText.Of(Ability("brakka.chisel_strike"), 5, Stats), Does.Not.Contain("Next rank"), "none after the last");
         Assert.That(AbilityText.Of(Ability("vesper.wick_bolt"), 1), Is.EqualTo(
-            "Rank 1 of 5\nCosts 45, again after 6 s, reaches 9 m\n\nThe first enemy it hits takes 70 (70 + 65% ability power) magic damage.\n\n" +
+            "Rank 1 of 5\nCosts 45, again after 6 s, reaches 9 m\n\nThe first enemy it hits takes 70 (70 + 75% ability power) magic damage.\n\n" +
             "Next rank: damage 70 to 110, cooldown 6 to 5.5 s, cost 45 to 50"), "without stats, its own amounts");
     }
 
@@ -64,31 +64,31 @@ public class AbilityTextTests
     [TestCase("kesh.turncloak", 1, "You hide in an allied Levy for up to 6 s, and no enemy sees or hurts you. When you come out, enemies within 2.5 m take 128 (80 + 60% attack damage) physical damage and are slowed by 40% for 1.5 s. If the Levy dies first, you are stunned for 1.25 s.")]
     [TestCase("mordaunt.shackle", 1, "The first enemy it hits takes 80 (60 + 50% ability power) magic damage and cannot walk for 1 s.")]
     [TestCase("mordaunt.execution", 1, "If your Sentence on the target is above its health, it dies at once. Otherwise the target takes 214 (150 + 80% attack damage) physical damage.")]
-    [TestCase("quill.glyph_of_fire", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it take 28 (16 + 30% ability power) magic damage a second. Written over your other glyph, both are gone and enemies within 3 m of the middle take 128 (100 + 70% ability power) magic damage and are stunned for 1 s.")]
-    [TestCase("quill.glyph_of_binding", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it are slowed by 35%. Written over your other glyph, both are gone and enemies within 3 m of the middle take 128 (100 + 70% ability power) magic damage and are stunned for 1 s.")]
+    [TestCase("quill.glyph_of_fire", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it take 24 (16 + 20% ability power) magic damage a second. Written over your other glyph, both are gone and enemies within 3 m of the middle take 110 (90 + 50% ability power) magic damage and are stunned for 0.75 s.")]
+    [TestCase("quill.glyph_of_binding", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it are slowed by 35%. Written over your other glyph, both are gone and enemies within 3 m of the middle take 110 (90 + 50% ability power) magic damage and are stunned for 0.75 s.")]
     [TestCase("vesper.lantern", 1, "Your side sees everything within 7 m of the spot for 6 s, in bushes and behind walls too.")]
     [TestCase("vesper.snuff", 1, "A circle of 3.5 m lasts for 4 s: enemies in it see 70% less far and take 26 (20 + 16% ability power) magic damage a second.")]
     [TestCase("vesper.lights_out", 1, "A circle of 8 m around you lasts for 4 s: enemies in it see 90% less far and are slowed by 20%. Enemies within 8 m take 232 (200 + 80% ability power) magic damage.")]
-    [TestCase("ilse.piercing_arrow", 1, "The first 3 enemies it hits take 140 (60 + 100% attack damage) physical damage.")]
+    [TestCase("ilse.piercing_arrow", 1, "The first 3 enemies it hits take 128 (60 + 85% attack damage) physical damage.")]
     [TestCase("ilse.slip_the_line", 1, "With 3 threads on the target you leap 5 m away from it, and the threads are spent. With fewer, the target is slowed by 20% for 1 s.")]
     [TestCase("ilse.reel_in", 1, "With 3 threads on the target it is hauled 5 m toward you, and the threads are spent. With fewer, the target takes 72 (40 + 40% attack damage) physical damage.")]
-    [TestCase("ilse.grand_hunt", 1, "You have +40% attack speed and +2 m attack range for 6 s.")]
-    [TestCase("rook.bolt", 1, "The first enemy it hits takes 158 (70 + 110% attack damage) physical damage and is pushed 1.5 m away.")]
+    [TestCase("ilse.grand_hunt", 1, "You have +30% attack speed and +1.5 m attack range for 6 s.")]
+    [TestCase("rook.bolt", 1, "The first enemy it hits takes 170 (70 + 125% attack damage) physical damage and is pushed 1.5 m away.")]
     [TestCase("rook.recoil", 1, "You dash 4 m.")]
-    [TestCase("rook.deploy", 1, "Sets your ballista up in 0.75 s: +5 m attack range and +20% attack damage, but you cannot walk. Cast again to pack it up in 1.25 s.")]
+    [TestCase("rook.deploy", 1, "Sets your ballista up in 0.5 s: +5 m attack range and +25% attack damage, but you cannot walk. Cast again to pack it up in 1.25 s.")]
     [TestCase("sorrel.seed", 1, "After 2 s, allies within 2.5 m of the spot are healed for 74 (60 + 35% ability power). An enemy who steps on it before then destroys it.")]
     [TestCase("sorrel.dead_queens_garden", 1, "A circle of 6 m around you lasts for 4 s: allies in it are healed for 68 (60 + 20% ability power) a second.")]
-    [TestCase("wren.vow", 1, "Binds the ally to the nearest allied Claimant within 6 m, you included, for 4 s: each takes 50% of the damage dealt to the other. It breaks if they are over 8 m apart. If it holds, both are healed for 100 (80 + 50% ability power).")]
-    [TestCase("wren.last_rites", 1, "You and allies within 8 m are healed for 174 (150 + 60% ability power) and gain a shield of 112 (100 + 30% ability power) for 3 s.")]
-    [TestCase("tobias.toll", 1, "Enemies within 3.5 m take 55 (40 + 30% armor) magic damage and take 80% of what your bell has stored as magic damage. If the bell was full, enemies within 3.5 m are stunned for 1 s.")]
-    [TestCase("tobias.last_bell", 1, "3 times 1 s apart, enemies within 5 m take 102 (70 + 30% ability power + 2% max health) magic damage and are thrown into the air for 0.4 s.")]
+    [TestCase("wren.vow", 1, "Binds the ally to the nearest allied Claimant within 6 m, you included, for 4 s: each takes 50% of the damage dealt to the other. It breaks if they are over 8 m apart. If it holds, both are healed for 115 (95 + 50% ability power).")]
+    [TestCase("wren.last_rites", 1, "You and allies within 8 m are healed for 182 (150 + 80% ability power) and gain a shield of 112 (100 + 30% ability power) for 3 s.")]
+    [TestCase("tobias.toll", 1, "Enemies within 3.5 m take 50 (35 + 30% armor) magic damage and take 65% of what your bell has stored as magic damage. If the bell was full, enemies within 3.5 m are stunned for 1 s.")]
+    [TestCase("tobias.last_bell", 1, "3 times 1 s apart, enemies within 5 m take 97 (70 + 30% ability power + 1.5% max health) magic damage and are thrown into the air for 0.4 s.")]
     [TestCase("linnet.stiletto", 1, "If the enemy does not see you, or has for less than 1.5 s, the target takes 173 (85 + 110% attack damage) physical damage and cannot use abilities for 0.75 s. Otherwise the target takes 114 (50 + 80% attack damage) physical damage.")]
     [TestCase("linnet.word_in_the_dark", 1, "You dash up to 5 m to the target. If the enemy does not see you, or has for less than 1.5 s, the target takes 372 (260 + 140% attack damage) physical damage. Otherwise the target takes 250 (170 + 100% attack damage) physical damage.")]
-    [TestCase("ysolt.foretell", 1, "You foretell that the target loses 15% of its max health within 4 s. Come true: the target takes 104 (80 + 60% ability power) magic damage and is stunned for 1 s. If not: the target is slowed by 25% for 1 s.")]
-    [TestCase("ysolt.conjunction", 1, "After 0.4 s, 3 times 0.6 s apart, enemies within 3.5 m of the spot take 139 (125 + 35% ability power) magic damage.")]
+    [TestCase("ysolt.foretell", 1, "You foretell that the target loses 15% of its max health within 4 s. Come true: the target takes 120 (90 + 75% ability power) magic damage and is stunned for 1 s. If not: the target is slowed by 25% for 1 s.")]
+    [TestCase("ysolt.conjunction", 1, "After 0.4 s, 3 times 0.6 s apart, enemies within 3.5 m of the spot take 143 (125 + 45% ability power) magic damage.")]
     [TestCase("gawen.arrow_storm", 1, "After 0.6 s, a circle of 4 m lasts for 2.9 s: enemies in it take 120 (80 + 50% attack damage) physical damage a second and are slowed by 25%.")]
-    [TestCase("blaise.standard", 1, "A circle of 4 m lasts for 6 s: allies in it have +10% attack damage and +10 armor. It works only while no more enemy Claimants than your own stand in it, and falls to enemies alone in it.")]
-    [TestCase("blaise.to_me", 1, "You and allies within 6 m gain a shield of 74 (60 + 35% ability power) and have +20% move speed for 2.5 s.")]
+    [TestCase("blaise.standard", 1, "A circle of 4 m lasts for 6 s: allies in it have +8% attack damage and +8 armor. It works only while no more enemy Claimants than your own stand in it, and falls to enemies alone in it.")]
+    [TestCase("blaise.to_me", 1, "You and allies within 6 m gain a shield of 64 (50 + 35% ability power) and have +15% move speed for 2.5 s.")]
     public void Every_kind_of_effect_has_its_words(string id, int rank, string text) => Assert.That(Words(id, rank), Is.EqualTo(text));
 
     /// <summary>What no ability of today has: poison, a weakening, a line, a circle of exactly three beats, the same change twice.</summary>
@@ -112,9 +112,9 @@ public class AbilityTextTests
     [Test]
     public void The_next_rank_names_each_change_once()
     {
-        Assert.That(Next("blaise.kings_silence", 1), Is.EqualTo("damage 144 to 224, lasts 1.5 to 1.75 s, shield 136 to 216, cooldown 92 to 80 s"));
-        Assert.That(Next("tobias.toll", 1), Is.EqualTo("damage 55 to 75, bell 80 to 90%, cooldown 9.6 to 8.8 s"));
-        Assert.That(Next("rook.deploy", 1), Is.EqualTo("attack damage 20 to 30%"));
+        Assert.That(Next("blaise.kings_silence", 1), Is.EqualTo("damage 138 to 218, lasts 1.5 to 1.75 s, shield 116 to 176, cooldown 92 to 80 s"));
+        Assert.That(Next("tobias.toll", 1), Is.EqualTo("damage 50 to 70, bell 65 to 75%, cooldown 9.6 to 8.8 s"));
+        Assert.That(Next("rook.deploy", 1), Is.EqualTo("attack damage 25 to 35%"));
         Assert.That(Next("march", 1), Is.EqualTo("move speed 20 to 25%, attack speed 20 to 25%, cooldown 12.8 to 12 s"));
 
         static string Next(string id, int rank) =>
@@ -192,6 +192,6 @@ public class AbilityTextTests
     [TestCase("claimant.mordaunt", "Strengths: Fighter, Control\n\nSentence: 100% of the health you take from an enemy is its Sentence. It fades once you have not hurt that enemy for 4 s.")]
     [TestCase("claimant.ilse", "Strengths: Marksman, Control\n\nThreads: each attack ties a thread to its target, up to 3. They hold for 4 s.")]
     [TestCase("claimant.tobias", "Strengths: Tank, Protector\n\nThe bell: 30% of every enemy blow is stored in it, up to 20% of your max health. It dies away 5 s after the last blow.")]
-    [TestCase("claimant.gawen", "Strengths: Marksman\n\nLong shot: attacks hit 7% harder for each metre beyond 3, up to 28%.")]
+    [TestCase("claimant.gawen", "Strengths: Marksman\n\nLong shot: attacks hit 6% harder for each metre beyond 3, up to 24%.")]
     public void What_a_Claimant_can_by_nature(string id, string text) => Assert.That(StatsText.Nature(Content.Claimants.Get(id)), Is.EqualTo(text));
 }

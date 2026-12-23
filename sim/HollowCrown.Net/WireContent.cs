@@ -17,6 +17,7 @@ namespace HollowCrown.Net
         private readonly string[] _abilities;
         private readonly Dictionary<string, int> _abilityIndex;
         private readonly Lane[] _lanes;
+        private readonly int[] _growsMost;
 
         public WireContent(GameContent content)
         {
@@ -29,6 +30,8 @@ namespace HollowCrown.Net
             (_archetypes, _archetypeIndex) = Number(ids, "archetype");
             (_abilities, _abilityIndex) = Number(new List<string>(content.Abilities.Ids), "ability");
             RegaliaCount = content.Regalia.Count;
+            _growsMost = new int[RegaliaCount + 1];
+            for (int i = 0; i < RegaliaCount; i++) _growsMost[i + 1] = content.Regalia[i].GrowsMost;
             _lanes = new Lane[content.Map.Lanes.Count];
             for (int i = 0; i < _lanes.Length; i++) _lanes[i] = content.Map.Lanes[i];
             Fingerprint = content.Fingerprint;
@@ -50,6 +53,8 @@ namespace HollowCrown.Net
         public Lane? LaneAt(int index) => index == 0 ? null : _lanes[index - 1];
         public int ArchetypeCount => _archetypes.Length;
         public int RegaliaCount { get; }
+        /// <summary>How often the Regalia of this wire number (its place in the catalogue + 1) can grow; 0 for none.</summary>
+        public int GrowsMost(int regalia) => _growsMost[regalia];
 
         public string Archetype(int index) => _archetypes[index];
 

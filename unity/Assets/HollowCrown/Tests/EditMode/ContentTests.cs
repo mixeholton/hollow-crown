@@ -111,8 +111,7 @@ namespace HollowCrown.Tests
                     Assert.That(shop.Card(i).Name.text, Is.EqualTo(HudText.Name(Content.Regalia[i].Id)));
                     Fits(misfits, shop.Card(i).Name, $"{Content.Regalia[i].Id} in the shop");
                     OneLine(misfits, shop.Card(i).Name, $"{Content.Regalia[i].Id} in the shop");
-                    foreach (string line in shop.Card(i).Gives.text.Split('\n'))
-                        if (shop.Card(i).Gives.worldBound.x + Wide(shop.Card(i).Gives, line) > shop.Card(i).Picture.worldBound.x) misfits.Add($"'{line}' runs into its picture");
+                    if (shop.Card(i).Name.worldBound.x + Wide(shop.Card(i).Name, shop.Card(i).Name.text) > shop.Card(i).Root.worldBound.xMax - 2f) misfits.Add($"'{shop.Card(i).Name.text}' runs out of its card");
                     shop.Held(0).text = HudText.Name(Content.Regalia[i].Id) + "\nsells for 1000";
                     RuntimePanels.Layout();
                     Fits(misfits, shop.Held(0), $"{Content.Regalia[i].Id} held");

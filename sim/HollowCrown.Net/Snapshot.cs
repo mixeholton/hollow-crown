@@ -163,6 +163,8 @@ namespace HollowCrown.Net
         public readonly int[] CooldownTicks = new int[AbilitySlots.Count];
         /// <summary>Each inventory slot's Regalia as catalogue index + 1; 0 for empty.</summary>
         public readonly int[] Regalia = new int[Inventory.Slots];
+        /// <summary>How often each of them has grown.</summary>
+        public readonly int[] Grown = new int[Inventory.Slots];
         /// <summary>The order it is carrying out: what its player last told it, until done. The point quantised.</summary>
         public OrderType Order;
         public int OrderSlot;
@@ -387,6 +389,7 @@ namespace HollowCrown.Net
                     {
                         RegaliaDefinition? item = u.Regalia[r];
                         p.Regalia[r] = item == null ? 0 : item.Index + 1;
+                        p.Grown[r] = u.Regalia.Grown(r);
                     }
                     p.Order = u.Order.Type;
                     p.OrderSlot = u.Order.Slot; // 0 for any order but a cast
@@ -1088,7 +1091,7 @@ namespace HollowCrown.Net
                 w.WriteRanged(p.Ranks[a], 0, MaxRank);
                 w.WriteVarUInt((uint)p.CooldownTicks[a]);
             }
-            for (int r = 0; r < Inventory.Slots; r++) w.WriteVarUInt((uint)p.Regalia[r]);
+            WriteRegalia(w, p);
             WriteOrder(w, p);
             w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
             WriteMotion(w, p);
@@ -1123,6 +1126,29 @@ namespace HollowCrown.Net
             return ok;
         }
 
+        /// <summary>Each slot's piece, doubled, and one more if it has grown: then how often follows.</summary>
+        private static void WriteRegalia(BitWriter w, ClaimantPrivate p)
+        {
+            for (int s = 0; s < Inventory.Slots; s++)
+            {
+                w.WriteVarUInt((uint)p.Regalia[s] << 1 | (p.Grown[s] > 0 ? 1u : 0u));
+                if (p.Grown[s] > 0) w.WriteVarUInt((uint)p.Grown[s]);
+            }
+        }
+
+        private static bool ReadRegalia(BitReader r, WireContent content, ClaimantPrivate p)
+        {
+            for (int s = 0; s < Inventory.Slots; s++)
+            {
+                if (!ReadInt(r, out int raw)) return false;
+                p.Regalia[s] = raw >> 1;
+                p.Grown[s] = 0;
+                if (p.Regalia[s] > content.RegaliaCount) return false;
+                if ((raw & 1) != 0 && (!ReadInt(r, out p.Grown[s]) || p.Grown[s] < 1 || p.Grown[s] > content.GrowsMost(p.Regalia[s]))) return false;
+            }
+            return true;
+        }
+
         private static bool ReadPrivate(BitReader r, WireContent content, ClaimantPrivate p)
         {
             if (!ReadInt(r, out p.Gold) || !ReadInt(r, out p.Experience) || !ReadInt(r, out p.SkillPoints) ||
@@ -1132,8 +1158,7 @@ namespace HollowCrown.Net
                 p.Ranks[a] = r.ReadRanged(0, MaxRank);
                 if (!ReadInt(r, out p.CooldownTicks[a])) return false;
             }
-            for (int s = 0; s < Inventory.Slots; s++)
-                if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
+            if (!ReadRegalia(r, content, p)) return false;
             if (!ReadOrder(r, p) || !ReadHit(r, out p.HitTicksAgo) || !ReadMotion(r, p)) return false;
             p.AimedAtBy = ReadOptionalId(r);
             return OwnStats.Read(r, p.Stats);

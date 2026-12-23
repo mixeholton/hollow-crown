@@ -88,11 +88,11 @@ public class RookTests
         Unit far = Target(V(19, 10)); // 9 m: out of her normal 5 m reach
         long deployed = Toggle();
         Assert.That(_rook.Stats.Get(StatId.AttackRange), Is.EqualTo(_range + 5f));
-        Assert.That(_rook.Stats.Get(StatId.AttackDamage), Is.EqualTo(_damage * 1.2f).Within(0.01f), "+20% at rank 1");
+        Assert.That(_rook.Stats.Get(StatId.AttackDamage), Is.EqualTo(_damage * 1.25f).Within(0.01f), "+25% at rank 1");
 
         _world.Commands.Enqueue(Command.Attack(_rook.Id, far.Id));
         float health = far.Health;
-        Assert.That(QuietUntil(deployed + Ticks(0.75f) - 1), Is.True, "no shot even starts during the 0.75 s set-up");
+        Assert.That(QuietUntil(deployed + Ticks(0.5f) - 1), Is.True, "no shot even starts during the 0.5 s set-up");
 
         for (int i = 0; i < 90 && far.Health == health; i++) _match.Step();
         Assert.That(far.Health, Is.LessThan(health), "then a 9 m shot lands");

@@ -56,7 +56,7 @@ public class OwnShopTests
     {
         var rig = new Rig();
         var random = new Random(7);
-        int bought = 0, sold = 0, away = 0, poor = 0, full = 0, parts = 0, fallen = 0;
+        int bought = 0, sold = 0, away = 0, poor = 0, full = 0, parts = 0, fallen = 0, twice = 0;
         rig.Step();
         for (int round = 0; round < 2_000; round++)
         {
@@ -86,10 +86,11 @@ public class OwnShopTests
             bool went = rig.World.Shop.TryBuy(rig.World, rig.Me, offer.Definition.Index);
             string at = $"round {round}: {offer.Definition.Id} for {offer.Price} of {gold}";
             Assert.That(went, Is.EqualTo(offer.CanBuy), at);
-            Assert.That(offer.CanBuy, Is.EqualTo(rig.Shop.IsOpen && offer.Affordable && offer.HasRoom), at);
+            Assert.That(offer.CanBuy, Is.EqualTo(rig.Shop.IsOpen && offer.Affordable && offer.HasRoom && offer.MayHold), at);
             Assert.That(gold - rig.Me.Gold, Is.EqualTo(went ? offer.Price : 0), at);
             if (!offer.Affordable) poor++;
             if (!offer.HasRoom) full++;
+            if (!offer.MayHold && offer.Affordable && offer.HasRoom) twice++;
             if (!went) continue;
             bought++;
             if (offer.UsedSlots == 0) continue;
@@ -103,8 +104,8 @@ public class OwnShopTests
             }
             Assert.That(got, Is.EqualTo(1), at);
         }
-        TestContext.Progress.WriteLine($"bought {bought} ({parts} with parts), sold {sold}; away {away}, fallen {fallen}, too dear {poor}, no room {full}");
-        Assert.That(new[] { bought, sold, away, poor, full, parts, fallen }, Has.All.GreaterThan(20));
+        TestContext.Progress.WriteLine($"bought {bought} ({parts} with parts), sold {sold}; away {away}, fallen {fallen}, too dear {poor}, no room {full}, a second of one {twice}");
+        Assert.That(new[] { bought, sold, away, poor, full, parts, fallen, twice }, Has.All.GreaterThan(20));
     }
 
     [Test]
@@ -148,7 +149,7 @@ public class OwnShopTests
             {
                 ShopOffer o = rig.Shop[i];
                 Assert.That((o.Definition, o.Price, o.UsedSlots), Is.EqualTo((Rich.Regalia[i], Rich.Regalia[i].Cost, 0)));
-                Assert.That(o.Affordable || o.HasRoom || o.CanBuy, Is.False);
+                Assert.That(o.Affordable || o.HasRoom || o.MayHold || o.CanBuy, Is.False);
             }
             for (int s = 0; s < Inventory.Slots; s++) Assert.That(rig.Shop.SellPrice(s), Is.Zero);
         }
@@ -163,9 +164,62 @@ public class OwnShopTests
 
     [TestCase("regalia.kingsbane", "+30 attack damage\n+25% attack speed")]
     [TestCase("regalia.quick_gauntlet", "+12% attack speed")]
-    [TestCase("regalia.courier_greaves", "+0.8 move speed\n+10% attack speed")]
+    [TestCase("regalia.courier_greaves", "+0.8 move speed\n+15% attack speed")]
+    [TestCase("regalia.abbey_chalice", "+2 mana regeneration\n+2.5 health regeneration")]
+    [TestCase("regalia.mourning_rosary", "+350 max health\n+25 ability haste\n+3 mana regeneration\n+2.5 health regeneration")]
     [TestCase("regalia.gaolers_mantle", "+35 armor\n+250 max health")]
     public void What_a_piece_gives(string id, string text) => Assert.That(HudText.Stats(Rich.Regalia.Get(id)), Is.EqualTo(text));
+
+    [TestCase("notched_axe", -1, "Grows by 0.5 attack damage with every Levy or monster you strike down, up to 60 times.")]
+    [TestCase("notched_axe", 1, "Grows by 0.5 attack damage with every Levy or monster you strike down, up to 60 times.\nSo far 1 time: +0.5 attack damage.")]
+    [TestCase("black_ledger", 0, "Grows by 6 ability power with every enemy Claimant you fell or help to fell, up to 10 times.\nSo far 0 times.")]
+    [TestCase("lasting_taper", 3, "Grows by 4 ability power, 20 max mana and 15 max health every minute you hold it, up to 10 times.\nSo far 3 times: +12 ability power, +60 max mana and +45 max health.")]
+    [TestCase("iron_band", 0, "")]
+    public void How_a_piece_grows(string id, int grown, string text) =>
+        Assert.That(HudText.Growth(Rich.Regalia.Get("regalia." + id), grown), Is.EqualTo(text));
+
+    [Test]
+    public void The_shop_says_what_a_piece_is_made_of_goes_into_whom_it_suits_and_why_not()
+    {
+        var rig = new Rig();
+        rig.Step(100 * 30);
+        string About(string id, int slot = -1) => ShopText.About(rig.Hud, Rich.Regalia.Get("regalia." + id), slot);
+        string who = HudText.ShortName(rig.Hud.Claimant!.Name);
+        Assert.That(About("mended_band"), Is.EqualTo("Goes into Dungeon Plate, Royal Shroud, Hollow Heart and Abbey Chalice."));
+        Assert.That(About("kingsbane"), Is.EqualTo("Made from Iron Band and Quick Gauntlet.\nGoes into Regicide."));
+        Assert.That(About("hollow_heart").Split('\n')[1], Is.EqualTo("Made from 2 Ruby Heart and Mended Band."));
+        RegaliaDefinition second = rig.Hud.Build[1];
+        Assert.That(ShopText.About(rig.Hud, second), Does.EndWith($"Suits {who}: 2nd to buy."));
+        Assert.That(ShopText.About(rig.Hud, rig.Hud.Build[0]), Does.EndWith($"Suits {who}: 1st to buy."));
+        Assert.That(ShopText.PlaceInBuild(rig.Hud, second), Is.EqualTo(1));
+        Assert.That(ShopText.PlaceInBuild(rig.Hud, Rich.Regalia.Get("regalia.iron_band")), Is.EqualTo(-1));
+
+        Assert.That(rig.Buy("regalia.pilgrim_boots") && rig.Buy("regalia.kingsbane") && rig.Buy("regalia.lasting_taper"), Is.True);
+        rig.Show();
+        Assert.That(About("kingsbane"), Does.EndWith("You have it already: one of each finished piece."));
+        Assert.That(About("kingsbane", 1), Does.EndWith("Goes into Regicide."), "the one it holds");
+        Assert.That(About("pilgrim_boots"), Does.EndWith("You wear boots already."));
+        Assert.That(About("pilgrim_boots", 0), Does.Not.Contain("already"), "the pair it wears");
+        Assert.That(About("lasting_taper", 2), Does.Contain("So far 0 times."));
+        Assert.That(About("vigil_boots"), Does.Not.Contain("already"), "made of the pair it wears");
+        foreach (string part in new[] { "iron_band", "iron_band", "iron_band" }) Assert.That(rig.Buy("regalia." + part), Is.True);
+        rig.Show();
+        Assert.That(About("ruby_heart"), Does.EndWith("No slot is free for it."));
+        foreach (RegaliaKind kind in Enum.GetValues<RegaliaKind>()) Assert.That(ShopText.Shelf(kind), Does.Contain(": "));
+    }
+
+    [Test]
+    public void The_panel_knows_how_far_a_piece_has_grown_and_what_suits_its_Claimant()
+    {
+        var rig = new Rig();
+        rig.Step(45 * 30);
+        Assert.That(rig.Buy("regalia.lasting_taper"), Is.True);
+        rig.Step(2 * 60 * 30 + 5);
+        Assert.That((rig.Hud.Grown(0), rig.Hud.Grown(1)), Is.EqualTo((2, 0)));
+        Assert.That(rig.Hud.Build, Is.SameAs(Rich.Regalia.BuildFor(rig.Hud.Claimant!.Strengths)));
+        Assert.That(rig.Hud.Update(new Snapshot(), rig.Me.Id), Is.False);
+        Assert.That(rig.Hud.Grown(0), Is.Zero);
+    }
 
     [Test]
     public void An_update_allocates_nothing()

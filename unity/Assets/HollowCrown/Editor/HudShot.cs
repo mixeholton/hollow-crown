@@ -39,6 +39,7 @@ namespace HollowCrown.Editor
             EconomySystem.GrantExperience(me, (Progression.TotalExperienceFor(7) + Progression.TotalExperienceFor(8)) / 2);
             foreach (int slot in new[] { 0, 1, 2, 0, 3 }) me.Abilities.Learn(slot);
             for (int t = 0; t < (shop ? 400 : 95) * 30; t++) session.Match.Step();
+            if (shop) session.World.Shop!.TryBuy(session.World, me, content.Regalia.Get("regalia.kingsbane").Index);
             if (!shop) session.World.Commands.Enqueue(Command.Recall(me.Id));
 
             var wire = new WireContent(content);
@@ -63,6 +64,12 @@ namespace HollowCrown.Editor
                 var window = new ShopView(view.Screen, hud.Shop, keys);
                 window.Show(shop);
                 window.Apply(hud);
+                if (shop)
+                {
+                    view.Apply(hud);
+                    RuntimePanels.Layout();
+                    window.Point(window.Card(content.Regalia.Get("regalia.lasting_taper").Index).Root.worldBound.center, hud);
+                }
                 if (rests is int on)
                 {
                     view.Apply(hud);
@@ -88,9 +95,9 @@ namespace HollowCrown.Editor
         /// </summary>
         /// <param name="board">With the scoreboard up instead, at the first moment with two deaths in the kill feed.</param>
         /// <param name="shoot">Takes the picture and calls back with it, to draw the HUD over it.</param>
-        public static void Fight(GameContent content, Camera camera, GreyboxMaterials materials, bool board, Action<Action<RenderTexture>> shoot)
+        public static void Fight(GameContent content, Camera camera, GreyboxMaterials materials, bool board, Action<Action<RenderTexture>> shoot, ulong seed = 9)
         {
-            MatchConfig config = MatchConfig.Standard(5, 9);
+            MatchConfig config = MatchConfig.Standard(5, seed);
             MatchSession session = MatchFactory.Create(content, config);
             var driver = new BotDriver(session.World, BotMatch.Utilities(session, content, config));
             var wire = new WireContent(content);
@@ -110,7 +117,12 @@ namespace HollowCrown.Editor
                 score.Update(snapshot, UnitId.None);
                 me = !board ? InAFight(session) : score.FeedCount >= 2 ? session.Team1.FirstOrDefault(u => !u.IsDead) : null;
             }
-            if (me == null) throw new InvalidOperationException("no such moment in twenty minutes");
+            if (me == null)
+            {
+                if (seed >= 14) throw new InvalidOperationException("no such moment in six matches of twenty minutes");
+                Fight(content, camera, materials, board, shoot, seed + 1);
+                return;
+            }
 
             var history = new SnapshotHistory();
             var interpolator = new SnapshotInterpolator();

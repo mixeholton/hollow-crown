@@ -59,7 +59,7 @@ namespace HollowCrown.Sim.Bots
             if (context.Tick % ThinkEveryTicks != _phase) return;
             BotSelf me = context.Me;
             BotSkills.SpendSkillPoint(context.Commands, me);
-            BotSkills.Shop(context.Shop, context.Commands, me);
+            BotShopping.Shop(context.Shop, context.Commands, me, _seat.Build);
             if (me.IsDead)
             {
                 _reasoner.Reset();

@@ -139,6 +139,8 @@ namespace HollowCrown.Sim
                 {
                     WriteInt(unit.Regalia[s]?.Index ?? -1);
                     WriteInt(unit.Regalia.SourceAt(s).Value);
+                    WriteInt(unit.Regalia.Grown(s));
+                    WriteLong(unit.Regalia.HeldSince(s));
                 }
                 WriteInt(unit.DeathProcessed ? 1 : 0);
                 WriteInt(unit.Gold);

@@ -181,27 +181,6 @@ namespace HollowCrown.Sim.Bots
             }
             if (pick >= 0) commands.Enqueue(Command.LevelUp(me.Id, pick));
         }
-
-        /// <summary>When at the shop (or dead), buys the dearest regalia it can afford and has room for.</summary>
-        public static void Shop(Shop? shop, CommandQueue commands, BotSelf me)
-        {
-            if (shop == null || !shop.CanShop(me.Role, me.Team, me.Position, me.IsDead)) return;
-            bool freeSlot = false;
-            for (int s = 0; s < Inventory.Slots; s++) if (me.Regalia[s] == null) freeSlot = true;
-
-            RegaliaCatalogue catalogue = shop.Catalogue;
-            int best = -1;
-            int bestCost = 0;
-            for (int i = 0; i < catalogue.Count; i++)
-            {
-                RegaliaDefinition r = catalogue[i];
-                int price = Items.Shop.PriceFor(me.Regalia, r, out int usedSlots);
-                if (price > me.Gold || (!freeSlot && usedSlots == 0) || r.Cost <= bestCost) continue;
-                best = i;
-                bestCost = r.Cost;
-            }
-            if (best >= 0) commands.Enqueue(Command.Buy(me.Id, best));
-        }
     }
 
     /// <summary>Where a bot belongs: its lane, its fountain and the way to the enemy Throne.</summary>
@@ -213,10 +192,14 @@ namespace HollowCrown.Sim.Bots
         public Vec2 Fountain { get; }
         public float FountainRadius { get; }
         public Vec2 EnemyThrone { get; }
+        /// <summary>The Regalia to buy, in order (<see cref="BotShopping"/>).</summary>
+        public System.Collections.Generic.IReadOnlyList<RegaliaDefinition> Build { get; }
         private readonly bool _reverse;
 
-        public LaneSeat(TeamId team, Lane lane, TeamSpawn fountain, Vec2 enemyThrone, Claimants.ClaimantRole role = Claimants.ClaimantRole.Mid)
+        public LaneSeat(TeamId team, Lane lane, TeamSpawn fountain, Vec2 enemyThrone, Claimants.ClaimantRole role = Claimants.ClaimantRole.Mid,
+            System.Collections.Generic.IReadOnlyList<RegaliaDefinition>? build = null)
         {
+            Build = build ?? System.Array.Empty<RegaliaDefinition>();
             Lane = lane;
             Role = role;
             _reverse = team == TeamId.Team2;
