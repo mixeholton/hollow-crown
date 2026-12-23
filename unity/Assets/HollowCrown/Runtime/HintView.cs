@@ -1,20 +1,17 @@
-using HollowCrown.Client;
-using HollowCrown.Sim.Abilities;
-using HollowCrown.Sim.Items;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace HollowCrown.View
 {
     /// <summary>
-    /// What the pointer rests on in the player's panel, in words over it: an ability's name, rank, cost and cooldown, or
-    /// what a piece of Regalia gives. The panel itself shows pictures only.
+    /// What the pointer rests on in the player's panel, in words over it: what an ability does and takes, what a piece of
+    /// Regalia gives, what the stats mean, what the Claimant can by nature. The panel itself shows pictures and numbers.
     /// </summary>
     public sealed class HintView
     {
-        public const float Width = 230f;
+        public const float Width = 410f;
         private object? _subject;
-        private int _rank = -1;
+        private int _version;
 
         /// <param name="panel">It stands over this one, and moves with it.</param>
         internal HintView(VisualElement panel)
@@ -24,14 +21,14 @@ namespace HollowCrown.View
             Root.style.bottom = Length.Percent(100);
             Root.style.marginBottom = 16;
             Root.style.width = Width;
-            Root.style.paddingLeft = Root.style.paddingRight = 8;
-            Root.style.paddingTop = Root.style.paddingBottom = 6;
+            Root.style.paddingLeft = Root.style.paddingRight = 12;
+            Root.style.paddingTop = Root.style.paddingBottom = 8;
             Root.style.display = DisplayStyle.None;
-            Title.style.fontSize = 17;
+            Title.style.fontSize = 19;
             Title.style.color = OwnHudView.Gold;
             Title.style.unityFontStyleAndWeight = FontStyle.Bold;
             Root.Add(Title);
-            Body.style.fontSize = 14;
+            Body.style.fontSize = 16;
             Body.style.whiteSpace = WhiteSpace.Normal;
             Root.Add(Body);
             panel.Add(Root);
@@ -49,21 +46,14 @@ namespace HollowCrown.View
             Root.style.display = DisplayStyle.None;
         }
 
-        internal void Show(AbilityDefinition ability, int rank, VisualElement over)
-        {
-            if (ReferenceEquals(ability, _subject) && rank == _rank) return;
-            _rank = rank;
-            Write(ability, HudText.Name(ability.Id), HudText.Casting(ability, rank), over);
-        }
+        /// <summary>It says this already: ask first, so that no text is made while the pointer rests.</summary>
+        /// <param name="version">Another number when the words about the same thing would be others.</param>
+        internal bool Says(object subject, int version) => ReferenceEquals(subject, _subject) && version == _version;
 
-        internal void Show(RegaliaDefinition piece, VisualElement over)
-        {
-            if (!ReferenceEquals(piece, _subject)) Write(piece, HudText.Name(piece.Id), HudText.Stats(piece), over);
-        }
-
-        private void Write(object subject, string title, string body, VisualElement over)
+        internal void Say(object subject, int version, string title, string body, VisualElement over)
         {
             _subject = subject;
+            _version = version;
             Title.text = title;
             Body.text = body;
             Root.style.left = over.worldBound.center.x - Root.parent.worldBound.x - Root.parent.resolvedStyle.borderLeftWidth - Width / 2f;

@@ -24,7 +24,7 @@ namespace HollowCrown.Net
 
         // Private fields.
         private const int PGold = 0, PExperience = 1, PSkillPoints = 2, PRespawn = 3, PRanks = 4, PCooldowns = 5,
-            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PAim = 10, PrivateFields = 11;
+            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PAim = 10, PStats = 11, PrivateFields = 12;
 
         /// <summary>Slot indexes listed as gone, while decoding (no allocation).</summary>
         private readonly int[] _gone = new int[MaxUnits];
@@ -583,6 +583,7 @@ namespace HollowCrown.Net
             if (now.HitTicksAgo != CountUp(was.HitTicksAgo, gap)) m |= 1 << PHit;
             if (now.MoveSpeedMm != was.MoveSpeedMm || now.CanMove != was.CanMove || now.Displaced != was.Displaced) m |= 1 << PMotion;
             if (now.AimedAtBy != was.AimedAtBy) m |= 1 << PAim;
+            if (!OwnStats.Same(now.Stats, was.Stats)) m |= 1 << PStats;
             return m;
         }
 
@@ -623,6 +624,7 @@ namespace HollowCrown.Net
                 if ((mask & 1 << PHit) != 0) w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
                 if ((mask & 1 << PMotion) != 0) WriteMotion(w, p);
                 if ((mask & 1 << PAim) != 0) WriteOptionalId(w, p.AimedAtBy);
+                if ((mask & 1 << PStats) != 0) OwnStats.WriteChanges(w, p.Stats, was.Stats);
             }
         }
 
@@ -677,6 +679,8 @@ namespace HollowCrown.Net
                     p.Displaced = was.Displaced;
                 }
                 p.AimedAtBy = (mask & 1 << PAim) != 0 ? ReadOptionalId(r) : was.AimedAtBy;
+                if ((mask & 1 << PStats) == 0) Array.Copy(was.Stats, p.Stats, OwnStats.Count);
+                else if (!OwnStats.ReadChanges(r, was.Stats, p.Stats)) return false;
                 if (r.IsBad) return false;
             }
             return !r.IsBad;
@@ -754,7 +758,7 @@ namespace HollowCrown.Net
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
             for (int i = 0; i < Inventory.Slots; i++)
                 if (a.Regalia[i] != b.Regalia[i]) return false;
-            return true;
+            return OwnStats.Same(a.Stats, b.Stats);
         }
 
         // ---------------- Shared ----------------

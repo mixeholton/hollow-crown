@@ -189,6 +189,8 @@ public class SnapshotTests
             Assert.That(p.MoveSpeedMm, Is.EqualTo((int)MathF.Round(u.MoveSpeed(world.Tick) * 1000f)));
             Assert.That(p.CanMove, Is.EqualTo(u.CanMove(world.Tick)));
             Assert.That(p.Displaced, Is.EqualTo(u.Displacement.IsActive));
+            for (int k = 0; k < OwnStats.Count; k++)
+                Assert.That(p.Stats[k], Is.EqualTo((int)MathF.Round(u.Stats.Get(OwnStats.Id(k)) * 100f)), OwnStats.Id(k).ToString());
         }
         Assert.That(Enumerable.Range(0, s.PrivateCount).All(i => s.Private(i).MoveSpeedMm > 3000), Is.True, "every Claimant walks at over 3 m/s");
         Assert.That(Enumerable.Range(0, s.PrivateCount).Count(i => s.Private(i).Order != OrderType.None), Is.GreaterThan(0), "someone has an order");
@@ -295,6 +297,7 @@ public class SnapshotTests
             Assert.That(a.CooldownTicks, Is.EqualTo(b.CooldownTicks));
             Assert.That(a.Regalia, Is.EqualTo(b.Regalia));
             Assert.That((a.MoveSpeedMm, a.CanMove, a.Displaced), Is.EqualTo((b.MoveSpeedMm, b.CanMove, b.Displaced)));
+            Assert.That(a.Stats, Is.EqualTo(b.Stats));
         }
     }
 
@@ -307,8 +310,9 @@ public class SnapshotTests
         Snapshot s = Take(TeamId.Team1);
         (_, int bytes) = Encode(s);
         TestContext.Out.WriteLine($"full snapshot at 3:00: {s.Count} units, {bytes} bytes, {bytes / (double)s.Count:0.0} bytes a unit, {s.LanternCount} lanterns");
-        // Beside the units: a lantern takes 46 bits, a line of the scoreboard up to 12 bytes, a death in the kill feed 6.
-        Assert.That(bytes, Is.LessThan(21 * s.Count + 7 * s.LanternCount + 12 * s.Score.SeatCount + 6 * s.Score.RecentFalls));
+        // Beside the units: a lantern takes 46 bits, a line of the scoreboard up to 12 bytes, a death in the kill feed 6,
+        // an own Claimant's stats (protocol 14) up to 18.
+        Assert.That(bytes, Is.LessThan(21 * s.Count + 18 * s.PrivateCount + 7 * s.LanternCount + 12 * s.Score.SeatCount + 6 * s.Score.RecentFalls));
     }
 
     // ---------------- The Crown ----------------
@@ -530,6 +534,10 @@ public class SnapshotTests
         Assert.That(Rewritten(s, w => w.FlipCanMove = true, out Snapshot held) && !held.ContentEquals(same), Is.True, "whether it can walk");
         Assert.That(Rewritten(s, w => w.FlipDisplaced = true, out Snapshot pushed) && !pushed.ContentEquals(same), Is.True, "whether it is being moved");
         Assert.That(Rewritten(s, w => w.OtherAim = true, out Snapshot aimed) && !aimed.ContentEquals(same), Is.True, "which Bulwark aims at it");
+        for (int i = 0; i < OwnStats.Count; i++)
+            Assert.That(Rewritten(s, w => w.OtherStat = i, out Snapshot stronger) && !stronger.ContentEquals(same), Is.True, OwnStats.Id(i).ToString());
+        Assert.That(Rewritten(s, w => w.LastStat = OwnStats.Max) && Rewritten(s, w => w.LastStat = OwnStats.Min), Is.True, "the most and the least there is");
+        Assert.That(Rewritten(s, w => w.LastStat = OwnStats.Max + 1) || Rewritten(s, w => w.LastStat = OwnStats.Min - 1), Is.False, "and past them");
         Assert.That(Rewritten(s, w => w.Speed = Snapshot.MaxMoveSpeedMm), Is.True, "the fastest speed there is");
         Assert.That(Rewritten(s, w => w.Speed = Snapshot.MaxMoveSpeedMm + 1), Is.False, "faster than any unit can walk");
         Assert.That(back.TryRead(new BitReader(new byte[] { (byte)MessageType.ClientInput, 0, 0 }, 3), Wire), Is.False, "wrong message type");
@@ -544,7 +552,8 @@ public class SnapshotTests
     private sealed class Lie
     {
         public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1;
-        public int Speed = -1, Dim = -1;
+        public int Speed = -1, Dim = -1, OtherStat = -1;
+        public int? LastStat;
         public uint? LanternRadius;
         public (ActKind Act, int Slot, uint Age, uint Windup)? Act;
         public bool SwapFirstTwo, DuplicatePrivate, FlipInvulnerable, MoveOrder, LaterHit, Faster, FlipCanMove, FlipDisplaced, OtherAim;
@@ -648,9 +657,13 @@ public class SnapshotTests
             w.WriteBool(i == 0 && l.FlipDisplaced ? !p.Displaced : p.Displaced);
             UnitId aimed = i == 0 && l.OtherAim ? new UnitId(p.AimedAtBy.IsNone ? 3 : p.AimedAtBy.Index + 1, 7) : p.AimedAtBy;
             w.WriteBool(!aimed.IsNone);
-            if (aimed.IsNone) continue;
-            w.WriteRanged(aimed.Index, 0, Snapshot.MaxUnits - 1);
-            w.WriteVarUInt((uint)aimed.Generation);
+            if (!aimed.IsNone)
+            {
+                w.WriteRanged(aimed.Index, 0, Snapshot.MaxUnits - 1);
+                w.WriteVarUInt((uint)aimed.Generation);
+            }
+            for (int k = 0; k < OwnStats.Count; k++)
+                w.WriteSigned(i == 0 && k == OwnStats.Count - 1 && l.LastStat is int last ? last : p.Stats[k] + (i == 0 && k == l.OtherStat ? 1 : 0), 6);
         }
         read = new Snapshot();
         return read.TryRead(new BitReader(buffer, w.ByteCount), Wire);

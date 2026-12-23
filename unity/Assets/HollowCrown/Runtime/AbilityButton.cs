@@ -8,11 +8,11 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// One ability on the player's panel: its picture, key, cost and rank; the sweep and the seconds while it cools, a
-    /// flash when it is back; + when it may be levelled. What bars it lies over the picture as a veil.
+    /// flash when it is back; a beating gold + over it when it may be levelled. What bars it lies over the picture as a veil.
     /// </summary>
     public sealed class AbilityButton
     {
-        public const float FlashSeconds = 0.4f;
+        public const float FlashSeconds = 0.4f, BeatSeconds = 1.1f, Beat = 0.09f;
         public static readonly Color NoVeil = new Color(0f, 0f, 0f, 0f), Unlearned = new Color(0.05f, 0.04f, 0.07f, 0.72f),
             Lacking = new Color(0.10f, 0.20f, 0.52f, 0.62f), Barred = new Color(0.45f, 0.10f, 0.10f, 0.55f), Cooling = new Color(0.05f, 0.04f, 0.07f, 0.35f);
 
@@ -24,7 +24,7 @@ namespace HollowCrown.View
         internal HudAbility Shown;
         private int _shownTenths;
         private double _readyAt = double.NegativeInfinity;
-        private float _flash;
+        private float _flash, _beat = 1f;
 
         internal AbilityButton(InputAction key)
         {
@@ -90,6 +90,8 @@ namespace HollowCrown.View
             }
             float flash = 0.75f * Mathf.Clamp01(1f - (float)((now - _readyAt) / FlashSeconds));
             if (flash != _flash) Flash.style.opacity = _flash = flash;
+            float beat = a.CanLevel ? 1f + Beat * (0.5f + 0.5f * Mathf.Sin((float)(now % BeatSeconds / BeatSeconds) * 2f * Mathf.PI)) : 1f;
+            if (beat != _beat) Level.style.scale = new Scale(new Vector3(_beat = beat, beat, 1f));
             was = a;
         }
 
@@ -122,18 +124,25 @@ namespace HollowCrown.View
             Root.Add(pips);
         }
 
+        private const float PlusWidth = 54f;
+
+        /// <summary>It stands out over the panel's edge: points to spend are not to be missed.</summary>
         private void Plus()
         {
+            OwnHudView.Box(Level, OwnHudView.Gold, new Color(1f, 0.95f, 0.8f));
+            Level.usageHints = UsageHints.DynamicTransform;
             Level.style.position = Position.Absolute;
-            Level.style.top = -32;
-            Level.style.marginTop = Level.style.marginBottom = 0;
-            Level.style.left = Level.style.right = 0;
-            Level.style.fontSize = 24;
-            Level.style.color = OwnHudView.Gold;
+            Level.style.top = -46;
+            Level.style.marginTop = Level.style.marginBottom = Level.style.marginLeft = Level.style.marginRight = 0;
+            Level.style.left = (OwnHudView.ButtonSize - 4f - PlusWidth) / 2f; // from inside the border
+            Level.style.width = PlusWidth;
+            Level.style.height = 34;
+            Level.style.fontSize = 32;
+            Level.style.color = new Color(0.10f, 0.08f, 0.05f);
             Level.style.unityTextAlign = TextAnchor.MiddleCenter;
             Level.style.unityFontStyleAndWeight = FontStyle.Bold;
             Level.style.visibility = Visibility.Hidden;
-            Level.style.paddingTop = Level.style.paddingBottom = 0;
+            Level.style.paddingTop = Level.style.paddingBottom = Level.style.paddingLeft = Level.style.paddingRight = 0;
             Root.Add(Level);
         }
 

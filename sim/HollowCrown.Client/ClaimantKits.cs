@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
@@ -13,12 +14,14 @@ namespace HollowCrown.Client
     public sealed class ClaimantKits
     {
         private readonly AbilityDefinition?[]?[] _kits;
+        private readonly ClaimantDefinition?[] _claimants;
 
         public ClaimantKits(GameContent content, WireContent wire)
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             _kits = new AbilityDefinition?[wire.ArchetypeCount][];
+            _claimants = new ClaimantDefinition?[wire.ArchetypeCount];
             for (int a = 1; a < wire.ArchetypeCount; a++)
             {
                 string id = wire.Archetype(a);
@@ -29,11 +32,15 @@ namespace HollowCrown.Client
                     AbilityDefinition[] abilities = content.Claimants[c].Abilities;
                     for (int s = 0; s < kit.Length && s < abilities.Length; s++) kit[s] = abilities[s];
                     _kits[a] = kit;
+                    _claimants[a] = content.Claimants[c];
                 }
             }
         }
 
         /// <summary>The kit of a Claimant archetype, or null (another kind, unknown, out of range).</summary>
         public AbilityDefinition?[]? this[int archetype] => (uint)archetype < (uint)_kits.Length ? _kits[archetype] : null;
+
+        /// <summary>Who a Claimant archetype is, or null as above.</summary>
+        public ClaimantDefinition? Claimant(int archetype) => (uint)archetype < (uint)_claimants.Length ? _claimants[archetype] : null;
     }
 }

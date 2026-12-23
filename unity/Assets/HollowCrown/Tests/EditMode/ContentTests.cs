@@ -86,7 +86,23 @@ namespace HollowCrown.Tests
                         Assert.That(view.Hint.Title.text, Is.EqualTo(HudText.Name(claimant.Abilities[s]!.Id)));
                         OneLine(misfits, view.Hint.Title, $"{claimant.Id}, ability {s}");
                         Fits(misfits, view.Hint.Body, $"{claimant.Id}, ability {s}");
+                        Inside(misfits, view, $"{claimant.Id}, ability {s}");
                     }
+                    foreach (VisualElement rests in new VisualElement[] { view.LevelRing, view.Stats.Root })
+                    {
+                        view.Point(rests.worldBound.center, hud);
+                        RuntimePanels.Layout();
+                        OneLine(misfits, view.Hint.Title, claimant.Id);
+                        Fits(misfits, view.Hint.Body, claimant.Id);
+                        Inside(misfits, view, claimant.Id);
+                    }
+                    for (int column = 0; column < 2; column++)
+                        foreach (Label label in new[] { view.Stats.Names(column), view.Stats.Values(column) })
+                        {
+                            Fits(misfits, label, claimant.Id);
+                            foreach (string line in label.text.Split('\n'))
+                                if (Wide(label, line) > label.contentRect.width + 0.5f) misfits.Add($"{claimant.Id}: '{line}' does not fit the stats");
+                        }
                     Assert.That(score.Row(0, 0).Name.text, Is.EqualTo(HudText.ShortName(claimant.Name)));
                     Fits(misfits, score.Row(0, 0).Name, claimant.Id);
                 }
@@ -120,6 +136,12 @@ namespace HollowCrown.Tests
                 target.Release();
                 Object.DestroyImmediate(target);
             }
+        }
+
+        private static void Inside(List<string> misfits, OwnHudView view, string what)
+        {
+            Rect hint = view.Hint.Root.worldBound, screen = view.Screen.worldBound;
+            if (hint.xMin < screen.xMin || hint.xMax > screen.xMax || hint.yMin < screen.yMin + 200f) misfits.Add($"{what}: what is said stands at {hint}");
         }
 
         private const string Letters = "HollowCrownSans-Medium";

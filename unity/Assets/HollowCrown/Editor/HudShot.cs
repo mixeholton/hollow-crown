@@ -26,9 +26,13 @@ namespace HollowCrown.Editor
         /// </summary>
         /// <param name="shop">Later in the match, with gold to spend and the shop open.</param>
         /// <param name="notice">With a message of the client's over it.</param>
-        public static void Draw(GameContent content, RenderTexture target, bool shop = false, bool notice = false)
+        /// <param name="rests">The ability the pointer rests on, or -1 the level's ring, or -2 the stats; null nowhere.</param>
+        /// <param name="who">The Claimant, or null for a standard match's first.</param>
+        public static void Draw(GameContent content, RenderTexture target, bool shop = false, bool notice = false, int? rests = null, string? who = null)
         {
-            MatchSession session = MatchFactory.Create(content, MatchConfig.Standard(1, 3));
+            MatchConfig config = MatchConfig.Standard(1, 3);
+            if (who != null) config.Team1 = new[] { who };
+            MatchSession session = MatchFactory.Create(content, config);
             Unit me = session.Team1[0];
             session.Match.Step();
             session.World.Shop!.TryBuy(session.World, me, content.Regalia.Get("regalia.pilgrim_boots").Index);
@@ -59,6 +63,12 @@ namespace HollowCrown.Editor
                 var window = new ShopView(view.Screen, hud.Shop, keys);
                 window.Show(shop);
                 window.Apply(hud);
+                if (rests is int on)
+                {
+                    view.Apply(hud);
+                    RuntimePanels.Layout();
+                    view.Point((on == -2 ? view.Stats.Root : on == -1 ? view.LevelRing : view.Ability(on).Root).worldBound.center, hud);
+                }
                 if (!notice) return;
                 var session = new ClientSession(wire, new Nowhere(), TeamId.Team1, 0);
                 session.OnDisconnected(null, 0); // tried once and found nobody

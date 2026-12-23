@@ -2,10 +2,12 @@ using System;
 using HollowCrown.Net;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
 
@@ -65,6 +67,7 @@ namespace HollowCrown.Client
         private readonly float _claimRange;
         private readonly HudAbility[] _abilities = new HudAbility[AbilitySlots.Count];
         private readonly int[] _left = new int[AbilitySlots.Count], _whole = new int[AbilitySlots.Count];
+        private readonly float[] _stats = new float[UnitStats.StatCount];
         private long _channelFrom;
         private readonly RegaliaDefinition?[] _regalia = new RegaliaDefinition?[Inventory.Slots];
 
@@ -73,6 +76,7 @@ namespace HollowCrown.Client
             _kits = new ClaimantKits(content, wire);
             _catalogue = content.Regalia;
             Shop = new OwnShop(content);
+            Stats = Stat;
             _recallTicks = (int)SimInfo.SecondsToTicks(content.Economy.RecallSeconds);
             _claimTicks = (int)SimInfo.SecondsToTicks(content.Crown.ChannelSeconds);
             _claimRange = content.Crown.ClaimRange;
@@ -102,6 +106,15 @@ namespace HollowCrown.Client
         public float RespawnSeconds { get; private set; }
         /// <summary>The enemy Bulwark that shoots at it; None for none.</summary>
         public UnitId AimedAtBy { get; private set; }
+
+        /// <summary>Who it is.</summary>
+        public ClaimantDefinition? Claimant { get; private set; }
+        /// <summary>A stat of its now, all that raises or lowers it included; the last known while not shown.</summary>
+        public float Stat(StatId stat) => _stats[(int)stat];
+        /// <summary><see cref="Stat"/>, to hand to those who write texts (made once).</summary>
+        public Func<StatId, float> Stats { get; }
+        /// <summary>Another number whenever any stat is another: what was written from them is out of date.</summary>
+        public int StatsVersion { get; private set; }
 
         /// <summary>
         /// The channel going on and how much of it is done, 1 at its end. Timed here from the first snapshot that has
@@ -157,10 +170,26 @@ namespace HollowCrown.Client
             AimedAtBy = p.AimedAtBy;
             RespawnSeconds = p.RespawnTicks / (float)SimInfo.TicksPerSecond;
             bool blocked = v.IsDead || (v.Statuses & _blocking) != 0 || p.Displaced;
+            Claimant = _kits.Claimant(v.Archetype);
+            TakeStats(p);
             AbilityDefinition?[]? kit = _kits[v.Archetype];
             for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, casting == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
             Shop.Update(in v, _regalia, Gold);
+        }
+
+        private void TakeStats(ClaimantPrivate p)
+        {
+            bool changed = Take(StatId.MaxHealth, MaxHealth) | Take(StatId.MaxResource, MaxResource) | Take(StatId.MoveSpeed, p.MoveSpeed);
+            for (int i = 0; i < OwnStats.Count; i++) changed |= Take(OwnStats.Id(i), p.Stats[i] / (float)OwnStats.Scale);
+            if (changed) StatsVersion++;
+        }
+
+        private bool Take(StatId stat, float value)
+        {
+            if (_stats[(int)stat] == value) return false;
+            _stats[(int)stat] = value;
+            return true;
         }
 
         private void Watch(Snapshot snapshot, in UnitView v, ClaimantPrivate p, bool afresh)

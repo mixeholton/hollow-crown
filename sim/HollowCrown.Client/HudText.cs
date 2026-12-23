@@ -67,14 +67,22 @@ namespace HollowCrown.Client
             }
         }
 
-        /// <summary>What casting an ability takes at this rank, or at its first while not learned: "Rank 2 of 5", "Costs 40, again after 7.5 s".</summary>
-        public static string Casting(AbilityDefinition ability, int rank)
+        /// <summary>A number as the HUD writes it, the same in every country.</summary>
+        internal static string Number(float value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// What casting an ability takes at this rank, or at its first while not learned: "Rank 2 of 5", "Costs 40, again
+        /// after 7.5 s, reaches 9 m". With haste, the wait it leaves.
+        /// </summary>
+        public static string Casting(AbilityDefinition ability, int rank, float haste = 0f)
         {
             int at = Math.Max(1, rank);
+            float again = ability.Cooldown.At(at) * 100f / (100f + Math.Max(0f, haste));
             float cost = ability.Cost.At(at);
-            return string.Format(CultureInfo.InvariantCulture, "{0}\n{1}, again after {2:0.#} s",
+            string reach = ability.Targeting.Type == TargetingType.Self ? "" : $", reaches {Number(ability.Targeting.Range, "0.#")} m";
+            return string.Format(CultureInfo.InvariantCulture, "{0}\n{1}, again after {2:0.#} s{3}",
                 rank < 1 ? "Not learned yet" : $"Rank {rank} of {ability.MaxRank}",
-                cost > 0f ? "Costs " + cost.ToString("0", CultureInfo.InvariantCulture) : "Costs nothing", ability.Cooldown.At(at));
+                cost > 0f ? "Costs " + cost.ToString("0", CultureInfo.InvariantCulture) : "Costs nothing", again, reach);
         }
 
         /// <summary>Minutes and seconds: "37:30".</summary>

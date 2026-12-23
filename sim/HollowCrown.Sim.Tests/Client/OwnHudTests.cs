@@ -441,8 +441,45 @@ public class OwnHudTests
     {
         AbilityDefinition ability = Enumerable.Range(0, Content.Claimants.Count).SelectMany(c => Content.Claimants[c].Abilities).First(a => a?.Id == id)!;
         int at = Math.Max(1, rank);
+        string reach = id == "vesper.wick_bolt" ? ", reaches 9 m" : "";
         Assert.That(HudText.Casting(ability, rank), Is.EqualTo(FormattableString.Invariant(
-            $"{(rank == 0 ? "Not learned yet" : $"Rank {rank} of {ability.MaxRank}")}\nCosts {ability.Cost.At(at)}, again after {ability.Cooldown.At(at)} s")));
+            $"{(rank == 0 ? "Not learned yet" : $"Rank {rank} of {ability.MaxRank}")}\nCosts {ability.Cost.At(at)}, again after {ability.Cooldown.At(at)} s{reach}")));
+        Assert.That(HudText.Casting(ability, rank, 100f), Does.Contain(FormattableString.Invariant($"again after {ability.Cooldown.At(at) / 2f:0.#} s")), "haste shortens the wait");
+        Assert.That(HudText.Casting(ability, rank, -100f), Is.EqualTo(HudText.Casting(ability, rank)), "as the server counts it");
+    }
+
+    /// <summary>Every stat, with what Regalia, an ability and a slow do to it, as the server has it.</summary>
+    [Test]
+    public void It_knows_its_own_stats()
+    {
+        var rig = new Rig();
+        Assert.That(rig.Hud.Claimant!.Id, Is.EqualTo(MatchConfig.Standard(1, 3).Team1[0]));
+        SameStats("at the start");
+        int version = rig.Hud.StatsVersion;
+        rig.Show();
+        Assert.That(rig.Hud.StatsVersion, Is.EqualTo(version), "nothing new, nothing to write anew");
+        foreach (StatId stat in Enum.GetValues<StatId>())
+        {
+            rig.Me.Stats.SetBase(stat, rig.Me.Stats.GetBase(stat) + 7f);
+            rig.Show();
+            SameStats(stat.ToString());
+            Assert.That(rig.Hud.StatsVersion, Is.EqualTo(++version), stat.ToString());
+        }
+        rig.Me.ApplyStatus(StatusKind.Slow, rig.World.NewModifierSource(), rig.Me.Id, rig.World.Tick, 60, 0.3f);
+        rig.Me.Stats.SetBase(StatId.Armor, -12.5f);
+        rig.Show();
+        SameStats("slowed, and its armor torn");
+        Assert.That(rig.Hud.Stats(StatId.Armor), Is.EqualTo(-12.5f));
+
+        void SameStats(string when)
+        {
+            foreach (StatId stat in Enum.GetValues<StatId>())
+            {
+                float real = stat == StatId.MoveSpeed ? rig.Me.MoveSpeed(rig.World.Tick) : rig.Me.Stats.Get(stat);
+                float off = stat is StatId.MaxHealth or StatId.MaxResource ? 1f : 0.0051f;
+                Assert.That(rig.Hud.Stat(stat), Is.EqualTo(real).Within(off), $"{stat} {when}");
+            }
+        }
     }
 
     [TestCase(0.0, "0:00")]

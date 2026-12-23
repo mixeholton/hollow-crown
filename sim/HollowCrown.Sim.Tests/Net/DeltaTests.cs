@@ -387,6 +387,42 @@ public class DeltaTests
         Assert.That(later.Private(0).AimedAtBy, Is.EqualTo(UnitId.None), "nothing left from what it held before");
     }
 
+    /// <summary>Protocol 14: a player's own stats, for its panel; only those that changed, and nothing while none does.</summary>
+    [Test]
+    public void Own_stats_cross_a_delta_and_a_full_snapshot()
+    {
+        var (world, a, b) = Pair();
+        for (int i = 0; i < OwnStats.Count; i++)
+        {
+            StatId stat = OwnStats.Id(i);
+            b.Stats.SetBase(StatId.AbilityHaste, 12f);
+            var (before, after) = BeforeAndAfter(world, () => a.Stats.SetBase(stat, stat == StatId.Armor ? -20.25f : 31.254f));
+            Assert.That((before.Private(0).Stats[i] != after.Private(0).Stats[i], after.Private(0).Stats[i]), Is.EqualTo((true, stat == StatId.Armor ? -2025 : 3125)), stat.ToString());
+            Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
+            Assert.That(bytes, Is.LessThanOrEqualTo(21), "17 for no news; nine bits to say which one, and that one");
+            Assert.That(back.ContentEquals(after), Is.True, stat.ToString());
+            Assert.That(back.Private(0).Stats, Is.EqualTo(after.Private(0).Stats));
+            Assert.That(back.Private(1).Stats, Is.EqualTo(before.Private(1).Stats).And.Contain(1200), "nobody else's");
+            var buffer = new byte[4096];
+            var w = new BitWriter(buffer);
+            Assert.That(after.Write(w), Is.True);
+            var whole = new Snapshot();
+            Assert.That(whole.TryRead(new BitReader(buffer, w.ByteCount), Wire) && whole.ContentEquals(after), Is.True);
+            (world, a, b) = Pair();
+        }
+    }
+
+    [Test]
+    public void A_stat_goes_on_the_wire_to_the_hundredth_and_a_bad_one_as_nothing()
+    {
+        Assert.That(OwnStats.Hundredths(0.625f), Is.EqualTo(62));
+        Assert.That(OwnStats.Hundredths(0.627f), Is.EqualTo(63));
+        Assert.That(OwnStats.Hundredths(-3.5f), Is.EqualTo(-350));
+        Assert.That(OwnStats.Hundredths(float.NaN), Is.Zero);
+        Assert.That((OwnStats.Hundredths(float.PositiveInfinity), OwnStats.Hundredths(float.NegativeInfinity)), Is.EqualTo((OwnStats.Max, OwnStats.Min)));
+        Assert.That((OwnStats.Hundredths(1e9f), OwnStats.Hundredths(-1e9f)), Is.EqualTo((OwnStats.Max, OwnStats.Min)));
+    }
+
     [Test]
     public void A_speed_goes_on_the_wire_to_the_millimetre_a_second_and_a_bad_one_as_standing_still()
     {
@@ -409,7 +445,7 @@ public class DeltaTests
         Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
         Assert.That(back.ContentEquals(after), Is.True);
         // Header, input acknowledgement, state and empty lists take 10 bytes; each Claimant's private block still
-        // costs 21 bits unchanged (its unit's place, "has a baseline", an empty mask): 5 a team is about 390 bytes a second.
+        // costs 22 bits unchanged (its unit's place, "has a baseline", an empty mask): 5 a team is about 390 bytes a second.
         Assert.That(bytes, Is.LessThanOrEqualTo(17));
     }
 
@@ -603,7 +639,7 @@ public class DeltaTests
     /// blocks are left as they were.
     /// </summary>
     /// <summary>The private block's change mask: eleven fields since protocol 13 (who aims at it is bit 10).</summary>
-    private const int PrivateMaskBits = 11;
+    private const int PrivateMaskBits = 12;
 
     private static bool Forged(Snapshot before, Action<BitWriter> units, Action<BitWriter>? privates = null)
     {
@@ -723,6 +759,19 @@ public class DeltaTests
         }
         Assert.That(Forged(before, None2, p => Motion(p, Snapshot.MaxMoveSpeedMm)), Is.True, "the fastest walk the wire carries");
         Assert.That(Forged(before, None2, p => Motion(p, Snapshot.MaxMoveSpeedMm + 1)), Is.False, "faster than any unit walks");
+
+        // Bit 11 is the stats: for each, whether it changed and then its hundredths.
+        void Stat(BitWriter p, int hundredths)
+        {
+            p.WriteBits(1 << 11, PrivateMaskBits);
+            for (int i = 0; i < OwnStats.Count; i++)
+            {
+                p.WriteBool(i == 2);
+                if (i == 2) p.WriteSigned(hundredths, 6);
+            }
+        }
+        Assert.That(Forged(before, None2, p => Stat(p, OwnStats.Max)) && Forged(before, None2, p => Stat(p, OwnStats.Min)), Is.True, "the most and the least");
+        Assert.That(Forged(before, None2, p => Stat(p, OwnStats.Max + 1)) || Forged(before, None2, p => Stat(p, OwnStats.Min - 1)), Is.False, "past them");
     }
 
     private static void None2(BitWriter w)

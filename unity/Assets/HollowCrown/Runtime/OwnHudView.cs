@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using HollowCrown.Client;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Units;
 using UnityEngine;
@@ -12,7 +13,7 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// The player's panel on screen (M6 HUD b), drawn with UI Toolkit from <see cref="OwnHud"/>: at the foot of the
-    /// screen the level in its ring, the abilities over the health and resource bars, the Regalia and the gold; over them
+    /// screen the stats, the level in its ring, the abilities over the health and resource bars, the Regalia and the gold; over them
     /// a bar while channelling and what the pointer rests on; the match clock at the top. Built once in code; <see cref="Apply"/> writes only what changed,
     /// so a frame in which nothing did costs a few comparisons and allocates nothing. Laid out for 1920 × 1080 and
     /// scaled with the screen's height (<see cref="PanelSettings"/>, made by the project setup).
@@ -31,7 +32,7 @@ namespace HollowCrown.View
         private readonly AbilityButton[] _abilities = new AbilityButton[AbilitySlots.Count];
         private readonly PictureElement[] _regalia = new PictureElement[Inventory.Slots];
         private readonly RegaliaDefinition?[] _shownRegalia = new RegaliaDefinition?[Inventory.Slots];
-        private int _health = -1, _maxHealth = -1, _resource = -1, _maxResource = -1, _level = -1, _gold = -1, _clock = -1, _respawn = -1;
+        private int _health = -1, _maxHealth = -1, _resource = -1, _maxResource = -1, _level = -1, _gold = -1, _clock = -1, _respawn = -1, _points = -1;
         private float _shieldShare = -1f, _channelShare = -1f;
         private HudChannel _channel;
         private bool _dead;
@@ -78,12 +79,23 @@ namespace HollowCrown.View
             Panel.style.borderBottomWidth = 0;
             foot.Add(Panel);
 
+            Stats = new StatsView(Panel);
             LevelRing.style.width = LevelRing.style.height = 92;
             LevelRing.style.marginRight = 14;
             LevelText = Over(LevelRing);
             LevelText.style.fontSize = 32;
             LevelText.style.unityFontStyleAndWeight = FontStyle.Bold;
             Panel.Add(LevelRing);
+            Points.style.position = Position.Absolute;
+            Points.style.left = Points.style.right = -20;
+            Points.style.top = Length.Percent(100);
+            Points.style.marginTop = Points.style.marginBottom = Points.style.marginLeft = Points.style.marginRight = 0;
+            Points.style.paddingTop = Points.style.paddingBottom = 0;
+            Points.style.fontSize = 17;
+            Points.style.color = Gold;
+            Points.style.unityFontStyleAndWeight = FontStyle.Bold;
+            Points.style.unityTextAlign = TextAnchor.UpperCenter;
+            LevelRing.Add(Points);
 
             var middle = new VisualElement();
             middle.style.width = BarWidth;
@@ -140,8 +152,11 @@ namespace HollowCrown.View
         public VisualElement Channel { get; }
         public VisualElement ChannelFill { get; }
         public Label ChannelText { get; }
+        public StatsView Stats { get; }
         public RingElement LevelRing { get; } = new RingElement();
         public Label LevelText { get; }
+        /// <summary>Under the ring: how many points there are to spend.</summary>
+        public Label Points { get; } = new Label();
         public VisualElement HealthFill { get; }
         public VisualElement ShieldFill { get; }
         public Label HealthText { get; }
@@ -192,13 +207,24 @@ namespace HollowCrown.View
                 for (int s = 0; s < _abilities.Length; s++)
                 {
                     if (!(hud.Ability(s).Definition is AbilityDefinition ability) || !_abilities[s].Root.worldBound.Contains(at)) continue;
-                    Hint.Show(ability, hud.Ability(s).Rank, _abilities[s].Root);
+                    int rank = hud.Ability(s).Rank, version = hud.StatsVersion * 16 + rank;
+                    if (!Hint.Says(ability, version)) Hint.Say(ability, version, HudText.Name(ability.Id), AbilityText.Of(ability, rank, hud.Stats), _abilities[s].Root);
                     return;
                 }
                 for (int i = 0; i < _regalia.Length; i++)
                 {
                     if (!(hud.Regalia(i) is RegaliaDefinition piece) || !_regalia[i].worldBound.Contains(at)) continue;
-                    Hint.Show(piece, _regalia[i]);
+                    if (!Hint.Says(piece, i)) Hint.Say(piece, i, HudText.Name(piece.Id), HudText.Stats(piece), _regalia[i]);
+                    return;
+                }
+                if (Stats.Root.worldBound.Contains(at))
+                {
+                    if (!Hint.Says(Stats, hud.StatsVersion)) Hint.Say(Stats, hud.StatsVersion, "Your stats", StatsText.Meaning(hud.Stats), Stats.Root);
+                    return;
+                }
+                if (hud.Claimant is ClaimantDefinition claimant && LevelRing.worldBound.Contains(at))
+                {
+                    if (!Hint.Says(claimant, 0)) Hint.Say(claimant, 0, claimant.Name, StatsText.Nature(claimant), LevelRing);
                     return;
                 }
             }
@@ -220,7 +246,9 @@ namespace HollowCrown.View
             if (clock != _clock) Clock.text = HudText.Clock(_clock = clock);
             if (hud.Level != _level) LevelText.text = Number(_level = hud.Level);
             LevelRing.Share = hud.LevelShare;
+            if (hud.SkillPoints != _points) Points.text = (_points = hud.SkillPoints) == 0 ? "" : _points == 1 ? "1 point" : Number(_points) + " points";
             if (hud.Gold != _gold) GoldText.text = string.Format(CultureInfo.InvariantCulture, "{0} gold", _gold = hud.Gold);
+            Stats.Apply(hud);
             Bars(hud);
             ShowChannel(hud);
             for (int s = 0; s < _abilities.Length; s++) _abilities[s].Show(in hud.Ability(s), now);

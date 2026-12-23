@@ -7,6 +7,7 @@ using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 using HollowCrown.View;
 using NUnit.Framework;
@@ -224,7 +225,7 @@ namespace HollowCrown.Tests
             Assert.That(screen.width, Is.EqualTo(1080f * width / height).Within(2f));
             Assert.That(panel.yMax, Is.EqualTo(screen.yMax).Within(1f));
             Assert.That(panel.center.x, Is.EqualTo(screen.center.x).Within(1f));
-            Assert.That(panel.width, Is.InRange(700f, 900f));
+            Assert.That(panel.width, Is.InRange(900f, 1000f));
             Assert.That(panel.height, Is.InRange(130f, 200f), "at most a fifth of the screen");
             foreach (VisualElement part in new VisualElement[] { _view.LevelText, _view.HealthText, _view.ResourceText, _view.GoldText, _view.Regalia(5), _view.Ability(0).Root, _view.Ability(3).Root })
             {
@@ -264,7 +265,7 @@ namespace HollowCrown.Tests
                 RuntimePanels.Layout();
                 Assert.That((_view.Hint.Shown, Displayed(_view.Hint.Root)), Is.EqualTo((true, true)));
                 Assert.That(_view.Hint.Title.text, Is.EqualTo(HudText.Name(_me.Abilities[s].Definition!.Id)));
-                Assert.That(_view.Hint.Body.text, Is.EqualTo(HudText.Casting(_me.Abilities[s].Definition!, 0)));
+                Assert.That(_view.Hint.Body.text, Is.EqualTo(AbilityText.Of(_me.Abilities[s].Definition!, 0, _hud.Stats)));
                 Assert.That(_view.Hint.Root.worldBound.center.x, Is.EqualTo(b.Root.worldBound.center.x).Within(1.5f));
                 Assert.That(_view.Hint.Root.worldBound.yMax, Is.LessThan(_view.Panel.worldBound.yMin));
             }
@@ -275,6 +276,22 @@ namespace HollowCrown.Tests
             Assert.That(_view.Hint.Body.text, Does.StartWith("Rank 1 of 5"), "learned with the pointer on it");
             _view.Point(_view.Regalia(0).worldBound.center, _hud);
             Assert.That((_view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo(("Pilgrim Boots", HudText.Stats(Content.Regalia.Get("regalia.pilgrim_boots")))));
+            _view.Point(_view.Ability(0).Root.worldBound.center, _hud);
+            string before = _view.Hint.Body.text;
+            _me.Stats.SetBase(StatId.AttackDamage, 500f);
+            _me.Stats.SetBase(StatId.AbilityPower, 500f);
+            Show();
+            _view.Point(_view.Ability(0).Root.worldBound.center, _hud);
+            Assert.That(_view.Hint.Body.text, Is.Not.EqualTo(before).And.EqualTo(AbilityText.Of(_me.Abilities[0].Definition!, 1, _hud.Stats)), "stronger with the pointer on it");
+            _view.Point(_view.LevelRing.worldBound.center, _hud);
+            Assert.That((_view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo((_hud.Claimant!.Name, StatsText.Nature(_hud.Claimant))));
+            _view.Point(_view.Stats.Root.worldBound.center, _hud);
+            Assert.That((_view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo(("Your stats", StatsText.Meaning(_hud.Stats))));
+            foreach (Vector2 rests in new[] { _view.LevelRing.worldBound.center, _view.Stats.Root.worldBound.center, _view.Regalia(0).worldBound.center })
+            {
+                _view.Point(rests, _hud);
+                Assert.That(() => _view.Point(rests, _hud), Is.Not.AllocatingGCMemory());
+            }
             _view.Point(_view.Regalia(1).worldBound.center, _hud);
             Assert.That((_view.Hint.Shown, Displayed(_view.Hint.Root)), Is.EqualTo((false, false)), "an empty place");
             _view.Point(_view.Ability(0).Root.worldBound.center, _hud);
@@ -282,6 +299,61 @@ namespace HollowCrown.Tests
             Assert.That(() => _view.Point(on, _hud), Is.Not.AllocatingGCMemory());
             _view.Point(null, _hud);
             Assert.That(_view.Hint.Shown, Is.False);
+        }
+
+        /// <summary>A gold button that beats over every ability that may be levelled, and the points left under the level.</summary>
+        [Test]
+        public void Points_to_spend_are_not_to_be_missed()
+        {
+            EconomySystem.GrantExperience(_me, Progression.TotalExperienceFor(3));
+            Show();
+            AbilityButton b = _view.Ability(0);
+            Assert.That(_view.Points.text, Is.EqualTo("3 points"));
+            RuntimePanels.Layout();
+            Rect plus = b.Level.worldBound, picture = b.Root.worldBound;
+            Assert.That(plus.width * plus.height, Is.GreaterThan(1500f), "a button, not a letter");
+            Assert.That(plus.yMax, Is.LessThanOrEqualTo(picture.yMin), "it hides nothing of the ability");
+            Assert.That(plus.center.x, Is.EqualTo(picture.center.x).Within(1f));
+            Assert.That(_view.LevelAt(plus.center), Is.Zero);
+            Assert.That(_view.Points.worldBound.yMax, Is.LessThanOrEqualTo(_view.Panel.worldBound.yMax));
+
+            float least = float.MaxValue, most = 0f;
+            for (int f = 0; f <= 66; f++)
+            {
+                Show(now: 10d + f / 60d);
+                least = Mathf.Min(least, b.Level.style.scale.value.value.x);
+                most = Mathf.Max(most, b.Level.style.scale.value.value.x);
+            }
+            Assert.That((least, most), Is.EqualTo((1f, 1f + AbilityButton.Beat)).Using<(float, float)>((x, y) => Mathf.Abs(x.Item1 - y.Item1) + Mathf.Abs(x.Item2 - y.Item2) < 0.01f ? 0 : 1));
+
+            Spend(0);
+            Spend(1);
+            Assert.That(_view.Points.text, Is.EqualTo("1 point"));
+            Spend(2);
+            Assert.That((_view.Points.text, Plus(b), b.Level.style.scale.value.value.x), Is.EqualTo(("", false, 1f)), "all spent: gone, and still");
+
+            void Spend(int slot)
+            {
+                _session.World.Commands.Enqueue(Command.LevelUp(_me.Id, slot));
+                _session.Match.Step();
+                Show(now: 12.3d);
+            }
+        }
+
+        [Test]
+        public void The_own_stats_stand_on_the_panel_and_follow()
+        {
+            Show();
+            for (int c = 0; c < 2; c++)
+            {
+                Assert.That(_view.Stats.Names(c).text, Is.EqualTo(StatsText.Names[c]));
+                Assert.That(_view.Stats.Values(c).text, Is.EqualTo(StatsText.Values(c, _me.Stats.Get)));
+            }
+            _me.Stats.SetBase(StatId.Armor, 123f);
+            _me.Stats.SetBase(StatId.ResourceRegen, 4.5f);
+            Show();
+            Assert.That(_view.Stats.Values(0).text, Does.Contain("\n123\n"));
+            Assert.That(_view.Stats.Values(1).text, Does.EndWith("\n4.5"));
         }
 
         [Test]

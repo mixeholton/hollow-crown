@@ -21,6 +21,10 @@ namespace HollowCrown.Sim.Abilities
             _ratios = ratios;
         }
 
+        public int Count => _stats.Length;
+        public StatId Stat(int index) => _stats[index];
+        public float Ratio(int index) => _ratios[index];
+
         public float From(UnitStats stats)
         {
             float total = 0f;

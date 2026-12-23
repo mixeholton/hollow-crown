@@ -131,7 +131,12 @@ namespace HollowCrown.Sim.Combat
         {
             if (type == DamageType.True) return 1f;
 
-            float defence = target.Stats.Get(type == DamageType.Physical ? StatId.Armor : StatId.Resist);
+            return Mitigation(target.Stats.Get(type == DamageType.Physical ? StatId.Armor : StatId.Resist));
+        }
+
+        /// <summary>The share of a blow that armor or resist lets through, as above.</summary>
+        public static float Mitigation(float defence)
+        {
             return defence >= 0f ? 100f / (100f + defence) : 2f - 100f / (100f - defence);
         }
     }

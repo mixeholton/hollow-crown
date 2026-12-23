@@ -22,7 +22,7 @@ namespace HollowCrown.Net
         /// where each cast in sight lands, from its beginning.
         /// 13: which enemy Bulwark aims at an own Claimant, for warning its player.
         /// </summary>
-        public const uint Version = 13;
+        public const uint Version = 14;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

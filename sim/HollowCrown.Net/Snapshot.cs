@@ -180,6 +180,8 @@ namespace HollowCrown.Net
         public bool Displaced;
         /// <summary>The enemy Bulwark that has it for its target; one of them, when several do; None for none.</summary>
         public UnitId AimedAtBy;
+        /// <summary>Its stats now, in hundredths, in <see cref="OwnStats"/>' order.</summary>
+        public readonly int[] Stats = new int[OwnStats.Count];
 
         /// <summary>The move speed in metres a second, as the wire carries it.</summary>
         public float MoveSpeed => MoveSpeedMm / 1000f;
@@ -394,6 +396,7 @@ namespace HollowCrown.Net
                     p.MoveSpeedMm = SpeedMm(u.MoveSpeed(tick));
                     p.CanMove = u.CanMove(tick);
                     p.Displaced = u.Displacement.IsActive;
+                    OwnStats.Capture(u.Stats, p.Stats);
                 }
                 Count++;
             }
@@ -1090,6 +1093,7 @@ namespace HollowCrown.Net
             w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
             WriteMotion(w, p);
             WriteOptionalId(w, p.AimedAtBy);
+            OwnStats.Write(w, p.Stats);
         }
 
         /// <summary>The highest order value on the wire (protocol 7 added attack-move).</summary>
@@ -1132,7 +1136,7 @@ namespace HollowCrown.Net
                 if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
             if (!ReadOrder(r, p) || !ReadHit(r, out p.HitTicksAgo) || !ReadMotion(r, p)) return false;
             p.AimedAtBy = ReadOptionalId(r);
-            return !r.IsBad;
+            return OwnStats.Read(r, p.Stats);
         }
 
         private static bool ReadInt(BitReader r, out int value)
