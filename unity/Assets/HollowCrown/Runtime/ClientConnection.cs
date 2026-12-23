@@ -33,6 +33,7 @@ namespace HollowCrown.View
             Looks = new EffectLooks(content, wire);
             Field = new FieldScene(Looks);
             Casts = new CastScene(Looks);
+            Towers = new TowerScene(content, Link.View, Scene.Looks);
             Kits = new ClaimantKits(content, wire);
             _transport.Connect(Session, host, port);
         }
@@ -45,6 +46,8 @@ namespace HollowCrown.View
         public FieldScene Field { get; }
         /// <summary>Where casts land, as of the last <see cref="Frame"/>.</summary>
         public CastScene Casts { get; }
+        /// <summary>How far the Bulwarks near the player reach and which shoots at it, as of the last <see cref="Frame"/>.</summary>
+        public TowerScene Towers { get; }
         /// <summary>What shows that a hit landed, as of the last <see cref="Frame"/>.</summary>
         public HitScene Hits { get; } = new HitScene();
         public EffectLooks Looks { get; }
@@ -73,6 +76,7 @@ namespace HollowCrown.View
             Field.Update(Link.Interpolator, Scene, newest);
             Casts.Update(Link.Interpolator, Scene, newest);
             Hits.Update(Link.Interpolator, Scene, newest, Session.Claimant);
+            Towers.Update(Scene, Session.Claimant, Link.Hud.AimedAtBy);
             Notice = ClientNotice.Of(Link, now);
             return drawn;
         }

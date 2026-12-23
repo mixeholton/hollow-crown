@@ -26,7 +26,7 @@ public class CameraRigTests
         foreach (bool locked in new[] { true, false })
         {
             var rig = new CameraRig(Vec2.Zero, new Vec2(160f, 110f));
-            Assert.That(rig.Locked, Is.True, "a new player's Claimant never walks off the screen");
+            Assert.That(rig.Locked, Is.False, "free, unless the player locks it: the first playtest");
             rig.Locked = locked;
             rig.Frame(Frame, East, true, null, false);
             Assert.That(rig.IsPlaced, Is.False);
@@ -191,6 +191,33 @@ public class CameraRigTests
         Vec2 fountain = new Vec2(4f, 55f);
         rig.Frame(Frame, Vec2.Zero, false, fountain, true);
         Assert.That(rig.Focus, Is.EqualTo(fountain));
+    }
+
+    [Test]
+    public void A_free_camera_goes_along_when_its_Claimant_is_suddenly_elsewhere()
+    {
+        CameraRig rig = Rig(false);
+        for (int f = 0; f < 60; f++) rig.Frame(Frame, East, false, Start, true); // looking at another lane
+        Vec2 looked = rig.Focus, fountain = new Vec2(4f, 55f);
+        rig.Frame(Frame, East, false, Start + new Vec2(CameraRig.CutMetres - 1f, 0f), true);
+        Assert.That((rig.Cut, rig.Focus.X > looked.X), Is.EqualTo((false, true)), "a dash is not worth it");
+        rig.Frame(Frame, East, false, fountain, true);
+        Assert.That((rig.Focus, rig.Cut), Is.EqualTo((fountain, true)), "a recall");
+        rig.Frame(Frame, Vec2.Zero, false, fountain, true);
+        Assert.That((rig.Focus, rig.Cut), Is.EqualTo((fountain, false)), "once, and no speed from the pan before");
+
+        rig.Frame(Frame, Vec2.Zero, false, Start, true);
+        rig.Look(new Vec2(120f, 20f));
+        rig.Frame(Frame, Vec2.Zero, false, Start, false);
+        rig.Frame(Frame, Vec2.Zero, false, null, false);
+        rig.Frame(Frame, Vec2.Zero, false, fountain, false);
+        Assert.That(rig.Focus, Is.EqualTo(new Vec2(120f, 20f)), "the dead are left where they are");
+        rig.Frame(Frame, Vec2.Zero, false, Start, false);
+        rig.Frame(Frame, Vec2.Zero, false, fountain, true);
+        Assert.That(rig.Focus, Is.EqualTo(fountain), "back from the dead");
+        rig.Frame(Frame, Vec2.Zero, false, null, false);
+        rig.Frame(Frame, Vec2.Zero, false, Start, true);
+        Assert.That(rig.Focus, Is.EqualTo(Start), "not drawn for a frame in between");
     }
 
     [Test]

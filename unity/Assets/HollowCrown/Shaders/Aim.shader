@@ -27,6 +27,7 @@ Shader "HollowCrown/Aim"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Greyed.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 float4 _Half;
@@ -57,7 +58,7 @@ Shader "HollowCrown/Aim"
                 float pixel = max(fwidth(outside), 1e-4);
                 half inside = saturate(-outside / pixel);
                 half middle = saturate((-outside - max(_Edge, pixel * 1.5)) / pixel); // an outline never thinner than it can be seen
-                return half4(_BaseColor.rgb, _BaseColor.a * (inside - middle * (1 - _Fill)));
+                return half4(Greyed(_BaseColor.rgb), _BaseColor.a * (inside - middle * (1 - _Fill)));
             }
             ENDHLSL
         }

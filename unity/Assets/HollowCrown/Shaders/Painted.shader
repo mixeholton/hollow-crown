@@ -15,6 +15,7 @@ Shader "HollowCrown/Painted"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Greyed.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor;
             half4 _Glow;
@@ -75,7 +76,7 @@ Shader "HollowCrown/Painted"
                 half facing = saturate(dot(n, sun.direction) * 0.6h + 0.4h) * lerp(0.55h, 1.0h, sun.shadowAttenuation);
                 half3 light = sun.color * facing + SampleSH(n);
                 half rim = pow(1.0h - saturate(dot(n, view)), 3.0h) * _Rim.a;
-                return half4(i.colour * light + rim * _Rim.rgb * 0.5h + _Glow.rgb, 1);
+                return half4(Greyed(i.colour * light + rim * _Rim.rgb * 0.5h + _Glow.rgb), 1);
             }
             ENDHLSL
         }

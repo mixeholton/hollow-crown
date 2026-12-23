@@ -81,6 +81,7 @@ namespace HollowCrown.Tests
             var cameraObject = new GameObject("Camera");
             var camera = cameraObject.AddComponent<Camera>();
             var player = new PlayerCamera(camera, ContentSource.Load().Map);
+            player.Rig.Locked = true;
             using UnityEngine.InputSystem.InputActionMap map = ControlBindings.CreateDefault();
             var driver = new ControlsDriver(map);
             try

@@ -39,6 +39,9 @@ namespace HollowCrown.View
         public ClickMarkerView? Marker { get; private set; }
         public AimView? Aim { get; private set; }
         public CrownView? Crown { get; private set; }
+        public TowersView? Towers { get; private set; }
+        public DangerView? Danger { get; private set; }
+        public GreyedWorld? Grey { get; private set; }
         public OwnHudView? Hud { get; private set; }
         public ShopView? Shop { get; private set; }
         public UnitBarsView? Bars { get; private set; }
@@ -78,6 +81,8 @@ namespace HollowCrown.View
             Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
             Marker = new ClickMarkerView(transform);
             Aim = new AimView(transform);
+            Towers = new TowersView(transform, materials, _team);
+            Grey = new GreyedWorld();
             Crown = new CrownView(transform, materials.Objective!);
             VisualElement root = OwnHudView.CreateDocument(transform).rootVisualElement;
             Hud = new OwnHudView(root, _map);
@@ -85,6 +90,7 @@ namespace HollowCrown.View
             Bars = new UnitBarsView(Hud.Screen);
             Numbers = new HitNumbersView(Hud.Screen);
             Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map, Connection.Link.Fog);
+            Danger = new DangerView(Hud.Screen);
             Score = new ScoreView(Hud.Screen);
             Notice = new NoticeView(root);
             if (_camera == null) _camera = Camera.main;
@@ -113,6 +119,8 @@ namespace HollowCrown.View
             Structures?.Apply(Connection.Link.View, now, Connection.Hits);
             Field?.Apply(Connection.Field);
             Casts?.Apply(Connection.Casts);
+            Towers?.Apply(Connection.Towers, now);
+            Grey?.Apply(Connection.Link.Hud.IsShown && Connection.Link.Hud.IsDead, now);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
             // Units and camera have moved since the input was taken: the aim is drawn from where they are now. Not with
@@ -120,6 +128,7 @@ namespace HollowCrown.View
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground);
             Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground) ?? default);
             Hud.Apply(Connection.Link.Hud, now);
+            Danger?.Apply(Connection.Link.Hud);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team);
             if (_camera != null) Numbers?.Apply(Connection.Hits, _camera);
             Shop.Apply(Connection.Link.Hud);
@@ -138,6 +147,7 @@ namespace HollowCrown.View
             Map?.Dispose();
             Map = null;
             Score = null;
+            Danger = null;
             Notice = null;
             Shop = null;
             Hud = null; // its document is a child of this object and goes with it
@@ -145,6 +155,10 @@ namespace HollowCrown.View
             Marker = null;
             Aim?.Dispose();
             Aim = null;
+            Towers?.Dispose();
+            Towers = null;
+            Grey?.Dispose();
+            Grey = null;
             Crown?.Dispose();
             Crown = null;
             _map?.Disable();

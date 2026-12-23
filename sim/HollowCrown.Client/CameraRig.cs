@@ -6,10 +6,11 @@ namespace HollowCrown.Client
 {
     /// <summary>
     /// The ground point the player looks at (docs/BLUEPRINT.md §8, 9): it pans while the pointer is at a screen edge,
-    /// follows the own Claimant while locked or while centre is held, and keeps to the map. Every step is the exact
+    /// follows the own Claimant while centre is held or while locked, and keeps to the map. Every step is the exact
     /// solution over the frame's time, not a share per frame, so the frame rate changes nothing and uneven frames do
     /// not shudder. From farther than <see cref="CutMetres"/> (a recall, a respawn, the far lane) it cuts: racing over
-    /// the map would only sicken. Dead, a locked camera pans; the respawn brings it back. No Unity, no allocation.
+    /// the map would only sicken. Dead, a locked camera pans. When the living Claimant is suddenly elsewhere (a recall, a
+    /// return from the dead) a free camera goes there too. No Unity, no allocation.
     /// </summary>
     public sealed class CameraRig
     {
@@ -26,6 +27,7 @@ namespace HollowCrown.Client
         public const float EdgeShare = 0.01f;
 
         private Vec2 _speed, _followed;
+        private Vec2? _lastOwn;
         private bool _following;
         private Vec2? _look;
 
@@ -60,8 +62,8 @@ namespace HollowCrown.Client
         /// <summary>It jumped in the last frame rather than moved.</summary>
         public bool Cut { get; private set; }
 
-        /// <summary>Follow the own Claimant while it lives. On at first, so a new player's never walks off the screen.</summary>
-        public bool Locked { get; set; } = true;
+        /// <summary>Follow the own Claimant while it lives. Off at first: the owner's wish after the first playtest.</summary>
+        public bool Locked { get; set; }
 
         /// <summary>
         /// The next frame looks here, whatever else would move it: a click on the minimap, called again each frame while
@@ -80,6 +82,8 @@ namespace HollowCrown.Client
         public void Frame(float seconds, Vec2 pan, bool centre, Vec2? own, bool alive)
         {
             Cut = false;
+            bool elsewhere = own != null && alive && _lastOwn is Vec2 last && Vec2.Distance(own.Value, last) > CutMetres;
+            if (own != null) _lastOwn = own;
             if (!IsPlaced)
             {
                 if (own == null) return;
@@ -97,6 +101,12 @@ namespace HollowCrown.Client
             }
             if (!(seconds > 0f)) return;
             if (own != null && (centre || (Locked && alive))) Follow(seconds, own.Value);
+            else if (elsewhere)
+            {
+                _speed = Vec2.Zero;
+                _following = false;
+                CutTo(own!.Value);
+            }
             else Pan(MathF.Min(seconds, MaxFrameSeconds), pan * PanMetresPerSecond);
         }
 

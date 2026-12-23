@@ -91,6 +91,7 @@ namespace HollowCrown.Tests
             _lens = _eye.AddComponent<Camera>();
             _lens.targetTexture = _target;
             _camera = new PlayerCamera(_lens, Content.Map);
+            _camera.Rig.Locked = true;
             _input = new HudInput(_view, _shop, _map, _camera.Rig);
             Move(_mouse.position, new Vector2(Width / 2f, Height / 2f));
             RuntimePanels.Layout();

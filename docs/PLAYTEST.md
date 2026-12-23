@@ -30,7 +30,7 @@ Enter ends it.
 | B | go home (eight seconds, standing still) |
 | P | shop, at home or dead |
 | Tab | scoreboard, while held |
-| Space / Y | camera to yourself / camera follows you, on and off; at the screen's edge it moves |
+| Space / Y | hold Space: the camera is on you. Y: it stays on you, on and off. Otherwise it is free: the pointer at the screen's edge moves it, and it comes along when you go home or return from the dead |
 
 ## What you see on the ground and in the air
 
@@ -48,7 +48,9 @@ or shoots through it, whoever raised it, for four seconds.
 The middle road is the King's, of worn slabs; the northern one is the Moat, planks over mud; the southern one the Orchard,
 under the dead queen's petals. What stops you is stone, and only stone: whatever else lies about is lower than your knee,
 and you walk through it. Tall grass hides whoever stands in it. The towers with a fire in a crown are the **Bulwarks**, in
-their side's colour; when one falls it sinks and leaves a heap you can walk over. The empty chair is the **Throne**.
+their side's colour. As you come near one, a faint ring shows how far it shoots; a beating line from it to your feet, and
+the words under the clock, mean that it shoots at **you**: go. It does so when nothing else is in reach, and at once when
+you hurt somebody of its side under it. When one falls it sinks and leaves a heap you can walk over. The empty chair is the **Throne**.
 
 ## The first round: what to look at
 
@@ -56,7 +58,7 @@ Play one whole match, then write down what comes to mind; one line each is plent
 
 1. **Hands:** does she go where and when you click? Does a spell come out when you press?
 2. **Eyes:** do you see who hits whom, and why you died? Can you find yourself in a fight?
-3. **Camera:** too near, too far, too fast? Did you turn the following off?
+3. **Camera:** too near, too far, too fast? How often did you lose sight of yourself?
 4. **Fun:** the best moment, the most annoying one, and whether you wanted another match.
 5. **Bugs:** what happened, and the time on the clock at the top.
 

@@ -529,6 +529,7 @@ public class SnapshotTests
         Assert.That(Rewritten(s, w => w.Faster = true, out Snapshot faster) && !faster.ContentEquals(same), Is.True, "the move speed");
         Assert.That(Rewritten(s, w => w.FlipCanMove = true, out Snapshot held) && !held.ContentEquals(same), Is.True, "whether it can walk");
         Assert.That(Rewritten(s, w => w.FlipDisplaced = true, out Snapshot pushed) && !pushed.ContentEquals(same), Is.True, "whether it is being moved");
+        Assert.That(Rewritten(s, w => w.OtherAim = true, out Snapshot aimed) && !aimed.ContentEquals(same), Is.True, "which Bulwark aims at it");
         Assert.That(Rewritten(s, w => w.Speed = Snapshot.MaxMoveSpeedMm), Is.True, "the fastest speed there is");
         Assert.That(Rewritten(s, w => w.Speed = Snapshot.MaxMoveSpeedMm + 1), Is.False, "faster than any unit can walk");
         Assert.That(back.TryRead(new BitReader(new byte[] { (byte)MessageType.ClientInput, 0, 0 }, 3), Wire), Is.False, "wrong message type");
@@ -546,7 +547,7 @@ public class SnapshotTests
         public int Speed = -1, Dim = -1;
         public uint? LanternRadius;
         public (ActKind Act, int Slot, uint Age, uint Windup)? Act;
-        public bool SwapFirstTwo, DuplicatePrivate, FlipInvulnerable, MoveOrder, LaterHit, Faster, FlipCanMove, FlipDisplaced;
+        public bool SwapFirstTwo, DuplicatePrivate, FlipInvulnerable, MoveOrder, LaterHit, Faster, FlipCanMove, FlipDisplaced, OtherAim;
     }
 
     /// <summary>Writes <paramref name="s"/> by hand in the wire format, with one lie, and reads it back.</summary>
@@ -645,6 +646,11 @@ public class SnapshotTests
             w.WriteVarUInt((uint)(i == 0 && l.Speed >= 0 ? l.Speed : p.MoveSpeedMm + (i == 0 && l.Faster ? 1 : 0)));
             w.WriteBool(i == 0 && l.FlipCanMove ? !p.CanMove : p.CanMove);
             w.WriteBool(i == 0 && l.FlipDisplaced ? !p.Displaced : p.Displaced);
+            UnitId aimed = i == 0 && l.OtherAim ? new UnitId(p.AimedAtBy.IsNone ? 3 : p.AimedAtBy.Index + 1, 7) : p.AimedAtBy;
+            w.WriteBool(!aimed.IsNone);
+            if (aimed.IsNone) continue;
+            w.WriteRanged(aimed.Index, 0, Snapshot.MaxUnits - 1);
+            w.WriteVarUInt((uint)aimed.Generation);
         }
         read = new Snapshot();
         return read.TryRead(new BitReader(buffer, w.ByteCount), Wire);

@@ -242,12 +242,18 @@ namespace HollowCrown.Tests
             yield return null;
             Assert.That(runner.Score.Shown, Is.False);
 
-            // A right click on the minimap walks down the middle lane, and the camera goes along.
+            // A right click on the minimap walks down the middle lane; the camera stays, until Space is held. Y keeps it there.
             var lane = new Vec2(45f, 55f);
             yield return Click(runner.Map!.PlaceOf(lane), _mouse.rightButton);
             yield return Until(20, "walked to the lane", () => Vec2.Distance(Mine(), start) > 25f, Check);
-            Vector3 seen = Camera.main.WorldToViewportPoint(MapSpace.ToWorld(Mine()));
-            Assert.That(seen.z > 0f && seen.x > 0.25f && seen.x < 0.75f && seen.y > 0.25f && seen.y < 0.75f, Is.True, $"the camera follows: {seen}");
+            Vector3 Seen() => Camera.main.WorldToViewportPoint(MapSpace.ToWorld(Mine()));
+            bool InTheMiddle(Vector3 at) => at.z > 0f && at.x > 0.25f && at.x < 0.75f && at.y > 0.25f && at.y < 0.75f;
+            Assert.That(InTheMiddle(Seen()), Is.False, $"the camera is the player's to move: {Seen()}");
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Until(1, "Space shows the own Claimant", () => InTheMiddle(Seen()), Check);
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Tap(_keyboard.yKey);
+            Assert.That(runner.View!.Rig.Locked, Is.True);
 
             // The ability learned: its key aims, a left click on the ground beside the Claimant casts.
             const int slot = 0;

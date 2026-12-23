@@ -343,6 +343,50 @@ public class DeltaTests
         Assert.That((back.ContentEquals(landed), back.Private(0).Displaced), Is.EqualTo((true, false)));
     }
 
+    /// <summary>Protocol 13: the player is told which enemy Bulwark shoots at it, seen or not, and nobody else's business.</summary>
+    [Test]
+    public void Who_aims_at_an_own_Claimant_crosses_a_delta_and_a_full_snapshot()
+    {
+        var (world, a, b) = Pair();
+        Unit Bulwark(TeamId team, float x)
+        {
+            Unit u = world.Units.Spawn(team, new Vec2(x, 30f), 1f);
+            u.Role = UnitRole.Structure;
+            u.Brain.AssignStructure(BrainKind.Bulwark, null, 1, 100f, 0f);
+            return u;
+        }
+        Unit first = Bulwark(TeamId.Team2, 10f), second = Bulwark(TeamId.Team2, 14f), ours = Bulwark(TeamId.Team1, 18f);
+        Unit brute = world.Units.Spawn(TeamId.Team2, new Vec2(11f, 10f), 0.5f);
+        brute.Order = ours.Order = UnitOrder.AttackUnit(b.Id);
+        var (before, after) = BeforeAndAfter(world, () => first.Order = second.Order = UnitOrder.AttackUnit(a.Id));
+        Assert.That((before.Private(0).AimedAtBy, before.Private(1).AimedAtBy), Is.EqualTo((UnitId.None, UnitId.None)), "a Bulwark of the other side, nothing else");
+        Assert.That((after.Private(0).AimedAtBy, after.Private(1).AimedAtBy), Is.EqualTo((first.Id, UnitId.None)));
+
+        Assert.That(RoundTrip(before, after, out Snapshot back, out _), Is.True);
+        Assert.That((back.ContentEquals(after), back.Private(0).AimedAtBy), Is.EqualTo((true, first.Id)));
+        var buffer = new byte[4096];
+        var w = new BitWriter(buffer);
+        Assert.That(after.Write(w), Is.True);
+        var whole = new Snapshot();
+        Assert.That(whole.TryRead(new BitReader(buffer, w.ByteCount), Wire), Is.True);
+        Assert.That((whole.ContentEquals(after), whole.Private(0).AimedAtBy), Is.EqualTo((true, first.Id)));
+
+        var match = new Match(world, Array.Empty<ISimSystem>());
+        while (world.Tick < 16) match.Step();
+        Snapshot later = Snap(world);
+        Assert.That(RoundTrip(after, later, out back, out _), Is.True);
+        Assert.That((back.ContentEquals(later), back.Private(0).AimedAtBy), Is.EqualTo((true, first.Id)), "still");
+        first.Order = UnitOrder.None;
+        Assert.That(Snap(world).Private(0).AimedAtBy, Is.EqualTo(second.Id), "the other one");
+        second.Order = UnitOrder.MoveTo(new Vec2(1f, 1f));
+        while (world.Tick < 19) match.Step();
+        Snapshot gone = Snap(world);
+        Assert.That(RoundTrip(later, gone, out back, out _), Is.True);
+        Assert.That((back.ContentEquals(gone), back.Private(0).AimedAtBy), Is.EqualTo((true, UnitId.None)));
+        later.Capture(world, TeamId.Team1, Wire); // the server fills the same snapshots again and again
+        Assert.That(later.Private(0).AimedAtBy, Is.EqualTo(UnitId.None), "nothing left from what it held before");
+    }
+
     [Test]
     public void A_speed_goes_on_the_wire_to_the_millimetre_a_second_and_a_bad_one_as_standing_still()
     {
@@ -365,8 +409,8 @@ public class DeltaTests
         Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
         Assert.That(back.ContentEquals(after), Is.True);
         // Header, input acknowledgement, state and empty lists take 10 bytes; each Claimant's private block still
-        // costs 20 bits unchanged (its unit's place, "has a baseline", an empty mask): 5 a team is about 375 bytes a second.
-        Assert.That(bytes, Is.LessThanOrEqualTo(16));
+        // costs 21 bits unchanged (its unit's place, "has a baseline", an empty mask): 5 a team is about 390 bytes a second.
+        Assert.That(bytes, Is.LessThanOrEqualTo(17));
     }
 
     [Test]
@@ -558,8 +602,8 @@ public class DeltaTests
     /// written by hand: <paramref name="units"/> writes the gone list and the changed list. Shots, areas and private
     /// blocks are left as they were.
     /// </summary>
-    /// <summary>The private block's change mask: ten fields since protocol 8 (motion is bit 9).</summary>
-    private const int PrivateMaskBits = 10;
+    /// <summary>The private block's change mask: eleven fields since protocol 13 (who aims at it is bit 10).</summary>
+    private const int PrivateMaskBits = 11;
 
     private static bool Forged(Snapshot before, Action<BitWriter> units, Action<BitWriter>? privates = null)
     {

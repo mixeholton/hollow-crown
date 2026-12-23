@@ -78,6 +78,7 @@ namespace HollowCrown.View
                 }
                 yield return null;
             }
+            if (runner.View != null) runner.View.Rig.Locked = true; // nobody holds Space for the picture
             double begun = Time.realtimeSinceStartupAsDouble;
             int frames = 0;
             while (Time.realtimeSinceStartupAsDouble - begun < after)

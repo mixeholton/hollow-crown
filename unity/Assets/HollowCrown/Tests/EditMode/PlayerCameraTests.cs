@@ -44,6 +44,8 @@ namespace HollowCrown.Tests
             _screen = new RenderTexture(1920, 1080, 0);
             _camera.targetTexture = _screen; // a screen of a known size
             _view = new PlayerCamera(_camera, Content.Map);
+            Assert.That(_view.Rig.Locked, Is.False, "free at first: Space held shows the own Claimant");
+            _view.Rig.Locked = true;
             _now = 0;
             Set(_mouse.position, new Vector2(960, 540));
         }

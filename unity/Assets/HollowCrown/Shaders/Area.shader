@@ -29,6 +29,7 @@ Shader "HollowCrown/Area"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Greyed.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 half4 _Inside;
@@ -74,6 +75,7 @@ Shader "HollowCrown/Area"
                 half fill = lantern ? 0.05 : lerp(0.15, 0.5, full);
                 half4 colour = lerp(half4(_Inside.rgb, fill), half4(_BaseColor.rgb, 0.95), ring);
                 colour.a *= inside * _Fade;
+                colour.rgb = Greyed(colour.rgb);
                 return colour;
             }
             ENDHLSL

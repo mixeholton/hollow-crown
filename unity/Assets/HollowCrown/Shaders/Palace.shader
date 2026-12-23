@@ -20,6 +20,7 @@ Shader "HollowCrown/Palace"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Greyed.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _Candle;
             float _Surface;
@@ -218,7 +219,7 @@ Shader "HollowCrown/Palace"
                 float2 place = floor(i.world.xz / 7.0);
                 half flicker = 0.92h + 0.05h * sin(_Time.y * 6.1 + place.x * 2.1 + place.y * 3.7) + 0.03h * sin(_Time.y * 13.7 + place.x * 5.3);
                 half3 light = sun.color * facing + SampleSH(n) + _Candle.rgb * i.colour.a * flicker * 1.15h;
-                return half4(lerp(paint * light, paint * (0.9h + 0.1h * flicker), saturate(glow)) + _Flash + 0.4h * BodyFlash(), 1);
+                return half4(Greyed(lerp(paint * light, paint * (0.9h + 0.1h * flicker), saturate(glow)) + _Flash + 0.4h * BodyFlash()), 1);
             }
             ENDHLSL
         }

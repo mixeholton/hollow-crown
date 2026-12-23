@@ -20,8 +20,9 @@ namespace HollowCrown.Net
         /// 12: the walls raised during the match, for drawing them and for prediction to walk round them; and what
         /// the team's own Claimants hit in the last moments, for showing it to who hit; and
         /// where each cast in sight lands, from its beginning.
+        /// 13: which enemy Bulwark aims at an own Claimant, for warning its player.
         /// </summary>
-        public const uint Version = 12;
+        public const uint Version = 13;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

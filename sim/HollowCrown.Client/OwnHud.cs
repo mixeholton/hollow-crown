@@ -100,6 +100,8 @@ namespace HollowCrown.Client
 
         public bool IsDead { get; private set; }
         public float RespawnSeconds { get; private set; }
+        /// <summary>The enemy Bulwark that shoots at it; None for none.</summary>
+        public UnitId AimedAtBy { get; private set; }
 
         /// <summary>
         /// The channel going on and how much of it is done, 1 at its end. Timed here from the first snapshot that has
@@ -130,7 +132,7 @@ namespace HollowCrown.Client
                 return true;
             }
             IsShown = false;
-            Id = UnitId.None;
+            Id = AimedAtBy = UnitId.None;
             Channel = HudChannel.None;
             ChannelShare = 0f;
             Array.Clear(_abilities, 0, _abilities.Length);
@@ -152,6 +154,7 @@ namespace HollowCrown.Client
             SkillPoints = p.SkillPoints;
             Gold = p.Gold;
             IsDead = v.IsDead;
+            AimedAtBy = p.AimedAtBy;
             RespawnSeconds = p.RespawnTicks / (float)SimInfo.TicksPerSecond;
             bool blocked = v.IsDead || (v.Statuses & _blocking) != 0 || p.Displaced;
             AbilityDefinition?[]? kit = _kits[v.Archetype];

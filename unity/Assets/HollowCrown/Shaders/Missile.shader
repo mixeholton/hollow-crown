@@ -24,6 +24,7 @@ Shader "HollowCrown/Missile"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Greyed.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 half4 _Side;
@@ -54,7 +55,7 @@ Shader "HollowCrown/Missile"
                 half facing = saturate(dot(normalize(i.normal), normalize(i.view)));
                 half back = saturate(i.back);
                 half own = smoothstep(0.4, 0.65, facing) * saturate(1.3 - back * 2.5);
-                return half4(lerp(_Side.rgb, _BaseColor.rgb, own), saturate(1.3 * (1 - back) * (1 - back)));
+                return half4(Greyed(lerp(_Side.rgb, _BaseColor.rgb, own)), saturate(1.3 * (1 - back) * (1 - back)));
             }
             ENDHLSL
         }

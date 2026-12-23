@@ -24,7 +24,7 @@ namespace HollowCrown.Net
 
         // Private fields.
         private const int PGold = 0, PExperience = 1, PSkillPoints = 2, PRespawn = 3, PRanks = 4, PCooldowns = 5,
-            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PrivateFields = 10;
+            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PAim = 10, PrivateFields = 11;
 
         /// <summary>Slot indexes listed as gone, while decoding (no allocation).</summary>
         private readonly int[] _gone = new int[MaxUnits];
@@ -582,6 +582,7 @@ namespace HollowCrown.Net
                 now.OrderPoint != was.OrderPoint) m |= 1 << POrder;
             if (now.HitTicksAgo != CountUp(was.HitTicksAgo, gap)) m |= 1 << PHit;
             if (now.MoveSpeedMm != was.MoveSpeedMm || now.CanMove != was.CanMove || now.Displaced != was.Displaced) m |= 1 << PMotion;
+            if (now.AimedAtBy != was.AimedAtBy) m |= 1 << PAim;
             return m;
         }
 
@@ -621,6 +622,7 @@ namespace HollowCrown.Net
                 if ((mask & 1 << POrder) != 0) WriteOrder(w, p);
                 if ((mask & 1 << PHit) != 0) w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
                 if ((mask & 1 << PMotion) != 0) WriteMotion(w, p);
+                if ((mask & 1 << PAim) != 0) WriteOptionalId(w, p.AimedAtBy);
             }
         }
 
@@ -674,6 +676,7 @@ namespace HollowCrown.Net
                     p.CanMove = was.CanMove;
                     p.Displaced = was.Displaced;
                 }
+                p.AimedAtBy = (mask & 1 << PAim) != 0 ? ReadOptionalId(r) : was.AimedAtBy;
                 if (r.IsBad) return false;
             }
             return !r.IsBad;
@@ -746,7 +749,7 @@ namespace HollowCrown.Net
             if (a.View != b.View || a.Gold != b.Gold || a.Experience != b.Experience || a.SkillPoints != b.SkillPoints ||
                 a.RespawnTicks != b.RespawnTicks || a.Order != b.Order || a.OrderSlot != b.OrderSlot ||
                 a.OrderTarget != b.OrderTarget || a.OrderPoint != b.OrderPoint || a.HitTicksAgo != b.HitTicksAgo ||
-                a.MoveSpeedMm != b.MoveSpeedMm || a.CanMove != b.CanMove || a.Displaced != b.Displaced) return false;
+                a.MoveSpeedMm != b.MoveSpeedMm || a.CanMove != b.CanMove || a.Displaced != b.Displaced || a.AimedAtBy != b.AimedAtBy) return false;
             for (int i = 0; i < AbilitySlots.Count; i++)
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
             for (int i = 0; i < Inventory.Slots; i++)

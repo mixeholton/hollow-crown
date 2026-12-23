@@ -202,7 +202,7 @@ namespace HollowCrown.Editor
             return found;
         }
 
-        private static void Overlay(RenderTexture target, OwnHud hud, Action<OwnHudView, InputActionMap> more)
+        internal static void Overlay(RenderTexture target, OwnHud hud, Action<OwnHudView, InputActionMap> more)
         {
             using InputActionMap keys = ControlBindings.CreateDefault();
             UIDocument document = OwnHudView.CreateDocument(null);

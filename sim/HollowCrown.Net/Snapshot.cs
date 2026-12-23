@@ -178,6 +178,8 @@ namespace HollowCrown.Net
         public int MoveSpeedMm;
         public bool CanMove;
         public bool Displaced;
+        /// <summary>The enemy Bulwark that has it for its target; one of them, when several do; None for none.</summary>
+        public UnitId AimedAtBy;
 
         /// <summary>The move speed in metres a second, as the wire carries it.</summary>
         public float MoveSpeed => MoveSpeedMm / 1000f;
@@ -396,6 +398,7 @@ namespace HollowCrown.Net
                 Count++;
             }
 
+            CaptureAims(world, team);
             CaptureProjectiles(world, team, content);
             CaptureAreas(world, team, content);
             CaptureLanterns(world.Lanterns, team);
@@ -424,6 +427,21 @@ namespace HollowCrown.Net
                 {
                     CrownCarrier = crown.Carrier;
                     CrownPosition = Quantize.Point(crown.Position);
+                }
+            }
+        }
+
+        /// <summary>Told though the Bulwark be out of sight: whom it shoots at will feel it.</summary>
+        private void CaptureAims(World world, TeamId team)
+        {
+            for (int i = 0; i < PrivateCount; i++) _private[i].AimedAtBy = UnitId.None;
+            foreach (Unit u in world.Units)
+            {
+                if (u.Brain.Kind != BrainKind.Bulwark || u.IsDead || u.Team == team || u.Order.Type != OrderType.Attack) continue;
+                for (int i = 0; i < PrivateCount; i++)
+                {
+                    ClaimantPrivate p = _private[i];
+                    if (p.AimedAtBy.IsNone && _units[p.View].Id == u.Order.Target && !_units[p.View].IsDead) p.AimedAtBy = u.Id;
                 }
             }
         }
@@ -1071,6 +1089,7 @@ namespace HollowCrown.Net
             WriteOrder(w, p);
             w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
             WriteMotion(w, p);
+            WriteOptionalId(w, p.AimedAtBy);
         }
 
         /// <summary>The highest order value on the wire (protocol 7 added attack-move).</summary>
@@ -1111,7 +1130,9 @@ namespace HollowCrown.Net
             }
             for (int s = 0; s < Inventory.Slots; s++)
                 if (!ReadInt(r, out p.Regalia[s]) || p.Regalia[s] > content.RegaliaCount) return false;
-            return ReadOrder(r, p) && ReadHit(r, out p.HitTicksAgo) && ReadMotion(r, p);
+            if (!ReadOrder(r, p) || !ReadHit(r, out p.HitTicksAgo) || !ReadMotion(r, p)) return false;
+            p.AimedAtBy = ReadOptionalId(r);
+            return !r.IsBad;
         }
 
         private static bool ReadInt(BitReader r, out int value)

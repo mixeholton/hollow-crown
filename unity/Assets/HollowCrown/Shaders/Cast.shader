@@ -28,6 +28,7 @@ Shader "HollowCrown/Cast"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Greyed.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 half4 _Inside;
@@ -79,6 +80,7 @@ Shader "HollowCrown/Cast"
                     colour = lerp(colour, half4(_BaseColor.rgb, left), ring);
                 }
                 colour.a *= inside;
+                colour.rgb = Greyed(colour.rgb);
                 return colour;
             }
             ENDHLSL
