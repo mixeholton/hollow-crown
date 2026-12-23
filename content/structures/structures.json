@@ -7,6 +7,8 @@
       "damage": 165, "damagePerMinute": 4, "attackSpeed": 0.8, "attackRange": 8, "projectileSpeed": 25, "gold": 250, "sight": 12 },
     { "id": "bulwark.tier3", "radius": 1.2, "health": 3600, "armor": 50, "resist": 50,
       "damage": 180, "damagePerMinute": 4, "attackSpeed": 0.8, "attackRange": 8, "projectileSpeed": 25, "gold": 250, "sight": 12 },
+    { "id": "bulwark.tier4", "radius": 1.2, "health": 1800, "armor": 30, "resist": 30,
+      "damage": 150, "damagePerMinute": 4, "attackSpeed": 0.8, "attackRange": 8, "projectileSpeed": 25, "gold": 100, "sight": 12 },
     { "id": "throne", "radius": 3, "health": 5000, "armor": 0, "resist": 0, "gold": 0, "sight": 14 }
   ]
 }

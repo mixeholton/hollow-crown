@@ -4,8 +4,9 @@ namespace HollowCrown.Sim.Structures
 {
     /// <summary>
     /// Keeps structures honest (docs/BLUEPRINT.md §13): Bulwarks fall in order, outermost first, so a Bulwark is
-    /// invulnerable while a lower-tier Bulwark of its team still stands on its lane; a Throne is invulnerable until
-    /// one of its team's lanes has lost every Bulwark. A fallen structure's footprint opens again for walking.
+    /// invulnerable while a lower-tier Bulwark of its team still stands on its lane. Those on no lane guard the Throne:
+    /// they are invulnerable until one of the team's lanes has lost every Bulwark, and the Throne is until then and while
+    /// one of them stands. A fallen structure's footprint opens again for walking.
     /// When a Throne falls the match ends: the other team wins, or it is a draw if both fell on the same tick.
     /// Runs in Cleanup, after the tick's deaths.
     /// </summary>
@@ -48,8 +49,9 @@ namespace HollowCrown.Sim.Structures
             {
                 BrainKind kind = unit.Brain.Kind;
                 if (unit.Role != UnitRole.Structure || unit.IsDead) continue;
-                if (kind == BrainKind.Bulwark) unit.IsInvulnerable = HasStandingOuterBulwark(world, unit);
-                else if (kind == BrainKind.Throne) unit.IsInvulnerable = !HasBrokenLane(world, unit.Team);
+                if (kind == BrainKind.Bulwark && unit.Brain.Lane != null) unit.IsInvulnerable = HasStandingOuterBulwark(world, unit);
+                else if (kind == BrainKind.Bulwark) unit.IsInvulnerable = !HasBrokenLane(world, unit.Team);
+                else if (kind == BrainKind.Throne) unit.IsInvulnerable = !HasBrokenLane(world, unit.Team) || HasGuard(world, unit.Team);
             }
         }
 
@@ -60,6 +62,13 @@ namespace HollowCrown.Sim.Structures
                 if (other.Brain.Kind != BrainKind.Bulwark || other.IsDead || other.Team != bulwark.Team) continue;
                 if (other.Brain.LaneHash == bulwark.Brain.LaneHash && other.Brain.Tier < bulwark.Brain.Tier) return true;
             }
+            return false;
+        }
+
+        private static bool HasGuard(World world, TeamId team)
+        {
+            foreach (Unit unit in world.Units)
+                if (unit.Brain.Kind == BrainKind.Bulwark && unit.Brain.Lane == null && unit.Team == team && !unit.IsDead) return true;
             return false;
         }
 

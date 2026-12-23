@@ -81,13 +81,13 @@ namespace HollowCrown.Tests
                 Assert.That(Vector3.Distance(piece.Standing.transform.position, MapSpace.ToWorld(_known.Structure(i).Position)), Is.LessThan(1e-3f));
                 Assert.That(piece.Body.sharedMaterial.shader.name, Is.EqualTo("HollowCrown/Palace"));
             }
-            Assert.That(_view.Pieces.Select(p => p.Standing.GetComponent<MeshFilter>().sharedMesh).Distinct().Count(), Is.EqualTo(8), "three tiers and a Throne a side share their meshes");
+            Assert.That(_view.Pieces.Select(p => p.Standing.GetComponent<MeshFilter>().sharedMesh).Distinct().Count(), Is.EqualTo(10), "four tiers and a Throne a side share their meshes");
         }
 
         [Test]
         public void What_is_painted_fits_the_sims_radius_and_the_height_the_bars_reckon_with()
         {
-            for (int tier = 1; tier <= 3; tier++) Fits(m => StructureShapes.Bulwark(m, tier, Color.blue), Content.Structures.Get($"bulwark.tier{tier}").Radius, MapGreybox.BulwarkHeight);
+            for (int tier = 1; tier <= 4; tier++) Fits(m => StructureShapes.Bulwark(m, tier, Color.blue), Content.Structures.Get($"bulwark.tier{tier}").Radius, MapGreybox.BulwarkHeight);
             float throne = Content.Structures.Get("throne").Radius;
             Fits(m => StructureShapes.Throne(m, Color.blue), throne, MapGreybox.ThroneHeight);
             Fits(m => StructureShapes.Ruin(m, 1.2f, Color.blue), 1.2f + 0.4f, StructureShapes.RuinHeight);

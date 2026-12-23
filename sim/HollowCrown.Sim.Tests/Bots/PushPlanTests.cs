@@ -76,16 +76,18 @@ public class PushPlanTests
         rig.Step();
         MatchNews news = rig.Driver.News;
         Assert.That(news.LaneCount, Is.EqualTo(3));
-        Assert.That(news.BulwarkCount, Is.EqualTo(18));
+        Assert.That(news.BulwarkCount, Is.EqualTo(22));
         foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
         for (int lane = 0; lane < 3; lane++)
         for (int tier = 1; tier <= 3; tier++)
-            Assert.That(Enumerable.Range(0, 18).Count(i => news.Bulwark(i).Team == team && news.Bulwark(i).Lane == news.Lane(lane) && news.Bulwark(i).Tier == tier),
+            Assert.That(Enumerable.Range(0, 22).Count(i => news.Bulwark(i).Team == team && news.Bulwark(i).Lane == news.Lane(lane) && news.Bulwark(i).Tier == tier),
                 Is.EqualTo(1), $"{team} lane {lane} tier {tier}");
-        Assert.That(Enumerable.Range(0, 18).All(i => news.Bulwark(i).Standing));
+        Assert.That(Enumerable.Range(0, 22).Where(i => news.Bulwark(i).Lane == null).Select(i => (news.Bulwark(i).Team, news.Bulwark(i).Tier)),
+            Is.EquivalentTo(new[] { (TeamId.Team1, 4), (TeamId.Team1, 4), (TeamId.Team2, 4), (TeamId.Team2, 4) }), "the Thrones' guards");
+        Assert.That(Enumerable.Range(0, 22).All(i => news.Bulwark(i).Standing));
 
         rig.Fell(TeamId.Team2, 1, 1);
-        Assert.That(Enumerable.Range(0, 18).Count(i => !news.Bulwark(i).Standing), Is.EqualTo(1), "a fall is announced");
+        Assert.That(Enumerable.Range(0, 22).Count(i => !news.Bulwark(i).Standing), Is.EqualTo(1), "a fall is announced");
         Assert.That(news.Fallen(TeamId.Team2, 1), Is.EqualTo(1));
         Assert.That(news.Fallen(TeamId.Team2, 0), Is.EqualTo(0));
         Assert.That(news.OuterFallen, Is.EqualTo(1));
@@ -114,6 +116,145 @@ public class PushPlanTests
         rig.Fell(TeamId.Team2, 1, 1);
         rig.Fell(TeamId.Team2, 1, 2);
         Assert.That(rig.Driver.Brain(TeamId.Team1).PushLane, Is.EqualTo(1), "two down beats one");
+    }
+
+    [Test]
+    public void The_news_knows_what_the_rules_protect_as_the_way_to_the_Throne_opens()
+    {
+        var rig = new Rig();
+        rig.Step();
+        MatchNews news = rig.Driver.News;
+        void Same(string what, bool open)
+        {
+            Assert.That((news.HasOpenLane(TeamId.Team2), news.HasOpenLane(TeamId.Team1)), Is.EqualTo((open, false)), what);
+            for (int i = 0; i < news.BulwarkCount; i++)
+                if (rig.World.Units.TryGet(news.Bulwark(i).Id, out Unit? u) && !u!.IsDead) Assert.That(news.BulwarkProtected(i), Is.EqualTo(u.IsInvulnerable), what + ", " + u);
+            foreach (Unit u in rig.World.Units)
+                if (u.Brain.Kind == BrainKind.Throne) Assert.That(news.ThroneProtected(u.Team), Is.EqualTo(u.IsInvulnerable), what + ", " + u);
+        }
+        Same("at the start", false);
+        rig.Fell(TeamId.Team2, 1, 1);
+        rig.Fell(TeamId.Team2, 1, 2);
+        Same("one left on the lane", false);
+        rig.Fell(TeamId.Team2, 1, 3);
+        Same("a lane open", true);
+        int[] guards = Enumerable.Range(0, news.BulwarkCount).Where(i => news.Bulwark(i).Lane == null && news.Bulwark(i).Team == TeamId.Team2).ToArray();
+        foreach (int g in guards)
+        {
+            Assert.That(news.ThroneProtected(TeamId.Team2), Is.True, "a guard stands");
+            Assert.That(rig.World.Units.TryGet(news.Bulwark(g).Id, out Unit? u), Is.True);
+            rig.World.Combat.Deal(null, u!, DamageType.True, 1e7f);
+            rig.Step();
+            rig.Step();
+            Same("guard down", true);
+        }
+        Assert.That(news.ThroneProtected(TeamId.Team2), Is.False);
+        Assert.That(news.OuterFallen, Is.EqualTo(1), "guards are no outer Bulwarks");
+    }
+
+    /// <summary>Team 2's middle lane is open, and Team 1 has lost as many Bulwarks: neither is ahead.</summary>
+    private static Rig Open(BotProfile? profile = null, GameContent? content = null)
+    {
+        Rig rig = profile == null ? new Rig(content: content) : new Rig(profile, content: content);
+        for (int tier = 1; tier <= 3; tier++) rig.Fell(TeamId.Team2, 1, tier);
+        rig.Fell(TeamId.Team1, 0, 1);
+        rig.Fell(TeamId.Team1, 2, 1);
+        rig.Fell(TeamId.Team1, 0, 2);
+        return rig;
+    }
+
+    [Test]
+    public void With_a_lane_open_and_nobody_missing_the_team_goes_to_finish_it()
+    {
+        Rig rig = Open();
+        TeamBrain one = rig.Driver.Brain(TeamId.Team1), two = rig.Driver.Brain(TeamId.Team2);
+        Assert.That((one.Finishing, one.PushLane, two.Finishing, two.PushLane), Is.EqualTo((true, 1, false, -1)));
+        Assert.That(rig.Session.Team1.All(u => rig.DutyOf(u) == Duty.Push));
+
+        rig.World.Combat.Deal(null, rig.Session.Team1[3], DamageType.True, 1e6f);
+        rig.Step();
+        rig.Step();
+        Assert.That((one.Finishing, one.PushLane), Is.EqualTo((false, -1)), "one short: it waits");
+        rig.World.Combat.Deal(null, rig.Session.Team2[3], DamageType.True, 1e6f);
+        rig.Step();
+        rig.Step();
+        Assert.That((one.Finishing, one.PushLane), Is.EqualTo((true, 1)), "even again");
+    }
+
+    [Test]
+    public void One_open_lane_is_enough_though_every_other_Bulwark_stands()
+    {
+        var rig = new Rig();
+        rig.Fell(TeamId.Team2, 2, 1);
+        rig.Fell(TeamId.Team2, 2, 2);
+        Assert.That(rig.Driver.Brain(TeamId.Team1).PushLane, Is.EqualTo(-1), "the laning phase");
+        rig.Fell(TeamId.Team2, 2, 3);
+        Assert.That(rig.Driver.Brain(TeamId.Team1).PushLane, Is.EqualTo(2));
+        Assert.That(rig.Session.Team1.All(u => rig.DutyOf(u) == Duty.Push));
+    }
+
+    [Test]
+    public void Finishing_comes_before_the_crown()
+    {
+        Rig rig = Open(content: TeamBrainTests.EarlyCrown());
+        rig.RunTo(rig.Driver.News.CrownSpawnTick - TeamBrain.GatherLeadTicks + 1);
+        TeamBrain one = rig.Driver.Brain(TeamId.Team1);
+        if (rig.Driver.News.Alive(TeamId.Team1) < rig.Driver.News.Alive(TeamId.Team2)) Assert.Inconclusive("somebody fell");
+        Assert.That((one.Finishing, one.PushLane, one.Claimer.IsNone), Is.EqualTo((true, 1, true)));
+        Assert.That(rig.Session.Team1.Any(u => rig.DutyOf(u) == Duty.Contest), Is.False);
+        Assert.That(rig.Session.Team2.Any(u => rig.DutyOf(u) == Duty.Contest), Is.True, "the others go for it");
+    }
+
+    [Test]
+    public void When_the_lane_opens_the_claim_and_the_Gaoler_are_let_go()
+    {
+        var rig = new Rig(content: TeamBrainTests.EarlyCrown());
+        rig.RunTo(rig.Driver.News.CrownSpawnTick == long.MaxValue ? 2 : 0);
+        rig.RunTo(rig.Driver.News.CrownSpawnTick + 3);
+        TeamBrain one = rig.Driver.Brain(TeamId.Team1);
+        Assert.That(one.Claimer.IsNone, Is.False, "somebody has the job");
+        for (int tier = 1; tier <= 3; tier++) rig.Fell(TeamId.Team2, 1, tier);
+        Assert.That((one.Finishing, one.Claimer), Is.EqualTo((true, UnitId.None)));
+
+        rig = new Rig(content: GaolerPlanTests.EarlyGaoler());
+        foreach (Unit u in rig.Session.Team1) global::HollowCrown.Sim.Economy.EconomySystem.GrantExperience(u, global::HollowCrown.Sim.Economy.Progression.TotalExperienceFor(7));
+        rig.Step();
+        rig.World.Combat.Deal(null, rig.Session.Team2[4], DamageType.True, 1e6f); // ahead, as the Gaoler plan wants
+        rig.RunTo(20 * Second + 2);
+        one = rig.Driver.Brain(TeamId.Team1);
+        Assert.That(one.GaolerPit, Is.GreaterThanOrEqualTo(0));
+        for (int tier = 1; tier <= 3; tier++) rig.Fell(TeamId.Team2, 1, tier);
+        Assert.That((one.Finishing, one.GaolerPit), Is.EqualTo((true, -1)));
+    }
+
+    [Test]
+    public void Whoever_is_too_wounded_to_be_told_does_not_go_along()
+    {
+        Rig rig = Open(BotProfile.Hard);
+        Unit wounded = rig.Session.Team1[3]; // of the bottom lane
+        Lane own = rig.Driver.News.Lane(2), push = rig.Driver.News.Lane(1);
+        wounded.Position = own.Waypoints[1];
+        float full = wounded.Stats.Get(StatId.MaxHealth);
+        for (int i = 0; i < 20 * Second; i++)
+        {
+            float over = wounded.Health - 0.48f * full; // above where it goes home, below where it is told to push
+            if (over > 0f) rig.World.Combat.Deal(null, wounded, DamageType.True, over);
+            rig.Step();
+        }
+        Assert.That(wounded.IsDead, Is.False);
+        Assert.That(rig.DutyOf(wounded), Is.EqualTo(Duty.Lane));
+        Assert.That(rig.DutyOf(rig.Session.Team1[2]), Is.EqualTo(Duty.Push));
+        Assert.That(Geometry.DistanceToPolyline(wounded.Position, push.Waypoints), Is.GreaterThan(20f), $"it stays on its own lane, at {wounded.Position}");
+    }
+
+    [Test]
+    public void Bots_of_every_profile_go_together_when_the_lane_is_open([Values(BotTier.Easy, BotTier.Medium, BotTier.Hard)] BotTier tier)
+    {
+        Rig rig = Open(BotProfile.For(tier));
+        rig.RunTo(rig.World.Tick + 50 * Second);
+        Lane lane = rig.Driver.News.Lane(1);
+        int there = rig.Session.Team1.Count(u => !u.IsDead && Geometry.DistanceToPolyline(u.Position, lane.Waypoints) < 10f);
+        Assert.That(there, Is.GreaterThanOrEqualTo(4), string.Join(" ", rig.Session.Team1.Select(u => u.Position)));
     }
 
     [Test]

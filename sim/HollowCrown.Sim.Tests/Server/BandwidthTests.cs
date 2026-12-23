@@ -158,9 +158,9 @@ public class BandwidthTests
         }
         Assert.That(server.SeatBandwidth(TeamId.Team1, 0).Seconds, Is.EqualTo(1));
         Unit? throne = null;
-        for (int tier = 1; tier <= 3; tier++) // the Throne takes damage only once a lane's Bulwarks fell
+        for (int tier = 1; tier <= 4; tier++) // the Throne takes damage only once a lane's Bulwarks and its guards fell
             foreach (Unit u in server.World.Units)
-                if (u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2 && u.Brain.Lane!.Id == "orchard" && u.Brain.Tier == tier)
+                if (u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2 && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier)
                 {
                     server.World.Combat.Deal(null, u, DamageType.True, 1e7f);
                     server.Tick();

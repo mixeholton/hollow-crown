@@ -160,12 +160,12 @@ public class ClientNoticeTests
     private void Fell(params TeamId[] sides)
     {
         World world = _loop.Server!.World;
-        for (int tier = 1; tier <= 4; tier++)
+        for (int tier = 1; tier <= 5; tier++) // 4: the Throne's guards
         {
             foreach (Unit u in world.Units)
-                if (sides.Contains(u.Team) && (tier == 4
+                if (sides.Contains(u.Team) && (tier == 5
                         ? u.Brain.Kind == BrainKind.Throne
-                        : u.Brain.Kind == BrainKind.Bulwark && u.Brain.Lane!.Id == "orchard" && u.Brain.Tier == tier))
+                        : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
                     world.Combat.Deal(null, u, Sim.Combat.DamageType.True, 1e7f);
             _loop.Server.Tick();
         }

@@ -79,7 +79,7 @@ namespace HollowCrown.Sim.Units
             NextScanTick = firstScanTick;
         }
 
-        /// <summary>Makes the unit a Bulwark (lane and tier) or a Throne (no lane).</summary>
+        /// <summary>Makes the unit a Bulwark (lane and tier; no lane for one that guards the Throne) or a Throne (no lane).</summary>
         public void AssignStructure(BrainKind kind, Lane? lane, int tier, float damageBase, float damagePerMinute)
         {
             Kind = kind;

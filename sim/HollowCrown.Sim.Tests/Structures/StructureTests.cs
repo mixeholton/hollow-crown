@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using HollowCrown.Sim.Ai;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
@@ -43,8 +44,16 @@ public class StructureTests
     private static Unit Find(World world, TeamId team, string lane, int tier)
     {
         foreach (Unit u in world.Units)
-            if (u.Brain.Kind == BrainKind.Bulwark && u.Team == team && u.Brain.Lane!.Id == lane && u.Brain.Tier == tier) return u;
+            if (u.Brain.Kind == BrainKind.Bulwark && u.Team == team && u.Brain.Lane?.Id == lane && u.Brain.Tier == tier) return u;
         throw new InvalidOperationException("no such Bulwark");
+    }
+
+    private static Unit[] Guards(World world, TeamId team)
+    {
+        var guards = new List<Unit>();
+        foreach (Unit u in world.Units)
+            if (u.Brain.Kind == BrainKind.Bulwark && u.Team == team && u.Brain.Lane == null) guards.Add(u);
+        return guards.ToArray();
     }
 
     private static Unit Throne(World world, TeamId team)
@@ -90,7 +99,7 @@ public class StructureTests
             Assert.That(world.Navigation!.IsOpen(u.Position), Is.False, "units walk around structures");
             Assert.That(u.Brain.FootprintBlocked, Is.True);
         }
-        Assert.That(bulwarks, Is.EqualTo(18));
+        Assert.That(bulwarks, Is.EqualTo(22), "three a lane and two that guard the Throne, for each team");
         Assert.That(thrones, Is.EqualTo(2));
         Assert.That(Find(world, TeamId.Team1, "moat", 1).Health, Is.EqualTo(3000f));
         Assert.That(Find(world, TeamId.Team1, "moat", 3).Health, Is.EqualTo(3600f));
@@ -132,10 +141,61 @@ public class StructureTests
         Kill(world, t2);
         rules.Tick(world);
         Assert.That(throne.IsInvulnerable, Is.True, "one Bulwark still stands on the lane");
+        Unit[] guards = Guards(world, TeamId.Team2);
+        Assert.That(guards.Select(g => (g.IsInvulnerable, g.Health)), Is.EqualTo(new[] { (true, 1800f), (true, 1800f) }), "nor can its guards be hurt");
         Kill(world, t3);
         rules.Tick(world);
-        Assert.That(throne.IsInvulnerable, Is.False, "a broken lane opens the Throne");
+        Assert.That(guards.Select(g => g.IsInvulnerable), Is.EqualTo(new[] { false, false }), "a broken lane opens the way to the guards");
+        Assert.That(throne.IsInvulnerable, Is.True, "both guard the Throne");
+        Kill(world, guards[1]);
+        rules.Tick(world);
+        Assert.That(throne.IsInvulnerable, Is.True, "one still does");
+        Assert.That(guards[0].IsInvulnerable, Is.False);
+        Kill(world, guards[0]);
+        rules.Tick(world);
+        Assert.That(throne.IsInvulnerable, Is.False);
         Assert.That(Throne(world, TeamId.Team1).IsInvulnerable, Is.True);
+        Assert.That(Guards(world, TeamId.Team1).All(g => g.IsInvulnerable), Is.True, "the other side's are its own");
+    }
+
+    [Test]
+    public void On_a_map_without_guards_a_broken_lane_opens_the_Throne()
+    {
+        string json = string.Join("\n", File.ReadAllLines(ContentPath("maps/hollow_court.json")).Where(l => !l.Contains("\"tier\": 4", StringComparison.Ordinal)));
+        MapDefinition map = MapLoader.Load(json);
+        var world = new World(700, seed: 5) { Navigation = NavGrid.Build(map) };
+        StructureSetup.SpawnAll(world, map, Catalogue());
+        var rules = new StructureRulesSystem();
+        var news = new global::HollowCrown.Sim.Bots.MatchNews();
+        Unit throne = Throne(world, TeamId.Team2);
+        Assert.That(Guards(world, TeamId.Team2), Is.Empty);
+        for (int tier = 1; tier <= 3; tier++)
+        {
+            rules.Tick(world);
+            news.Update(world);
+            Assert.That((throne.IsInvulnerable, news.ThroneProtected(TeamId.Team2)), Is.EqualTo((true, true)), $"tier {tier} stands");
+            Kill(world, Find(world, TeamId.Team2, "moat", tier));
+        }
+        rules.Tick(world);
+        news.Update(world);
+        Assert.That((throne.IsInvulnerable, news.ThroneProtected(TeamId.Team2)), Is.EqualTo((false, false)));
+    }
+
+    [Test]
+    public void The_guards_stand_before_the_Throne_and_shoot_whoever_strikes_it()
+    {
+        World world = CourtWithStructures();
+        foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
+        {
+            Unit throne = Throne(world, team);
+            foreach (Unit g in Guards(world, team))
+            {
+                Assert.That(Math.Abs(g.Position.X - 80f), Is.LessThan(Math.Abs(throne.Position.X - 80f)), "between it and the enemy");
+                float reach = g.Stats.Get(StatId.AttackRange) + g.Radius;
+                Vec2 before = throne.Position + V(team == TeamId.Team1 ? 4f : -4f, 0f);
+                Assert.That(Vec2.Distance(g.Position, before), Is.LessThan(reach), "both reach the ground before the Throne");
+            }
+        }
     }
 
     [Test]

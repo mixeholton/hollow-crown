@@ -62,7 +62,7 @@ public class ClientMatchViewTests
         for (int i = 0; i < server.BulwarkCount; i++)
         {
             BulwarkNews c = client.Bulwark(i), s = server.Bulwark(i);
-            Assert.That((c.Id, c.Team, c.Lane.Id, c.Tier, c.Standing), Is.EqualTo((s.Id, s.Team, s.Lane.Id, s.Tier, s.Standing)), $"{what}: Bulwark {i}");
+            Assert.That((c.Id, c.Team, c.Lane?.Id, c.Tier, c.Standing), Is.EqualTo((s.Id, s.Team, s.Lane?.Id, s.Tier, s.Standing)), $"{what}: Bulwark {i}");
         }
         for (int lane = 0; lane < server.LaneCount; lane++)
         {

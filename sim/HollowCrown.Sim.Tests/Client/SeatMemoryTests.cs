@@ -155,12 +155,12 @@ public class SeatMemoryTests
         loop.Pump();
         memory.Keep(session);
         Assert.That(File.Exists(memory.File), Is.True);
-        for (int tier = 1; tier <= 4; tier++)
+        for (int tier = 1; tier <= 5; tier++) // 4: the Throne's guards
         {
             foreach (Unit u in server.World.Units)
-                if (u.Team == TeamId.Team2 && (tier == 4
+                if (u.Team == TeamId.Team2 && (tier == 5
                         ? u.Brain.Kind == BrainKind.Throne
-                        : u.Brain.Kind == BrainKind.Bulwark && u.Brain.Lane!.Id == "orchard" && u.Brain.Tier == tier))
+                        : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
                     server.World.Combat.Deal(null, u, Sim.Combat.DamageType.True, 1e7f);
             server.Tick();
             loop.Pump();

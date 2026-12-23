@@ -37,12 +37,12 @@ public class WinConditionTests
 
     private static Match RulesOnly(World world) => new Match(world, new ISimSystem[] { new DeathSystem(), new StructureRulesSystem() });
 
-    /// <summary>Destroys a team's Orchard Bulwarks (outermost first) so its Throne can be hurt.</summary>
+    /// <summary>Destroys a team's Orchard Bulwarks (outermost first) and the Throne's guards, so its Throne can be hurt.</summary>
     private static void BreakOrchard(World world, Match match, TeamId team)
     {
-        for (int tier = 1; tier <= 3; tier++)
+        for (int tier = 1; tier <= 4; tier++)
             foreach (Unit u in world.Units)
-                if (u.Brain.Kind == BrainKind.Bulwark && u.Team == team && u.Brain.Lane!.Id == "orchard" && u.Brain.Tier == tier)
+                if (u.Brain.Kind == BrainKind.Bulwark && u.Team == team && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier)
                 {
                     world.Combat.Deal(null, u, DamageType.True, 1e7f);
                     Assert.That(u.IsDead, Is.True);
@@ -161,7 +161,8 @@ public class WinConditionTests
             foreach (Unit u in world.Units)
                 if (u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2 && u.IsDead && seen.Add(u.Id.Index))
                 {
-                    if (!fallen.TryGetValue(u.Brain.Lane!.Id, out List<int>? order)) fallen[u.Brain.Lane.Id] = order = new List<int>();
+                    string lane = u.Brain.Lane?.Id ?? "guards";
+                    if (!fallen.TryGetValue(lane, out List<int>? order)) fallen[lane] = order = new List<int>();
                     order.Add(u.Brain.Tier);
                 }
         }
@@ -170,6 +171,7 @@ public class WinConditionTests
                                        string.Join(", ", new List<string>(Describe(fallen))));
         Assert.That(world.Result, Is.EqualTo(MatchResult.Team1Won));
         bool aLaneBroken = false;
+        Assert.That(fallen.Remove("guards", out List<int>? guards) && guards.Count == 2, Is.True, "both guards fell before it");
         foreach (var (lane, order) in fallen)
         {
             for (int i = 0; i < order.Count; i++) Assert.That(order[i], Is.EqualTo(i + 1), $"{lane}: Bulwarks must fall outermost first");

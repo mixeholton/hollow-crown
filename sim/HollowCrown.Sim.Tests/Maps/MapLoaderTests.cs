@@ -56,7 +56,8 @@ public class MapLoaderTests
         Assert.That(map.Id, Is.EqualTo("hollow_court"));
         Assert.That(map.Symmetry, Is.EqualTo(MapSymmetry.Reflection), "both teams send a role to the same lane: its halves must match");
         Assert.That(map.Lanes.Select(l => l.Id), Is.EquivalentTo(new[] { "kings_road", "moat", "orchard" }));
-        Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark), Is.EqualTo(18), "3 per lane per team");
+        Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark), Is.EqualTo(22), "3 per lane per team, and 2 that guard each Throne");
+        Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark && s.Lane.Length == 0 && s.Tier == 4), Is.EqualTo(4));
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Throne), Is.EqualTo(2));
         Assert.That(map.Camps, Has.Count.EqualTo(8));
         Assert.That(map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position, Is.EqualTo(map.Centre), "the dais is in the centre");
@@ -88,6 +89,21 @@ public class MapLoaderTests
         Assert.That(map.IsWalkable(new Vec2(-1, 5)), Is.False, "outside the boundary");
         Assert.That(map.Walls.All(w => Geometry.SignedArea2(w) > 0f), Is.True, "the clockwise wall was turned around");
         Assert.That(map.Mirror(new Vec2(10, 4)), Is.EqualTo(new Vec2(30, 16)));
+    }
+
+    [Test]
+    public void A_Bulwark_on_no_lane_guards_its_Throne_and_stands_by_it()
+    {
+        const string last = "\"tier\": 1, \"position\": [28, 10] }";
+        string With(string one, string two) => Small.Replace(last, last +
+            $", {{ \"kind\": \"Bulwark\", \"team\": \"Team1\", \"tier\": 2, \"position\": {one} }}, {{ \"kind\": \"Bulwark\", \"team\": \"Team2\", \"tier\": 2, \"position\": {two} }}");
+        MapDefinition map = MapLoader.Load(With("[5, 4]", "[35, 16]"));
+        Assert.That(map.Structures.Where(s => s.Tier == 2).Select(s => s.Lane), Is.EqualTo(new[] { "", "" }));
+        Assert.That(ErrorsFor(With("[15, 10]", "[25, 10]")), Has.Some.Contains("12 m from its Throne"), "13 m is too far, though the lane runs there");
+        Assert.That(ErrorsFor(With("[36, 10]", "[4, 10]")), Has.Some.Contains("12 m from its Throne"), "the enemy's does not count");
+        Assert.That(ErrorsFor(With("[5, 4]", "[35, 15]")), Has.Some.Contains("no mirrored structure"));
+        Assert.That(ErrorsFor(With("[5, 4]", "[35, 16]").Replace("\"lane\": \"mid\", \"tier\": 1, \"position\": [28, 10]", "\"tier\": 1, \"position\": [28, 10]")),
+            Has.Some.Contains("no mirrored structure"), "a guard is no mirror of a Bulwark on a lane");
     }
 
     // ---------------- Errors ----------------

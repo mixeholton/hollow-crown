@@ -475,6 +475,10 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   grouping whenever the laning phase was over, 19 grouping only when ahead (17 with jungling too, 8 with the
   Gaoler too); its games got shorter (19 v 24 minutes). **[Guessing]** Why: five bots on one lane leave two lanes
   to the enemy's five, and nobody comes back to defend, so the base race is lost.
+  *Finishing (playtest h):* the one push every tier makes. While the enemy has a lane open and the team has no fewer
+  alive, `TeamBrain.Finishing` puts everything else aside and all healthy bots push that lane together. Before it, bots
+  with a lane open went on holding their own. Over 60 mixed line-ups, from a lane open to the end (median): 147 s
+  without guards or finishing, 720 s with the guards alone (mean match 40 min), 275 s with both (32.9 min).
   **Finding for the owner and for the next task:** the crown, the Gaoler, the jungle and grouping are all built,
   tested and measured, and none makes Hard win more: every one takes bots out of lanes they then lose. Whatever
   makes Hard stronger has to come from fighting (focus, kiting, dodging, wave and tower judgement), not from
@@ -841,8 +845,9 @@ what makes "don't hit a Claimant inside their Levies" a lesson players learn.
 A Bulwark shoots enemies within 8 m (body to body), a Levy before a Claimant, and keeps its target while it stays
 in range. An enemy Claimant who hurts an allied Claimant inside its range takes over at once. Structures and
 neutrals are never targeted; damage grows 4 per minute. Bulwarks fall in order, outermost first (an inner one is
-invulnerable while an outer one stands on its lane), and a Throne is invulnerable until one of its team's lanes
-has lost every Bulwark. Brains never pick invulnerable targets. Structures shut their footprint in the walking
+invulnerable while an outer one stands on its lane). Two more, the guards, stand before each Throne on no lane (tier
+4: 1800 health, 150 damage, 100 gold; the map loader wants them within 12 m of it). They are invulnerable until one of
+their team's lanes has lost every Bulwark, and the Throne is until then and while a guard stands. Brains never pick invulnerable targets. Structures shut their footprint in the walking
 grid until they fall. Footmen and Bowmen deal half damage to structures; the Mangonel deals 1.5×, so siege
 waves are what take Bulwarks. Acceptance (tested): with no Claimants, Levy-only lanes stay contained for 15
 minutes (no structure falls before 8:00, both Thrones stand, each team keeps ≥ 6 of 10 structures, Levy counts

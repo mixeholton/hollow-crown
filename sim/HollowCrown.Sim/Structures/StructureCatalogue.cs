@@ -24,7 +24,7 @@ namespace HollowCrown.Sim.Structures
     }
 
     /// <summary>
-    /// Structure stats by id: "bulwark.tier1" … "bulwark.tier3" and "throne". Strict loading; every error at once.
+    /// Structure stats by id: "bulwark.tier1" … "bulwark.tier4" (which guards the Throne) and "throne". Strict loading; every error at once.
     /// </summary>
     public sealed class StructureCatalogue
     {

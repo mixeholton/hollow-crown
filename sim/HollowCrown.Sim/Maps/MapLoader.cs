@@ -18,6 +18,8 @@ namespace HollowCrown.Sim.Maps
 
         /// <summary>A Bulwark must stand within this distance of its lane.</summary>
         public const float MaxStructureDistanceFromLane = 4f;
+        /// <summary>A Bulwark on no lane guards its team's Throne, and stands no further from it than this.</summary>
+        public const float MaxGuardDistanceFromThrone = 12f;
 
         /// <summary>How close mirrored positions must match for the symmetry check, in metres.</summary>
         public const float SymmetryTolerance = 0.01f;
@@ -159,7 +161,7 @@ namespace HollowCrown.Sim.Maps
                 ObjectReader sr = r.Child(items[i], $"structures[{i}]");
                 StructureKind kind = sr.RequireEnum<StructureKind>("kind");
                 TeamId team = sr.RequireEnum<TeamId>("team");
-                string lane = kind == StructureKind.Bulwark ? sr.RequireString("lane") : "";
+                string lane = kind == StructureKind.Bulwark ? sr.OptionalString("lane", "") : ""; // none: it guards the Throne
                 int tier = kind == StructureKind.Bulwark ? sr.OptionalInt("tier", 0) : 0;
                 if (kind == StructureKind.Bulwark && tier < 1) sr.Error("a Bulwark needs a tier of 1 or more (1 = outermost)");
                 structures.Add(new StructurePlacement(kind, team, lane, tier, RequirePoint(sr, "position")));
@@ -238,11 +240,15 @@ namespace HollowCrown.Sim.Maps
             var structureKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (StructurePlacement s in map.Structures)
             {
-                string name = s.Kind == StructureKind.Throne ? $"{s.Team} Throne" : $"{s.Team} {s.Lane} Bulwark tier {s.Tier}";
+                bool guard = s.Kind == StructureKind.Bulwark && s.Lane.Length == 0;
+                string name = s.Kind == StructureKind.Throne ? $"{s.Team} Throne"
+                    : guard ? $"{s.Team} Bulwark tier {s.Tier} of the Throne at {s.Position}" : $"{s.Team} {s.Lane} Bulwark tier {s.Tier}";
                 if (s.Team == TeamId.Neutral) errors.Add($"structures: {name} must belong to Team1 or Team2");
                 if (!structureKeys.Add(name)) errors.Add($"structures: duplicate {name}");
                 if (!map.IsWalkable(s.Position)) errors.Add($"structures: {name} at {s.Position} is not walkable");
-                if (s.Kind != StructureKind.Bulwark) continue;
+                if (guard && !NearItsThrone(map, s))
+                    errors.Add($"structures: {name} is on no lane and more than {MaxGuardDistanceFromThrone} m from its Throne");
+                if (s.Kind != StructureKind.Bulwark || guard) continue;
                 Lane? lane = map.FindLane(s.Lane);
                 if (lane == null) errors.Add($"structures: {name} names unknown lane \"{s.Lane}\"");
                 else if (Geometry.DistanceToPolyline(s.Position, lane.Waypoints) > MaxStructureDistanceFromLane)
@@ -355,8 +361,16 @@ namespace HollowCrown.Sim.Maps
             }
         }
 
+        private static bool NearItsThrone(MapDefinition map, StructurePlacement guard)
+        {
+            foreach (StructurePlacement s in map.Structures)
+                if (s.Kind == StructureKind.Throne && s.Team == guard.Team && Vec2.Distance(s.Position, guard.Position) <= MaxGuardDistanceFromThrone) return true;
+            return false;
+        }
+
         private static bool LanesMirror(MapDefinition map, string laneA, string laneB)
         {
+            if (laneA.Length == 0 && laneB.Length == 0) return true; // both guard a Throne
             Lane? a = map.FindLane(laneA), b = map.FindLane(laneB);
             return a != null && b != null && IsMirroredReversed(map, a.Waypoints, b.Waypoints);
         }

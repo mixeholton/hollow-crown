@@ -55,11 +55,12 @@ namespace HollowCrown.Sim.Bots
     {
         public readonly UnitId Id;
         public readonly TeamId Team;
-        public readonly Lane Lane;
+        /// <summary>Null for one that guards the Throne.</summary>
+        public readonly Lane? Lane;
         public readonly int Tier;
         public readonly bool Standing;
 
-        public BulwarkNews(UnitId id, TeamId team, Lane lane, int tier, bool standing)
+        public BulwarkNews(UnitId id, TeamId team, Lane? lane, int tier, bool standing)
         {
             Id = id;
             Team = team;
@@ -109,12 +110,13 @@ namespace HollowCrown.Sim.Bots
 
         /// <summary>
         /// Whether the rules protect Bulwark <paramref name="index"/> now: while a Bulwark of a lower tier stands in its
-        /// lane (<c>StructureRulesSystem.UpdateProtection</c>). Public, since it follows from which Bulwarks stand, so a
+        /// lane, or for a guard of the Throne until a lane is open (<c>StructureRulesSystem.UpdateProtection</c>). Public, since it follows from which Bulwarks stand, so a
         /// client knows it for a Bulwark out of sight.
         /// </summary>
         public bool BulwarkProtected(int index)
         {
             BulwarkNews b = _bulwarks[Check(index, BulwarkCount)];
+            if (b.Lane == null) return !HasOpenLane(b.Team);
             for (int i = 0; i < BulwarkCount; i++)
             {
                 BulwarkNews other = _bulwarks[i];
@@ -123,8 +125,17 @@ namespace HollowCrown.Sim.Bots
             return false;
         }
 
-        /// <summary>Whether the rules protect <paramref name="team"/>'s Throne now: until one of its lanes has no Bulwark standing.</summary>
+        /// <summary>Whether the rules protect <paramref name="team"/>'s Throne now: until one of its lanes has no Bulwark
+        /// standing, and then while one of its guards stands.</summary>
         public bool ThroneProtected(TeamId team)
+        {
+            for (int i = 0; i < BulwarkCount; i++)
+                if (_bulwarks[i].Standing && _bulwarks[i].Team == team && _bulwarks[i].Lane == null) return true;
+            return !HasOpenLane(team);
+        }
+
+        /// <summary>Whether <paramref name="team"/> has a lane with no Bulwark of its own standing.</summary>
+        public bool HasOpenLane(TeamId team)
         {
             for (int i = 0; i < BulwarkCount; i++)
             {
@@ -136,9 +147,9 @@ namespace HollowCrown.Sim.Bots
                     BulwarkNews other = _bulwarks[j];
                     standing = other.Standing && other.Team == team && ReferenceEquals(other.Lane, lane.Lane);
                 }
-                if (!standing) return false;
+                if (!standing) return true;
             }
-            return true;
+            return false;
         }
         /// <summary>Outer (tier 1) Bulwarks fallen, both teams': two or more ends the laning phase.</summary>
         public int OuterFallen { get; private set; }
@@ -199,8 +210,8 @@ namespace HollowCrown.Sim.Bots
             {
                 foreach (Unit u in world.Units)
                 {
-                    if (u.Brain.Kind != BrainKind.Bulwark || u.Brain.Lane == null || BulwarkCount >= MaxBulwarks) continue;
-                    if (LaneIndex(u.Brain.Lane) < 0 && LaneCount < MaxLanes) _lanes[LaneCount++] = u.Brain.Lane;
+                    if (u.Brain.Kind != BrainKind.Bulwark || BulwarkCount >= MaxBulwarks) continue;
+                    if (u.Brain.Lane != null && LaneIndex(u.Brain.Lane) < 0 && LaneCount < MaxLanes) _lanes[LaneCount++] = u.Brain.Lane;
                     _bulwarks[BulwarkCount++] = new BulwarkNews(u.Id, u.Team, u.Brain.Lane, u.Brain.Tier, true);
                 }
             }
@@ -221,7 +232,7 @@ namespace HollowCrown.Sim.Bots
             {
                 BulwarkNews b = _bulwarks[i];
                 if (b.Standing) continue;
-                int lane = LaneIndex(b.Lane);
+                int lane = b.Lane == null ? -1 : LaneIndex(b.Lane);
                 if (lane >= 0) _fallen[(int)b.Team * MaxLanes + lane]++;
                 if (b.Tier == 1) OuterFallen++;
             }

@@ -118,10 +118,10 @@ public class ClientPerceptionTests
         {
             if (u.Team != foe) continue;
             if (u.Brain.Kind == BrainKind.Throne) throne = u;
-            if (u.Brain.Kind == BrainKind.Bulwark && ReferenceEquals(u.Brain.Lane, Content.Map.Lanes[0])) lane.Add(u);
+            if (u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || ReferenceEquals(u.Brain.Lane, Content.Map.Lanes[0]))) lane.Add(u);
         }
         lane.Sort((x, y) => x.Brain.Tier.CompareTo(y.Brain.Tier));
-        Assert.That(lane.Count, Is.GreaterThan(1));
+        Assert.That(lane.Count, Is.EqualTo(5), "a lane and the Throne's guards");
         int flips = 0;
         void Check(string what)
         {
@@ -145,7 +145,7 @@ public class ClientPerceptionTests
             Check($"tier {bulwark.Brain.Tier} down");
             flips++;
         }
-        Assert.That(throne.IsInvulnerable, Is.False, "a whole lane down: the Throne is open");
+        Assert.That(throne.IsInvulnerable, Is.False, "a whole lane and both guards down: the Throne is open");
         Assert.That(flips, Is.EqualTo(lane.Count));
     }
 

@@ -385,7 +385,7 @@ namespace HollowCrown.Sim.Bots
             private readonly LaneSeat _seat;
 
             public PushTogether(LaneSeat seat, BotProfile profile) : base("push together", 0.35f,
-                new Consideration("told to", (c, t) => profile.Groups && c.Team.PushLane >= 0 ? Has(c, profile, Duty.Push) : 0f, ResponseCurve.Linear()))
+                new Consideration("told to", (c, t) => c.Team.PushLane < 0 ? 0f : c.Team.Finishing ? c.Team.DutyOf(c.Me.Id) == Duty.Push ? 1f : 0f : profile.Groups ? Has(c, profile, Duty.Push) : 0f, ResponseCurve.Linear()))
             {
                 _seat = seat;
             }

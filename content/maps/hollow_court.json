@@ -58,6 +58,10 @@
     {"kind": "Bulwark", "team": "Team2", "lane": "orchard", "tier": 2, "position": [128, 13]},
     {"kind": "Bulwark", "team": "Team1", "lane": "orchard", "tier": 3, "position": [15, 38]},
     {"kind": "Bulwark", "team": "Team2", "lane": "orchard", "tier": 3, "position": [145, 38]},
+    {"kind": "Bulwark", "team": "Team1", "tier": 4, "position": [18, 61]},
+    {"kind": "Bulwark", "team": "Team2", "tier": 4, "position": [142, 61]},
+    {"kind": "Bulwark", "team": "Team1", "tier": 4, "position": [18, 49]},
+    {"kind": "Bulwark", "team": "Team2", "tier": 4, "position": [142, 49]},
     {"kind": "Throne", "team": "Team1", "position": [10, 55]},
     {"kind": "Throne", "team": "Team2", "position": [150, 55]}
   ],

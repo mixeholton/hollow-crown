@@ -90,6 +90,15 @@ namespace HollowCrown.Sim.Bots
         public void Plan(long tick, TeamPerception own, MatchNews news)
         {
             _plans++; // every duty of the last plan now reads as Lane until set again
+            TeamId enemy = Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
+            Finishing = news.HasOpenLane(enemy) && news.Alive(Team) >= news.Alive(enemy);
+            if (Finishing)
+            {
+                Claimer = UnitId.None;
+                GaolerPit = -1;
+                PlanPush(own, news);
+                return;
+            }
 
             bool gathering = news.HasCrown &&
                 ((news.CrownStatus == CrownStatus.Absent && tick >= news.CrownSpawnTick - GatherLeadTicks) ||
@@ -136,11 +145,19 @@ namespace HollowCrown.Sim.Bots
         /// <summary>The lane (an index into <see cref="MatchNews.Lane"/>) it pushes together, −1 while each holds its own.</summary>
         public int PushLane { get; private set; } = -1;
 
+        /// <summary>
+        /// A lane is open to the enemy Throne and no fewer of the team live than of the enemy: everything else waits, and
+        /// every bot, whatever its profile, pushes that lane together. Without it bots with a lane open each held their
+        /// own and matches ran on for ten minutes.
+        /// </summary>
+        public bool Finishing { get; private set; }
+
         /// <summary>How many outer Bulwarks, either team's, end the laning phase.</summary>
         public const int OuterFallenToGroup = 2;
 
         /// <summary>
-        /// After the laning phase, and only while ahead on Bulwarks (the enemy has lost more than it has): every healthy
+        /// After the laning phase, and only while ahead on Bulwarks (the enemy has lost more than it has) or with a lane
+        /// open to the enemy Throne and no fewer alive than the enemy: every healthy
         /// Claimant pushes one lane together, the one where the enemy has lost the most Bulwarks (ties keep the current
         /// lane, then the lane nearest the map's centre line, then the lower index).
         /// </summary>
@@ -148,7 +165,7 @@ namespace HollowCrown.Sim.Bots
         {
             int previous = PushLane;
             PushLane = -1;
-            if (news.OuterFallen < OuterFallenToGroup || news.LaneCount == 0) return;
+            if ((news.OuterFallen < OuterFallenToGroup && !Finishing) || news.LaneCount == 0) return;
             TeamId enemy = Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
             int theirs = 0, ours = 0;
             for (int lane = 0; lane < news.LaneCount; lane++)
@@ -156,7 +173,9 @@ namespace HollowCrown.Sim.Bots
                 theirs += news.Fallen(enemy, lane);
                 ours += news.Fallen(Team, lane);
             }
-            if (theirs <= ours) return; // behind or even on Bulwarks: hold the lanes (measured: grouping then lost more)
+            // Behind or even on Bulwarks: hold the lanes (measured: grouping then lost more), unless the way to the
+            // enemy Throne is open and nobody is missing for it.
+            if (theirs <= ours && !Finishing) return;
             int best = -1;
             for (int lane = 0; lane < news.LaneCount; lane++)
             {

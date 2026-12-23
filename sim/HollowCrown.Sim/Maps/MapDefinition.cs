@@ -61,7 +61,7 @@ namespace HollowCrown.Sim.Maps
     {
         public readonly StructureKind Kind;
         public readonly TeamId Team;
-        /// <summary>Lane id for Bulwarks; empty for the Throne.</summary>
+        /// <summary>Lane id for a Bulwark on a lane; empty for one that guards the Throne, and for the Throne.</summary>
         public readonly string Lane;
         /// <summary>1 = outermost Bulwark; 0 for the Throne.</summary>
         public readonly int Tier;

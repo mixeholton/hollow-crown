@@ -156,7 +156,8 @@ namespace HollowCrown.View
         }
 
         public static string StructureName(StructurePlacement s) =>
-            s.Kind == StructureKind.Throne ? $"Throne {s.Team}" : $"Bulwark {s.Team} {s.Lane} {s.Tier}";
+            s.Kind == StructureKind.Throne ? $"Throne {s.Team}"
+            : s.Lane.Length == 0 ? $"Guard {s.Team} {s.Position}" : $"Bulwark {s.Team} {s.Lane} {s.Tier}";
 
         /// <summary>The greybox and the meshes it made (materials are the caller's).</summary>
         public static void Destroy(GameObject root)

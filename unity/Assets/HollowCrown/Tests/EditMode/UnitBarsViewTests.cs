@@ -231,7 +231,7 @@ namespace HollowCrown.Tests
                 float foot = _camera.WorldToViewportPoint(at + Vector3.up * bar).y;
                 Assert.That(foot, Is.GreaterThan(_camera.WorldToViewportPoint(at + Vector3.up * top + Vector3.forward * radius).y), "past the far rim of its top");
             }
-            Assert.That((bulwarks, thrones), Is.EqualTo((3, 1)));
+            Assert.That((bulwarks, thrones), Is.EqualTo((4, 1)));
         }
 
         [Test]
