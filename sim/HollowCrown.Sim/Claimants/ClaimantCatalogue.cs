@@ -8,12 +8,38 @@ namespace HollowCrown.Sim.Claimants
     /// <summary>Where a Claimant is meant to play; team coordinators (M4) fill one of each.</summary>
     public enum ClaimantRole : byte { Solo, Jungle, Mid, Carry, Support }
 
+    /// <summary>What a Claimant is good at, for a player choosing one. Says nothing to the sim; ClaimantStrengthTests holds it to the kit.</summary>
+    public enum ClaimantStrength : byte
+    {
+        /// <summary>Hard to bring down.</summary>
+        Tank,
+        /// <summary>Lasts and hurts at arm's length.</summary>
+        Fighter,
+        /// <summary>Gets to one target and ends them.</summary>
+        Assassin,
+        /// <summary>Hurts from afar with their attacks.</summary>
+        Marksman,
+        /// <summary>Hurts from afar with their abilities.</summary>
+        Mage,
+        Healer,
+        /// <summary>Shields allies.</summary>
+        Protector,
+        /// <summary>Holds, moves or silences enemies.</summary>
+        Control,
+        /// <summary>Sees what others do not, or takes their sight.</summary>
+        Scout,
+        /// <summary>Outranges a Bulwark.</summary>
+        Siege,
+    }
+
     /// <summary>One playable character, from content/claimants/claimants.json (docs/BLUEPRINT.md §13).</summary>
     public sealed class ClaimantDefinition
     {
         public string Id = "";
         public string Name = "";
         public ClaimantRole Role;
+        /// <summary>One to three, the main one first.</summary>
+        public ClaimantStrength[] Strengths = System.Array.Empty<ClaimantStrength>();
         public float Radius;
         public float Sight;
         /// <summary>0 for melee: the hit lands at the end of the wind-up.</summary>
@@ -35,12 +61,15 @@ namespace HollowCrown.Sim.Claimants
     {
         public const int SchemaVersion = 1;
         public const int MaxAbilities = 4;
+        public const int MaxStrengths = 3;
 
         /// <summary>Stats every Claimant must give, so none is left at 0 by accident.</summary>
         private static readonly StatId[] Required =
         {
             StatId.MaxHealth, StatId.AttackDamage, StatId.AttackSpeed, StatId.AttackRange, StatId.MoveSpeed,
         };
+
+        private static readonly string[] StrengthNames = System.Enum.GetNames(typeof(ClaimantStrength));
 
         private readonly ClaimantDefinition[] _all;
 
@@ -89,6 +118,7 @@ namespace HollowCrown.Sim.Claimants
                 };
                 if (!(d.Radius > 0f) || !(d.Sight > 0f)) c.Error("radius and sight must be positive");
                 if (d.ProjectileSpeed < 0f) c.Error("projectileSpeed must not be negative");
+                d.Strengths = ReadStrengths(c);
                 ReadStats(c, d);
                 ReadAbilities(c, d, abilities);
                 ObjectReader? passive = c.OptionalObject("passive");
@@ -118,6 +148,27 @@ namespace HollowCrown.Sim.Claimants
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
             return new ClaimantCatalogue(all.ToArray());
+        }
+
+        private static ClaimantStrength[] ReadStrengths(ObjectReader c)
+        {
+            IReadOnlyList<JsonValue> list = c.RequireArray("strengths");
+            if (c.Has("strengths") && (list.Count < 1 || list.Count > MaxStrengths)) c.Error($"needs from 1 to {MaxStrengths} strengths");
+            var found = new List<ClaimantStrength>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Kind != JsonKind.String)
+                {
+                    c.Error("a strength must be a name");
+                    continue;
+                }
+                string name = list[i].AsString();
+                int at = System.Array.IndexOf(StrengthNames, name);
+                if (at < 0) c.Error($"unknown strength '{name}' (known: {string.Join(", ", StrengthNames)})");
+                else if (found.Contains((ClaimantStrength)at)) c.Error($"strength '{name}' is named twice");
+                else found.Add((ClaimantStrength)at);
+            }
+            return found.ToArray();
         }
 
         private static void ReadStats(ObjectReader c, ClaimantDefinition d)

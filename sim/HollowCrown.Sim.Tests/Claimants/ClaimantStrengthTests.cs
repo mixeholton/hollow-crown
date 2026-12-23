@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using HollowCrown.Sim.Claimants;
+using HollowCrown.Sim.Data;
+using HollowCrown.Sim.Stats;
+
+namespace HollowCrown.Sim.Tests.Claimants;
+
+/// <summary>What a Claimant is said to be good at is so: every strength has to be borne out by the kit or the numbers.</summary>
+public class ClaimantStrengthTests
+{
+    private static readonly string[] HoldingStatuses = { "Stun", "Root", "KnockUp", "Silence" };
+    private static readonly ClaimantCatalogue Roster = ClaimantCatalogueTests.Roster();
+    private static readonly Dictionary<string, JsonElement> Kits = JsonDocument
+        .Parse(File.ReadAllText(ClaimantCatalogueTests.ContentPath("content/abilities/claimants.json"))).RootElement
+        .GetProperty("abilities").EnumerateArray().ToDictionary(a => a.GetProperty("id").GetString()!);
+
+    private static IEnumerable<ClaimantDefinition> All => Enumerable.Range(0, Roster.Count).Select(i => Roster[i]);
+
+    private static float Stat(ClaimantDefinition d, StatId stat, float level = 0f)
+    {
+        int at = Array.IndexOf(d.Stats, stat);
+        return at < 0 ? 0f : d.Base[at] + level * d.PerLevel[at];
+    }
+
+    /// <summary>Physical damage it takes to bring them down, halfway through the levels.</summary>
+    private static float Toughness(ClaimantDefinition d) => Stat(d, StatId.MaxHealth, 9f) * (1f + Stat(d, StatId.Armor, 9f) / 100f);
+
+    private static bool Melee(ClaimantDefinition d) => d.ProjectileSpeed == 0f;
+
+    /// <summary>Every effect of an ability, those inside other effects too, in no order.</summary>
+    private static IEnumerable<JsonElement> Inside(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.Array) return e.EnumerateArray().SelectMany(Inside);
+        if (e.ValueKind != JsonValueKind.Object) return Enumerable.Empty<JsonElement>();
+        return e.EnumerateObject().SelectMany(p => Inside(p.Value)).Append(e);
+    }
+
+    private static bool Says(JsonElement e, string name, params string[] values) =>
+        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String && values.Contains(v.GetString());
+
+    private static bool Any(ClaimantDefinition d, Func<JsonElement, bool> what) => d.Abilities.Any(a => Inside(Kits[a.Id]).Any(what));
+
+    private static bool OnAllies(JsonElement ability) => Says(ability.GetProperty("targeting"), "filter", "Ally")
+        || Inside(ability).Any(e => Says(e, "type", "Shield") && e.TryGetProperty("area", out _));
+
+    private static float Reach(ClaimantDefinition d)
+    {
+        IEnumerable<float> deployed = d.Abilities.SelectMany(a => Inside(Kits[a.Id])).Where(e => Says(e, "type", "Deploy")).Select(e => e.GetProperty("range").GetSingle());
+        return Stat(d, StatId.AttackRange) + deployed.DefaultIfEmpty(0f).Max();
+    }
+
+    private static float BulwarkRange() => JsonDocument.Parse(File.ReadAllText(ClaimantCatalogueTests.ContentPath("content/structures/structures.json")))
+        .RootElement.GetProperty("structures").EnumerateArray().Where(s => s.TryGetProperty("attackRange", out _)).Max(s => s.GetProperty("attackRange").GetSingle());
+
+    private static bool BorneOut(ClaimantDefinition d, ClaimantStrength strength) => strength switch
+    {
+        ClaimantStrength.Tank => All.Where(o => !o.Strengths.Contains(ClaimantStrength.Tank)).All(o => Toughness(o) < Toughness(d)),
+        ClaimantStrength.Fighter => Melee(d) && Toughness(d) > All.Average(Toughness),
+        ClaimantStrength.Assassin => Melee(d) && Any(d, e => Says(e, "type", "Dash")) && Stat(d, StatId.MoveSpeed) >= All.Max(o => Stat(o, StatId.MoveSpeed)),
+        ClaimantStrength.Marksman => !Melee(d) && Any(d, e => Says(e, "damageType", "Physical")) && !Any(d, e => Says(e, "damageType", "Magic")),
+        ClaimantStrength.Mage => !Melee(d) && d.Abilities.Count(a => Inside(Kits[a.Id]).Any(e => Says(e, "damageType", "Magic"))) >= 3,
+        ClaimantStrength.Healer => d.Abilities.Count(a => Inside(Kits[a.Id]).Any(e => Says(e, "type", "Heal"))) >= 2,
+        ClaimantStrength.Protector => d.Abilities.Any(a => OnAllies(Kits[a.Id]) && Inside(Kits[a.Id]).Any(e => Says(e, "type", "Shield"))),
+        ClaimantStrength.Control => Any(d, e => Says(e, "status", HoldingStatuses) || Says(e, "type", "Reel", "Knockback")),
+        ClaimantStrength.Scout => Any(d, e => Says(e, "type", "Reveal") || Says(e, "status", "Nearsight")),
+        ClaimantStrength.Siege => Reach(d) > BulwarkRange(),
+        _ => false,
+    };
+
+    [Test]
+    public void Every_strength_named_is_borne_out_by_the_kit_or_the_numbers()
+    {
+        Assert.Multiple(() =>
+        {
+            foreach (ClaimantDefinition d in All)
+                foreach (ClaimantStrength strength in d.Strengths)
+                    Assert.That(BorneOut(d, strength), Is.True, $"{d.Name}: {strength}");
+        });
+    }
+
+    [Test]
+    public void Nobody_else_heals_scouts_or_besieges_without_it_being_said()
+    {
+        foreach (ClaimantStrength rare in new[] { ClaimantStrength.Healer, ClaimantStrength.Scout, ClaimantStrength.Siege })
+            foreach (ClaimantDefinition d in All)
+                Assert.That(d.Strengths.Contains(rare), Is.EqualTo(BorneOut(d, rare)), $"{d.Name}: {rare}");
+    }
+
+    [Test]
+    public void The_roster_offers_every_strength_and_no_two_Claimants_the_same()
+    {
+        Assert.That(All.SelectMany(d => d.Strengths).Distinct(), Is.EquivalentTo(Enum.GetValues<ClaimantStrength>()));
+        Assert.That(All.Select(d => string.Join(",", d.Strengths)), Is.Unique);
+        Assert.That(Roster.Get("claimant.brakka").Strengths, Is.EqualTo(new[] { ClaimantStrength.Tank, ClaimantStrength.Control }), "in the file's order: the first is the main one");
+    }
+
+    private static string[] Errors(string strengths)
+    {
+        string json = $$"""
+        { "schema": 1, "claimants": [ { "id": "x", "name": "X", "role": "Mid", {{strengths}} "radius": 0.5, "sight": 10,
+          "stats": { "maxHealth": [500, 1], "attackDamage": [50, 1], "attackSpeed": [0.6, 0], "attackRange": [5, 0], "moveSpeed": [3, 0] }, "abilities": [] } ] }
+        """;
+        try
+        {
+            ClaimantCatalogue.Load(json, ClaimantCatalogueTests.Abilities());
+            return Array.Empty<string>();
+        }
+        catch (ContentException e)
+        {
+            return e.Errors.ToArray();
+        }
+    }
+
+    [TestCase("\"strengths\": [\"Tank\"],", null)]
+    [TestCase("\"strengths\": [\"Tank\", \"Healer\", \"Siege\"],", null)]
+    [TestCase("", "strengths")]
+    [TestCase("\"strengths\": [],", "from 1 to 3 strengths")]
+    [TestCase("\"strengths\": [\"Tank\", \"Healer\", \"Siege\", \"Mage\"],", "from 1 to 3 strengths")]
+    [TestCase("\"strengths\": [\"Tank\", \"Tank\"],", "'Tank' is named twice")]
+    [TestCase("\"strengths\": [\"tank\"],", "unknown strength 'tank' (known: Tank, Fighter,")]
+    [TestCase("\"strengths\": [\"1\"],", "unknown strength '1'")]
+    [TestCase("\"strengths\": [\"Tank, Fighter\"],", "unknown strength 'Tank, Fighter'")]
+    [TestCase("\"strengths\": [2],", "a strength must be a name")]
+    public void Strengths_are_one_to_three_known_and_different(string strengths, string? error)
+    {
+        string[] errors = Errors(strengths);
+        Assert.That(errors, Has.Length.EqualTo(error == null ? 0 : 1), string.Join("\n", errors));
+        if (error != null) Assert.That(errors[0], Does.Contain(error));
+    }
+}
