@@ -14,7 +14,7 @@ namespace HollowCrown.Editor
 {
     /// <summary>
     /// The player under an enemy Bulwark that shoots at it (tools/unity.sh shot, towers.png), one near its own Bulwark
-    /// (towers-own.png), and the grey world after it fell (dead.png).
+    /// (towers-own.png), an enemy the pointer is on (meant.png), and the grey world after it fell (dead.png).
     /// </summary>
     public static class TowerShot
     {
@@ -28,13 +28,15 @@ namespace HollowCrown.Editor
             var hud = new OwnHud(content, wire);
             var scene = new UnitScene(looks);
             var towers = new TowerScene(content, known, looks);
-            Unit me = session.Team1[0];
+            Unit me = session.Team1[0], foe = session.Team2[0];
+            UnitId meant = UnitId.None;
 
             var root = new GameObject("Towers");
             using var grey = new GreyedWorld();
             using (var units = new UnitViews(root.transform, materials))
             using (var structures = new StructuresView(root.transform, materials, looks))
             using (var rings = new TowersView(root.transform, materials, TeamId.Team1))
+            using (var mark = new MeantView(root.transform, materials))
             {
                 double now = 0;
                 void Show(string name)
@@ -46,7 +48,8 @@ namespace HollowCrown.Editor
                     moment.Update(history, (uint)session.World.Tick, session.World.Tick);
                     scene.Update(moment);
                     towers.Update(scene, me.Id, hud.AimedAtBy);
-                    units.Apply(scene, now);
+                    units.Apply(scene, now, null, meant);
+                    mark.Apply(scene, meant.IsNone ? -1 : scene.Find(meant));
                     structures.Apply(known, now);
                     rings.Apply(towers, now);
                     PlayerCamera.Look(camera, me.Position);
@@ -63,6 +66,12 @@ namespace HollowCrown.Editor
                 Unit theirs = Outer(session.World, TeamId.Team2), ours = Outer(session.World, TeamId.Team1);
                 Stand(ours.Position + new Vec2(3f, -2f));
                 Show("towers-own.png");
+                foe.Position = ours.Position + new Vec2(6f, -1f);
+                Stand(ours.Position + new Vec2(3f, -2f));
+                meant = foe.Id;
+                Show("meant.png");
+                meant = UnitId.None;
+                foe.Position = theirs.Position + new Vec2(20f, 0f);
                 Stand(theirs.Position + new Vec2(-6.5f, -1.5f));
                 Show("towers.png");
                 session.World.Combat.Deal(theirs, me, DamageType.True, 1e6f);

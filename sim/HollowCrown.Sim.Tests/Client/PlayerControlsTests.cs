@@ -365,28 +365,21 @@ public class PlayerControlsTests
         Assert.That((c.CommandCount, c.Aiming), Is.EqualTo((0, -1)));
     }
 
-    /// <summary>The unit a point picks, the slow way: the living one with the nearest body edge, within the margin, first in the list on a tie.</summary>
-    private static int Oracle(UnitScene scene, Vec2 point)
+    /// <summary>The unit straight below the pointer that anyone may be, the slow way: how far off each is, sorted.</summary>
+    private static int Oracle(UnitScene scene, Vec2 point, UnitId me)
     {
-        int best = -1;
-        float bestEdge = float.MaxValue;
-        for (int i = 0; i < scene.Count; i++)
+        return Enumerable.Range(0, scene.Count).Where(i => !scene[i].Dead).Select(i =>
         {
-            if (scene[i].Dead) continue;
-            float edge = Vec2.Distance(scene[i].Position, point) - scene[i].Radius;
-            if (edge <= UnitScene.PickMargin && edge < bestEdge)
-            {
-                best = i;
-                bestEdge = edge;
-            }
-        }
-        return best;
+            SceneUnit u = scene[i];
+            float edge = Vec2.Distance(u.Position, point) - u.Radius, off = edge < 0f ? edge / u.Radius : edge;
+            bool claimant = u.Kind == UnitKind.Claimant, last = u.Id == me || u.Kind == UnitKind.Structure;
+            return (Place: i, Edge: edge, Room: claimant ? 0.6f : 0.35f, Off: last ? off + 1f : claimant ? off - 0.5f : off);
+        }).Where(x => x.Edge <= x.Room).OrderBy(x => x.Off).ThenBy(x => x.Place).Select(x => x.Place).DefaultIfEmpty(-1).First();
     }
 
     /// <summary>
     /// Over 3 minutes of a 1v1 seen by Team 1's client, every 10th frame: at each unit's centre, just inside and just
-    /// outside the pick margin around it, and far off the map, the scene picks what the slow rule picks, never the
-    /// fallen; then the controls, fed that scene, attack an enemy right-clicked and cast their own kit.
+    /// outside the room around it, and far off the map, it picks what the slow rule picks, never the fallen; then the controls, fed that scene, attack an enemy right-clicked and cast their own kit.
     /// </summary>
     [Test]
     public void On_a_real_scene_the_cursor_picks_the_nearest_living_body_and_the_controls_act_on_it()
@@ -413,28 +406,31 @@ public class PlayerControlsTests
                 if (u.Dead) deadSeen++;
                 foreach (Vec2 p in new[] { u.Position, u.Position + new Vec2(u.Radius + 0.25f, 0), u.Position + new Vec2(0, -u.Radius - 0.35f) })
                 {
-                    int got = scene.Pick(p);
-                    Assert.That(got, Is.EqualTo(Oracle(scene, p)), $"tick {tick}, near {u.Id} at {p}");
+                    int got = Under(p);
+                    Assert.That(got, Is.EqualTo(Oracle(scene, p, session.Claimant)), $"tick {tick}, near {u.Id} at {p}");
                     if (got >= 0) Assert.That(scene[got].Dead, Is.False);
                     points++;
                     if (got >= 0) picked++;
                 }
             }
-            Assert.That(scene.Pick(new Vec2(-500, -500)), Is.EqualTo(-1));
+            Assert.That(Under(new Vec2(-500, -500)), Is.EqualTo(-1));
             for (int k = 0; k < scene.Count; k++)
             {
                 SceneUnit u = scene[k];
                 if (u.Dead || Enumerable.Range(0, scene.Count).Any(j => j != k && Vec2.Distance(scene[j].Position, u.Position) < u.Radius + scene[j].Radius + 2f))
                     continue;
-                lone++; // the margin is 0.3 m, written out: the slow rule reads the constant too
-                Assert.That(scene.Pick(u.Position + new Vec2(0, u.Radius + 0.29f)), Is.EqualTo(k));
-                Assert.That(scene.Pick(u.Position + new Vec2(0, u.Radius + 0.31f)), Is.EqualTo(-1));
+                lone++; // written out: the slow rule could share a mistake
+                float room = u.Kind == UnitKind.Claimant ? 0.6f : 0.35f;
+                Assert.That(Under(u.Position + new Vec2(0, u.Radius + room - 0.01f)), Is.EqualTo(k));
+                Assert.That(Under(u.Position + new Vec2(0, u.Radius + room + 0.01f)), Is.EqualTo(-1));
             }
         }
         TestContext.Out.WriteLine($"{points} points, {picked} picked a unit, {deadSeen} fallen units drawn, {lone} lone units");
         Assert.That(lone, Is.GreaterThan(100));
         Assert.That(picked, Is.GreaterThan(points / 2));
         Assert.That(picked, Is.LessThan(points), "some points pick nothing");
+
+        int Under(Vec2 p) => Pointing.At(scene, p, Vec2.Zero, TeamId.Team1, TargetFilter.Any, session.Claimant);
 
         UnitId me = session.Claimant;
         int mine = scene.Find(me);

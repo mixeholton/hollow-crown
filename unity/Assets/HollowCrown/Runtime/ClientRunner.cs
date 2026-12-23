@@ -38,6 +38,7 @@ namespace HollowCrown.View
         public ClientControls? Controls { get; private set; }
         public ClickMarkerView? Marker { get; private set; }
         public AimView? Aim { get; private set; }
+        public MeantView? Meant { get; private set; }
         public CrownView? Crown { get; private set; }
         public TowersView? Towers { get; private set; }
         public DangerView? Danger { get; private set; }
@@ -82,6 +83,7 @@ namespace HollowCrown.View
             Marker = new ClickMarkerView(transform);
             Aim = new AimView(transform);
             Towers = new TowersView(transform, materials, _team);
+            Meant = new MeantView(transform, materials);
             Grey = new GreyedWorld();
             Crown = new CrownView(transform, materials.Objective!);
             VisualElement root = OwnHudView.CreateDocument(transform).rootVisualElement;
@@ -108,14 +110,19 @@ namespace HollowCrown.View
         {
             if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null || Shop == null || _hudInput == null) return;
             double now = Time.realtimeSinceStartupAsDouble;
-            Vec2 ground = Vec2.Zero;
-            bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground);
+            Vec2 ground = Vec2.Zero, lean = Vec2.Zero;
+            bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             bool clicks = !_hudInput.Frame(Controls.Driver, Controls.Controls, Connection.Link.Hud, Screen.width, Screen.height);
-            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks);
+            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean);
             Connection.Frame(now);
             if (View != null) View.Shake = Connection.Hits.Shake;
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
-            Views.Apply(Connection.Scene, now, Connection.Hits);
+            // Units and camera have moved since the input was taken: whom it means and the aim are drawn from where they are
+            // now. Not with the pointer on the panel or the map, where a click hits and casts nothing.
+            bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
+            int meant = Controls.Controls?.Meant(Connection.Scene, aimed, ground, lean) ?? -1;
+            Views.Apply(Connection.Scene, now, Connection.Hits, meant >= 0 ? Connection.Scene[meant].Id : UnitId.None);
+            Meant?.Apply(Connection.Scene, meant);
             Structures?.Apply(Connection.Link.View, now, Connection.Hits);
             Field?.Apply(Connection.Field);
             Casts?.Apply(Connection.Casts);
@@ -123,10 +130,7 @@ namespace HollowCrown.View
             Grey?.Apply(Connection.Link.Hud.IsShown && Connection.Link.Hud.IsDead, now);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
-            // Units and camera have moved since the input was taken: the aim is drawn from where they are now. Not with
-            // the pointer on the panel or the map, where a click casts nothing.
-            bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground);
-            Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground) ?? default);
+            Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground, lean) ?? default);
             Hud.Apply(Connection.Link.Hud, now);
             Danger?.Apply(Connection.Link.Hud);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team);
@@ -155,6 +159,8 @@ namespace HollowCrown.View
             Marker = null;
             Aim?.Dispose();
             Aim = null;
+            Meant?.Dispose();
+            Meant = null;
             Towers?.Dispose();
             Towers = null;
             Grey?.Dispose();

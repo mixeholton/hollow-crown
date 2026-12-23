@@ -136,7 +136,7 @@ public class UtilityBotTests
     {
         float max = _me.Stats.Get(StatId.MaxHealth);
         Enemy(new Vec2(4f, 0), UnitRole.Claimant, max, max);
-        for (int i = 0; i < levies; i++) Levy(TeamId.Team2, new Vec2(5f, i - levies / 2f));
+        for (int i = 0; i < levies; i++) Levy(TeamId.Team2, new Vec2(5f, i - levies / 2f + 1.5f)); // none in the bush south of the road
         Play(0.3f);
         Assert.That(_bot.Reasoner.Current?.Name, Is.EqualTo(expected));
     }
@@ -294,7 +294,7 @@ public class UtilityBotTests
     [Test]
     public void At_full_health_with_nothing_to_fight_it_holds_the_lane()
     {
-        Unit far = Enemy(new Vec2(-7f, -7f), UnitRole.Expendable, 100f); // in sight, out of reach, toward home
+        Unit far = Enemy(new Vec2(-7f, 7f), UnitRole.Expendable, 100f); // in sight, out of reach, toward home
         Assert.That(BotSkills.Covered(_driver.Perception(TeamId.Team1), TeamId.Team1, far.Position), Is.False, "no tower decides this");
         Play(0.3f);
         Assert.That(Enumerable.Range(0, _driver.Perception(TeamId.Team1).Count)

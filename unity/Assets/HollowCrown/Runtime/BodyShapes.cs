@@ -1,4 +1,5 @@
 using System;
+using HollowCrown.Client;
 using HollowCrown.Sim.Core;
 using UnityEngine;
 
@@ -18,12 +19,7 @@ namespace HollowCrown.View
         public const float Candlelight = 0.3f;
 
         /// <summary>How tall a unit's body is, for what is drawn over its head.</summary>
-        public static float Height(string id) => id switch
-        {
-            "levy.footman" => 0.95f, "levy.bowman" => 0.95f, "levy.mangonel" => 1.1f,
-            "monster.wolf" => 0.95f, "monster.wolf_alpha" => 1.3f, "monster.stone_golem" => 2f, "monster.raven" => 1.35f, "monster.bog_boar" => 1.35f, "monster.gaoler" => 3.3f,
-            _ => id.StartsWith("claimant.", StringComparison.Ordinal) ? 2f : 1.4f,
-        };
+        public static float Height(string id) => UnitLooks.HeightOf(id);
 
         public static void Paint(PaintedMesh mesh, string id, Color side)
         {

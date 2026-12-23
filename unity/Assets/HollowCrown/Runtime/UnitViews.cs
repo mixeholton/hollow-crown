@@ -51,6 +51,8 @@ namespace HollowCrown.View
         public const float ClaimantHeight = 1.8f;
         /// <summary>How near to white a unit is as it is hurt, and how much a painted model glows.</summary>
         public const float FlashWhite = 0.75f, FlashGlow = 0.55f;
+        /// <summary>How much of that one is lighter whom a click would hit.</summary>
+        public const float MeantFlash = 0.3f;
         private static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Glow = Shader.PropertyToID("_Glow");
 
         private readonly Transform _parent;
@@ -102,7 +104,8 @@ namespace HollowCrown.View
 
         /// <param name="now">The frame's time in seconds, for the clips.</param>
         /// <param name="hits">Who was just hurt; null for nobody.</param>
-        public void Apply(UnitScene scene, double now, HitScene? hits = null)
+        /// <param name="meant">Whom a click would hit now, drawn lighter.</param>
+        public void Apply(UnitScene scene, double now, HitScene? hits = null, UnitId meant = default)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
             _clips.Begin(now);
@@ -134,6 +137,7 @@ namespace HollowCrown.View
                 if (!_live.TryGetValue(u.Id, out UnitObject view)) continue; // cannot happen: the scene says what came
                 if (view.Kind == UnitKind.Unknown) Dress(view, in u, scene.Looks[u.Archetype].Id);
                 float flash = hits != null ? hits.Flash(u.Id) : 0f;
+                if (!meant.IsNone && u.Id == meant) flash = Mathf.Max(flash, MeantFlash);
                 Place(view, in u, now, flash);
                 Flash(view, Material(u), flash);
             }

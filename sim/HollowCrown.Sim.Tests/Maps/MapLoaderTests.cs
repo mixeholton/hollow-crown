@@ -4,6 +4,8 @@ using System.Linq;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Data;
 using HollowCrown.Sim.Maps;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Structures;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Tests.Maps;
@@ -119,6 +121,29 @@ public class MapLoaderTests
         Assert.That(Small.Contains(find, StringComparison.Ordinal), Is.True, "test setup: text to replace");
         string[] errors = ErrorsFor(Small.Replace(find, replace));
         Assert.That(errors, Has.Some.Contains(expected), string.Join("\n", errors));
+    }
+
+    /// <summary>
+    /// The owner's rule (2026-12-23): nobody stands hidden in a bush and within a Bulwark's reach. Every point of every
+    /// bush is further away than a Bulwark shoots at the largest Claimant.
+    /// </summary>
+    [Test]
+    public void No_bush_lies_within_a_Bulwarks_reach()
+    {
+        GameContent content = HollowCrown.Sim.Tests.Setup.MatchFactoryTests.Content();
+        float body = Enumerable.Range(0, content.Claimants.Count).Max(c => content.Claimants[c].Radius);
+        Assert.That(content.Map.Brush, Is.Not.Empty);
+        foreach (StructurePlacement s in content.Map.Structures.Where(s => s.Kind == StructureKind.Bulwark))
+        {
+            StructureDefinition bulwark = content.Structures.Get($"bulwark.tier{s.Tier}");
+            float reach = bulwark.AttackRange + bulwark.Radius + body;
+            foreach (Vec2[] bush in content.Map.Brush)
+            {
+                Assert.That(Geometry.Contains(bush, s.Position), Is.False);
+                float near = Enumerable.Range(0, bush.Length).Min(i => Geometry.DistanceToSegment(s.Position, bush[i], bush[(i + 1) % bush.Length]));
+                Assert.That(near, Is.GreaterThan(reach), $"the bush at {bush[0]} from the Bulwark at {s.Position}");
+            }
+        }
     }
 
     /// <summary>The small map reflected across its centre line instead of turned: wall, brush and camp east of the line mirror the west ones.</summary>

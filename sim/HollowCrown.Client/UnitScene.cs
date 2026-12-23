@@ -31,8 +31,12 @@ namespace HollowCrown.Client
         /// <summary>How far it sees for its team, in metres, in good light; 0 for one that shows it nothing.</summary>
         public readonly float Sight;
 
+        /// <summary>How high it is drawn, in metres.</summary>
+        public readonly float Height;
+
         public UnitLook(UnitKind kind, float radius, string id, float sight = 0f)
         {
+            Height = UnitLooks.HeightOf(id);
             Kind = kind;
             Radius = radius;
             Id = id;
@@ -48,6 +52,17 @@ namespace HollowCrown.Client
     {
         /// <summary>The radius of a unit whose archetype the content does not have.</summary>
         public const float UnknownRadius = 0.5f;
+
+        public const float ClaimantHeight = 2f, BulwarkHeight = 4f, ThroneHeight = 6f;
+
+        /// <summary>How high the body of each kind of unit is, in metres: what is painted and what the pointer can be on.</summary>
+        public static float HeightOf(string id) => id switch
+        {
+            "levy.footman" => 0.95f, "levy.bowman" => 0.95f, "levy.mangonel" => 1.1f,
+            "monster.wolf" => 0.95f, "monster.wolf_alpha" => 1.3f, "monster.stone_golem" => 2f, "monster.raven" => 1.35f, "monster.bog_boar" => 1.35f, "monster.gaoler" => 3.3f,
+            "throne" => ThroneHeight,
+            _ => id.StartsWith("claimant.", StringComparison.Ordinal) ? ClaimantHeight : id.StartsWith("bulwark.", StringComparison.Ordinal) ? BulwarkHeight : 1.4f,
+        };
 
         private readonly UnitLook[] _looks;
 
@@ -92,7 +107,7 @@ namespace HollowCrown.Client
         public UnitKind Kind;
         public TeamId Team;
         /// <summary>Metres, from <see cref="UnitLooks"/>.</summary>
-        public float Radius;
+        public float Radius, Height;
         public Vec2 Position;
         /// <summary>Radians in [0, 2π), counter-clockwise from +X.</summary>
         public float Facing;
@@ -161,38 +176,12 @@ namespace HollowCrown.Client
             }
         }
 
-        /// <summary>How far outside a body the cursor still points at it (metres): bodies are small at default zoom.</summary>
-        public const float PickMargin = 0.3f;
-
         /// <summary>Where <paramref name="id"/> is in this frame's list, or −1.</summary>
         public int Find(UnitId id)
         {
             for (int i = 0; i < Count; i++)
                 if (_units[i].Id == id) return i;
             return -1;
-        }
-
-        /// <summary>
-        /// The unit a point on the ground points at: of the living units drawn (not the fallen, not rubble), the one
-        /// whose body edge is nearest, if within <see cref="PickMargin"/>; a point inside a body is inside its edge, so
-        /// a small unit in front of a large one wins where they overlap. −1 for none.
-        /// </summary>
-        public int Pick(Vec2 point)
-        {
-            int best = -1;
-            float bestEdge = 0f;
-            for (int i = 0; i < Count; i++)
-            {
-                ref readonly SceneUnit u = ref _units[i];
-                if (u.Dead) continue;
-                float edge = Vec2.Distance(u.Position, point) - u.Radius;
-                if (edge <= PickMargin && (best < 0 || edge < bestEdge))
-                {
-                    best = i;
-                    bestEdge = edge;
-                }
-            }
-            return best;
         }
 
         /// <summary>A unit drawn now and not at the last update.</summary>
@@ -229,6 +218,7 @@ namespace HollowCrown.Client
                 u.Kind = look.Kind;
                 u.Team = v.Team;
                 u.Radius = look.Radius;
+                u.Height = look.Height;
                 u.Position = i.Position;
                 u.Facing = i.Facing;
                 u.Health = v.MaxHealth > 0 ? (float)v.Health / v.MaxHealth : 0f;

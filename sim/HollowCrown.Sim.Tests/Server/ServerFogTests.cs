@@ -149,7 +149,7 @@ public class ServerFogTests
         leaks.Result = server.World.Result;
         leaks.EndTick = server.World.Tick;
         Assert.That((one.Undecoded, two.Undecoded), Is.EqualTo((0, 0)));
-        Assert.That(one.Deltas + two.Deltas, Is.GreaterThan(ticks), "the check ran on delta-decoded snapshots");
+        Assert.That(one.Deltas + two.Deltas, Is.GreaterThan(leaks.EndTick * 1.9), "the check ran on delta-decoded snapshots");
         return leaks;
     }
 

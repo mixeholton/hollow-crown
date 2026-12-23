@@ -92,8 +92,8 @@ namespace HollowCrown.View
         public const float LaneWidth = 5f;
         public const float LaneLift = 0.02f;
         public const float PlaceLift = 0.04f;
-        public const float BulwarkHeight = 4f;
-        public const float ThroneHeight = 6f;
+        public const float BulwarkHeight = HollowCrown.Client.UnitLooks.BulwarkHeight;
+        public const float ThroneHeight = HollowCrown.Client.UnitLooks.ThroneHeight;
         public const float CampRadius = 2.5f;
         public const float ObjectiveRadius = 3f;
 

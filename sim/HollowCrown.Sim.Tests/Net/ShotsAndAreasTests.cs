@@ -392,13 +392,18 @@ public class ShotsAndAreasTests
         var s = new Snapshot();
         var writer = new BitWriter(new byte[64 * 1024]);
         s.Capture(_match.World, TeamId.Team1, Wire);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++)
+        long least = long.MaxValue; // the runtime itself takes some once, at any round (RaisedWallTests): not in all three
+        for (int window = 0; window < 3; window++)
         {
-            s.Capture(_match.World, TeamId.Team2, Wire);
-            writer.Reset();
-            s.Write(writer);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++)
+            {
+                s.Capture(_match.World, TeamId.Team2, Wire);
+                writer.Reset();
+                s.Write(writer);
+            }
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
         }
-        Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+        Assert.That(least, Is.Zero);
     }
 }

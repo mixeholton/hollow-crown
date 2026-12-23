@@ -68,13 +68,13 @@ namespace HollowCrown.View
         /// Without <paramref name="clicks"/> (the pointer is on the HUD) only the keys count. Nothing counts before the
         /// first snapshot: while the match waits for its players there is nothing to order.
         /// </summary>
-        public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, bool clicks = true)
+        public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, bool clicks = true, Vec2 lean = default)
         {
             if (session == null) throw new ArgumentNullException(nameof(session));
             if (session.State != ClientState.Joined || session.Latest == null) return;
             PlayerControls? controls = Ready(session.Claimant, session.Team);
             if (controls == null) return;
-            controls.Frame(scene, onGround, ground, crown);
+            controls.Frame(scene, onGround, ground, crown, lean);
             Driver.Apply(controls, clicks);
             for (int i = 0; i < controls.CommandCount; i++)
             {

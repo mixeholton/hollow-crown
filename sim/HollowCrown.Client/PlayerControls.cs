@@ -90,7 +90,8 @@ namespace HollowCrown.Client
         private Vec2 _self;
         private bool _onGround;
         private Vec2 _ground;
-        private Pointed _pointed;
+        /// <summary>Whom an attack would hit, and whom a kindness.</summary>
+        private Pointed _foe, _friend;
         private Vec2? _crown;
         private int _serial;
 
@@ -137,28 +138,48 @@ namespace HollowCrown.Client
         /// </summary>
         public void Frame(int archetype, Vec2 self, bool onGround, Vec2 ground, in Pointed pointed, Vec2? crown = null)
         {
+            _foe = pointed.Team != Team ? pointed : Pointed.None;
+            _friend = pointed.Team == Team ? pointed : Pointed.None;
             _archetype = archetype;
             _kit = _kits[archetype];
             _self = self;
             _onGround = onGround && ground.IsFinite;
             _ground = ground;
-            _pointed = pointed;
             _crown = crown;
         }
 
         /// <summary>
         /// As the other overload, from the scene: the own Claimant as drawn (kept where it was when it is not in the
-        /// scene) and the unit <see cref="UnitScene.Pick"/> finds at the ground point.
+        /// scene) and the units <see cref="Pointing"/> finds under the pointer: an enemy behind a friend is still attacked.
         /// </summary>
-        public void Frame(UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null)
+        /// <param name="lean">How the pointer's ray leans (<see cref="Pointing.At"/>).</param>
+        public void Frame(UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, Vec2 lean = default)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
             int mine = scene.Find(Me);
             int archetype = mine >= 0 ? scene[mine].Archetype : _archetype;
             Vec2 self = mine >= 0 ? scene[mine].Position : _self;
-            int at = onGround && ground.IsFinite ? scene.Pick(ground) : -1;
-            Pointed pointed = at >= 0 ? new Pointed(scene[at].Id, scene[at].Team, scene[at].Position) : Pointed.None;
-            Frame(archetype, self, onGround, ground, pointed, crown);
+            Frame(archetype, self, onGround, ground, Pointed.None, crown);
+            if (!_onGround) return;
+            _foe = Under(TargetFilter.Enemy);
+            _friend = Under(TargetFilter.Ally);
+
+            Pointed Under(TargetFilter filter)
+            {
+                int at = Pointing.At(scene, ground, lean, Team, filter, Me);
+                return at >= 0 ? new Pointed(scene[at].Id, scene[at].Team, scene[at].Position) : Pointed.None;
+            }
+        }
+
+        /// <summary>Whom a click would hit now, to mark before it is made, by its place in the scene; −1 for nobody.</summary>
+        public int Meant(UnitScene scene, bool onGround, Vec2 ground, Vec2 lean)
+        {
+            if (scene == null) throw new ArgumentNullException(nameof(scene));
+            int mine = scene.Find(Me);
+            if (!onGround || mine < 0 || scene[mine].Dead) return -1;
+            AbilityDefinition? ability = Ability(Aiming);
+            if (ability == null) return Pointing.At(scene, ground, lean, Team, TargetFilter.Enemy, Me);
+            return ability.Targeting.Type == TargetingType.Unit ? Pointing.At(scene, ground, lean, Team, ability.Targeting.Filter, Me) : -1;
         }
 
         /// <summary>The left click: sends what is aimed; otherwise nothing (selection is not an order).</summary>
@@ -179,13 +200,7 @@ namespace HollowCrown.Client
         {
             Aiming = -1;
             AimingAttackMove = false;
-            if (_pointed.IsUnit && _pointed.Team != Team)
-            {
-                Send(Sim.Commands.Command.Attack(Me, _pointed.Id));
-                Mark(_pointed.Position, MarkerKind.Attack, _pointed.Id);
-                return;
-            }
-            if (!_onGround) return;
+            if (AttackPointed() || !_onGround) return;
             if (_crown is Vec2 crown && Vec2.DistanceSquared(crown, _ground) <= CrownPickRadius * CrownPickRadius)
             {
                 Send(Sim.Commands.Command.Claim(Me));
@@ -311,7 +326,7 @@ namespace HollowCrown.Client
         /// attack-move being aimed shows only where it would go. Nothing without a pointer on the ground, for the fallen
         /// or for a Claimant not in the scene.
         /// </summary>
-        public AimPicture Aim(UnitScene scene, OwnHud hud, bool onGround, Vec2 ground)
+        public AimPicture Aim(UnitScene scene, OwnHud hud, bool onGround, Vec2 ground, Vec2 lean = default)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
             if (hud == null) throw new ArgumentNullException(nameof(hud));
@@ -325,8 +340,8 @@ namespace HollowCrown.Client
             AimPicture picture;
             if (ability.Targeting.Type == TargetingType.Unit)
             {
-                int at = scene.Pick(ground);
-                bool fits = at >= 0 && Fits(ability.Targeting.Filter, scene[at].Team);
+                int at = Pointing.At(scene, ground, lean, Team, ability.Targeting.Filter, Me);
+                bool fits = at >= 0;
                 picture = AimPicture.On(ability.Targeting.Range, self, fits ? scene[at].Position : ground, fits ? scene[at].Radius : 0f);
             }
             else picture = AimPicture.At(ability, hud.Ability(Aiming).Rank, self, scene[mine].Radius, ground);
@@ -344,29 +359,24 @@ namespace HollowCrown.Client
             Targeting targeting = ability.Targeting;
             if (targeting.Type == TargetingType.Unit)
             {
-                if (!_pointed.IsUnit || !Fits(targeting.Filter, _pointed.Team)) return false;
-                return Send(Sim.Commands.Command.Cast(Me, slot, _pointed.Position, _pointed.Id));
+                Pointed at = targeting.Filter == TargetFilter.Ally || (targeting.Filter == TargetFilter.Any && !_foe.IsUnit) ? _friend : _foe;
+                return at.IsUnit && Send(Sim.Commands.Command.Cast(Me, slot, at.Position, at.Id));
             }
             if (!_onGround) return false;
             return Send(Sim.Commands.Command.Cast(Me, slot, _ground));
         }
 
-        private bool Fits(TargetFilter filter, TeamId team) => filter switch
+        private bool AttackPointed()
         {
-            TargetFilter.Enemy => team != Team,
-            TargetFilter.Ally => team == Team,
-            _ => true,
-        };
+            if (!_foe.IsUnit) return false;
+            Send(Sim.Commands.Command.Attack(Me, _foe.Id));
+            Mark(_foe.Position, MarkerKind.Attack, _foe.Id);
+            return true;
+        }
 
         private void SendAttackMove()
         {
-            if (_pointed.IsUnit && _pointed.Team != Team)
-            {
-                Send(Sim.Commands.Command.Attack(Me, _pointed.Id));
-                Mark(_pointed.Position, MarkerKind.Attack, _pointed.Id);
-                return;
-            }
-            if (!_onGround) return;
+            if (AttackPointed() || !_onGround) return;
             Send(Sim.Commands.Command.AttackMove(Me, _ground));
             Mark(_ground, MarkerKind.AttackMove, UnitId.None);
         }
