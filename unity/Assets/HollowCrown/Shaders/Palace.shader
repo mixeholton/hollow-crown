@@ -1,6 +1,8 @@
 // The palace grounds (docs/THEME.md): painted by vertices, lit by a cold sky and by the household's candles, which are
 // worked out beforehand and only flicker here. Everything that moves by itself moves in the vertex stage, so it costs the
-// processor nothing: grass and banners in the wind, flames, falling petals, rising embers, ravens.
+// processor nothing: grass and banners in the wind, flames, falling petals, rising embers, ravens. Bodies (BodyShapes) are
+// painted the same way: each renderer hands over how it walks, strikes, is hurt or hidden (BodyMotion.Pack), and what
+// never says so stands still.
 Shader "HollowCrown/Palace"
 {
     Properties
@@ -39,8 +41,17 @@ Shader "HollowCrown/Palace"
         #define FLAME 1
         #define MOTE 2
         #define BIRD 3
+        #define STEP 4
+        #define FLAP 5
+        #define THROW 6
 
-        float3 Moved(Attributes v, out float3 normal)
+        float BodyPhase() { return (unity_RendererUserValue & 255) / 256.0; }
+        float BodySwing() { return ((unity_RendererUserValue >> 8) & 255) / 255.0; }
+        float BodyStrike() { return ((int)(unity_RendererUserValue << 8) >> 24) / 127.0; }
+        half BodyFlash() { return ((unity_RendererUserValue >> 24) & 31) / 31.0h; }
+        half BodyPale() { return (unity_RendererUserValue >> 29) & 1; }
+
+        float3 OwnMotion(Attributes v, out float3 normal)
         {
             float3 p = v.position.xyz;
             normal = v.normal;
@@ -73,11 +84,33 @@ Shader "HollowCrown/Palace"
                 p += corner;
                 normal = float3(0, 1, 0);
             }
-            else // BIRD: now and then it pecks
+            else if (kind == BIRD) // now and then it pecks
             {
                 float now = frac(t * 0.09 + v.more.y);
                 p.y -= far * saturate(sin(t * 11.0)) * step(now, 0.22);
             }
+            else if (kind == STEP)
+            {
+                float round_ = (BodyPhase() + v.more.y) * 6.2832;
+                p.z += far * BodySwing() * sin(round_);
+                p.y += far * BodySwing() * 0.4 * saturate(cos(round_)); // lifted on the way forward
+            }
+            else if (kind == FLAP) p.y += far * (sin(t * 9.0 + phase) - 0.2);
+            else // THROW
+            {
+                float strike = BodyStrike();
+                p.z += far * (strike > 0 ? 1.7 : 0.25) * strike;
+                p.y += far * 0.35 * saturate(strike);
+            }
+            return p;
+        }
+
+        float3 Moved(Attributes v, out float3 normal)
+        {
+            float3 p = OwnMotion(v, normal);
+            if (_Surface > 0.5 || unity_RendererUserValue == 0) return p;
+            p.z += 0.17 * BodyStrike() * p.y; // leans back, and into the blow
+            p.y += 0.035 * BodySwing() * abs(cos(BodyPhase() * 6.2832)) * saturate(p.y * 3.0); // up and down, but not the feet
             return p;
         }
         ENDHLSL
@@ -179,12 +212,13 @@ Shader "HollowCrown/Palace"
                 if (_Surface > 1.5) paint = Laid(paint, i.world, n);
                 else if (_Surface > 0.5) paint = Earth(paint, i.world.xz, i.more.x, i.more.y);
                 else glow = i.more.x;
+                paint = lerp(paint, half3(1, 1, 1), 0.6h * BodyPale());
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half facing = saturate(dot(n, sun.direction) * 0.7h + 0.3h) * lerp(0.42h, 1.0h, sun.shadowAttenuation);
                 float2 place = floor(i.world.xz / 7.0);
                 half flicker = 0.92h + 0.05h * sin(_Time.y * 6.1 + place.x * 2.1 + place.y * 3.7) + 0.03h * sin(_Time.y * 13.7 + place.x * 5.3);
                 half3 light = sun.color * facing + SampleSH(n) + _Candle.rgb * i.colour.a * flicker * 1.15h;
-                return half4(lerp(paint * light, paint * (0.9h + 0.1h * flicker), saturate(glow)) + _Flash, 1);
+                return half4(lerp(paint * light, paint * (0.9h + 0.1h * flicker), saturate(glow)) + _Flash + 0.4h * BodyFlash(), 1);
             }
             ENDHLSL
         }

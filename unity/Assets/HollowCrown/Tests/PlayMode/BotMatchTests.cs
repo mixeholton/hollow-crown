@@ -388,7 +388,15 @@ namespace HollowCrown.Tests
             Assert.That((map.Materials.Team1!.color, map.Materials.Team2!.color), Is.EqualTo((red!.color, blue!.color)));
             Assert.That(map.transform.childCount, Is.EqualTo(1), "drawn once");
             runner.Views!.TryGet(runner.Connection!.Session.Claimant, out UnitObject mine);
-            Assert.That(mine.Body.sharedMaterial.color, Is.EqualTo(blue.color));
+            Assert.That(mine.Model, Is.Null, "a painted body: its side is in its vertices");
+            bool Wears(Color side)
+            {
+                Color32 wanted = side;
+                foreach (Color32 c in mine.BodyMesh.sharedMesh.colors32)
+                    if (c.r == wanted.r && c.g == wanted.g && c.b == wanted.b) return true;
+                return false;
+            }
+            Assert.That((Wears(blue.color), Wears(red.color)), Is.EqualTo((true, false)));
         }
 
         private static MapView FindMap() => Object.FindAnyObjectByType<MapView>();

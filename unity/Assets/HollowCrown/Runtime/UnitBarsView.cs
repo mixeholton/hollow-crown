@@ -95,7 +95,7 @@ namespace HollowCrown.View
         public static float Height(in SceneUnit u, UnitLooks looks)
         {
             if (u.Kind == UnitKind.Claimant) return UnitViews.ClaimantHeight + ClaimantLift;
-            float top = u.Kind != UnitKind.Structure ? UnitViews.Height(u.Kind)
+            float top = u.Kind != UnitKind.Structure ? BodyShapes.Height(looks[u.Archetype].Id)
                 : looks[u.Archetype].Id == "throne" ? MapGreybox.ThroneHeight : MapGreybox.BulwarkHeight;
             return top + u.Radius * RimRise + Lift;
         }

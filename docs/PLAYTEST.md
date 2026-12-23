@@ -67,5 +67,6 @@ again exactly.
 
 ## Known, no need to write down
 
-Only Vesper has a body yet; the others, the Levies and the monsters are cylinders. No sound. No settings and no menu. A bush or a tower can hide the
+Only Vesper has her finished model; the other nine are simple stand-ins that walk and strike but have no clips of their own for
+their abilities. No sound. No settings and no menu. A bush or a tower can hide the
 ground behind it. Selling in the shop is one click and cannot be undone.

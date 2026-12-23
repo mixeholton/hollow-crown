@@ -161,9 +161,10 @@ Current milestone: M6
 - [x] Vesper in the game instead of her capsule, clips following those acts (docs/art/vesper_in_a_match.png)
 - [x] The owner says yes to Vesper, or what to change (no other model before that): yes, 2026-12-22
 - [x] Bulwark and Throne (`StructuresView`)
-- [ ] Levies (footman, bowman, mangonel)
-- [ ] The other nine Claimants
-- [ ] The Hollows' monsters and the Gaoler
+- [x] Levies (footman, bowman, mangonel), painted in code (`BodyShapes`)
+- [x] Stand-in bodies for the other nine Claimants, known from above by tool and hat (`ClaimantShapes`)
+- [ ] The other nine Claimants as models from Blender, with clips of their own
+- [x] The Hollows' monsters and the Gaoler (`BodyShapes`)
 - [ ] Sound: mixer and priorities, Vesper's sounds first, then with each model; the hollow chord and the crown's third
 
 ## M7: Game feel (needs D3 and humans)
@@ -372,3 +373,4 @@ Current milestone: M6
 - 2026-12-23 M7: casts, hits and raised walls are seen (protocol 12; docs/BLUEPRINT.md §3, that row; docs/art/casts.png, hits.png). Until now an ability without a missile or a circle just happened: whoever died to one had seen nothing. Each of the 40 abilities is now seen to go off, by a test that casts every one; what winds up warns as wide as it hits. A real bug found by the mutants: the warning of a cast called off came back with the next snapshot. The state hash is unchanged, so are the golden replays. verify exit 0 (1,602 tests), about 125 mutants noticed but for equal ones, EditMode 131 of 131 (10 new), PlayMode 5 of 5, the built game joins and plays (tools/play.sh --check). The Unity half has no mutation tests, and nobody has played with it yet.
 - 2026-12-23 M7 Palace grounds, Bulwarks, Thrones: `MapDressing` (11 tests, what may stand where; 31 of 36 mutants caught; four of the others change nothing on this map, the fifth doubles pieces along the middle line), painted meshes and one shader, `StructuresView`. EditMode 145/145, PlayMode 5/5, player built, a real match joined. 84 draws, 2.06 ms a picture at 1080p on a GTX 1650, map alone. A test found arches standing over the kerb; they moved out. Next: Levies and monsters as bodies, then the HUD's look.
 - 2026-12-23 M7: what each Claimant is good at (`strengths`, one to three, the main one first; ten kinds in `ClaimantStrength`). A test holds every tag to the kit and the numbers (a healer has two heals, a tank is tougher than everyone who is none, siege outranges a Bulwark), so the next forty cannot be labelled wrongly. Shown by the data: one tank and one assassin only, control in four of ten. State hash and golden replays unchanged. verify exit 0 (1,626 tests), 15 mutants: 13 caught, one true by the numbers, one does not compile
+- 2026-12-23 M7: no more cylinders (docs/BLUEPRINT.md §3, Unit views; docs/art/bodies.png). Three Levies, six monsters and nine stand-in Claimants are painted in code; they walk with the ground covered, draw back and strike on the sim's time (`BodyMotion`, 8 tests, 23 of 23 mutants caught, one more does not compile), flash when hurt and are pale when hidden, all in the shader with one shared material. Also mended: the strength tags pushed before this had left three EditMode tests red, because the golden replays name the content they were recorded on and only the .NET side had been run; recorded again, same matches (1v1 23:29, 5v5 29:58). verify exit 0 (1,634 tests), EditMode 150 of 150, PlayMode 5 of 5, the built game joins and plays

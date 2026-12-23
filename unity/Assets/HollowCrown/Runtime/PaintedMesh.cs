@@ -17,6 +17,12 @@ namespace HollowCrown.View
         Mote = 2,
         /// <summary>Pecks now and then.</summary>
         Bird = 3,
+        /// <summary>A body's leg or arm: swings to and fro as it walks (<see cref="HollowCrown.Client.BodyMotion"/>).</summary>
+        Step = 4,
+        /// <summary>A wing.</summary>
+        Flap = 5,
+        /// <summary>A throwing arm: follows the blow.</summary>
+        Throw = 6,
     }
 
     /// <summary>

@@ -203,8 +203,12 @@ namespace HollowCrown.Tests
         [Test]
         public void A_bar_stands_over_what_is_drawn()
         {
-            foreach (UnitKind kind in new[] { UnitKind.Claimant, UnitKind.Levy, UnitKind.Monster })
-                Assert.That(UnitBarsView.Height(new SceneUnit { Kind = kind, Radius = 0.5f }, _scene.Looks), Is.GreaterThan(UnitViews.Height(kind)));
+            for (int a = 1; a < _scene.Looks.Count; a++)
+            {
+                UnitLook look = _scene.Looks[a];
+                if (look.Kind != UnitKind.Structure)
+                    Assert.That(UnitBarsView.Height(new SceneUnit { Kind = look.Kind, Archetype = a, Radius = look.Radius }, _scene.Looks), Is.GreaterThan(BodyShapes.Height(look.Id)), look.Id);
+            }
             Assert.That(UnitBarsView.Height(new SceneUnit { Kind = UnitKind.Claimant }, _scene.Looks),
                 Is.GreaterThan(UnitViews.ClaimantHeight + CrownView.Lift + CrownView.PointHeight * CrownView.WornSize), "the Crown worn fits under it");
             int bulwarks = 0, thrones = 0;

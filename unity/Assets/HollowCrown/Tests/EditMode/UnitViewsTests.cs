@@ -83,7 +83,8 @@ namespace HollowCrown.Tests
             var match = new Match(new MatchConfig { Seed = 3, Team1 = new[] { "claimant.brakka" }, Team2 = new[] { "claimant.vesper" } });
             int frames = 0, peak = 0, nonFacing = 0;
             var kinds = new Dictionary<UnitKind, int>();
-            int deadClaimants = 0, rubble = 0, models = 0, lying = 0;
+            int deadClaimants = 0, rubble = 0, models = 0, lying = 0, walking = 0, striking = 0;
+            Material? material = null;
             void Check()
             {
                 frames++;
@@ -111,7 +112,7 @@ namespace HollowCrown.Tests
                     {
                         models++;
                         Assert.That(scene.Looks[u.Archetype].Id, Is.EqualTo("claimant.vesper"));
-                        Assert.That((view.Body.enabled, view.Nose.enabled), Is.EqualTo((false, false)), "the model instead of the shape");
+                        Assert.That(view.Body.enabled, Is.False, "the model instead of the body");
                         Assert.That(view.Model.Root.transform.parent, Is.SameAs(view.Root.transform));
                         Assert.That(view.Model.Team, Is.SameAs(_views.Material(u)));
                         if (!u.Dead) Assert.That(view.Model.Root.activeSelf, Is.True);
@@ -121,11 +122,16 @@ namespace HollowCrown.Tests
                     }
                     Assert.That(scene.Looks[u.Archetype].Id, Is.Not.EqualTo("claimant.vesper"));
                     Assert.That(view.Body.enabled, Is.EqualTo(!u.Dead && !structure), $"{u.Id} {u.Kind} dead {u.Dead}: structures are StructuresView's");
-                    Assert.That(view.Nose.enabled, Is.EqualTo(!u.Dead && !structure));
-                    Assert.That(view.Body.sharedMaterial, Is.SameAs(_views.Material(u)));
-                    Vector3 scale = view.Body.transform.localScale;
-                    float radius = u.Radius, height = UnitViews.Height(u.Kind);
-                    Assert.That((scale.x, scale.y, scale.z), Is.EqualTo((radius, height, radius)));
+                    if (!structure)
+                    {
+                        Assert.That(view.BodyMesh.sharedMesh, Is.SameAs(_views.Body(scene.Looks[u.Archetype].Id, u.Team)));
+                        material ??= view.Body.sharedMaterial;
+                        Assert.That(view.Body.sharedMaterial, Is.SameAs(material), "one for all bodies, so that they are drawn together");
+                        uint said = view.Body.GetShaderUserValue();
+                        Assert.That(said, Is.EqualTo(view.Motion.Pack(0f, u.Hidden)));
+                        if (u.Kind == UnitKind.Levy && (said >> 8 & 255) == 255) walking++;
+                        if (u.Kind == UnitKind.Levy && (said >> 16 & 255) == 127) striking++;
+                    }
                     kinds[u.Kind] = kinds.TryGetValue(u.Kind, out int n) ? n + 1 : 1;
                     if (u.Dead && u.Kind == UnitKind.Claimant) deadClaimants++;
                     if (u.Dead && structure) rubble++;
@@ -135,7 +141,7 @@ namespace HollowCrown.Tests
 
             Debug.Log($"unit views: {frames} frames, {_views.Created} objects made for at most {peak} drawn at once; " +
                       $"Claimant {Get(UnitKind.Claimant)}, Levy {Get(UnitKind.Levy)}, Structure {Get(UnitKind.Structure)}, " +
-                      $"Monster {Get(UnitKind.Monster)}; Vesper {models}, dead Claimants {deadClaimants}, lying {lying}, rubble {rubble}; facing off {nonFacing}");
+                      $"Monster {Get(UnitKind.Monster)}; Vesper {models}, dead Claimants {deadClaimants}, lying {lying}, rubble {rubble}; Levies walking {walking}, at the blow {striking}; facing off {nonFacing}");
             int Get(UnitKind k) => kinds.TryGetValue(k, out int n) ? n : 0;
             Assert.That(nonFacing, Is.EqualTo(0), "every object faces as its unit does");
             Assert.That(Get(UnitKind.Claimant), Is.GreaterThan(0));
@@ -143,6 +149,8 @@ namespace HollowCrown.Tests
             Assert.That(deadClaimants, Is.GreaterThan(0));
             Assert.That(Get(UnitKind.Levy), Is.GreaterThan(0));
             Assert.That(Get(UnitKind.Structure), Is.GreaterThan(0));
+            Assert.That(walking, Is.GreaterThan(1000));
+            Assert.That(striking, Is.GreaterThan(100), "blows are seen to land");
             Assert.That(_views.Created, Is.LessThanOrEqualTo(peak + 1), "objects are reused: no more made than ever drawn at once");
         }
 
@@ -160,7 +168,6 @@ namespace HollowCrown.Tests
             Assert.That(hidden1, Is.Not.SameAs(_materials.Team1));
             Assert.That(hidden2, Is.Not.SameAs(hidden1));
             Assert.That(hidden1.color.grayscale, Is.GreaterThan(_materials.Team1!.color.grayscale), "pale");
-            Assert.That(UnitViews.Height(UnitKind.Claimant), Is.GreaterThan(UnitViews.Height(UnitKind.Levy)), "a Claimant stands above a Levy");
         }
 
         /// <summary>Two minutes of a match with the hits: whoever the scene says was just hurt is lighter, and nobody else.</summary>
@@ -171,7 +178,7 @@ namespace HollowCrown.Tests
             var hits = new HitScene();
             var flashed = new HashSet<UnitKind>();
             var block = new MaterialPropertyBlock();
-            int colour = Shader.PropertyToID("_BaseColor"), glow = Shader.PropertyToID("_Glow"), after = 0;
+            int glow = Shader.PropertyToID("_Glow"), after = 0;
             bool vesper = false;
             for (int tick = 0; tick < 3 * 60 * 30; tick++)
             {
@@ -186,12 +193,10 @@ namespace HollowCrown.Tests
                         _views.TryGet(u.Id, out UnitObject view);
                         float flash = hits.Flash(u.Id);
                         if (view.Flashing != flash > 0f) Assert.Fail($"{u.Kind} flash {flash}, drawn {view.Flashing}");
-                        if (view.Body.HasPropertyBlock() != flash > 0f) Assert.Fail($"{u.Kind} flash {flash}, its block left over");
+                        float said = (view.Body.GetShaderUserValue() >> 24 & 31) / 31f;
+                        if (view.Model == null && u.Kind != UnitKind.Structure && Mathf.Abs(said - Mathf.Clamp01(flash)) > 0.02f) Assert.Fail($"{u.Kind} flash {flash}, its shader told {said}");
                         if (flash <= 0f) continue;
                         flashed.Add(u.Kind);
-                        view.Body.GetPropertyBlock(block);
-                        Color was = _views.Material(u).color, now = block.GetColor(colour);
-                        if (now.grayscale <= was.grayscale) Assert.Fail($"{u.Kind} no lighter: {now}, was {was}");
                         if (view.Model != null)
                         {
                             vesper = true;
@@ -214,7 +219,7 @@ namespace HollowCrown.Tests
 
             match.Scene.Update(new SnapshotInterpolator());
             _views.Apply(match.Scene, 1000, hits);
-            foreach (MeshRenderer r in _root.GetComponentsInChildren<MeshRenderer>(true)) Assert.That(r.HasPropertyBlock(), Is.False, "put away as it was made");
+            foreach (MeshRenderer r in _root.GetComponentsInChildren<MeshRenderer>(true)) Assert.That(r.GetShaderUserValue(), Is.Zero, "put away as it was made");
         }
 
         [Test]

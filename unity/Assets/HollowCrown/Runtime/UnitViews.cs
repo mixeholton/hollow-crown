@@ -9,22 +9,20 @@ using Object = UnityEngine.Object;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// A drawn unit: the pooled object, its body (a cylinder sized by radius) and its nose (which way it faces), and
-    /// its model instead of both if there is one.
+    /// A drawn unit: the pooled object with its painted body (<see cref="BodyShapes"/>), or its model instead if there is one.
     /// </summary>
     public sealed class UnitObject
     {
         public readonly GameObject Root;
         public readonly MeshFilter BodyMesh;
         public readonly MeshRenderer Body;
-        public readonly MeshRenderer Nose;
+        public readonly BodyMotion Motion = new BodyMotion();
 
-        public UnitObject(GameObject root, MeshFilter bodyMesh, MeshRenderer body, MeshRenderer nose)
+        public UnitObject(GameObject root, MeshFilter bodyMesh, MeshRenderer body)
         {
             Root = root;
             BodyMesh = bodyMesh;
             Body = body;
-            Nose = nose;
         }
 
         public UnitId Id { get; internal set; }
@@ -33,32 +31,32 @@ namespace HollowCrown.View
         internal ClipSet? Clips { get; set; }
         /// <summary>Drawn lighter now, because it was just hurt.</summary>
         public bool Flashing { get; internal set; }
+        /// <summary>What the body's shader was last told (<see cref="BodyMotion.Pack"/>).</summary>
+        internal uint Said { get; set; }
     }
 
     /// <summary>
-    /// Every unit of a <see cref="UnitScene"/> as a pooled object (M6 entity views c2; greybox: shapes and team colours,
-    /// art comes later). Each <see cref="Apply"/> puts away the scene's gone units, takes out its new ones (reusing put
-    /// away objects first) and places every drawn one: on the ground at its place, turned to its facing, sized by its
-    /// radius. A Claimant, Levy or monster is a cylinder as tall as <see cref="Height"/> says, with a nose; a structure
-    /// is not drawn here but by <see cref="StructuresView"/>, seen or not. A dead Claimant waiting to
-    /// respawn is not drawn; a hidden one (Kesh in a Levy) is drawn in its team's pale colour. A Claimant with a model
+    /// Every unit of a <see cref="UnitScene"/> as a pooled object. Each <see cref="Apply"/> puts away the scene's gone
+    /// units, takes out its new ones (reusing put away objects first) and places every drawn one: on the ground at its
+    /// place, turned to its facing. A Levy, a monster and a Claimant without a model is a body painted by
+    /// <see cref="BodyShapes"/> in its side's colour; it walks and strikes as <see cref="BodyMotion"/> says, in the shader,
+    /// so all bodies share one material. A structure is not drawn here but by <see cref="StructuresView"/>, seen or not. A
+    /// dead Claimant waiting to respawn is not drawn; a hidden one (Kesh in a Levy) is pale. A Claimant with a model
     /// (<see cref="UnitModels"/>) is that instead, in the pose <see cref="UnitClips"/> says, and lies a while where it
-    /// fell. A unit just hurt is drawn lighter for a moment (<see cref="HitScene.Flash"/>). Nothing is allocated per frame once the pool is as big as the most units drawn at once.
+    /// fell. A unit just hurt is lighter for a moment (<see cref="HitScene.Flash"/>). Nothing is allocated per frame once
+    /// every body has been seen and the pool is as big as the most units drawn at once.
     /// </summary>
     public sealed class UnitViews : IDisposable
     {
         public const float ClaimantHeight = 1.8f;
-        public const float LevyHeight = 1f;
-        public const float MonsterHeight = 1.4f;
-        public const float NoseLength = 0.5f;
         /// <summary>How near to white a unit is as it is hurt, and how much a painted model glows.</summary>
         public const float FlashWhite = 0.75f, FlashGlow = 0.55f;
         private static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Glow = Shader.PropertyToID("_Glow");
 
         private readonly Transform _parent;
         private readonly GreyboxMaterials _materials;
-        private readonly Material _hidden1, _hidden2, _rubble;
-        private readonly Mesh _cylinder, _nose;
+        private readonly Material _hidden1, _hidden2, _rubble, _painted;
+        private readonly Dictionary<(string, TeamId), Mesh> _bodies = new Dictionary<(string, TeamId), Mesh>();
         private readonly Dictionary<UnitId, UnitObject> _live = new Dictionary<UnitId, UnitObject>();
         private readonly Stack<UnitObject> _free = new Stack<UnitObject>();
         private readonly UnitModels _models = new UnitModels();
@@ -72,13 +70,7 @@ namespace HollowCrown.View
             _hidden1 = Pale(materials.Team1, "Team1 hidden");
             _hidden2 = Pale(materials.Team2, "Team2 hidden");
             _rubble = materials.Wall ?? throw new ArgumentException("no wall material", nameof(materials));
-            var cylinder = new MeshData();
-            cylinder.AddCylinder(Vec2.Zero, 1f, 0f, 1f, 16);
-            _cylinder = cylinder.ToMesh("Unit body");
-            // A unit block in the sim's plane from y 0 to 1: forward (+Z in the world) from the body's edge.
-            var nose = new MeshData();
-            nose.AddPrism(new[] { new Vec2(-0.5f, 0f), new Vec2(0.5f, 0f), new Vec2(0.5f, 1f), new Vec2(-0.5f, 1f) }, 0f, 1f);
-            _nose = nose.ToMesh("Unit nose");
+            _painted = PalaceGrounds.Load(PalaceGrounds.Things);
         }
 
         /// <summary>Objects made so far, in use or put away.</summary>
@@ -88,16 +80,19 @@ namespace HollowCrown.View
 
         public bool TryGet(UnitId id, out UnitObject view) => _live.TryGetValue(id, out view);
 
-        /// <summary>How tall a kind is drawn here.</summary>
-        public static float Height(UnitKind kind) => kind switch
-        {
-            UnitKind.Claimant => ClaimantHeight,
-            UnitKind.Levy => LevyHeight,
-            UnitKind.Monster => MonsterHeight,
-            _ => LevyHeight,
-        };
+        /// <summary>What every body is drawn with.</summary>
+        public Material Painted => _painted;
 
-        /// <summary>The material a unit is drawn in now.</summary>
+        /// <summary>The body of a kind of unit for a side: painted when it is first asked for.</summary>
+        public Mesh Body(string id, TeamId team)
+        {
+            if (_bodies.TryGetValue((id, team), out Mesh known)) return known;
+            var mesh = new PaintedMesh(_ => BodyShapes.Candlelight);
+            BodyShapes.Paint(mesh, id, _materials.SideColour(team));
+            return _bodies[(id, team)] = mesh.ToMesh($"{id} {team}");
+        }
+
+        /// <summary>The material that says a unit's side now: what a model wears of it.</summary>
         public Material Material(in SceneUnit u)
         {
             if (u.Kind == UnitKind.Structure && u.Dead) return _rubble;
@@ -115,6 +110,8 @@ namespace HollowCrown.View
             {
                 if (!_live.Remove(scene.Gone(i), out UnitObject view)) continue;
                 Flash(view, _rubble, 0f); // its object is somebody else's next
+                Say(view, 0);
+                view.Motion.Reset();
                 view.Root.SetActive(false);
                 view.Id = UnitId.None;
                 if (view.Model != null) _models.PutAway(view.Model);
@@ -135,9 +132,10 @@ namespace HollowCrown.View
             {
                 ref readonly SceneUnit u = ref scene[i];
                 if (!_live.TryGetValue(u.Id, out UnitObject view)) continue; // cannot happen: the scene says what came
-                if (view.Kind == UnitKind.Unknown && u.Kind == UnitKind.Claimant) Model(view, scene.Looks[u.Archetype].Id);
-                Place(view, u);
-                if (hits != null) Flash(view, Material(u), hits.Flash(u.Id));
+                if (view.Kind == UnitKind.Unknown) Dress(view, in u, scene.Looks[u.Archetype].Id);
+                float flash = hits != null ? hits.Flash(u.Id) : 0f;
+                Place(view, in u, now, flash);
+                Flash(view, Material(u), flash);
             }
         }
 
@@ -153,19 +151,28 @@ namespace HollowCrown.View
                 _glowing.SetColor(Glow, new Color(glow, glow, glow, 1f));
             }
             if (view.Model != null) view.Model.Flash(on ? _glowing : null, on ? _whiter : null);
-            view.Body.SetPropertyBlock(on ? _whiter : null);
-            view.Nose.SetPropertyBlock(on ? _whiter : null);
         }
 
-        /// <summary>Gives a Claimant just come its model, if there is one.</summary>
-        private void Model(UnitObject view, string id)
+        private static void Say(UnitObject view, uint bits)
         {
-            if (!ClipSet.ByUnit.TryGetValue(id, out ClipSet clips)) return;
-            view.Clips = clips;
-            view.Model = _models.Take(id, view.Root.transform);
+            if (view.Said == bits) return;
+            view.Said = bits;
+            view.Body.SetShaderUserValue(bits);
         }
 
-        private void Place(UnitObject view, in SceneUnit u)
+        /// <summary>Gives a unit just come its model, or else its body.</summary>
+        private void Dress(UnitObject view, in SceneUnit u, string id)
+        {
+            if (u.Kind == UnitKind.Structure) return;
+            if (u.Kind == UnitKind.Claimant && ClipSet.ByUnit.TryGetValue(id, out ClipSet clips))
+            {
+                view.Clips = clips;
+                view.Model = _models.Take(id, view.Root.transform);
+            }
+            else view.BodyMesh.sharedMesh = Body(id, u.Team);
+        }
+
+        private void Place(UnitObject view, in SceneUnit u, double now, float flash)
         {
             view.Kind = u.Kind;
             Transform t = view.Root.transform;
@@ -176,20 +183,13 @@ namespace HollowCrown.View
 
             if (view.Model != null)
             {
-                view.Body.enabled = view.Nose.enabled = false;
+                view.Body.enabled = false;
                 view.Model.Apply(in _clips.Pose(in u, view.Clips!), Material(u));
                 return;
             }
-            view.Body.enabled = view.Nose.enabled = !u.Dead && u.Kind != UnitKind.Structure;
-            Transform body = view.Body.transform;
-            float radius = u.Radius, height = Height(u.Kind);
-            body.localScale = new Vector3(radius, height, radius);
-            Material material = Material(u);
-            if (view.Body.sharedMaterial != material) view.Body.sharedMaterial = material;
-            if (view.Nose.sharedMaterial != material) view.Nose.sharedMaterial = material;
-            Transform nose = view.Nose.transform;
-            nose.localPosition = new Vector3(0f, height * 0.6f, radius);
-            nose.localScale = new Vector3(radius * 0.5f, height * 0.25f, NoseLength);
+            view.Body.enabled = !u.Dead && u.Kind != UnitKind.Structure;
+            view.Motion.Update(in u, now);
+            Say(view, view.Motion.Pack(flash, u.Hidden));
         }
 
         private UnitObject Make()
@@ -200,13 +200,9 @@ namespace HollowCrown.View
             var bodyObject = new GameObject("Body");
             bodyObject.transform.SetParent(root.transform, false);
             MeshFilter bodyMesh = bodyObject.AddComponent<MeshFilter>();
-            bodyMesh.sharedMesh = _cylinder;
             MeshRenderer body = bodyObject.AddComponent<MeshRenderer>();
-            var noseObject = new GameObject("Nose");
-            noseObject.transform.SetParent(root.transform, false);
-            noseObject.AddComponent<MeshFilter>().sharedMesh = _nose;
-            MeshRenderer nose = noseObject.AddComponent<MeshRenderer>();
-            return new UnitObject(root, bodyMesh, body, nose);
+            body.sharedMaterial = _painted;
+            return new UnitObject(root, bodyMesh, body);
         }
 
         private static Material Pale(Material? team, string name)
@@ -224,8 +220,8 @@ namespace HollowCrown.View
             foreach (UnitObject view in _free) Destroy(view.Root);
             _live.Clear();
             _free.Clear();
-            Destroy(_cylinder);
-            Destroy(_nose);
+            foreach (Mesh mesh in _bodies.Values) Destroy(mesh);
+            _bodies.Clear();
             Destroy(_hidden1);
             Destroy(_hidden2);
         }
