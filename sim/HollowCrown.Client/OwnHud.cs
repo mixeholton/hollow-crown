@@ -78,6 +78,7 @@ namespace HollowCrown.Client
             _kits = new ClaimantKits(content, wire);
             _catalogue = content.Regalia;
             Shop = new OwnShop(content);
+            Advice = new OwnAdvice(content, wire);
             Stats = Stat;
             _recallTicks = (int)SimInfo.SecondsToTicks(content.Economy.RecallSeconds);
             _claimTicks = (int)SimInfo.SecondsToTicks(content.Crown.ChannelSeconds);
@@ -129,8 +130,16 @@ namespace HollowCrown.Client
         public RegaliaDefinition? Regalia(int slot) => _regalia[slot];
         /// <summary>How often the piece in this slot has grown.</summary>
         public int Grown(int slot) => _grown[slot];
-        /// <summary>What to buy for this Claimant, in order: what suits its first strength.</summary>
-        public IReadOnlyList<RegaliaDefinition> Build => Claimant == null ? Array.Empty<RegaliaDefinition>() : _catalogue.BuildFor(Claimant.Strengths);
+        /// <summary>The six slots, to hand to those who reckon with them.</summary>
+        public ReadOnlySpan<RegaliaDefinition?> Held => _regalia;
+        /// <summary>What is best to buy in this match.</summary>
+        public OwnAdvice Advice { get; }
+        /// <summary>How often it has fallen.</summary>
+        public int Deaths { get; private set; }
+        /// <summary>The draught it is under; null for none.</summary>
+        public RegaliaDefinition? Draught { get; private set; }
+        /// <summary>How long that still works.</summary>
+        public float DraughtSeconds { get; private set; }
         public OwnShop Shop { get; }
 
         /// <summary>Takes in a snapshot: false, showing nothing, if this Claimant's private block is not in it.</summary>
@@ -147,6 +156,9 @@ namespace HollowCrown.Client
                 Id = claimant;
                 MatchSeconds = snapshot.Tick / (double)SimInfo.TicksPerSecond;
                 Show(in v, p, afresh, v.CastingSlot(snapshot.Tick));
+                Advice.Update(snapshot, Claimant, claimant, Level, _regalia, Gold, p.DraughtTicks);
+                int seat = Advice.Muster.SeatOf(claimant);
+                Deaths = seat < 0 ? 0 : Advice.Muster.Deaths(seat);
                 Watch(snapshot, in v, p, afresh);
                 return true;
             }
@@ -157,7 +169,10 @@ namespace HollowCrown.Client
             Array.Clear(_abilities, 0, _abilities.Length);
             Array.Clear(_regalia, 0, _regalia.Length);
             Array.Clear(_grown, 0, _grown.Length);
+            Draught = null;
+            DraughtSeconds = 0f;
             Shop.Close();
+            Advice.Clear();
             return false;
         }
 
@@ -183,7 +198,9 @@ namespace HollowCrown.Client
             for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, casting == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
             Array.Copy(p.Grown, _grown, _grown.Length);
-            Shop.Update(in v, _regalia, Gold);
+            Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
+            DraughtSeconds = p.DraughtTicks / (float)SimInfo.TicksPerSecond;
+            Shop.Update(in v, _regalia, Gold, p.DraughtTicks);
         }
 
         private void TakeStats(ClaimantPrivate p)

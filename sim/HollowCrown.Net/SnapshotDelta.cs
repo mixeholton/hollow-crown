@@ -24,7 +24,7 @@ namespace HollowCrown.Net
 
         // Private fields.
         private const int PGold = 0, PExperience = 1, PSkillPoints = 2, PRespawn = 3, PRanks = 4, PCooldowns = 5,
-            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PAim = 10, PStats = 11, PrivateFields = 12;
+            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PAim = 10, PStats = 11, PDraught = 12, PrivateFields = 13;
 
         /// <summary>Slot indexes listed as gone, while decoding (no allocation).</summary>
         private readonly int[] _gone = new int[MaxUnits];
@@ -584,6 +584,7 @@ namespace HollowCrown.Net
             if (now.MoveSpeedMm != was.MoveSpeedMm || now.CanMove != was.CanMove || now.Displaced != was.Displaced) m |= 1 << PMotion;
             if (now.AimedAtBy != was.AimedAtBy) m |= 1 << PAim;
             if (!OwnStats.Same(now.Stats, was.Stats)) m |= 1 << PStats;
+            if (now.Draught != was.Draught || now.DraughtTicks != CountDown(was.DraughtTicks, gap)) m |= 1 << PDraught;
             return m;
         }
 
@@ -624,6 +625,7 @@ namespace HollowCrown.Net
                 if ((mask & 1 << PMotion) != 0) WriteMotion(w, p);
                 if ((mask & 1 << PAim) != 0) WriteOptionalId(w, p.AimedAtBy);
                 if ((mask & 1 << PStats) != 0) OwnStats.WriteChanges(w, p.Stats, was.Stats);
+                if ((mask & 1 << PDraught) != 0) WriteDraught(w, p);
             }
         }
 
@@ -681,6 +683,12 @@ namespace HollowCrown.Net
                 p.AimedAtBy = (mask & 1 << PAim) != 0 ? ReadOptionalId(r) : was.AimedAtBy;
                 if ((mask & 1 << PStats) == 0) Array.Copy(was.Stats, p.Stats, OwnStats.Count);
                 else if (!OwnStats.ReadChanges(r, was.Stats, p.Stats)) return false;
+                if ((mask & 1 << PDraught) != 0) { if (!ReadDraught(r, content, p)) return false; }
+                else
+                {
+                    p.Draught = was.Draught;
+                    p.DraughtTicks = CountDown(was.DraughtTicks, gap);
+                }
                 if (r.IsBad) return false;
             }
             return !r.IsBad;
@@ -753,7 +761,8 @@ namespace HollowCrown.Net
             if (a.View != b.View || a.Gold != b.Gold || a.Experience != b.Experience || a.SkillPoints != b.SkillPoints ||
                 a.RespawnTicks != b.RespawnTicks || a.Order != b.Order || a.OrderSlot != b.OrderSlot ||
                 a.OrderTarget != b.OrderTarget || a.OrderPoint != b.OrderPoint || a.HitTicksAgo != b.HitTicksAgo ||
-                a.MoveSpeedMm != b.MoveSpeedMm || a.CanMove != b.CanMove || a.Displaced != b.Displaced || a.AimedAtBy != b.AimedAtBy) return false;
+                a.MoveSpeedMm != b.MoveSpeedMm || a.CanMove != b.CanMove || a.Displaced != b.Displaced || a.AimedAtBy != b.AimedAtBy ||
+                a.Draught != b.Draught || a.DraughtTicks != b.DraughtTicks) return false;
             for (int i = 0; i < AbilitySlots.Count; i++)
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
             for (int i = 0; i < Inventory.Slots; i++)

@@ -31,6 +31,7 @@ public class AbilityTextTests
         StatId.AttackSpeed => 0.75f,
         StatId.AbilityHaste => 25f,
         StatId.HealthRegen => 1.85f,
+        StatId.ArmorPierce or StatId.ResistPierce => 0f,
         _ => 3f,
     };
 
@@ -186,6 +187,8 @@ public class AbilityTextTests
             "Attack and speed: 80 physical damage, 0.75 times a second: 60 a second\nPower: 40, what abilities add a share of\n" +
             "Armor: 33% less physical damage\nResist: 20% more magic damage\nHaste: abilities are ready 20% sooner"));
         Assert.That(StatsText.Meaning(_ => -5f), Does.EndWith("ready 0% sooner"));
+        Assert.That(StatsText.Meaning(s => s == StatId.ArmorPierce ? 30f : s == StatId.ResistPierce ? 95f : 0f),
+            Does.EndWith("sooner\nPiercing: ignores 30% of their armor\nPiercing: ignores 60% of their resist"), "no more than the most there is");
     }
 
     [TestCase("claimant.brakka", "Strengths: Tank, Control")]

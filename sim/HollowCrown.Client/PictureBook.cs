@@ -76,6 +76,12 @@ namespace HollowCrown.Client
             ["regalia.choir_bell"] = 0xB08F55,
             ["regalia.iron_sabatons"] = 0x868C93,
             ["regalia.vigil_boots"] = 0xA08A5C,
+            ["regalia.gate_breaker"] = 0xA9763F,
+            ["regalia.silver_snuffer"] = 0xB9BDC6,
+            ["regalia.shrouded_boots"] = 0x77678C,
+            ["regalia.wrath_cordial"] = 0xB5764A,
+            ["regalia.candle_cordial"] = 0xC2AE7C,
+            ["regalia.gaolers_stout"] = 0x7E8A6C,
         };
 
         internal static readonly Dictionary<string, string> Pages = new Dictionary<string, string>
@@ -188,6 +194,12 @@ namespace HollowCrown.Client
             ["regalia.choir_bell"] = "own @bell 50 46 84 0|pale4 M26 66 L74 66|deep M44 2 L56 2 L56 12 L44 12 Z|fire3 M6 30 Q0 46 6 62|fire3 M94 30 Q100 46 94 62|fire3 M14 36 Q10 46 14 56|fire3 M86 36 Q90 46 86 56",
             ["regalia.iron_sabatons"] = "own @boot 48 50 96 0|deep M22 84 L92 84 L92 96 L22 96 Z|dark4 M26 26 L60 26|dark4 M26 42 L60 42|dark4 M28 58 L66 58|pale O 36 34 3|pale O 36 50 3|pale4 M70 66 L86 78",
             ["regalia.vigil_boots"] = "own @boot 40 52 92 0|deep M16 84 L80 84 L80 95 L16 95 Z|pale4 M20 20 L52 20|fire @flame 78 36 40 0|fire3 M62 18 L68 24|fire3 M94 18 L88 24",
+            ["regalia.gate_breaker"] = "dark M8 14 L64 14 L64 96 L8 96 Z|deep4 M27 14 L27 96 M46 14 L46 96|deep6 M8 34 L64 34 M8 76 L64 76|own7 M30 56 L92 56|own M22 44 L40 44 L40 68 L22 68 L12 56 Z|pale4 M70 26 L82 14 M74 38 L92 32 M70 84 L82 96",
+            ["regalia.silver_snuffer"] = "own7 M50 30 Q78 22 90 4|own M30 18 L54 30 L46 62 L6 42 Z|deep M8 36 L49 57 L46 64 L4 44 Z|pale4 M32 26 L24 40|deep M22 78 L42 78 L42 98 L22 98 Z|dark4 M32 78 L32 70",
+            ["regalia.shrouded_boots"] = "own @boot 48 50 96 0|deep M22 84 L92 84 L92 96 L22 96 Z|pale @cloak 42 34 54 0|dark O 42 24 6",
+            ["regalia.wrath_cordial"] = "own M42 12 L58 12 L58 32 Q84 44 84 68 Q84 96 50 96 Q16 96 16 68 Q16 44 42 32 Z|deep M38 4 L62 4 L62 16 L38 16 Z|dark O 50 66 22|pale @knife 50 66 36 28|pale4 M26 62 Q26 50 36 44",
+            ["regalia.candle_cordial"] = "own M40 14 L60 14 L60 40 L84 88 Q86 96 76 96 L24 96 Q14 96 16 88 L40 40 Z|deep M36 5 L64 5 L64 18 L36 18 Z|dark M41 54 L59 54 L74 86 L26 86 Z|fire @flame 50 70 28 0|pale4 M44 24 L44 38",
+            ["regalia.gaolers_stout"] = "own7 M68 42 Q94 40 92 62 Q90 84 68 80|own M16 30 L70 30 L74 96 L12 96 Z|deep M15 50 L71 50 L72 58 L14 58 Z|deep M13 80 L73 80 L74 88 L12 88 Z|pale O 24 26 10 O 40 20 12 O 58 25 11|pale4 M26 64 L26 74",
         };
     }
 }

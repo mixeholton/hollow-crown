@@ -57,6 +57,7 @@ namespace HollowCrown.Sim.Abilities
             {
                 AbilityDefinition? ability = ReadAbility(new ObjectReader(list[i], $"abilities[{i}]", errors), effects);
                 if (ability == null) continue;
+                (ability.PhysicalHits, ability.MagicHits) = (Hits(list[i], "Physical"), Hits(list[i], "Magic"));
                 if (abilities.ContainsKey(ability.Id))
                     errors.Add($"abilities[{i}]: Duplicate ability id \"{ability.Id}\"");
                 else
@@ -65,6 +66,20 @@ namespace HollowCrown.Sim.Abilities
 
             if (errors.Count > 0) throw new ContentException(errors);
             return new AbilityLibrary(abilities);
+        }
+
+        /// <summary>How often this damage type is named in it, however deep.</summary>
+        private static int Hits(JsonValue value, string type)
+        {
+            int hits = 0;
+            for (int i = 0; i < value.Items.Count; i++) hits += Hits(value.Items[i], type);
+            for (int i = 0; i < value.PropertyNames.Count; i++)
+            {
+                string name = value.PropertyNames[i];
+                JsonValue inner = value[name];
+                hits += name == "damageType" ? (inner.Kind == JsonKind.String && inner.AsString() == type ? 1 : 0) : Hits(inner, type);
+            }
+            return hits;
         }
 
         private static AbilityDefinition? ReadAbility(ObjectReader r, EffectRegistry registry)

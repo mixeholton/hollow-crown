@@ -273,7 +273,7 @@ every public type has one-line doc comment saying what it owns.
 | Bars over the units (as built, M6 HUD d) | `HollowCrown.Client.UnitBar` reads a unit of the scene: side, health and shield as shares of the bar (as long as max health, or as health and shield together when they are more), a Claimant's level and resource. A unit nothing hurts now shows grey unless it is an ally's: a Bulwark behind another, a monster walking home. `UnitBarsView` puts each past the far rim of the unit's top as the camera sees it, a fixed size in HUD units, all in one mesh under the panel; Claimants lie over Levies and the own one on top. Colours are the player's, not the team's: the own side is blue and the other red on either team, bodies and map too (`GreyboxMaterials.SeenBy`). **[Guessing]** sizes and colours, until the playtest; no colour-blind set yet. |
 | Minimap (as built, M6 HUD e1) | `HollowCrown.Client.MiniMap` lists the marks from the `ClientMatchView`, so it shows what the team knows and no more; an enemy Claimant lost from sight stays, faded, for six seconds. `MiniMapView` draws it bottom right at 2.2 HUD units to the metre: the ground once, the marks and the camera's outline each frame. Left button: look there while held (`CameraRig.Look`), or send an attack-move being aimed. Right click: walk there; it never picks a target, a mark is too small to hit on purpose. Not in it yet: pings. **[Guessing]** six seconds, sizes, and that a locked camera comes back when the button is let go: playtest questions. |
 | The client's fog (as built, M6 HUD e2, protocol 9) | The server sends no fog, only who is seen. `HollowCrown.Client.TeamFog` works out what the team sees with the sim's own `VisionGrid`, from its own units (always in the snapshot), their content sight less Nearsight (`UnitView.Dim`, percent) and its own lanterns (`Snapshot.Lantern`), on the server's ticks. It is for drawing only, never for deciding who is visible. The wire's centimetre can put a unit in the next cell, so about one cell in 7000 differs. `MiniMapView` draws it as a texture; M8 can use the same grid for the ground. |
-| Score (as built, M6 HUD f1, protocol 10) | `Net.PublicScore`, `Snapshot.Score`: every Claimant's unit, team, pick, kills, deaths, assists and respawn tick, and the last eight deaths (tick, victim, killer or none, assists) with the number of deaths so far, so a client knows which it has shown. The same for both teams, seen or not. **[Guessing]** The enemy's respawn time is public, as in most games of the genre. Whole in a full snapshot (about 115 bytes at 3:00), one bit in a delta until a Claimant dies or returns. **[Certain]** Over a whole Medium 5v5 at 200 ms it costs 0.1 kB/s a client: 7.59 and 8.17 kB/s on average (7.49 and 8.07 before), against the 12 kB/s target. |
+| Score (as built, M6 HUD f1, protocol 10) | `Net.PublicScore`, `Snapshot.Score`: every Claimant's unit, team, pick, kills, deaths, assists and respawn tick, its six pieces of Regalia (protocol 16; an enemy's as this team last saw them), and the last eight deaths (tick, victim, killer or none, assists) with the number of deaths so far, so a client knows which it has shown. The same for both teams, seen or not. **[Guessing]** The enemy's respawn time is public, as in most games of the genre. Whole in a full snapshot (about 115 bytes at 3:00), one bit in a delta until a Claimant dies or returns. **[Certain]** Over a whole Medium 5v5 at 200 ms it costs 0.1 kB/s a client: 7.59 and 8.17 kB/s on average (7.49 and 8.07 before), against the 12 kB/s target. |
 | What a unit does (as built, M7 art, protocol 11) | `UnitView.Act` (attack, cast, recall, claim), `ActSlot`, `ActTick`, `ActWindup`: what a unit last began, since when, and when its blow falls, so a client starts a clip on time however late it hears of it. `Unit.Act` in the sim, set by `AttackSystem` and `CastingSystem`, dropped when called off; no rule reads it, so it is not hashed. It takes the place of the cast slot (`UnitView.CastingSlot(tick)` works that out). Told until 2 s after the blow and no longer, or a client could read from an enemy stepping out of the fog what it cast there a while ago. `HollowCrown.Client.UnitClips` turns it into a clip and a time in it (`ClipSet` holds each model's lengths and blows): a wind-up stretches the clip's first part to its length, walking breaks off what follows a blow, the run goes round by the ground covered. **[Certain]** Over a whole Medium 5v5 at 200 ms it costs nothing to speak of: 7.46 and 7.75 kB/s a client. **Known limit:** the own Claimant's clips come with the network's delay too. |
 | The score on screen (as built, M6 HUD f2) | `HollowCrown.Client.ScoreHud` (in `ClientLink`) turns `Snapshot.Score` into lines: the own team first, names without titles, whole seconds until the fallen return, both teams' kills, and a feed of the deaths of the last six seconds, five at most. A line keeps its death's number, so the view writes it once. `HollowCrown.View.ScoreView` draws the kills beside the clock, the feed at the top right and the board while Tab is held; orders go through the board to the ground, but a click does not reach the shop behind it. **[Guessing]** Six seconds and five lines: for the playtest. |
 | Notices and coming back (as built, M7) | `HollowCrown.Client.ClientNotice.Of(link, now)` is what the client tells its player while there is nothing to play, and how the match ended: constant texts, nothing while the match runs; the end stands whatever the connection does. `NoticeView` draws it on the document's root, since the HUD's screen is hidden before the first snapshot. `LiteNetClientTransport.Keep(now)`, each frame after `Poll`: once the connection ended (LiteNetLib gives up after 5 s of silence) it connects again at once and then every second, with the token or, never welcomed, as new (`ClientSession.Retry`); not after a refusal, nor once `ClientSession.IsOver`. The server answers a connection with another key with `Refusal.Version`. After a gap longer than the history the interpolator holds every unit at the first new snapshot until the render time is there. `SeatMemory` keeps the seat's token in a file from the welcome until the match is over, so the game started again after a crash has its seat back; a token the server does not take before the first welcome was another match's, and the session goes on as new. |
@@ -873,8 +873,8 @@ needs a free slot only after they are gone. Selling pays back 70% of the full pr
 modifiers under one source per slot, so selling removes exactly that piece. A Claimant who loses max health by
 selling has health clamped to the new maximum. **[Guessing]** All prices and stats are starting points.
 
-**32 pieces, six kinds** (schema 2, 2026-12-23, after the owner ended a match with six Ashen Scepters and 3,508 gold):
-`part` (ten, cheap, held as often as one likes), `blade`, `candle`, `guard`, `aid`, `boots`. Of a finished piece one
+**38 pieces, seven kinds** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
+Scepters and 3,508 gold): `draught` (below), `part` (ten, cheap, held as often as one likes), `blade`, `candle`, `guard`, `aid`, `boots`. Of a finished piece one
 holds one, and one pair of boots, whichever (`RegaliaDefinition.Excludes`; the shop says so). A test weighs every
 finished piece by what its stats cost as parts: from 1.04 to 1.5 times its price, growth counted in full.
 
@@ -884,13 +884,39 @@ Heart, 60 times); `falls`: a kill or an assist (Black Ledger, 10 times); `minute
 alive (Lasting Taper, 10 times). The count is kept in the slot, is part of the state hash and goes over the wire
 (protocol 15, a byte only for a piece that has grown); what it gains is full, as at a level-up; it is lost when sold.
 
-**Builds:** `builds` names six pieces in order for each first strength a Claimant can have. The shop numbers them for
-the player, and bots buy them (`Bots/BotShopping`): the next whole if the purse reaches, else its dearest part that it
-does, else they save. The client's shop has a shelf for each kind, and says of the piece under the pointer what it
-gives, how it grows, what it is made of and goes into, whom it suits, and why one may not have it (`ShopText`).
+**Six slots full** (`Items/Deal`, the one place that says what buying would come to: the server buys by it, the shop
+shows it, bots reckon with it): one click hands in the cheapest piece held at its selling price, if it costs less than
+the new one and is no pair of boots; one that grows only when there is no other. Other boots that cost no less take the
+place of those worn. A swap never pays out. The shop writes "swap" at the price and rims the piece that would go.
+
+**Draughts** (`Items/Draughts`; three, 500 gold, from level 9): drunk where they are bought, no slot, at work for three
+minutes, through a fall too; one at a time, the next in the last minute. Part of the state hash; its owner's client is
+told which and how long yet (protocol 16).
+
+**Piercing** (`StatId.ArmorPierce`, `ResistPierce`): percent of a target's armor or resist that does not count against
+the source's hits, at most 60 (Gate Breaker and Silver Snuffer, 30 each). It never makes armor below nought worse.
+
+**Builds and advice:** `builds` names six pieces and a draught in order for each first strength a Claimant can have.
+`Items/BuildAdvisor` bends that to the match, by what the scoreboard tells (`Items/Muster`), with the pieces the content
+names under `answers`: guard and boots against what the enemies deal most (each weighed by its abilities, its kills and
+what it bought); the guard sooner for one that has fallen four times and more often than it had a hand in a kill; and,
+from 60 armor or resist on average, a piercing piece for the last of its own, at the first place where a plain reckoning
+(`Items/Reckoning`) says it does more than what stands there. It keeps to what is begun, so it does not turn as it is
+followed. The same advice for the player's shop (`Client/OwnAdvice`, the reasons in `AdviceText`) and for bots
+(`Bots/BotShopping`: the next whole if the purse reaches, else its dearest part that it does, else they save). Of an
+enemy's Regalia a team knows what it last saw (`MatchScore.Shown`), player and bots alike.
+
+**What the advice is worth, measured:** Hard bots that follow it against Hard bots that buy the fixed list: 75 matches to
+77. Without the rule about falling 71 to 89, so the rule stays. **[Certain]** The count; **[Likely]** it makes nobody
+stronger by more than a few points: the lists were good already and it changes one or two pieces of seven, late. A first
+version (piercing always second) had 67 to 68. Its worth to a player is that nothing has to be read.
+
+**The shop** (`ShopView`, left) has a shelf for each kind. `AdviceView` (right) says what is best now, why, and buys the
+next step in one click; under it the seven pieces planned, the words about the piece under the pointer, and its buying
+tree (`Client/RegaliaTree`): every part down to the cheapest, what is held, what is left to pay; a click on a part buys it.
 
 **Balance with bots that buy for their Claimant** (200 Hard matches a run, each run another seed): win rates of
-Claimants ran from 28% to 72% at first, since those who scale with ability power had never had any.After five rounds
+Claimants ran from 28% to 72% at first, since those who scale with ability power had never had any. After five rounds
 of tuning, 40% to 61% and 101 matches to 99 between the sides (seed 31337). Still out: Tobias 61, Linnet 59, Kesh and
 Brakka 40. **[Certain]** A run of 200 puts a Claimant some 4 points off by luck alone; finer tuning waits for the new map.
 

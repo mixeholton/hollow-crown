@@ -145,6 +145,7 @@ namespace HollowCrown.View
             GoldText.style.fontSize = 20;
             GoldText.style.unityFontStyleAndWeight = FontStyle.Bold;
             right.Add(GoldText);
+            Draught = new DraughtView(right);
             Hint = new HintView(Panel);
 
             Screen.style.display = DisplayStyle.None;
@@ -168,6 +169,7 @@ namespace HollowCrown.View
         public VisualElement ResourceFill { get; }
         public Label ResourceText { get; }
         public Label GoldText { get; }
+        public DraughtView Draught { get; }
         public AbilityButton Ability(int slot) => _abilities[slot];
         public PictureElement Regalia(int slot) => _regalia[slot];
         /// <summary>On a piece that grows: how often it has.</summary>
@@ -225,6 +227,11 @@ namespace HollowCrown.View
                     if (!Hint.Says(piece, version)) Hint.Say(piece, version, HudText.Name(piece.Id), Words(piece, hud.Grown(i)), _regalia[i]);
                     return;
                 }
+                if (hud.Draught is RegaliaDefinition draught && Draught.Icon.worldBound.Contains(at))
+                {
+                    if (!Hint.Says(draught, 0)) Hint.Say(draught, 0, HudText.Name(draught.Id), HudText.Stats(draught), Draught.Icon);
+                    return;
+                }
                 if (Stats.Root.worldBound.Contains(at))
                 {
                     if (!Hint.Says(Stats, hud.StatsVersion)) Hint.Say(Stats, hud.StatsVersion, "Your stats", StatsText.Meaning(hud.Stats), Stats.Root);
@@ -258,6 +265,7 @@ namespace HollowCrown.View
             if (hud.Gold != _gold) GoldText.text = string.Format(CultureInfo.InvariantCulture, "{0} gold", _gold = hud.Gold);
             Stats.Apply(hud);
             Bars(hud);
+            Draught.Apply(hud);
             ShowChannel(hud);
             for (int s = 0; s < _abilities.Length; s++) _abilities[s].Show(in hud.Ability(s), now);
             for (int i = 0; i < _regalia.Length; i++)

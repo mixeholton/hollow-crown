@@ -142,6 +142,9 @@ namespace HollowCrown.Sim
                     WriteInt(unit.Regalia.Grown(s));
                     WriteLong(unit.Regalia.HeldSince(s));
                 }
+                WriteInt(unit.Regalia.Draught?.Index ?? -1);
+                WriteInt(unit.Regalia.DraughtSource.Value);
+                WriteLong(unit.Regalia.DraughtUntil);
                 WriteInt(unit.DeathProcessed ? 1 : 0);
                 WriteInt(unit.Gold);
                 WriteFloat(unit.Experience);
@@ -262,6 +265,7 @@ namespace HollowCrown.Sim
                 WriteInt(score.Kills(s));
                 WriteInt(score.Deaths(s));
                 WriteInt(score.Assists(s));
+                for (int r = 0; r < Items.Inventory.Slots; r++) WriteInt(score.Shown(s, r)?.Index ?? -1);
                 for (int on = 0; on < score.SeatCount; on++) WriteLong(score.ActedAt(s, on));
             }
             WriteInt(score.FallCount);

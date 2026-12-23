@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using HollowCrown.Sim;
 using HollowCrown.Sim.Items;
 
 namespace HollowCrown.Client
@@ -8,7 +9,7 @@ namespace HollowCrown.Client
     /// <summary>What the shop says about a piece besides its name, price and stats.</summary>
     public static class ShopText
     {
-        private static readonly string[] Places = { "1st", "2nd", "3rd", "4th", "5th", "6th" };
+        private static readonly string[] Places = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th" };
 
         /// <summary>The heading over a shelf.</summary>
         public static string Shelf(RegaliaKind kind) => kind switch
@@ -18,19 +19,15 @@ namespace HollowCrown.Client
             RegaliaKind.Candle => "Candles: ability power and mana",
             RegaliaKind.Guard => "Guard: health, armor and resist",
             RegaliaKind.Aid => "Aid: haste and regeneration",
-            _ => "Boots: one pair at a time",
+            RegaliaKind.Boots => "Boots: one pair at a time",
+            _ => "Draughts: drunk at once, no slot needed",
         };
 
-        /// <summary>The piece's place in what suits this Claimant, from 0; −1 if it is not in it.</summary>
-        public static int PlaceInBuild(OwnHud hud, RegaliaDefinition piece)
-        {
-            IReadOnlyList<RegaliaDefinition> build = hud.Build;
-            for (int i = 0; i < build.Count; i++) if (build[i] == piece) return i;
-            return -1;
-        }
+        /// <summary>The piece's place in what is best for this Claimant in this match, from 0; −1 if it is not in it.</summary>
+        public static int PlaceInBuild(OwnHud hud, RegaliaDefinition piece) => hud.Advice.Build.PlaceOf(piece);
 
         /// <summary>
-        /// A line each, those that apply: how it grows, what it is made of and goes into, whether it suits the Claimant,
+        /// A line each, those that apply: how it grows, what it goes into, whether it is advised and why,
         /// and why one may not have it now though the gold is there.
         /// </summary>
         /// <param name="slot">The inventory slot that holds it; −1 for one on offer.</param>
@@ -40,18 +37,33 @@ namespace HollowCrown.Client
             if (piece == null) throw new ArgumentNullException(nameof(piece));
             var text = new StringBuilder();
             Line(text, HudText.Growth(piece, slot < 0 ? -1 : hud.Grown(slot)));
-            if (piece.Components.Length > 0) Line(text, "Made from " + Names(piece.Components) + ".");
+            if (piece.LastsTicks > 0) Line(text, $"Works for {piece.LastsTicks / SimInfo.TicksPerSecond / 60f:0.#} minutes, even if you fall. One at a time.");
             var into = new List<RegaliaDefinition>();
             for (int i = 0; i < hud.Shop.Count; i++)
                 if (Array.IndexOf(hud.Shop[i].Definition.Components, piece) >= 0) into.Add(hud.Shop[i].Definition);
             if (into.Count > 0) Line(text, "Goes into " + Names(into) + ".");
             int place = PlaceInBuild(hud, piece);
-            if (place >= 0) Line(text, $"Suits {HudText.ShortName(hud.Claimant!.Name)}: {Places[place]} to buy.");
+            if (place >= 0) Line(text, $"Best for you, {Places[place]} to buy. {AdviceText.Why(hud, place)}");
             if (slot >= 0) return text.ToString();
-            ShopOffer offer = hud.Shop[piece.Index];
-            if (!offer.MayHold) Line(text, piece.Kind == RegaliaKind.Boots ? "You wear boots already." : "You have it already: one of each finished piece.");
-            else if (!offer.HasRoom) Line(text, "No slot is free for it.");
+            Line(text, Terms(hud, hud.Shop[piece.Index]));
             return text.ToString();
+        }
+
+        /// <summary>What is handed in for it, or why it is not to be had; empty if neither.</summary>
+        private static string Terms(OwnHud hud, in ShopOffer offer)
+        {
+            switch (offer.Refusal)
+            {
+                case ShopRefusal.NoRoom: return "No slot is free, and you hold nothing cheaper to hand in.";
+                case ShopRefusal.HasIt: return "You have it already: one of each finished piece.";
+                case ShopRefusal.WearsBoots: return "You wear boots already.";
+                case ShopRefusal.LevelTooLow: return $"Sold from level {offer.Definition.FromLevel}.";
+                case ShopRefusal.StillDrunk: return "You are still under a draught: the next in its last minute.";
+            }
+            if (offer.HandedIn < 0) return "";
+            RegaliaDefinition old = hud.Regalia(offer.HandedIn)!;
+            string lost = hud.Grown(offer.HandedIn) > 0 ? ", and what it has grown is lost" : "";
+            return $"Your {HudText.Name(old.Id)} is handed in for {hud.Shop.SellPrice(offer.HandedIn)} gold{lost}.";
         }
 
         private static void Line(StringBuilder text, string line)

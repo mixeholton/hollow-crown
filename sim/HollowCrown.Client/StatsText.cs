@@ -39,7 +39,14 @@ namespace HollowCrown.Client
                    $"Power: {N(stats(StatId.AbilityPower), "0")}, what abilities add a share of\n" +
                    $"Armor: {Less(StatId.Armor)} physical damage\n" +
                    $"Resist: {Less(StatId.Resist)} magic damage\n" +
-                   $"Haste: abilities are ready {N(100f - 10000f / (100f + haste), "0")}% sooner";
+                   $"Haste: abilities are ready {N(100f - 10000f / (100f + haste), "0")}% sooner" +
+                   Pierces(StatId.ArmorPierce, "armor") + Pierces(StatId.ResistPierce, "resist");
+
+            string Pierces(StatId stat, string what)
+            {
+                float share = Math.Min(stats(stat), CombatService.MostPierced * 100f);
+                return share > 0f ? $"\nPiercing: ignores {N(share, "0.#")}% of their {what}" : "";
+            }
 
             string Less(StatId defence)
             {

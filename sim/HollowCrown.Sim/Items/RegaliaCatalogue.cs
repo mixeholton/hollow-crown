@@ -20,9 +20,13 @@ namespace HollowCrown.Sim.Items
         private readonly Dictionary<string, RegaliaDefinition> _byId;
         private readonly Dictionary<ClaimantStrength, RegaliaDefinition[]> _builds;
 
+        /// <summary>The pieces to buy against what the enemies do.</summary>
+        public RegaliaAnswers Answers { get; }
+
         private RegaliaCatalogue(RegaliaDefinition[] all, Dictionary<string, RegaliaDefinition> byId,
-            Dictionary<ClaimantStrength, RegaliaDefinition[]> builds, float shopRange, float sellRefund)
+            Dictionary<ClaimantStrength, RegaliaDefinition[]> builds, RegaliaAnswers answers, float shopRange, float sellRefund)
         {
+            Answers = answers;
             _builds = builds;
             _all = all;
             _byId = byId;
@@ -50,6 +54,12 @@ namespace HollowCrown.Sim.Items
                 if (_builds.TryGetValue(strengths[i], out RegaliaDefinition[]? build)) return build;
             return Array.Empty<RegaliaDefinition>();
         }
+
+        /// <summary>
+        /// The gold paid back for <paramref name="regalia"/>. The cast to float is needed: Unity's Mono multiplies wider
+        /// and would show 209 for the 210 the server pays (300 at 0.7).
+        /// </summary>
+        public int SellPriceOf(RegaliaDefinition regalia) => (int)(float)(regalia.Cost * SellRefund);
 
         public static RegaliaCatalogue Load(string json)
         {
@@ -111,6 +121,7 @@ namespace HollowCrown.Sim.Items
                 ReadStats(e, "stats", out d.FlatStats, out d.FlatValues);
                 ReadStats(e, "percentStats", out d.PercentStats, out d.PercentValues);
                 ReadGrowth(e, d);
+                ReadDraught(e, d);
                 e.ReportUnknownProperties();
 
                 if (d.Id.Length == 0) continue;
@@ -124,9 +135,21 @@ namespace HollowCrown.Sim.Items
                 byId.Add(d.Id, d);
             }
             Dictionary<ClaimantStrength, RegaliaDefinition[]> builds = ReadBuilds(r, byId);
+            RegaliaAnswers answers = ReadAnswers(r, byId);
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
-            return new RegaliaCatalogue(all.ToArray(), byId, builds, range, refund);
+            return new RegaliaCatalogue(all.ToArray(), byId, builds, answers, range, refund);
+        }
+
+        private static void ReadDraught(ObjectReader e, RegaliaDefinition d)
+        {
+            d.FromLevel = e.OptionalInt("fromLevel", 0);
+            if (d.FromLevel < 0 || d.FromLevel > Economy.Progression.MaxLevel) e.Error($"fromLevel must be from 0 to {Economy.Progression.MaxLevel}");
+            int seconds = e.OptionalInt("lastsSeconds", 0);
+            d.LastsTicks = seconds * SimInfo.TicksPerSecond;
+            if (d.Kind != RegaliaKind.Draught) { if (seconds != 0) e.Error("only a draught has lastsSeconds"); }
+            else if (seconds < 1 || seconds > 3600) e.Error("a draught needs lastsSeconds, from 1 to 3600");
+            else if (d.Components.Length > 0 || d.Grows != GrowsWith.Nothing) e.Error("a draught has no parts and does not grow");
         }
 
         private static void ReadGrowth(ObjectReader e, RegaliaDefinition d)
@@ -156,13 +179,37 @@ namespace HollowCrown.Sim.Items
                 {
                     string id = list[i].Kind == JsonKind.String ? list[i].AsString() : "";
                     if (!byId.TryGetValue(id, out RegaliaDefinition? piece)) block.Error($"{name}: no regalia '{id}'");
-                    else if (build.Exists(b => piece.Excludes(b))) block.Error($"{name}: '{id}' cannot be held with those before it");
+                    else if (build.Exists(b => piece.Excludes(b) || b.Kind == RegaliaKind.Draught)) block.Error($"{name}: '{id}' cannot be held with those before it");
                     else build.Add(piece);
                 }
-                if (list.Count < 1 || list.Count > Inventory.Slots) block.Error($"{name} needs from 1 to {Inventory.Slots} pieces");
+                int holds = build.FindAll(b => b.Kind != RegaliaKind.Draught).Count;
+                if (list.Count < 1 || holds > Inventory.Slots) block.Error($"{name} needs from 1 to {Inventory.Slots} pieces, and a draught after them if any");
                 builds[strength] = build.ToArray();
             }
             return builds;
+        }
+
+        private static RegaliaAnswers ReadAnswers(ObjectReader r, Dictionary<string, RegaliaDefinition> byId)
+        {
+            var answers = new RegaliaAnswers();
+            ObjectReader? block = r.OptionalObject("answers");
+            if (block == null) return answers;
+            RegaliaDefinition? Piece(string name, StatId gives, bool boots)
+            {
+                string id = block.RequireString(name);
+                if (id.Length == 0) return null;
+                if (!byId.TryGetValue(id, out RegaliaDefinition? piece)) block.Error($"{name}: no regalia '{id}'");
+                else if (Array.IndexOf(piece.FlatStats, gives) < 0 || (piece.Kind == RegaliaKind.Boots) != boots) block.Error($"{name}: '{id}' is no answer of that kind");
+                return piece;
+            }
+            answers.Armor = Piece("armor", StatId.Armor, false);
+            answers.Resist = Piece("resist", StatId.Resist, false);
+            answers.ArmorBoots = Piece("armorBoots", StatId.Armor, true);
+            answers.ResistBoots = Piece("resistBoots", StatId.Resist, true);
+            answers.ArmorPierce = Piece("armorPierce", StatId.ArmorPierce, false);
+            answers.ResistPierce = Piece("resistPierce", StatId.ResistPierce, false);
+            block.ReportUnknownProperties();
+            return answers;
         }
 
         private static T ReadName<T>(ObjectReader e, string property) where T : struct, Enum

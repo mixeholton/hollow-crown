@@ -52,7 +52,7 @@ namespace HollowCrown.View
             }
             bool onMap = _map != null && _map.Window.worldBound.Contains(at);
             if (_map != null) OnMap(_map, driver, controls, at);
-            bool on = _hud.Panel.worldBound.Contains(at) || _hud.LevelAt(at) >= 0 || (_shop.Shown && _shop.Window.worldBound.Contains(at));
+            bool on = _hud.Panel.worldBound.Contains(at) || _hud.LevelAt(at) >= 0 || _shop.Covers(at);
             bool covered = _score != null && _score.Shown && _score.Board.worldBound.Contains(at);
             _hud.Point(covered ? (Vector2?)null : at, model);
             _shop.Point(covered ? (Vector2?)null : at, model);

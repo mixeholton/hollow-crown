@@ -32,6 +32,7 @@ namespace HollowCrown.Sim.Bots
 
         private readonly LaneSeat _seat;
         private readonly int _phase;
+        private readonly Items.BuildAdvice _advice = new Items.BuildAdvice();
         private readonly UtilityReasoner _reasoner;
         private readonly int _comboGapTicks;
         private long _lastCastTick = long.MinValue / 2;
@@ -59,7 +60,7 @@ namespace HollowCrown.Sim.Bots
             if (context.Tick % ThinkEveryTicks != _phase) return;
             BotSelf me = context.Me;
             BotSkills.SpendSkillPoint(context.Commands, me);
-            BotShopping.Shop(context.Shop, context.Commands, me, _seat.Build);
+            BotShopping.Shop(context, _seat, _advice);
             if (me.IsDead)
             {
                 _reasoner.Reset();

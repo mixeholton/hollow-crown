@@ -4,8 +4,10 @@ using HollowCrown.Net;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 using HollowCrown.View;
 using NUnit.Framework;
@@ -132,6 +134,26 @@ namespace HollowCrown.Tests
             return _controls.CommandCount;
         }
 
+        /// <summary>Gold as in a long match, and the level for draughts.</summary>
+        private void Enrich(int gold)
+        {
+            EconomySystem.GrantExperience(_me, Progression.TotalExperienceFor(9));
+            Unit purse = _session.World.Units.Spawn(TeamId.Team2, _me.Position + new Vec2(1f, 0f), 0.3f);
+            purse.Stats.SetBase(StatId.MaxHealth, 10f);
+            purse.RestoreFullHealth();
+            purse.GoldBounty = gold;
+            _session.World.Combat.Deal(_me, purse, DamageType.True, 1e5f);
+            Step();
+        }
+
+        private void Buy(string id)
+        {
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Piece(id)), Is.True, id);
+            Draw();
+        }
+
+        private static bool Within(Rect r, Rect whole) => r.xMin >= whole.xMin - 0.5f && r.xMax <= whole.xMax + 0.5f && r.yMin >= whole.yMin - 0.5f && r.yMax <= whole.yMax + 0.5f;
+
         private static int Piece(string id) => Content.Regalia.Get("regalia." + id).Index;
 
         [Test]
@@ -181,42 +203,148 @@ namespace HollowCrown.Tests
             }
             foreach (Label shelf in _shop.Shelves) Assert.That(shelf.worldBound.xMax, Is.LessThanOrEqualTo(window.xMax), shelf.text);
             for (int s = 0; s < Inventory.Slots; s++) Assert.That(_shop.HeldAt(_shop.Held(s).worldBound.center), Is.EqualTo(s));
+            Rect advice = _shop.Advice.Window.worldBound;
+            float map = screen.yMax - MiniMapView.Margin - Content.Map.Height * MiniMapView.Scale - 30f;
+            Assert.That(advice.xMin > screen.center.x + 100f && advice.xMax <= screen.xMax && advice.yMin >= 12f + ScoreView.Lines * 32f && advice.yMax <= map, Is.True, $"{advice}: under the kill feed, over the minimap at {map}");
             _shop.Show(false);
             Assert.That(_shop.PieceAt(_shop.Card(0).Root.worldBound.center), Is.EqualTo(-1), "shut, there is nothing to click");
+            Assert.That(_shop.Covers(advice.center), Is.False);
         }
 
         [Test]
         public void What_the_pointer_rests_on_is_told_whole_and_stays_until_the_next()
         {
             Open();
-            Assert.That(_shop.AboutMore.text, Does.StartWith("Rest the pointer"));
-            Rect about = _shop.About.worldBound;
+            AdviceView advice = _shop.Advice;
+            Assert.That(advice.Title.text, Is.EqualTo(advice.GoalName.text), "until then, of what is best now");
+            Rect about = advice.Words.worldBound, tree = advice.Tree.worldBound;
             for (int i = 0; i < Content.Regalia.Count; i++)
             {
                 PointAt(_shop.Card(i).Root);
                 Frame();
                 RuntimePanels.Layout();
                 RegaliaDefinition piece = Content.Regalia[i];
-                Assert.That((_shop.AboutTitle.text, _shop.AboutGives.text, _shop.AboutMore.text), Is.EqualTo((HudText.Name(piece.Id), HudText.Stats(piece), ShopText.About(_hud, piece))));
-                foreach (Label said in new[] { _shop.AboutGives, _shop.AboutMore })
+                Assert.That((advice.Title.text, advice.Gives.text, advice.More.text), Is.EqualTo((HudText.Name(piece.Id), HudText.Stats(piece), ShopText.About(_hud, piece))));
+                foreach (Label said in new[] { advice.Gives, advice.More })
                     Assert.That(said.worldBound.yMax <= about.yMax && said.worldBound.xMax <= about.xMax, Is.True, $"{piece.Id}: {said.text} at {said.worldBound} in {about}");
-                Assert.That(_shop.AboutGives.worldBound.xMax, Is.LessThanOrEqualTo(_shop.AboutMore.worldBound.xMin), piece.Id);
+                Assert.That(advice.Gives.worldBound.xMax, Is.LessThanOrEqualTo(advice.More.worldBound.xMin), piece.Id);
+                Assert.That(advice.Node(0).Name.text, Is.EqualTo(advice.Title.text), "its tree under it");
+                for (int n = 0; n < advice.NodeCount; n++)
+                {
+                    TreeCard card = advice.Node(n);
+                    Rect r = card.Root.worldBound;
+                    Assert.That(Within(r, tree), Is.True, $"{piece.Id}, {card.Name.text}: {r} in {tree}");
+                    Assert.That(Within(card.Name.worldBound, r) && card.Name.worldBound.yMax <= card.Left.worldBound.yMin + 2f, Is.True, $"{piece.Id}, {card.Name.text}: its name fits");
+                    foreach (string word in card.Name.text.Split(' '))
+                        Assert.That(card.Name.MeasureTextSize(word, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, Is.LessThanOrEqualTo(card.Name.contentRect.width), word);
+                    for (int m = 0; m < n; m++) Assert.That(r.Overlaps(advice.Node(m).Root.worldBound), Is.False, piece.Id);
+                }
             }
-            string last = _shop.AboutTitle.text;
+            string last = advice.Title.text;
             PointAt(_shop.Note);
             Frame();
-            Assert.That(_shop.AboutTitle.text, Is.EqualTo(last));
+            Assert.That(advice.Title.text, Is.EqualTo(last));
 
             Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Piece("pilgrim_boots")), Is.True);
             Draw();
             PointAt(_shop.Card(Piece("pilgrim_boots")).Root);
             Frame();
-            Assert.That(_shop.AboutMore.text, Does.EndWith("You wear boots already."));
+            Assert.That(advice.More.text, Does.EndWith("You wear boots already."));
             Assert.That(_shop.Card(Piece("pilgrim_boots")).Root.style.opacity.value, Is.LessThan(1f));
             PointAt(_shop.Held(0));
             Frame();
-            Assert.That(_shop.AboutMore.text, Is.EqualTo(ShopText.About(_hud, Content.Regalia[Piece("pilgrim_boots")], 0)));
+            Assert.That(advice.More.text, Is.EqualTo(ShopText.About(_hud, Content.Regalia[Piece("pilgrim_boots")], 0)));
             Assert.That(() => { _input.Frame(_driver, _controls, _hud, Width, Height); }, Is.Not.AllocatingGCMemory());
+        }
+
+        [Test]
+        public void It_says_what_is_best_now_and_why_and_a_click_buys_it_until_all_of_it_is_held()
+        {
+            Open();
+            AdviceView advice = _shop.Advice;
+            for (int bought = 0; bought < 40 && _me.Regalia.Draught == null; bought++)
+            {
+                OwnAdvice said = _hud.Advice;
+                Assert.That((advice.GoalName.text, advice.Why.text, advice.Step.text), Is.EqualTo((HudText.Name(said.Build[said.Goal].Id), AdviceText.Why(_hud, said.Goal), AdviceText.Step(_hud))));
+                Rect window = advice.Window.worldBound;
+                foreach (Label label in new[] { advice.GoalName, advice.Why, advice.Step }) Assert.That(Within(label.worldBound, window), Is.True, label.text);
+                Assert.That(advice.Why.worldBound.yMax, Is.LessThanOrEqualTo(advice.Step.worldBound.yMin), advice.Why.text);
+                for (int i = 0; i < BuildAdvice.Most; i++)
+                {
+                    bool held = false;
+                    for (int s = 0; s < Inventory.Slots; s++) held |= _hud.Regalia(s) == said.Build[i];
+                    Assert.That(advice.Mark(i).text, Is.EqualTo(held ? "yours" : i == said.Goal ? "next" : ""));
+                    Assert.That(advice.Planned(i).Picture, Is.SameAs(Picture.Of(said.Build[i].Id)));
+                    Assert.That(Within(advice.Planned(i).worldBound, window), Is.True);
+                }
+                if (bought == 1) Enrich(60000);
+                Assert.That(Asked(advice.Step), Is.EqualTo(said.Next >= 0 ? 1 : 0));
+                if (said.Next >= 0) Assert.That((_controls.Command(0).Type, _controls.Command(0).Slot), Is.EqualTo((CommandType.Buy, said.Next)));
+                Step();
+            }
+            Assert.That((_me.Regalia.Count, _me.Regalia.Draught?.Kind), Is.EqualTo((Inventory.Slots, (RegaliaKind?)RegaliaKind.Draught)));
+            Assert.That(advice.Step.text, Is.EqualTo("Still at work: nothing to buy"));
+            Assert.That(_view.Draught.Icon.Picture, Is.SameAs(Picture.Of(_me.Regalia.Draught!.Id)));
+            Assert.That(_view.Draught.Left.text, Is.EqualTo("3:00"));
+            Assert.That(Within(_view.Draught.Icon.worldBound, _view.Panel.worldBound) && Within(_view.Draught.Left.worldBound, _view.Panel.worldBound), Is.True);
+            Assert.That(_view.GoldText.worldBound.x + _view.GoldText.MeasureTextSize(_view.GoldText.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, Is.LessThan(_view.Draught.Left.worldBound.xMin));
+            Step(60);
+            Assert.That(_view.Draught.Left.text, Is.EqualTo("2:58"));
+            PointAt(_view.Draught.Icon);
+            Frame();
+            Assert.That(_view.Hint.Title.text, Is.EqualTo(HudText.Name(_me.Regalia.Draught!.Id)));
+        }
+
+        [Test]
+        public void The_tree_shows_what_is_held_and_what_is_left_and_a_click_on_a_part_buys_it()
+        {
+            Open();
+            AdviceView advice = _shop.Advice;
+            PointAt(_shop.Card(Piece("regicide")).Root);
+            Frame();
+            RuntimePanels.Layout();
+            Assert.That((advice.NodeCount, advice.Node(0).Left.text, advice.Node(2).Name.text, advice.Node(2).Left.text), Is.EqualTo((6, "2900", "Iron Band", "400")));
+            Assert.That(Asked(advice.Node(2).Root), Is.EqualTo(1));
+            Assert.That(_controls.Command(0).Slot, Is.EqualTo(Piece("iron_band")));
+            Step();
+            Assert.That((advice.Node(0).Name.text, advice.Title.text), Is.EqualTo(("Regicide", "Iron Band")), "the tree stays while the pointer is on a part of it, and the words are the part's");
+            Assert.That((advice.Node(0).Left.text, advice.Node(1).Left.text, advice.Node(2).Left.text, advice.Node(4).Left.text), Is.EqualTo(("2500", "900", "yours", "400")));
+            Assert.That(advice.Node(2).Root.style.borderTopColor.value, Is.EqualTo(OwnHudView.Gold));
+            Enrich(9000);
+            Buy("regicide");
+            Assert.That((advice.Node(0).Left.text, advice.Node(1).Left.text, advice.Node(1).Root.style.opacity.value < 1f), Is.EqualTo(("yours", "", true)));
+            PointAt(_shop.Card(Piece("iron_band")).Root);
+            Frame();
+            RuntimePanels.Layout();
+            Assert.That(advice.NodeCount, Is.EqualTo(1));
+            Assert.That(advice.Node(1).Root.style.display.value, Is.EqualTo(DisplayStyle.None));
+            _shop.Show(false);
+            _shop.Show(true);
+            Draw();
+            Assert.That(advice.Title.text, Is.EqualTo(advice.GoalName.text), "opened anew it tells of what is best now");
+        }
+
+        [Test]
+        public void With_six_held_one_click_swaps_the_cheapest_and_shows_which_goes()
+        {
+            Enrich(9000);
+            Buy("pilgrim_boots");
+            Buy("quick_gauntlet");
+            for (int i = 0; i < 4; i++) Buy("ruby_heart");
+            Open();
+            ShopCard band = _shop.Card(Piece("iron_band"));
+            Assert.That(band.Price.text, Is.EqualTo("190 swap"));
+            Assert.That(band.Price.worldBound.xMax, Is.LessThanOrEqualTo(band.Place.worldBound.xMin + 1f));
+            PointAt(band.Root);
+            Frame();
+            Assert.That(_shop.Held(1).style.borderTopColor.value, Is.EqualTo(ShopView.TooDear), "the gauntlet");
+            Assert.That(_shop.Advice.More.text, Does.EndWith("Your Quick Gauntlet is handed in for 210 gold."));
+            Assert.That(Asked(band.Root), Is.EqualTo(1));
+            Step();
+            Assert.That(_me.Regalia[1], Is.SameAs(Content.Regalia[Piece("iron_band")]));
+            PointAt(_shop.Note);
+            Frame();
+            Assert.That(_shop.Held(1).style.borderTopColor.value, Is.EqualTo(OwnHudView.Trim));
         }
 
         [TestCase(false)]

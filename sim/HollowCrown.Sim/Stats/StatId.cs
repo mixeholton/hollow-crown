@@ -21,5 +21,9 @@ namespace HollowCrown.Sim.Stats
         MoveSpeed,
         /// <summary>Cooldown reduction as "haste": cooldown × 100 / (100 + haste).</summary>
         AbilityHaste,
+        /// <summary>The percent of a target's armor its physical damage ignores.</summary>
+        ArmorPierce,
+        /// <summary>The percent of a target's resist its magic damage ignores.</summary>
+        ResistPierce,
     }
 }

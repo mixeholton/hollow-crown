@@ -37,7 +37,12 @@ namespace HollowCrown.Sim.Economy
 
             foreach (Unit unit in world.Units)
             {
-                if (unit.Role == UnitRole.Claimant) RegaliaGrowth.Tick(unit, world.Tick);
+                if (unit.Role == UnitRole.Claimant)
+                {
+                    RegaliaGrowth.Tick(unit, world.Tick);
+                    Draughts.Tick(unit, world.Tick);
+                    if (world.CanSee(unit.Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1, unit)) world.Score.Show(unit);
+                }
                 if (unit.IsDead)
                 {
                     if (!unit.DeathProcessed) PayForKill(world, unit);

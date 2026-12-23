@@ -1,4 +1,5 @@
 using System;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Scoring
@@ -49,6 +50,7 @@ namespace HollowCrown.Sim.Scoring
         private readonly int[] _assists = new int[MaxSeats];
         /// <summary>[by, on]: when that seat last acted on this one (harm for an enemy, help for an ally); 0 = never.</summary>
         private readonly long[,] _acted = new long[MaxSeats, MaxSeats];
+        private readonly RegaliaDefinition?[] _shown = new RegaliaDefinition?[MaxSeats * Inventory.Slots];
         private readonly Fall[] _falls = new Fall[MaxFalls]; // fall n sits at n % MaxFalls
 
         public int SeatCount { get; private set; }
@@ -57,6 +59,16 @@ namespace HollowCrown.Sim.Scoring
         public int Kills(int seat) => _kills[Check(seat, SeatCount)];
         public int Deaths(int seat) => _deaths[Check(seat, SeatCount)];
         public int Assists(int seat) => _assists[Check(seat, SeatCount)];
+
+        /// <summary>The Regalia in this slot when the other side last saw this seat's Claimant; null for none.</summary>
+        public RegaliaDefinition? Shown(int seat, int slot) => _shown[Check(seat, SeatCount) * Inventory.Slots + slot];
+
+        /// <summary>The other side sees this Claimant now, and what it carries.</summary>
+        internal void Show(Unit claimant)
+        {
+            if (claimant.Seat < 0) return;
+            for (int s = 0; s < Inventory.Slots; s++) _shown[claimant.Seat * Inventory.Slots + s] = claimant.Regalia[s];
+        }
 
         /// <summary>When <paramref name="by"/> last acted on <paramref name="on"/>; 0 = never, or not since <paramref name="on"/> last died.</summary>
         internal long ActedAt(int by, int on) => _acted[by, on];

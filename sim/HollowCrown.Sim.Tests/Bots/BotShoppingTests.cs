@@ -26,7 +26,7 @@ public class BotShoppingTests
 
     private static string? Next(int gold, string build, params string[] held)
     {
-        int at = BotShopping.Next(Held(held), gold, build.Split(' ').Select(id => Regalia.Get("regalia." + id)).ToArray());
+        int at = BotShopping.Next(Regalia, Held(held), gold, 1, 0, build.Split(' ').Select(id => Regalia.Get("regalia." + id)).ToArray());
         return at < 0 ? null : Regalia[at].Id.Substring("regalia.".Length);
     }
 
@@ -54,13 +54,31 @@ public class BotShoppingTests
         Assert.That(Next(2099, build, full), Is.Null, "a second heart has nowhere to go");
         Assert.That(Next(2100, build, full), Is.EqualTo("hollow_heart"), "the heart it holds goes into it");
         full[5] = "hourglass";
-        Assert.That(Next(99999, build, full), Is.Null, "gold makes no room");
+        Assert.That(Next(2255, build, full), Is.EqualTo("hollow_heart"), "what is no part of the build is handed in");
+        Assert.That(Next(2254, build, full), Is.Null, "but for no part");
+        full[5] = "kingsbane";
+        Assert.That(Next(99999, "regicide notched_axe twin_stilettos broken_oath courier_greaves kingsbane hollow_heart", full), Is.Null, "never what it wants itself");
+    }
+
+    [Test]
+    public void With_all_of_it_it_drinks_when_it_may()
+    {
+        RegaliaDefinition[] build = { Regalia.Get("regalia.regicide"), Regalia.Get("regalia.wrath_cordial") };
+        int Drinks(int gold, int level, long left, params string[] held) => BotShopping.Next(Regalia, Held(held), gold, level, left, build);
+        Assert.That(Drinks(500, 9, 0, "regicide"), Is.EqualTo(build[1].Index));
+        Assert.That(Drinks(499, 9, 0, "regicide"), Is.EqualTo(-1));
+        Assert.That(Drinks(9999, 8, 0, "regicide"), Is.EqualTo(-1), "too young");
+        Assert.That(Drinks(9999, 18, Deal.DrinkAgainTicks + 1, "regicide"), Is.EqualTo(-1), "still under one");
+        Assert.That(Drinks(9999, 18, Deal.DrinkAgainTicks, "regicide"), Is.EqualTo(build[1].Index));
+        Assert.That(Drinks(500, 18, 0), Is.EqualTo(Regalia.Get("regalia.iron_band").Index), "first what stays");
     }
 
     [TestCaseSource(nameof(Everyone))]
     public void Every_Claimant_has_a_build_of_six_that_suits_it_and_a_purse_that_fills_ends_with_all_of_it(ClaimantDefinition claimant)
     {
         IReadOnlyList<RegaliaDefinition> build = Regalia.BuildFor(claimant.Strengths);
+        Assert.That(build[^1].Kind, Is.EqualTo(RegaliaKind.Draught), "and what to drink when it has them");
+        build = build.Take(build.Count - 1).ToArray();
         Assert.That(build.Count, Is.EqualTo(Inventory.Slots));
         Assert.That(build.Count(p => p.Kind == RegaliaKind.Boots), Is.EqualTo(1));
         Assert.That(build.Select(p => p.Kind), Has.None.EqualTo(RegaliaKind.Part));
@@ -74,11 +92,12 @@ public class BotShoppingTests
         for (int i = 0; i < 1000 && !build.All(p => held.Contains(p)); i++)
         {
             gold += 37;
-            int next = BotShopping.Next(held, gold, build);
+            int next = BotShopping.Next(Regalia, held, gold, 1, 0, build);
             if (next < 0) continue;
-            int price = Shop.PriceFor(held, Regalia[next], out int used);
+            Deal deal = Deal.For(Regalia, held, Regalia[next], 1, 0);
+            (int price, int used) = (deal.Price, deal.UsedSlots);
             Assert.That(price, Is.LessThanOrEqualTo(gold));
-            Assert.That(Shop.MayHold(held, Regalia[next], used), Is.True);
+            Assert.That((deal.Refusal, deal.HandedIn), Is.EqualTo((ShopRefusal.None, -1)));
             int slot = Shop.SlotFor(held, used);
             for (int s = 0; s < held.Length; s++) if ((used & 1 << s) != 0) held[s] = null;
             held[slot] = Regalia[next];
@@ -99,7 +118,7 @@ public class BotShoppingTests
     }
 
     [Test]
-    public void In_a_match_bots_hold_only_what_is_in_their_build()
+    public void In_a_match_bots_hold_only_what_they_may_be_advised()
     {
         MatchConfig config = Lineups.Draw(5, 11);
         MatchSession s = MatchFactory.Create(Content, config);
@@ -108,8 +127,8 @@ public class BotShoppingTests
         int wholes = 0;
         foreach (var (unit, id) in s.Team1.Zip(config.Team1).Concat(s.Team2.Zip(config.Team2)))
         {
-            RegaliaDefinition[] wanted = Regalia.BuildFor(Content.Claimants.Get(id).Strengths).ToArray();
-            var parts = new HashSet<RegaliaDefinition>(wanted);
+            RegaliaAnswers a = Regalia.Answers;
+            var parts = new HashSet<RegaliaDefinition>(Regalia.BuildFor(Content.Claimants.Get(id).Strengths)) { a.Armor!, a.Resist!, a.ArmorBoots!, a.ResistBoots!, a.ArmorPierce!, a.ResistPierce! };
             for (int i = 0; i < 3; i++) parts.UnionWith(parts.SelectMany(p => p.Components).ToArray());
             for (int slot = 0; slot < Inventory.Slots; slot++)
                 if (unit.Regalia[slot] is RegaliaDefinition piece)

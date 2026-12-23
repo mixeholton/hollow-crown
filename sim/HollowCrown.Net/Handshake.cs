@@ -22,8 +22,9 @@ namespace HollowCrown.Net
         /// where each cast in sight lands, from its beginning.
         /// 13: which enemy Bulwark aims at an own Claimant, for warning its player.
         /// 14: an own Claimant's stats. 15: how often each piece of its Regalia has grown.
+        /// 16: the draught it is under and how long it still works, what it pierces, and what everybody was last seen carrying.
         /// </summary>
-        public const uint Version = 15;
+        public const uint Version = 16;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

@@ -165,6 +165,8 @@ namespace HollowCrown.Net
         public readonly int[] Regalia = new int[Inventory.Slots];
         /// <summary>How often each of them has grown.</summary>
         public readonly int[] Grown = new int[Inventory.Slots];
+        /// <summary>The draught it is under as catalogue index + 1, 0 for none, and the ticks it still works.</summary>
+        public int Draught, DraughtTicks;
         /// <summary>The order it is carrying out: what its player last told it, until done. The point quantised.</summary>
         public OrderType Order;
         public int OrderSlot;
@@ -391,6 +393,8 @@ namespace HollowCrown.Net
                         p.Regalia[r] = item == null ? 0 : item.Index + 1;
                         p.Grown[r] = u.Regalia.Grown(r);
                     }
+                    p.DraughtTicks = (int)u.Regalia.DraughtTicks(tick);
+                    p.Draught = p.DraughtTicks == 0 ? 0 : u.Regalia.Draught!.Index + 1;
                     p.Order = u.Order.Type;
                     p.OrderSlot = u.Order.Slot; // 0 for any order but a cast
                     p.OrderTarget = u.Order.Target;
@@ -411,7 +415,7 @@ namespace HollowCrown.Net
             CaptureWalls(world, team);
             CaptureStrikes(world.Combat.Hits, team, tick);
             CaptureCasts(world, team, content, tick);
-            _score.Capture(world, content);
+            _score.Capture(world, team, content);
             MatchNews source = t_source ??= new MatchNews();
             source.Update(world);
             _news.Capture(source, team);
@@ -1092,6 +1096,7 @@ namespace HollowCrown.Net
                 w.WriteVarUInt((uint)p.CooldownTicks[a]);
             }
             WriteRegalia(w, p);
+            WriteDraught(w, p);
             WriteOrder(w, p);
             w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
             WriteMotion(w, p);
@@ -1149,6 +1154,22 @@ namespace HollowCrown.Net
             return true;
         }
 
+        private static void WriteDraught(BitWriter w, ClaimantPrivate p)
+        {
+            w.WriteBool(p.Draught != 0);
+            if (p.Draught == 0) return;
+            w.WriteVarUInt((uint)p.Draught);
+            w.WriteVarUInt((uint)p.DraughtTicks);
+        }
+
+        private static bool ReadDraught(BitReader r, WireContent content, ClaimantPrivate p)
+        {
+            p.Draught = p.DraughtTicks = 0;
+            if (!r.ReadBool()) return !r.IsBad;
+            return ReadInt(r, out p.Draught) && p.Draught <= content.RegaliaCount && ReadInt(r, out p.DraughtTicks)
+                && p.DraughtTicks >= 1 && p.DraughtTicks <= content.Lasts(p.Draught);
+        }
+
         private static bool ReadPrivate(BitReader r, WireContent content, ClaimantPrivate p)
         {
             if (!ReadInt(r, out p.Gold) || !ReadInt(r, out p.Experience) || !ReadInt(r, out p.SkillPoints) ||
@@ -1158,7 +1179,7 @@ namespace HollowCrown.Net
                 p.Ranks[a] = r.ReadRanged(0, MaxRank);
                 if (!ReadInt(r, out p.CooldownTicks[a])) return false;
             }
-            if (!ReadRegalia(r, content, p)) return false;
+            if (!ReadRegalia(r, content, p) || !ReadDraught(r, content, p)) return false;
             if (!ReadOrder(r, p) || !ReadHit(r, out p.HitTicksAgo) || !ReadMotion(r, p)) return false;
             p.AimedAtBy = ReadOptionalId(r);
             return OwnStats.Read(r, p.Stats);

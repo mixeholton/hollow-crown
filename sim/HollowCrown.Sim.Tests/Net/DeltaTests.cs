@@ -639,7 +639,7 @@ public class DeltaTests
     /// blocks are left as they were.
     /// </summary>
     /// <summary>The private block's change mask: eleven fields since protocol 13 (who aims at it is bit 10).</summary>
-    private const int PrivateMaskBits = 12;
+    private const int PrivateMaskBits = 13;
 
     private static bool Forged(Snapshot before, Action<BitWriter> units, Action<BitWriter>? privates = null)
     {
@@ -783,6 +783,25 @@ public class DeltaTests
         }
         Assert.That(Forged(before, None2, p => Stat(p, OwnStats.Max)) && Forged(before, None2, p => Stat(p, OwnStats.Min)), Is.True, "the most and the least");
         Assert.That(Forged(before, None2, p => Stat(p, OwnStats.Max + 1)) || Forged(before, None2, p => Stat(p, OwnStats.Min - 1)), Is.False, "past them");
+    }
+
+    [Test]
+    public void A_forged_draught_is_refused()
+    {
+        var (world, _, _) = Pair();
+        var (before, _) = BeforeAndAfter(world, () => { });
+        int cordial = Content.Regalia.Get("regalia.wrath_cordial").Index + 1, band = Content.Regalia.Get("regalia.iron_band").Index + 1;
+        bool Told(int draught, int ticks) => Forged(before, None2, p =>
+        {
+            p.WriteBits(1 << 12, PrivateMaskBits); // bit 12: whether there is one, then which and for how long
+            p.WriteBool(true);
+            p.WriteVarUInt((uint)draught);
+            p.WriteVarUInt((uint)ticks);
+        });
+        Assert.That(Told(cordial, 180 * SimInfo.TicksPerSecond) && Told(cordial, 1), Is.True, "the longest and the last tick");
+        Assert.That(Told(cordial, 180 * SimInfo.TicksPerSecond + 1) || Told(cordial, 0), Is.False);
+        Assert.That(Told(band, 1), Is.False, "nothing to drink");
+        Assert.That(Told(0, 1) || Told(Wire.RegaliaCount + 1, 1), Is.False, "no such piece");
     }
 
     private static void None2(BitWriter w)

@@ -37,6 +37,8 @@ namespace HollowCrown.Client
     /// </summary>
     public sealed class ClientMatchView
     {
+        private readonly WireContent _wire;
+        private readonly Sim.Items.RegaliaCatalogue _catalogue;
         private readonly UnitView[] _structures;
         // Per structure: its Bulwark's place in the news, ThroneStructure, or NoProtection.
         private readonly int[] _protection;
@@ -60,6 +62,8 @@ namespace HollowCrown.Client
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             if (team != TeamId.Team1 && team != TeamId.Team2) throw new ArgumentOutOfRangeException(nameof(team));
             Team = team;
+            _wire = wire;
+            _catalogue = content.Regalia;
             World layout = Layout(content);
             _structures = Structures(layout, wire);
             News.Update(layout); // the layout: pits, camps, Bulwarks and the Crown where the map puts them
@@ -163,6 +167,7 @@ namespace HollowCrown.Client
         /// <summary>The same content as the server's (the handshake checks its fingerprint), so the news fits the layout.</summary>
         private void TakeNews(Snapshot snapshot)
         {
+            MusterReader.Read(snapshot.Score, _wire, _catalogue, News.Muster);
             PublicNews n = snapshot.News;
             for (int i = 0; i < n.PitCount; i++)
             {

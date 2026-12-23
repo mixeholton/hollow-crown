@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Units;
 
@@ -21,15 +22,19 @@ namespace HollowCrown.Net
 
     /// <summary>
     /// The score in a snapshot (docs/BLUEPRINT.md §3, Score row): every Claimant's pick, kills, deaths, assists and
-    /// respawn, and the last deaths for the kill feed. The same for both teams, seen or not, as deaths are announced:
-    /// from <see cref="MatchScore"/>, whose seats these are. Fixed arrays: nothing allocated.
+    /// respawn, the Regalia it carries (an enemy's as this team last saw it), and the last deaths for the kill feed.
+    /// The rest is the same for both teams, seen or not, as deaths are announced: from <see cref="MatchScore"/>, whose
+    /// seats these are. Fixed arrays: nothing allocated.
     /// </summary>
     public sealed class PublicScore
     {
         /// <summary>The most kills, deaths or assists the wire carries for one Claimant.</summary>
         public const int MaxCount = 1023;
+        /// <summary>A piece's number goes in groups of so many bits.</summary>
+        private const int RegaliaBits = 6;
 
         private readonly SeatView[] _seats = new SeatView[MatchScore.MaxSeats];
+        private readonly int[] _regalia = new int[MatchScore.MaxSeats * Inventory.Slots];
         private readonly Fall[] _falls = new Fall[MatchScore.MaxFalls]; // oldest first
 
         public int SeatCount { get; private set; }
@@ -41,10 +46,13 @@ namespace HollowCrown.Net
         /// <summary>One of the last deaths, the oldest first: number <c>FallCount − RecentFalls + index</c> of the match.</summary>
         public ref readonly Fall Recent(int index) => ref _falls[Check(index, RecentFalls)];
 
+        /// <summary>What a seat's Claimant carries in this slot, as catalogue index + 1; 0 for nothing.</summary>
+        public int Regalia(int seat, int slot) => _regalia[Check(seat, SeatCount) * Inventory.Slots + slot];
+
         private static int Check(int index, int count) =>
             (uint)index < (uint)count ? index : throw new ArgumentOutOfRangeException(nameof(index));
 
-        internal void Capture(World world, WireContent content)
+        internal void Capture(World world, TeamId team, WireContent content)
         {
             MatchScore score = world.Score;
             SeatCount = score.SeatCount;
@@ -59,6 +67,11 @@ namespace HollowCrown.Net
                 bool there = world.Units.TryGet(v.Unit, out Unit? unit);
                 v.Archetype = there ? content.ArchetypeIndex(unit!.Archetype) : 0;
                 v.RespawnAtTick = there && unit!.IsDead ? Math.Min(uint.MaxValue, unit.RespawnAtTick) : 0;
+                for (int s = 0; s < Inventory.Slots; s++)
+                {
+                    RegaliaDefinition? piece = v.Team != team ? score.Shown(i, s) : there ? unit!.Regalia[s] : null;
+                    _regalia[i * Inventory.Slots + s] = piece == null ? 0 : piece.Index + 1;
+                }
             }
             FallCount = SeatCount == 0 ? 0 : score.FallCount;
             for (int i = 0; i < RecentFalls; i++) _falls[i] = score.Recent(i);
@@ -79,6 +92,7 @@ namespace HollowCrown.Net
                 w.WriteRanged(v.Assists, 0, MaxCount);
                 w.WriteBool(v.RespawnAtTick > 0);
                 if (v.RespawnAtTick > 0) w.WriteVarUInt((uint)v.RespawnAtTick);
+                for (int s = 0; s < Inventory.Slots; s++) w.WriteVarBits((uint)_regalia[i * Inventory.Slots + s], RegaliaBits);
             }
             w.WriteRanged(FallCount, 0, MatchScore.MaxSeats * MaxCount);
             for (int i = 0; i < RecentFalls; i++)
@@ -92,7 +106,7 @@ namespace HollowCrown.Net
         }
 
         /// <summary>
-        /// Reads what <see cref="Write"/> wrote. False on an archetype this content does not have; anything else malformed
+        /// Reads what <see cref="Write"/> wrote. False on an archetype this content or a piece this content does not have; anything else malformed
         /// turns the reader bad, and the caller keeps nothing.
         /// </summary>
         internal bool Read(BitReader r, WireContent content)
@@ -112,6 +126,12 @@ namespace HollowCrown.Net
                 v.Deaths = r.ReadRanged(0, MaxCount);
                 v.Assists = r.ReadRanged(0, MaxCount);
                 v.RespawnAtTick = r.ReadBool() ? r.ReadVarUInt() : 0;
+                for (int s = 0; s < Inventory.Slots; s++)
+                {
+                    uint piece = r.ReadVarBits(RegaliaBits);
+                    if (piece > (uint)content.RegaliaCount) return false;
+                    _regalia[i * Inventory.Slots + s] = (int)piece;
+                }
             }
             FallCount = r.ReadRanged(0, MatchScore.MaxSeats * MaxCount);
             for (int i = 0; i < RecentFalls; i++)
@@ -133,6 +153,7 @@ namespace HollowCrown.Net
                 ref readonly SeatView a = ref _seats[i], b = ref other._seats[i];
                 if (a.Unit != b.Unit || a.Team != b.Team || a.Archetype != b.Archetype || a.Kills != b.Kills ||
                     a.Deaths != b.Deaths || a.Assists != b.Assists || a.RespawnAtTick != b.RespawnAtTick) return false;
+                for (int s = i * Inventory.Slots; s < (i + 1) * Inventory.Slots; s++) if (_regalia[s] != other._regalia[s]) return false;
             }
             for (int i = 0; i < RecentFalls; i++)
             {
@@ -146,6 +167,7 @@ namespace HollowCrown.Net
         {
             SeatCount = other.SeatCount;
             Array.Copy(other._seats, _seats, SeatCount);
+            Array.Copy(other._regalia, _regalia, SeatCount * Inventory.Slots);
             FallCount = other.FallCount;
             Array.Copy(other._falls, _falls, RecentFalls);
         }

@@ -53,6 +53,23 @@ public class DamageTests
     }
 
     [Test]
+    public void What_pierces_takes_its_share_off_armor_or_resist_and_no_more_than_most()
+    {
+        _target.Stats.SetBase(StatId.Armor, 100);
+        _target.Stats.SetBase(StatId.Resist, 100);
+        _attacker.Stats.SetBase(StatId.ArmorPierce, 30);
+        Assert.That(Hit(DamageType.Physical, 170).HealthLost, Is.EqualTo(100f).Within(1e-3f), "as if it were 70");
+        Assert.That(Hit(DamageType.Magic, 100).HealthLost, Is.EqualTo(50f).Within(1e-3f), "resist is another matter");
+        _attacker.Stats.SetBase(StatId.ResistPierce, 30);
+        Assert.That(Hit(DamageType.Magic, 170).HealthLost, Is.EqualTo(100f).Within(1e-3f));
+        _attacker.Stats.SetBase(StatId.ArmorPierce, 95);
+        Assert.That(Hit(DamageType.Physical, 140).HealthLost, Is.EqualTo(100f).Within(1e-3f), "sixty in the hundred is the most");
+        _target.Stats.SetBase(StatId.Armor, -50);
+        Assert.That(Hit(DamageType.Physical, 100).HealthLost, Is.EqualTo(133.333f).Within(1e-2f), "there is nothing to pierce below nought");
+        Assert.That(_world.Combat.Deal(null, _target, DamageType.Magic, 100f).HealthLost, Is.EqualTo(50f).Within(1e-3f), "nobody pierces nothing");
+    }
+
+    [Test]
     public void Negative_armor_amplifies_damage()
     {
         _target.Stats.SetBase(StatId.Armor, -50);

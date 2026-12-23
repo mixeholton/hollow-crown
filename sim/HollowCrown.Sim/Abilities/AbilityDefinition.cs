@@ -32,6 +32,10 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>Applied in order when the cast completes.</summary>
         public IReadOnlyList<IEffect> Effects { get; }
 
+        /// <summary>How many of its effects deal physical and how many magic damage: what it says of its nature.</summary>
+        public int PhysicalHits { get; internal set; }
+        public int MagicHits { get; internal set; }
+
         public override string ToString() => Id;
     }
 }

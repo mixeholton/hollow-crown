@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Tests.Setup;
 using HollowCrown.Sim.Units;
@@ -16,7 +17,7 @@ public class SnapshotScoreTests
     private readonly byte[] _buffer = new byte[64 * 1024];
 
     /// <summary>The score off the wire is the server's, field by field.</summary>
-    private static void AssertTells(PublicScore wire, World world, string what)
+    private static void AssertTells(PublicScore wire, World world, TeamId team, string what)
     {
         MatchScore score = world.Score;
         Assert.That((wire.SeatCount, wire.FallCount, wire.RecentFalls), Is.EqualTo((score.SeatCount, score.FallCount, score.RecentFalls)), what);
@@ -27,6 +28,11 @@ public class SnapshotScoreTests
             Assert.That((v.Unit, v.Team, Wire.Archetype(v.Archetype)), Is.EqualTo((u!.Id, u.Team, u.Archetype)), what);
             Assert.That((v.Kills, v.Deaths, v.Assists), Is.EqualTo((score.Kills(i), score.Deaths(i), score.Assists(i))), what);
             Assert.That(v.RespawnAtTick, Is.EqualTo(u.IsDead ? u.RespawnAtTick : 0), what);
+            for (int s = 0; s < Inventory.Slots; s++)
+            {
+                RegaliaDefinition? piece = u.Team == team ? u.Regalia[s] : score.Shown(i, s); // an enemy's as last seen
+                Assert.That(wire.Regalia(i, s), Is.EqualTo(piece == null ? 0 : piece.Index + 1), what);
+            }
         }
         for (int i = 0; i < score.RecentFalls; i++)
         {
@@ -59,14 +65,14 @@ public class SnapshotScoreTests
                 var writer = new BitWriter(_buffer);
                 Assert.That(now.Write(writer), Is.True);
                 Assert.That(full.TryRead(new BitReader(_buffer, writer.ByteCount), Wire), Is.True);
-                AssertTells(full.Score, match.World, what);
+                AssertTells(full.Score, match.World, teams[t], what);
 
                 if (tick <= Lag) continue;
                 Snapshot baseline = sent[t, (tick + 1) % (Lag + 1)]; // Lag ticks old
                 writer = new BitWriter(_buffer);
                 Assert.That(now.WriteDelta(writer, baseline), Is.True);
                 Assert.That(delta.TryReadDelta(new BitReader(_buffer, writer.ByteCount), baseline, Wire), Is.True, what);
-                AssertTells(delta.Score, match.World, $"{what}, by delta");
+                AssertTells(delta.Score, match.World, teams[t], $"{what}, by delta");
                 deltas++;
                 if (!now.Score.ContentEquals(baseline.Score)) changed++;
             }
@@ -95,6 +101,8 @@ public class SnapshotScoreTests
             w.WriteRanged(b && change == "assists" ? 4 : 3, 0, PublicScore.MaxCount);
             w.WriteBool(b && change != "alive");
             if (b && change != "alive") w.WriteVarUInt(change == "respawn" ? 901u : 900u);
+            for (int s = 0; s < Inventory.Slots; s++)
+                w.WriteVarBits(!b || s != 5 ? (uint)s : change == "regalia" ? 0u : change == "no such piece" ? (uint)Wire.RegaliaCount + 1 : (uint)Wire.RegaliaCount, 6);
         }
         int seats = change == "seats" ? 3 : 2;
         int falls = change == "falls" ? 10 : 9;
@@ -148,13 +156,14 @@ public class SnapshotScoreTests
             Assert.That((a.Unit, a.Team, a.RespawnAtTick), Is.EqualTo((new UnitId(0, 1), TeamId.Team1, 0L)));
             Assert.That((b.Unit, b.Team, b.Archetype, b.Kills, b.Deaths, b.Assists, b.RespawnAtTick),
                 Is.EqualTo((new UnitId(1, 1), TeamId.Team2, 2, 7, 5, 3, 900L)));
+            for (int r = 0; r < Inventory.Slots; r++) Assert.That((s.Regalia(0, r), s.Regalia(1, r)), Is.EqualTo((r, r == 5 ? Wire.RegaliaCount : r)));
             for (int i = 0; i < 8; i++)
                 Assert.That((s.Recent(i).Tick, s.Recent(i).Victim, s.Recent(i).Killer, s.Recent(i).Assists), Is.EqualTo((100L + i, 1, 0, 0)));
         }
         IsAsForged(was.Score);
 
         var buffer = new byte[256];
-        foreach (string change in new[] { "seats", "unit", "team", "archetype", "kills", "deaths", "assists", "alive", "respawn", "falls", "fall tick", "victim", "killer", "assisted" })
+        foreach (string change in new[] { "seats", "unit", "team", "archetype", "kills", "deaths", "assists", "alive", "respawn", "regalia", "falls", "fall tick", "victim", "killer", "assisted" })
         {
             var other = new Snapshot();
             Assert.That(Forged(10, change, other), Is.True, change);
@@ -180,6 +189,7 @@ public class SnapshotScoreTests
 
     [TestCase("no such archetype")]
     [TestCase("no such killer")]
+    [TestCase("no such piece")]
     public void A_score_that_names_what_is_not_there_is_refused_and_the_last_one_stays(string lie)
     {
         var s = new Snapshot();

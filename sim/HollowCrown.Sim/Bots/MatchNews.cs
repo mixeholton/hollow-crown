@@ -155,8 +155,12 @@ namespace HollowCrown.Sim.Bots
         public TeamId CrownHolder { get; private set; } = TeamId.Neutral;
         public UnitId CrownCarrier { get; private set; } = UnitId.None;
 
+        /// <summary>The scoreboard: who plays, how they fare and what they were last seen with.</summary>
+        public Items.Muster Muster { get; } = new Items.Muster();
+
         public void Update(World world)
         {
+            Muster.Update(world);
             PitCount = 0;
             CampCount = 0;
             for (int c = 0; c < world.Camps.Count; c++)

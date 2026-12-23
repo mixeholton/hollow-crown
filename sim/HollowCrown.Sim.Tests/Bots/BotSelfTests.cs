@@ -29,6 +29,7 @@ public class BotSelfTests
         if (self.Level != unit.Stats.Level) return "Level";
         if (self.SkillPoints != unit.SkillPoints) return "SkillPoints";
         if (self.Gold != unit.Gold) return "Gold";
+        if (self.DraughtTicks != unit.Regalia.DraughtTicks(tick)) return "DraughtTicks";
         if (self.LastAttackedAtTick != unit.LastAttackedAtTick) return "LastAttackedAtTick";
         if (self.Order.Type != unit.Order.Type || self.Order.Target != unit.Order.Target || self.Order.Point != unit.Order.Point) return "Order";
         if (self.Casting != unit.Casting.IsActive) return "Casting";

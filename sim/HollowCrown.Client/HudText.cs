@@ -68,6 +68,12 @@ namespace HollowCrown.Client
 
             void Line(float value, string unit, StatId stat)
             {
+                if (stat == StatId.ArmorPierce || stat == StatId.ResistPierce)
+                {
+                    if (text.Length > 0) text.Append('\n');
+                    text.Append("ignores ").Append(value.ToString("0.##", CultureInfo.InvariantCulture)).Append(stat == StatId.ArmorPierce ? "% of armor" : "% of resist");
+                    return;
+                }
                 if (text.Length > 0) text.Append('\n');
                 text.Append('+').Append(value.ToString("0.##", CultureInfo.InvariantCulture)).Append(unit).Append(' ').Append(Stat(stat));
             }

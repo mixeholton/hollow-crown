@@ -9,16 +9,16 @@ namespace HollowCrown.Client
     public struct ShopOffer
     {
         public RegaliaDefinition Definition;
-        /// <summary>What it costs with the parts owned taken off.</summary>
+        /// <summary>What it costs with the parts owned, and what is handed in, taken off.</summary>
         public int Price;
         /// <summary>The slots whose pieces would be used up: one bit each.</summary>
         public int UsedSlots;
+        /// <summary>The slot whose piece would be handed in for it; −1 for none.</summary>
+        public int HandedIn;
+        /// <summary>Why it is not to be had now, gold and place aside.</summary>
+        public ShopRefusal Refusal;
         public bool Affordable;
-        /// <summary>A slot is free, or becomes free as the parts are used up.</summary>
-        public bool HasRoom;
-        /// <summary>It does not double what is held: one of each finished piece, one pair of boots.</summary>
-        public bool MayHold;
-        /// <summary>The server would sell it now: the shop is open, it may be held, and the gold and the room are there.</summary>
+        /// <summary>The server would sell it now: the shop is open, nothing speaks against it and the gold is there.</summary>
         public bool CanBuy;
     }
 
@@ -51,19 +51,21 @@ namespace HollowCrown.Client
         /// <summary>What selling this slot pays; 0 when it is empty.</summary>
         public int SellPrice(int slot) => _sell[slot];
 
-        internal void Update(in UnitView me, RegaliaDefinition?[] regalia, int gold)
+        internal void Update(in UnitView me, RegaliaDefinition?[] regalia, int gold, int draughtTicks)
         {
             IsOpen = _shop.CanShop(me.Role, me.Team, me.Position, me.IsDead);
             for (int i = 0; i < _offers.Length; i++)
             {
                 ref ShopOffer o = ref _offers[i];
-                o.Price = Shop.PriceFor(regalia, o.Definition, out o.UsedSlots);
+                Deal deal = Deal.For(_shop.Catalogue, regalia, o.Definition, me.Level, draughtTicks);
+                o.Price = deal.Price;
+                o.UsedSlots = deal.UsedSlots;
+                o.HandedIn = deal.HandedIn;
+                o.Refusal = deal.Refusal;
                 o.Affordable = gold >= o.Price;
-                o.HasRoom = Shop.SlotFor(regalia, o.UsedSlots) >= 0;
-                o.MayHold = Shop.MayHold(regalia, o.Definition, o.UsedSlots);
-                o.CanBuy = IsOpen && o.Affordable && o.HasRoom && o.MayHold;
+                o.CanBuy = IsOpen && o.Affordable && o.Refusal == ShopRefusal.None;
             }
-            for (int s = 0; s < _sell.Length; s++) _sell[s] = regalia[s] is RegaliaDefinition piece ? _shop.SellPriceOf(piece) : 0;
+            for (int s = 0; s < _sell.Length; s++) _sell[s] = regalia[s] is RegaliaDefinition piece ? _shop.Catalogue.SellPriceOf(piece) : 0;
         }
 
         /// <summary>No Claimant to shop for: full prices, nothing to buy or sell.</summary>
@@ -71,7 +73,7 @@ namespace HollowCrown.Client
         {
             IsOpen = false;
             for (int i = 0; i < _offers.Length; i++)
-                _offers[i] = new ShopOffer { Definition = _offers[i].Definition, Price = _offers[i].Definition.Cost };
+                _offers[i] = new ShopOffer { Definition = _offers[i].Definition, Price = _offers[i].Definition.Cost, HandedIn = -1 };
             System.Array.Clear(_sell, 0, _sell.Length);
         }
     }

@@ -8,9 +8,8 @@ namespace HollowCrown.Sim.Items
     /// <summary>
     /// Buying and selling Regalia (docs/BLUEPRINT.md §13). A Claimant shops within the catalogue's shop range of its
     /// team's spawn point, or anywhere while dead. Buying uses up owned components of the piece (one slot each) and
-    /// charges the full price minus their prices; it needs a free slot once the components are gone, and may not double a
-    /// finished piece or a pair of boots. Selling pays
-    /// back the sell refund of the full price. Commands reach these through <see cref="Commands.CommandSystem"/>.
+    /// charges the full price minus their prices; with no slot free an old piece is handed in (<see cref="Deal"/>). A
+    /// draught is drunk on the spot (<see cref="Draughts"/>). Selling pays back the sell refund of the full price. Commands reach these through <see cref="Commands.CommandSystem"/>.
     /// </summary>
     public sealed class Shop
     {
@@ -70,17 +69,6 @@ namespace HollowCrown.Sim.Items
             return false;
         }
 
-        /// <summary>
-        /// Whether <paramref name="regalia"/> may join what is held once the used slots are empty: one of each finished
-        /// piece, one pair of boots (<see cref="RegaliaDefinition.Excludes"/>).
-        /// </summary>
-        public static bool MayHold(System.ReadOnlySpan<RegaliaDefinition?> inventory, RegaliaDefinition regalia, int usedSlots)
-        {
-            for (int s = 0; s < Inventory.Slots; s++)
-                if ((usedSlots & (1 << s)) == 0 && inventory[s] is RegaliaDefinition held && regalia.Excludes(held)) return false;
-            return true;
-        }
-
         /// <summary>Where a bought piece goes: the first slot free once the used ones are; −1 without room.</summary>
         public static int SlotFor(System.ReadOnlySpan<RegaliaDefinition?> inventory, int usedSlots)
         {
@@ -89,25 +77,26 @@ namespace HollowCrown.Sim.Items
             return -1;
         }
 
-        /// <summary>
-        /// The gold paid back for <paramref name="regalia"/>. The cast to float is needed: Unity's Mono multiplies wider
-        /// and would show 209 for the 210 the server pays (300 at 0.7).
-        /// </summary>
-        public int SellPriceOf(RegaliaDefinition regalia) => (int)(float)(regalia.Cost * Catalogue.SellRefund);
+        /// <summary>What <paramref name="regalia"/> would come to for this unit now.</summary>
+        public Deal DealFor(Unit unit, RegaliaDefinition regalia, long tick) =>
+            Deal.For(Catalogue, unit.Regalia.AsSpan(), regalia, unit.Stats.Level, unit.Regalia.DraughtTicks(tick));
 
         public bool TryBuy(World world, Unit unit, int regaliaIndex)
         {
             if (regaliaIndex < 0 || regaliaIndex >= Catalogue.Count || !CanShop(unit)) return false;
             RegaliaDefinition regalia = Catalogue[regaliaIndex];
-            int price = PriceFor(unit, regalia, out int used);
-            if (unit.Gold < price || !MayHold(unit.Regalia.AsSpan(), regalia, used)) return false;
-
-            int target = SlotFor(unit.Regalia.AsSpan(), used);
-            if (target < 0) return false; // no room
-
+            Deal deal = DealFor(unit, regalia, world.Tick);
+            if (deal.Refusal != ShopRefusal.None || unit.Gold < deal.Price) return false;
+            unit.Gold -= deal.Price;
+            if (regalia.Kind == RegaliaKind.Draught)
+            {
+                Draughts.Drink(world, unit, regalia);
+                return true;
+            }
+            int gone = deal.UsedSlots | (deal.HandedIn < 0 ? 0 : 1 << deal.HandedIn);
+            int target = SlotFor(unit.Regalia.AsSpan(), gone);
             for (int s = 0; s < Inventory.Slots; s++)
-                if ((used & (1 << s)) != 0) Remove(unit, s);
-            unit.Gold -= price;
+                if ((gone & (1 << s)) != 0) Remove(unit, s);
             Add(world, unit, target, regalia);
             return true;
         }
@@ -118,7 +107,7 @@ namespace HollowCrown.Sim.Items
             RegaliaDefinition? regalia = unit.Regalia[slot];
             if (regalia == null) return false;
             Remove(unit, slot);
-            unit.Gold += SellPriceOf(regalia);
+            unit.Gold += Catalogue.SellPriceOf(regalia);
             return true;
         }
 

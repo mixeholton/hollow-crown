@@ -5,6 +5,7 @@ using HollowCrown.Net;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Setup;
@@ -56,10 +57,11 @@ public class OwnShopTests
     {
         var rig = new Rig();
         var random = new Random(7);
-        int bought = 0, sold = 0, away = 0, poor = 0, full = 0, parts = 0, fallen = 0, twice = 0;
+        int bought = 0, sold = 0, away = 0, poor = 0, full = 0, parts = 0, fallen = 0, twice = 0, shod = 0, young = 0, drunk = 0, handed = 0, draughts = 0;
         rig.Step();
-        for (int round = 0; round < 2_000; round++)
+        for (int round = 0; round < 3_000; round++)
         {
+            if (round == 1_500) EconomySystem.GrantExperience(rig.Me, Progression.TotalExperienceFor(9));
             rig.Step(random.Next(1, 30));
             if (round % 40 == 0) rig.World.Commands.Enqueue(Command.Move(rig.Me.Id, round % 80 == 0 ? new Vec2(26f, 60f) : rig.Me.RespawnPoint));
             if (round % 300 == 299) rig.World.Combat.Deal(null, rig.Me, DamageType.True, 1e7f);
@@ -81,31 +83,43 @@ public class OwnShopTests
                 if (did) sold++;
                 continue;
             }
-            ShopOffer offer = rig.Shop[random.Next(rig.Shop.Count)];
+            // Now and then one it holds already, which is hardly ever drawn else.
+            ShopOffer offer = rig.Shop[random.Next(8) == 0 && rig.Me.Regalia[random.Next(Inventory.Slots)] is RegaliaDefinition mine ? mine.Index : random.Next(rig.Shop.Count)];
             RegaliaDefinition?[] before = Enumerable.Range(0, Inventory.Slots).Select(s => rig.Me.Regalia[s]).ToArray();
             bool went = rig.World.Shop.TryBuy(rig.World, rig.Me, offer.Definition.Index);
             string at = $"round {round}: {offer.Definition.Id} for {offer.Price} of {gold}";
             Assert.That(went, Is.EqualTo(offer.CanBuy), at);
-            Assert.That(offer.CanBuy, Is.EqualTo(rig.Shop.IsOpen && offer.Affordable && offer.HasRoom && offer.MayHold), at);
+            Assert.That(offer.CanBuy, Is.EqualTo(rig.Shop.IsOpen && offer.Affordable && offer.Refusal == ShopRefusal.None), at);
             Assert.That(gold - rig.Me.Gold, Is.EqualTo(went ? offer.Price : 0), at);
             if (!offer.Affordable) poor++;
-            if (!offer.HasRoom) full++;
-            if (!offer.MayHold && offer.Affordable && offer.HasRoom) twice++;
+            if (offer.Refusal == ShopRefusal.NoRoom) full++;
+            if (offer.Refusal == ShopRefusal.HasIt && offer.Affordable) twice++;
+            if (offer.Refusal == ShopRefusal.WearsBoots) shod++;
+            if (offer.Refusal == ShopRefusal.LevelTooLow) young++;
+            if (offer.Refusal == ShopRefusal.StillDrunk) drunk++;
             if (!went) continue;
             bought++;
-            if (offer.UsedSlots == 0) continue;
-            parts++;
+            if (offer.Definition.Kind == RegaliaKind.Draught)
+            {
+                draughts++;
+                Assert.That(rig.Me.Regalia.Draught, Is.SameAs(offer.Definition), at);
+                Assert.That(Enumerable.Range(0, Inventory.Slots).Select(s => rig.Me.Regalia[s]), Is.EqualTo(before), at);
+                continue;
+            }
+            if (offer.UsedSlots != 0) parts++;
+            if (offer.HandedIn >= 0) handed++;
             int got = 0;
             for (int s = 0; s < Inventory.Slots; s++)
             {
-                bool used = (offer.UsedSlots & (1 << s)) != 0;
+                bool used = (offer.UsedSlots & (1 << s)) != 0 || s == offer.HandedIn;
                 if (rig.Me.Regalia[s] == offer.Definition && before[s] != offer.Definition) got++;
                 else Assert.That(rig.Me.Regalia[s], Is.SameAs(used ? null : before[s]), $"{at}, slot {s}");
             }
             Assert.That(got, Is.EqualTo(1), at);
         }
-        TestContext.Progress.WriteLine($"bought {bought} ({parts} with parts), sold {sold}; away {away}, fallen {fallen}, too dear {poor}, no room {full}, a second of one {twice}");
-        Assert.That(new[] { bought, sold, away, poor, full, parts, fallen, twice }, Has.All.GreaterThan(20));
+        TestContext.Progress.WriteLine($"bought {bought} ({parts} with parts), sold {sold}; away {away}, fallen {fallen}, too dear {poor}, no room {full}, a second of one {twice}, boots {shod}, too young {young}, drunk {drunk}, handed in {handed}, draughts {draughts}");
+        Assert.That(new[] { bought, sold, away, poor, full, parts, fallen, twice, shod, young, drunk, handed }, Has.All.GreaterThan(20));
+        Assert.That(draughts, Is.GreaterThan(2), "there is time for few");
     }
 
     [Test]
@@ -149,7 +163,7 @@ public class OwnShopTests
             {
                 ShopOffer o = rig.Shop[i];
                 Assert.That((o.Definition, o.Price, o.UsedSlots), Is.EqualTo((Rich.Regalia[i], Rich.Regalia[i].Cost, 0)));
-                Assert.That(o.Affordable || o.HasRoom || o.MayHold || o.CanBuy, Is.False);
+                Assert.That((o.Affordable, o.CanBuy, o.HandedIn), Is.EqualTo((false, false, -1)));
             }
             for (int s = 0; s < Inventory.Slots; s++) Assert.That(rig.Shop.SellPrice(s), Is.Zero);
         }
@@ -184,13 +198,11 @@ public class OwnShopTests
         var rig = new Rig();
         rig.Step(100 * 30);
         string About(string id, int slot = -1) => ShopText.About(rig.Hud, Rich.Regalia.Get("regalia." + id), slot);
-        string who = HudText.ShortName(rig.Hud.Claimant!.Name);
         Assert.That(About("mended_band"), Is.EqualTo("Goes into Dungeon Plate, Royal Shroud, Hollow Heart and Abbey Chalice."));
-        Assert.That(About("kingsbane"), Is.EqualTo("Made from Iron Band and Quick Gauntlet.\nGoes into Regicide."));
-        Assert.That(About("hollow_heart").Split('\n')[1], Is.EqualTo("Made from 2 Ruby Heart and Mended Band."));
-        RegaliaDefinition second = rig.Hud.Build[1];
-        Assert.That(ShopText.About(rig.Hud, second), Does.EndWith($"Suits {who}: 2nd to buy."));
-        Assert.That(ShopText.About(rig.Hud, rig.Hud.Build[0]), Does.EndWith($"Suits {who}: 1st to buy."));
+        Assert.That(About("kingsbane"), Is.EqualTo("Goes into Regicide."));
+        RegaliaDefinition second = rig.Hud.Advice.Build[1];
+        Assert.That(ShopText.About(rig.Hud, second), Does.EndWith("Best for you, 2nd to buy. " + AdviceText.Why(rig.Hud, 1)));
+        Assert.That(ShopText.About(rig.Hud, rig.Hud.Advice.Build[0]), Does.Contain("Best for you, 1st to buy. " + AdviceText.Why(rig.Hud, 0)));
         Assert.That(ShopText.PlaceInBuild(rig.Hud, second), Is.EqualTo(1));
         Assert.That(ShopText.PlaceInBuild(rig.Hud, Rich.Regalia.Get("regalia.iron_band")), Is.EqualTo(-1));
 
@@ -204,7 +216,9 @@ public class OwnShopTests
         Assert.That(About("vigil_boots"), Does.Not.Contain("already"), "made of the pair it wears");
         foreach (string part in new[] { "iron_band", "iron_band", "iron_band" }) Assert.That(rig.Buy("regalia." + part), Is.True);
         rig.Show();
-        Assert.That(About("ruby_heart"), Does.EndWith("No slot is free for it."));
+        Assert.That(About("ruby_heart"), Does.EndWith("No slot is free, and you hold nothing cheaper to hand in."));
+        Assert.That(About("dungeon_plate"), Does.EndWith("Your Iron Band is handed in for 280 gold."));
+        Assert.That(About("wrath_cordial"), Does.EndWith("Works for 3 minutes, even if you fall. One at a time.\nSold from level 9."));
         foreach (RegaliaKind kind in Enum.GetValues<RegaliaKind>()) Assert.That(ShopText.Shelf(kind), Does.Contain(": "));
     }
 
@@ -216,7 +230,7 @@ public class OwnShopTests
         Assert.That(rig.Buy("regalia.lasting_taper"), Is.True);
         rig.Step(2 * 60 * 30 + 5);
         Assert.That((rig.Hud.Grown(0), rig.Hud.Grown(1)), Is.EqualTo((2, 0)));
-        Assert.That(rig.Hud.Build, Is.SameAs(Rich.Regalia.BuildFor(rig.Hud.Claimant!.Strengths)));
+        Assert.That(rig.Hud.Advice.Build, Has.Count.EqualTo(BuildAdvice.Most));
         Assert.That(rig.Hud.Update(new Snapshot(), rig.Me.Id), Is.False);
         Assert.That(rig.Hud.Grown(0), Is.Zero);
     }

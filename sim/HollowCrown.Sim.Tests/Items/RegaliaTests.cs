@@ -119,7 +119,7 @@ public class RegaliaTests
         {
             [StatId.AttackDamage] = 40f, [StatId.AttackSpeed] = 2500f, [StatId.AbilityPower] = 21.75f, [StatId.Armor] = 20f, [StatId.Resist] = 22.5f,
             [StatId.MaxHealth] = 2.67f, [StatId.MoveSpeed] = 750f, [StatId.MaxResource] = 2f, [StatId.ResourceRegen] = 250f, [StatId.HealthRegen] = 167f,
-            [StatId.AbilityHaste] = 35f,
+            [StatId.AbilityHaste] = 35f, [StatId.ArmorPierce] = 40f, [StatId.ResistPierce] = 40f,
         };
         for (int i = 0; i < _regalia.Count; i++)
         {
@@ -128,6 +128,12 @@ public class RegaliaTests
             for (int s = 0; s < d.FlatStats.Length; s++) value += d.FlatValues[s] * worth[d.FlatStats[s]];
             for (int s = 0; s < d.PercentStats.Length; s++) value += d.PercentValues[s] * worth[d.PercentStats[s]];
             for (int s = 0; s < d.GrowthStats.Length; s++) grown += d.GrowthValues[s] * d.GrowsMost * worth[d.GrowthStats[s]];
+            if (d.Kind == RegaliaKind.Draught)
+            {
+                // For three minutes: much for its price while it works, and gone after.
+                Assert.That(value / d.Cost, Is.InRange(3f, 4f), d.Id);
+                continue;
+            }
             Assert.That((value + grown) / d.Cost, Is.InRange(0.99f, 1.5f), $"{d.Id}: {value:0} and {grown:0} grown, for {d.Cost}");
             if (d.Kind != RegaliaKind.Part && d.Components.Length > 0) Assert.That((value + grown) / d.Cost, Is.GreaterThan(1.04f), d.Id);
         }
@@ -163,9 +169,7 @@ public class RegaliaTests
         Assert.That(Buy(hero, "regalia.pilgrim_boots"), Is.True);
         Assert.That(Buy(hero, "regalia.pilgrim_boots"), Is.False);
         Assert.That(Buy(hero, "regalia.vigil_boots"), Is.True, "out of the pair it has");
-        int gold = hero.Gold;
-        Assert.That(Buy(hero, "regalia.iron_sabatons"), Is.False, "another pair");
-        Assert.That(hero.Gold, Is.EqualTo(gold));
+        Assert.That(Buy(hero, "regalia.pilgrim_boots"), Is.False, "a lesser pair");
         Assert.That(Buy(hero, "regalia.ruby_heart") && Buy(hero, "regalia.ruby_heart"), Is.True, "parts as often as one likes");
     }
 
@@ -220,20 +224,61 @@ public class RegaliaTests
     }
 
     [Test]
-    public void A_full_inventory_refuses_new_pieces_but_still_builds_from_components()
+    public void With_no_slot_free_the_cheapest_piece_is_handed_in_for_a_dearer_one()
     {
         Unit hero = Hero(_base);
         GiveGold(hero, 5000);
-        for (int i = 0; i < 5; i++) Assert.That(Buy(hero, "regalia.ruby_heart"), Is.True);
-        Assert.That(Buy(hero, "regalia.ward_plate"), Is.True);
+        Assert.That(Buy(hero, "regalia.pilgrim_boots") && Buy(hero, "regalia.quick_gauntlet"), Is.True);
+        for (int i = 0; i < 4; i++) Assert.That(Buy(hero, "regalia.ruby_heart"), Is.True);
         Assert.That(hero.Regalia.Count, Is.EqualTo(Inventory.Slots));
 
         int gold = hero.Gold;
-        Assert.That(Buy(hero, "regalia.iron_band"), Is.False, "no free slot");
+        Assert.That(Buy(hero, "regalia.ward_plate"), Is.False, "one for another of the same price helps nobody");
         Assert.That(hero.Gold, Is.EqualTo(gold));
-        Assert.That(Buy(hero, "regalia.gaolers_mantle"), Is.True, "plate + one heart make room");
-        Assert.That(hero.Regalia.Count, Is.EqualTo(Inventory.Slots - 1));
-        Assert.That(hero.Gold, Is.EqualTo(gold - (1100 - 300 - 400)));
+        Assert.That(Buy(hero, "regalia.iron_band"), Is.True);
+        Assert.That(gold - hero.Gold, Is.EqualTo(400 - 210), "the gauntlet at what it sells for");
+        Assert.That(hero.Regalia[1], Is.SameAs(_regalia.Get("regalia.iron_band")), "in its place");
+        Assert.That(hero.Regalia[0], Is.SameAs(_regalia.Get("regalia.pilgrim_boots")), "never the boots");
+        Assert.That(hero.Stats.Get(StatId.AttackSpeed), Is.EqualTo(1f), "what it gave is gone");
+        Assert.That(Buy(hero, "regalia.iron_band"), Is.False, "a second click changes nothing");
+
+        gold = hero.Gold;
+        Assert.That(Buy(hero, "regalia.gaolers_mantle"), Is.True, "a heart is a part of it and makes room");
+        Assert.That((hero.Regalia.Count, gold - hero.Gold), Is.EqualTo((Inventory.Slots, 1100 - 400)));
+    }
+
+    [Test]
+    public void What_grows_is_handed_in_last()
+    {
+        Unit hero = Hero(_base);
+        GiveGold(hero, 9000);
+        Assert.That(Buy(hero, "regalia.notched_axe"), Is.True);
+        for (int i = 0; i < 5; i++) Assert.That(Buy(hero, "regalia.kingsbane") || Buy(hero, "regalia.iron_band"), Is.True);
+        RegaliaDefinition axe = hero.Regalia[0]!, dear = _regalia.Get("regalia.regicide");
+        var held = new RegaliaDefinition?[] { axe, _regalia.Get("regalia.hollow_heart"), axe, _regalia.Get("regalia.gaolers_mantle"), axe, _regalia.Get("regalia.pilgrim_boots") };
+        Assert.That(Deal.For(_regalia, held, dear, 1, 0).HandedIn, Is.EqualTo(3), "the cheapest that does not grow");
+        held[3] = _regalia.Get("regalia.gate_breaker");
+        Assert.That(Deal.For(_regalia, held, dear, 1, 0).HandedIn, Is.EqualTo(3), "though the axe cost less");
+        held[1] = held[3] = axe;
+        Assert.That(Deal.For(_regalia, held, dear, 1, 0).HandedIn, Is.Zero, "nothing else left");
+    }
+
+    [Test]
+    public void Other_boots_take_the_place_of_those_worn()
+    {
+        Unit hero = Hero(_base);
+        GiveGold(hero, 5000);
+        Assert.That(Buy(hero, "regalia.iron_band") && Buy(hero, "regalia.vigil_boots"), Is.True);
+        int gold = hero.Gold;
+        Assert.That(Buy(hero, "regalia.vigil_boots"), Is.False, "the same pair");
+        Assert.That(Buy(hero, "regalia.pilgrim_boots"), Is.False, "a lesser pair");
+        Assert.That(Buy(hero, "regalia.iron_sabatons"), Is.True, "with slots free as well");
+        Assert.That((gold - hero.Gold, hero.Regalia.Count, hero.Regalia[1]), Is.EqualTo((900 - 630, 2, _regalia.Get("regalia.iron_sabatons"))));
+        Assert.That(hero.Stats.Get(StatId.AbilityHaste), Is.Zero);
+        Assert.That(Buy(hero, "regalia.quick_gauntlet"), Is.True);
+        gold = hero.Gold;
+        Assert.That(Buy(hero, "regalia.courier_greaves"), Is.True, "the gauntlet is a part of it: 600 to pay, 630 for the old pair");
+        Assert.That((hero.Gold, hero.Regalia.Count), Is.EqualTo((gold, 2)), "a swap never pays out");
     }
 
     [Test]

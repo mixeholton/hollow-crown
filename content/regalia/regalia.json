@@ -28,6 +28,9 @@
     { "id": "regalia.twin_stilettos", "kind": "blade", "cost": 2300,
       "buildsFrom": ["regalia.quick_gauntlet", "regalia.quick_gauntlet", "regalia.iron_band"],
       "stats": { "attackDamage": 35, "moveSpeed": 0.3 }, "percentStats": { "attackSpeed": 0.5 } },
+    { "id": "regalia.gate_breaker", "kind": "blade", "cost": 2500,
+      "buildsFrom": ["regalia.iron_band", "regalia.iron_band", "regalia.iron_band"],
+      "stats": { "attackDamage": 40, "armorPierce": 30 } },
 
     { "id": "regalia.ashen_scepter", "kind": "candle", "cost": 1250, "buildsFrom": ["regalia.ember_shard", "regalia.ember_shard"],
       "stats": { "abilityPower": 60 } },
@@ -44,6 +47,9 @@
       "buildsFrom": ["regalia.tallow_candle", "regalia.ember_shard", "regalia.ember_shard"],
       "stats": { "abilityPower": 60, "maxResource": 200 },
       "grows": { "with": "falls", "most": 10, "stats": { "abilityPower": 6 } } },
+    { "id": "regalia.silver_snuffer", "kind": "candle", "cost": 2500,
+      "buildsFrom": ["regalia.ember_shard", "regalia.ember_shard", "regalia.hourglass"],
+      "stats": { "abilityPower": 60, "resistPierce": 30, "abilityHaste": 5 } },
 
     { "id": "regalia.gaolers_mantle", "kind": "guard", "cost": 1100, "buildsFrom": ["regalia.ward_plate", "regalia.ruby_heart"],
       "stats": { "armor": 35, "maxHealth": 250 } },
@@ -74,16 +80,30 @@
       "stats": { "moveSpeed": 0.8 }, "percentStats": { "attackSpeed": 0.15 } },
     { "id": "regalia.iron_sabatons", "kind": "boots", "cost": 900, "buildsFrom": ["regalia.pilgrim_boots", "regalia.ward_plate"],
       "stats": { "moveSpeed": 0.8, "armor": 20 } },
+    { "id": "regalia.shrouded_boots", "kind": "boots", "cost": 900, "buildsFrom": ["regalia.pilgrim_boots", "regalia.hollow_veil"],
+      "stats": { "moveSpeed": 0.8, "resist": 20 } },
     { "id": "regalia.vigil_boots", "kind": "boots", "cost": 900, "buildsFrom": ["regalia.pilgrim_boots", "regalia.hourglass"],
-      "stats": { "moveSpeed": 0.8, "abilityHaste": 12 } }
+      "stats": { "moveSpeed": 0.8, "abilityHaste": 12 } },
+
+    { "id": "regalia.wrath_cordial", "kind": "draught", "cost": 500, "fromLevel": 9, "lastsSeconds": 180,
+      "stats": { "attackDamage": 30 }, "percentStats": { "attackSpeed": 0.15 } },
+    { "id": "regalia.candle_cordial", "kind": "draught", "cost": 500, "fromLevel": 9, "lastsSeconds": 180,
+      "stats": { "abilityPower": 50, "abilityHaste": 10, "resourceRegen": 1 } },
+    { "id": "regalia.gaolers_stout", "kind": "draught", "cost": 500, "fromLevel": 9, "lastsSeconds": 180,
+      "stats": { "maxHealth": 300, "armor": 20, "resist": 20 } }
   ],
   "builds": {
-    "tank": ["regalia.iron_sabatons", "regalia.hollow_heart", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.mourning_rosary", "regalia.broken_oath"],
-    "fighter": ["regalia.iron_sabatons", "regalia.notched_axe", "regalia.broken_oath", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.hollow_heart"],
-    "assassin": ["regalia.vigil_boots", "regalia.broken_oath", "regalia.notched_axe", "regalia.regicide", "regalia.twin_stilettos", "regalia.royal_shroud"],
-    "marksman": ["regalia.courier_greaves", "regalia.regicide", "regalia.notched_axe", "regalia.twin_stilettos", "regalia.broken_oath", "regalia.royal_shroud"],
-    "mage": ["regalia.vigil_boots", "regalia.lasting_taper", "regalia.pyre_scepter", "regalia.vigil_censer", "regalia.black_ledger", "regalia.choir_bell"],
-    "healer": ["regalia.vigil_boots", "regalia.choir_bell", "regalia.mourning_rosary", "regalia.vigil_censer", "regalia.lasting_taper", "regalia.pyre_scepter"],
-    "protector": ["regalia.vigil_boots", "regalia.mourning_rosary", "regalia.choir_bell", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.hollow_heart"]
+    "tank": ["regalia.iron_sabatons", "regalia.hollow_heart", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.mourning_rosary", "regalia.broken_oath", "regalia.gaolers_stout"],
+    "fighter": ["regalia.iron_sabatons", "regalia.notched_axe", "regalia.broken_oath", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.hollow_heart", "regalia.wrath_cordial"],
+    "assassin": ["regalia.vigil_boots", "regalia.broken_oath", "regalia.notched_axe", "regalia.regicide", "regalia.twin_stilettos", "regalia.royal_shroud", "regalia.wrath_cordial"],
+    "marksman": ["regalia.courier_greaves", "regalia.regicide", "regalia.notched_axe", "regalia.twin_stilettos", "regalia.broken_oath", "regalia.royal_shroud", "regalia.wrath_cordial"],
+    "mage": ["regalia.vigil_boots", "regalia.lasting_taper", "regalia.pyre_scepter", "regalia.vigil_censer", "regalia.black_ledger", "regalia.choir_bell", "regalia.candle_cordial"],
+    "healer": ["regalia.vigil_boots", "regalia.choir_bell", "regalia.mourning_rosary", "regalia.vigil_censer", "regalia.lasting_taper", "regalia.pyre_scepter", "regalia.candle_cordial"],
+    "protector": ["regalia.vigil_boots", "regalia.mourning_rosary", "regalia.choir_bell", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.hollow_heart", "regalia.gaolers_stout"]
+  },
+  "answers": {
+    "armor": "regalia.dungeon_plate", "resist": "regalia.royal_shroud",
+    "armorBoots": "regalia.iron_sabatons", "resistBoots": "regalia.shrouded_boots",
+    "armorPierce": "regalia.gate_breaker", "resistPierce": "regalia.silver_snuffer"
   }
 }

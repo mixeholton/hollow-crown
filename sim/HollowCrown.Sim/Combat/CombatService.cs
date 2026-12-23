@@ -55,7 +55,7 @@ namespace HollowCrown.Sim.Combat
                 damage.Amount *= source.StructureDamageMultiplier;
                 if (source.Brain.Kind == BrainKind.Levy && IsSieging(source.Team)) damage.Amount *= SiegeStructureMultiplier;
             }
-            damage.Amount *= MitigationMultiplier(target, damage.Type);
+            damage.Amount *= MitigationMultiplier(target, damage.Type, source);
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].AfterMitigation(ref damage);
 
             float mitigated = float.IsNaN(damage.Amount) ? 0f : Math.Max(0f, damage.Amount);
@@ -125,14 +125,21 @@ namespace HollowCrown.Sim.Combat
 
         /// <summary>
         /// 100 / (100 + defence) for positive defence (100 armor halves damage);
-        /// 2 − 100 / (100 − defence) for negative defence, so shredding armor raises damage smoothly.
+        /// 2 − 100 / (100 − defence) for negative defence, so shredding armor raises damage smoothly. What the source
+        /// pierces comes off a positive defence first.
         /// </summary>
-        public static float MitigationMultiplier(Unit target, DamageType type)
+        public static float MitigationMultiplier(Unit target, DamageType type, Unit? source = null)
         {
             if (type == DamageType.True) return 1f;
 
-            return Mitigation(target.Stats.Get(type == DamageType.Physical ? StatId.Armor : StatId.Resist));
+            bool physical = type == DamageType.Physical;
+            float defence = target.Stats.Get(physical ? StatId.Armor : StatId.Resist);
+            if (source != null && defence > 0f) defence *= 1f - Math.Clamp(source.Stats.Get(physical ? StatId.ArmorPierce : StatId.ResistPierce) / 100f, 0f, MostPierced);
+            return Mitigation(defence);
         }
+
+        /// <summary>No one ignores more than this share of armor or resist.</summary>
+        public const float MostPierced = 0.6f;
 
         /// <summary>The share of a blow that armor or resist lets through, as above.</summary>
         public static float Mitigation(float defence)

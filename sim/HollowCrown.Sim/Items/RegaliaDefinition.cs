@@ -17,6 +17,8 @@ namespace HollowCrown.Sim.Items
         Aid,
         /// <summary>One has two feet: one pair at a time, whichever.</summary>
         Boots,
+        /// <summary>Drunk where it is bought: works for a time and takes no slot.</summary>
+        Draught,
     }
 
     /// <summary>What a piece that grows grows with.</summary>
@@ -46,6 +48,11 @@ namespace HollowCrown.Sim.Items
         public StatId[] PercentStats = System.Array.Empty<StatId>();
         public float[] PercentValues = System.Array.Empty<float>();
 
+        /// <summary>The level it is sold from; 0 for from the start.</summary>
+        public int FromLevel;
+        /// <summary>How long a draught works; 0 for all else.</summary>
+        public int LastsTicks;
+
         public GrowsWith Grows;
         /// <summary>How many times it grows at most.</summary>
         public int GrowsMost;
@@ -59,5 +66,14 @@ namespace HollowCrown.Sim.Items
         /// </summary>
         public bool Excludes(RegaliaDefinition other) =>
             Kind == RegaliaKind.Boots ? other.Kind == RegaliaKind.Boots : Kind != RegaliaKind.Part && other == this;
+    }
+
+    /// <summary>
+    /// The pieces that answer what enemies do (<see cref="BuildAdvisor"/>): against physical and against magic damage, on
+    /// the body and on the feet, and against high armor and resist. Null where content names none.
+    /// </summary>
+    public sealed class RegaliaAnswers
+    {
+        public RegaliaDefinition? Armor, Resist, ArmorBoots, ResistBoots, ArmorPierce, ResistPierce;
     }
 }

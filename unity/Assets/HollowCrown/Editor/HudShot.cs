@@ -68,7 +68,7 @@ namespace HollowCrown.Editor
                 {
                     view.Apply(hud);
                     RuntimePanels.Layout();
-                    window.Point(window.Card(content.Regalia.Get("regalia.lasting_taper").Index).Root.worldBound.center, hud);
+                    window.Point(window.Card(content.Regalia.Get("regalia.pyre_scepter").Index).Root.worldBound.center, hud);
                 }
                 if (rests is int on)
                 {

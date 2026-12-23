@@ -38,6 +38,7 @@ namespace HollowCrown.Sim.Bots
         public const float HealedAt = 0.95f;
 
         private readonly LaneSeat _seat;
+        private readonly Items.BuildAdvice _advice = new Items.BuildAdvice();
         private readonly int _phase;
 
         public UnitId Unit { get; }
@@ -59,7 +60,7 @@ namespace HollowCrown.Sim.Bots
             TeamPerception seen = context.Perception;
 
             BotSkills.SpendSkillPoint(commands, me);
-            BotShopping.Shop(context.Shop, commands, me, _seat.Build);
+            BotShopping.Shop(context, _seat, _advice);
             if (me.IsDead) return;
 
             float health = BotSkills.HealthShare(me);

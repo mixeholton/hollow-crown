@@ -192,14 +192,16 @@ namespace HollowCrown.Sim.Bots
         public Vec2 Fountain { get; }
         public float FountainRadius { get; }
         public Vec2 EnemyThrone { get; }
-        /// <summary>The Regalia to buy, in order (<see cref="BotShopping"/>).</summary>
-        public System.Collections.Generic.IReadOnlyList<RegaliaDefinition> Build { get; }
+        /// <summary>The Claimant it plays, and who says what to buy for it (<see cref="BotShopping"/>); null: it buys nothing.</summary>
+        public string Claimant { get; }
+        public BuildAdvisor? Advisor { get; }
         private readonly bool _reverse;
 
         public LaneSeat(TeamId team, Lane lane, TeamSpawn fountain, Vec2 enemyThrone, Claimants.ClaimantRole role = Claimants.ClaimantRole.Mid,
-            System.Collections.Generic.IReadOnlyList<RegaliaDefinition>? build = null)
+            string claimant = "", BuildAdvisor? advisor = null)
         {
-            Build = build ?? System.Array.Empty<RegaliaDefinition>();
+            Claimant = claimant;
+            Advisor = advisor;
             Lane = lane;
             Role = role;
             _reverse = team == TeamId.Team2;

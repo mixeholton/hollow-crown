@@ -45,6 +45,9 @@ namespace HollowCrown.Sim.Bots
         /// <summary>Free to start a cast: not stunned, silenced or knocked up.</summary>
         public bool CanCast;
 
+        /// <summary>How long the draught it is under still works; 0 for none.</summary>
+        public long DraughtTicks;
+
         public BotAbility[] Abilities => _abilities;
         /// <summary>Its Regalia by inventory slot; null for an empty slot.</summary>
         public RegaliaDefinition?[] Regalia => _regalia;
@@ -68,6 +71,7 @@ namespace HollowCrown.Sim.Bots
             Order = unit.Order;
             Casting = unit.Casting.IsActive;
             CanCast = unit.CanCast(tick);
+            DraughtTicks = unit.Regalia.DraughtTicks(tick);
             for (int slot = 0; slot < AbilitySlots.Count; slot++)
             {
                 AbilitySlot a = unit.Abilities[slot];

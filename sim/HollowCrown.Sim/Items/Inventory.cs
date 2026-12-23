@@ -2,7 +2,10 @@ using HollowCrown.Sim.Stats;
 
 namespace HollowCrown.Sim.Items
 {
-    /// <summary>A Claimant's six Regalia slots. Each piece's stats are modifiers under that slot's own source.</summary>
+    /// <summary>
+    /// A Claimant's six Regalia slots, and the draught it is under. Each piece's stats are modifiers under that slot's
+    /// own source.
+    /// </summary>
     public sealed class Inventory
     {
         public const int Slots = 6;
@@ -20,6 +23,20 @@ namespace HollowCrown.Sim.Items
         /// <summary>The tick the piece in this slot was bought.</summary>
         public long HeldSince(int slot) => _heldSince[slot];
         internal void SetGrown(int slot, int grown) => _grown[slot] = grown;
+
+        /// <summary>The draught that works on it; null for none.</summary>
+        public RegaliaDefinition? Draught { get; private set; }
+        public ModifierSource DraughtSource { get; private set; }
+        /// <summary>The tick it ends.</summary>
+        public long DraughtUntil { get; private set; }
+        public long DraughtTicks(long tick) => Draught == null ? 0 : System.Math.Max(0, DraughtUntil - tick);
+
+        internal void Drink(RegaliaDefinition? draught, ModifierSource source, long until)
+        {
+            Draught = draught;
+            DraughtSource = source;
+            DraughtUntil = until;
+        }
 
         public static bool IsValidSlot(int slot) => slot >= 0 && slot < Slots;
 
@@ -59,6 +76,7 @@ namespace HollowCrown.Sim.Items
         internal void Clear()
         {
             for (int i = 0; i < Slots; i++) Take(i);
+            Drink(null, default, 0);
         }
     }
 }
