@@ -186,13 +186,30 @@ Current milestone: M6
 - [ ] Impact SFX, hit-stop on ultimates
 - [x] The palace grounds instead of the greybox: ground, walls, brush, roads, things that hang, burn, sway and sit there (docs/THEME.md; asked for by the owner 2026-12-22), with the Thrones and Bulwarks
 - [x] The HUD in the game's own look: frames, ability and Regalia pictures, clearer cooldowns (asked for by the owner 2026-12-22)
-- [ ] Bots shop for their role: today they buy the dearest piece they can afford, so a mason carries four Hollow Veils. Every balance match so far was played that way: measure again after
 - [x] What each Claimant is good at (tank, assassin, healer, ...) as data beside its role: `strengths` in claimants.json (asked for by the owner 2026-12-22)
 - [ ] A page to choose a Claimant from, with what each is good at
 - [x] The panel without a single letter: the built game too, one start in fifty, for the whole match. The game now brings its own font instead of borrowing the computer's Arial: 782 starts, none
 - [x] The aim shows: an ability key pressed draws the ability's reach and shape where it would go, until the click casts it (AimPicture, AimView)
 - [x] One command on the owner's computer that starts a server with bots and opens one window, or two in different seats, for the playtest: `play.cmd` (docs/PLAYTEST.md)
 - [ ] First human playtest logged below: the owner alone, nine bots, then a second window (docs/BLUEPRINT.md §11.6)
+
+## From the first playtest (the owner's notes 2026-12-23, in the order to do them)
+
+- [ ] Towers: a faint range ring as one comes near, a line from the Bulwark to whoever it aims at, a warning when that is you. (They do turn on whoever hurts a Claimant under them, in 20 of 24 samples of the owner's match; nothing said so, and five of nine deaths were theirs)
+- [ ] The camera is free and Space holds it on the own Claimant; Y still locks it
+- [ ] The screen is grey while dead, with the time until the return
+- [ ] What each ability does, in words, with its numbers at this rank; what an ability is worth at the next rank
+- [ ] The own stats on the panel: attack damage, ability power, armor, resist, attack speed, haste, speed, regeneration
+- [ ] More Regalia: mana and regeneration, pieces that grow during a match, longer build paths, something to buy to the end (the owner ended with six Ashen Scepters and 3,508 gold)
+- [ ] Bots shop for their role, then every balance match again
+- [ ] Levies and other bodies do not stand in one another (48 % of the time one stood in another)
+- [ ] The Throne is better guarded: Bulwarks of its own (it fell 42 s after the last lane was open)
+- [ ] The fallen fall and lie for some seconds instead of vanishing; a Levy the next attack would kill shows it on its bar
+- [ ] Events: the Gaoler and a second great monster with a lasting gift, called out before and when they come, with a clock; the Crown called out too, and bots that go for it (in the owner's match it lay untouched from 20:00 to the end)
+- [ ] Sound effects and music (docs/THEME.md)
+- [ ] A better map: a base with walls and gates, jungle with paths and rooms, a crossing between the lanes worth fighting for, by the genre's principles and with a plan of its own
+- [ ] Effects of abilities and hits, more and finer; Vesper's Lantern gets something to do besides light
+- [ ] Polish: after each of the above, and once over everything at the end
 
 ## After the playtest: the roster grows to fifty (asked for by the owner 2026-12-22)
 
@@ -227,7 +244,12 @@ Current milestone: M6
 
 ## Playtests
 
-(none yet)
+**2026-12-23, the owner alone as Lady Vesper, nine easy bots, 28:28, won** (replay 2026-12-23_123651, played back to the same hash)
+
+- Vesper: 13 kills, 9 deaths, level 13; casts Q 161, W 44, E 54, R 7. Killed by: Bulwarks 5 times (2:30, 4:42, 5:38, 7:01, 8:56), Levies 4 times, a Claimant never
+- In the owner's words: telling what the ability can; better map; the camera only fixed on me when pressing space; polish; more items, regenerate and more mana; tower focus on you when you attack an enemy; sound effects and music; events; the troops do not collide or are in the same spot; easier to kill and see if the auto attack kills it; corpses do not vanish and a grey screen when dead; more protection for the crown so it is not so easy to take; visual effects more and more polished; see the range of the towers but only a little; show stats also; scalable items
+- Read as: *the crown* that was easy to take is the Throne, as nobody ever took the Crown. To be asked if it is wrong
+- Still to do: two windows, leaving and coming back
 
 ## Log
 
