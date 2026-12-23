@@ -5,6 +5,7 @@ using HollowCrown.Net;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
@@ -57,7 +58,7 @@ public class OwnShopTests
     {
         var rig = new Rig();
         var random = new Random(7);
-        int bought = 0, sold = 0, away = 0, poor = 0, full = 0, parts = 0, fallen = 0, twice = 0, shod = 0, young = 0, drunk = 0, handed = 0, draughts = 0;
+        int bought = 0, sold = 0, away = 0, poor = 0, full = 0, parts = 0, fallen = 0, twice = 0, shod = 0, young = 0, drunk = 0, handed = 0, draughts = 0, laden = 0, devices = 0;
         rig.Step();
         for (int round = 0; round < 3_000; round++)
         {
@@ -97,12 +98,21 @@ public class OwnShopTests
             if (offer.Refusal == ShopRefusal.WearsBoots) shod++;
             if (offer.Refusal == ShopRefusal.LevelTooLow) young++;
             if (offer.Refusal == ShopRefusal.StillDrunk) drunk++;
+            if (offer.Refusal == ShopRefusal.CarriesEnough) laden++;
+            if (round % 100 == 0) rig.World.Commands.Enqueue(Command.Cast(rig.Me.Id, DeviceCatalogue.FirstSlot + round / 100 % 2, rig.Me.Position));
             if (!went) continue;
             bought++;
             if (offer.Definition.Kind == RegaliaKind.Draught)
             {
                 draughts++;
                 Assert.That(rig.Me.Regalia.Draught, Is.SameAs(offer.Definition), at);
+                Assert.That(Enumerable.Range(0, Inventory.Slots).Select(s => rig.Me.Regalia[s]), Is.EqualTo(before), at);
+                continue;
+            }
+            if (offer.Definition.Device is DeviceDefinition device)
+            {
+                devices++;
+                Assert.That(rig.Me.Abilities[device.Slot].Rank, Is.EqualTo(rig.Hud.Carried(device) + 1), at);
                 Assert.That(Enumerable.Range(0, Inventory.Slots).Select(s => rig.Me.Regalia[s]), Is.EqualTo(before), at);
                 continue;
             }
@@ -119,6 +129,7 @@ public class OwnShopTests
         }
         TestContext.Progress.WriteLine($"bought {bought} ({parts} with parts), sold {sold}; away {away}, fallen {fallen}, too dear {poor}, no room {full}, a second of one {twice}, boots {shod}, too young {young}, drunk {drunk}, handed in {handed}, draughts {draughts}");
         Assert.That(new[] { bought, sold, away, poor, full, parts, fallen, twice, shod, young, drunk, handed }, Has.All.GreaterThan(20));
+        Assert.That((laden > 20, devices > 10), Is.EqualTo((true, true)), $"{laden}, {devices}");
         Assert.That(draughts, Is.GreaterThan(2), "there is time for few");
     }
 

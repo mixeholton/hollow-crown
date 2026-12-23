@@ -94,7 +94,7 @@ public class SnapshotTests
         Assert.That(Wire.ArchetypeIndex("claimant.nobody"), Is.Zero);
         var ids = Enumerable.Range(1, Wire.ArchetypeCount - 1).Select(Wire.Archetype).ToList();
         Assert.That(ids, Is.EqualTo(ids.OrderBy(x => x, StringComparer.Ordinal).ToList()));
-        Assert.That(ids, Has.Count.EqualTo(Content.Claimants.Count + Content.Levies.Ids.Count + Content.Structures.Ids.Count + Content.Monsters.MonsterIds.Count));
+        Assert.That(ids, Has.Count.EqualTo(Content.Claimants.Count + Content.Levies.Ids.Count + Content.Structures.Ids.Count + Content.Monsters.MonsterIds.Count + Content.Devices.Count));
         for (int i = 0; i < Wire.ArchetypeCount; i++)
         {
             Assert.That(again.Archetype(i), Is.EqualTo(Wire.Archetype(i)));
@@ -597,7 +597,7 @@ public class SnapshotTests
             w.WriteVarUInt((uint)v.Id.Generation);
             w.WriteVarUInt((uint)(k == 0 && l.Archetype >= 0 ? l.Archetype : v.Archetype));
             w.WriteRanged((int)v.Team, 0, 2);
-            w.WriteRanged((int)v.Role, 0, 2);
+            w.WriteRanged((int)v.Role, 0, 3);
             Point(w, v.Position);
             w.WriteBits((uint)v.Facing, Quantize.AngleBits);
             w.WriteBool(v.IsDead);

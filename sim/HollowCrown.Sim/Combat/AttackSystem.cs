@@ -88,6 +88,11 @@ namespace HollowCrown.Sim.Combat
         /// </summary>
         internal static void Hit(World world, Unit? source, Unit target, float damage)
         {
+            if (target.Role == UnitRole.Device)
+            {
+                world.Combat.Deal(source, target, DamageType.True, 1f); // so many blows, whoever strikes them
+                return;
+            }
             world.Combat.Deal(source, target, DamageType.Physical, damage);
             if (source != null && source.TetherLimit > 0)
                 target.AddTether(source, world.Tick);

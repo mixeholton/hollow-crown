@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
@@ -137,7 +139,7 @@ namespace HollowCrown.Sim.Bots
         /// </summary>
         public static bool Engage(BotContext context, BotSelf me, in Sighting target, bool mayCast = true)
         {
-            if (mayCast && TryCast(context, me, target)) return true;
+            if (mayCast && target.Role != UnitRole.Device && TryCast(context, me, target)) return true;
             if (me.Casting || me.Order.Type == OrderType.Cast) return false; // let the cast finish
             if (me.Order.Type != OrderType.Attack || me.Order.Target != target.Id)
                 context.Commands.Enqueue(Command.Attack(me.Id, target.Id));
@@ -195,11 +197,14 @@ namespace HollowCrown.Sim.Bots
         /// <summary>The Claimant it plays, and who says what to buy for it (<see cref="BotShopping"/>); null: it buys nothing.</summary>
         public string Claimant { get; }
         public BuildAdvisor? Advisor { get; }
+        /// <summary>Where it sets a candle or a trap down as it comes by: the middle of every bush.</summary>
+        public IReadOnlyList<Vec2> Hideouts { get; }
         private readonly bool _reverse;
 
         public LaneSeat(TeamId team, Lane lane, TeamSpawn fountain, Vec2 enemyThrone, Claimants.ClaimantRole role = Claimants.ClaimantRole.Mid,
-            string claimant = "", BuildAdvisor? advisor = null)
+            string claimant = "", BuildAdvisor? advisor = null, IReadOnlyList<Vec2>? hideouts = null)
         {
+            Hideouts = hideouts ?? Array.Empty<Vec2>();
             Claimant = claimant;
             Advisor = advisor;
             Lane = lane;

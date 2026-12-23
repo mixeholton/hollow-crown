@@ -873,7 +873,7 @@ needs a free slot only after they are gone. Selling pays back 70% of the full pr
 modifiers under one source per slot, so selling removes exactly that piece. A Claimant who loses max health by
 selling has health clamped to the new maximum. **[Guessing]** All prices and stats are starting points.
 
-**38 pieces, seven kinds** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
+**38 pieces, seven kinds, and the two devices (below)** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
 Scepters and 3,508 gold): `draught` (below), `part` (ten, cheap, held as often as one likes), `blade`, `candle`, `guard`, `aid`, `boots`. Of a finished piece one
 holds one, and one pair of boots, whichever (`RegaliaDefinition.Excludes`; the shop says so). A test weighs every
 finished piece by what its stats cost as parts: from 1.04 to 1.5 times its price, growth counted in full.
@@ -914,6 +914,31 @@ version (piercing always second) had 67 to 68. Its worth to a player is that not
 **The shop** (`ShopView`, left) has a shelf for each kind. `AdviceView` (right) says what is best now, why, and buys the
 next step in one click; under it the seven pieces planned, the words about the piece under the pointer, and its buying
 tree (`Client/RegaliaTree`): every part down to the cheapest, what is held, what is left to pay; a click on a part buys it.
+
+### Devices: what is set down (sim: `Devices/`, content in `content/devices/devices.json`)
+
+Asked for by the owner after the first playtest: a ward and a trap, cheap, in a slot of their own. Two so far, both
+sold at the fountain on the draughts' shelf, carried apart from Regalia, at most two of each, set down within 4 m (keys
+D and F). Three of each a Claimant may stand; the oldest goes for a fourth. **[Guessing]** All numbers.
+
+- **Watch Candle** (60 gold): sees 7.5 m for its side for 150 s and shows it the traps in its light. Enemies see it
+  as they see anything, so a bush is the place for it. Three blows put it out.
+- **Rusty Shackle** (80 gold): armed after half a second; the first enemy Claimant within 0.8 m takes 50 physical
+  damage, cannot walk for a second and is seen for three. Enemies see it only from 3.5 m or in a light of theirs. It
+  stands for 120 s; two blows break it.
+
+*How it is made:* a device is a unit of its own role (`UnitRole.Device`), so vision, the wire, the fog and the click on
+it are those of any unit. Only auto-attacks touch it, one blow each however hard, by who means to (no attack-move, no
+Bulwark, no Levy); breaking one pays 15 gold. What sets one down is an ability in one of the two spare slots whose
+*rank is how many are carried* (`AbilityDefinition.IsCarried`): aiming, casting, cooldown, prediction, HUD and wire
+needed nothing new, and buying one is learning a rank. `DeviceSystem` (phase Areas) ends their time and springs traps;
+what a trap does is its owner's doing, alive or fallen. Protocol 17.
+
+*Bots* (`Bots/BotDevices`) buy them with what is left once nothing they are saving for can be had, set one of each down
+in every bush they come by that has none of theirs, and drop a trap at their feet when chased. In ten minutes of a
+Medium 5v5 a team sets down about twenty candles and twenty-five traps; three traps of four are gone before their time. 200 Hard
+matches with them: sides 105 to 95, Vesper from 47% to 51%, nobody else moved by more than luck does (seed 5151, before
+and after). Flagged and left for the new map: Tobias 61, Brakka 39. **[Certain]** The counts.
 
 **Balance with bots that buy for their Claimant** (200 Hard matches a run, each run another seed): win rates of
 Claimants ran from 28% to 72% at first, since those who scale with ability power had never had any. After five rounds
@@ -998,7 +1023,8 @@ starting points for playtests.
   0.75 s stun. Glyphs of one kind, or of another scribe, never mix. Combos are listed on both glyphs.
 
 - **Lady Vesper** (`Reveal` effect and `Vision/VisionSources`, `Nearsight` status): Q Wick Bolt (skillshot), W
-  Lantern (her team sees a 7 m circle for 6 s, through fog, whoever stands there), E Snuff (a 3.5 m darkness for
+  Lantern (her team sees a 7 m circle for 6 s, through fog, whoever stands there; since anybody can buy a candle it
+  also puts out every enemy candle and trap in it and slows enemies there by 20-40% for 1.25 s), E Snuff (a 3.5 m darkness for
   4 s: enemies inside keep 30% of their sight and take a little magic damage each quarter second), R Lights Out (an 8 m darkness around her: 10% sight, 20% slow,
   and a blast). Nearsight works like Slow (strongest counts) and scales the sight the vision system uses.
 - **Ilse, the Huntmistress** (passive `{"type":"Tether","max":3,"seconds":4}`, `Reel` effect): every auto-attack

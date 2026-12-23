@@ -16,6 +16,8 @@ namespace HollowCrown.Sim.Items
         LevelTooLow,
         /// <summary>One draught at a time; the next in the last minute of this one.</summary>
         StillDrunk,
+        /// <summary>As many of that device as one can carry.</summary>
+        CarriesEnough,
     }
 
     /// <summary>
@@ -47,11 +49,14 @@ namespace HollowCrown.Sim.Items
 
         /// <param name="held">The six slots.</param>
         /// <param name="draughtTicks">How long the draught it is under still works; 0 for none.</param>
-        public static Deal For(RegaliaCatalogue catalogue, ReadOnlySpan<RegaliaDefinition?> held, RegaliaDefinition piece, int level, long draughtTicks)
+        /// <param name="carried">For a device: how many of it are carried.</param>
+        public static Deal For(RegaliaCatalogue catalogue, ReadOnlySpan<RegaliaDefinition?> held, RegaliaDefinition piece, int level, long draughtTicks, int carried = 0)
         {
             if (level < piece.FromLevel) return new Deal(piece.Cost, 0, -1, ShopRefusal.LevelTooLow);
             if (piece.Kind == RegaliaKind.Draught)
                 return new Deal(piece.Cost, 0, -1, draughtTicks > DrinkAgainTicks ? ShopRefusal.StillDrunk : ShopRefusal.None);
+
+            if (piece.Device != null) return new Deal(piece.Cost, 0, -1, carried >= piece.Device.Ability.MaxRank ? ShopRefusal.CarriesEnough : ShopRefusal.None);
 
             int price = Shop.PriceFor(held, piece, out int used), handedIn = -1;
             int other = Excluded(held, piece, used);

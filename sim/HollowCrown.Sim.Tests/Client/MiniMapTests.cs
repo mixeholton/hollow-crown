@@ -103,7 +103,7 @@ public class MiniMapTests
                 Assert.That(d.Remembered, Is.EqualTo(memory));
                 Assert.That(d.Position, Is.EqualTo(memory ? lastSeen[u.Id].At : Quantize.Point(u.Position)));
                 Assert.That(d.Side, Is.EqualTo(u == match.Me ? BarSide.Own : u.Team == TeamId.Team2 ? BarSide.Ally : u.Team == TeamId.Neutral ? BarSide.Neutral : BarSide.Enemy));
-                Assert.That(d.Kind, Is.EqualTo(u.Role == UnitRole.Claimant ? UnitKind.Claimant : u.Role == UnitRole.Structure ? UnitKind.Structure
+                Assert.That(d.Kind, Is.EqualTo(u.Role == UnitRole.Claimant ? UnitKind.Claimant : u.Role == UnitRole.Structure ? UnitKind.Structure : u.Role == UnitRole.Device ? UnitKind.Device
                     : u.Team == TeamId.Neutral ? UnitKind.Monster : UnitKind.Levy));
                 Assert.That(d.Radius, Is.EqualTo(u.Radius).Within(1e-6f), u.Archetype);
                 if (memory) remembered++;
@@ -115,7 +115,7 @@ public class MiniMapTests
             for (int i = 0; i < match.Map.Count; i++)
             {
                 MapDot d = match.Map[i];
-                int order = d.Kind switch { UnitKind.Structure => 0, UnitKind.Monster => 1, UnitKind.Levy => 2, _ => d.Side == BarSide.Own ? 5 : d.Remembered ? 3 : 4 };
+                int order = d.Kind switch { UnitKind.Structure => 0, UnitKind.Monster => 1, UnitKind.Levy or UnitKind.Device => 2, _ => d.Side == BarSide.Own ? 5 : d.Remembered ? 3 : 4 };
                 Assert.That(order, Is.GreaterThanOrEqualTo(before), "the ones that matter on top");
                 before = order;
             }

@@ -14,6 +14,7 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("ModifyStat", ModifyStatEffect.Read);
             registry.Register("RaiseWall", RaiseWallEffect.Read);
             registry.Register("Reveal", RevealEffect.Read);
+            registry.Register("PutOut", PutOutEffect.Read);
             // These carry nested effect lists, so they read with the registry itself.
             registry.Register("SpawnProjectile", r => SpawnProjectileEffect.Read(r, registry));
             registry.Register("SpawnArea", r => SpawnAreaEffect.Read(r, registry));

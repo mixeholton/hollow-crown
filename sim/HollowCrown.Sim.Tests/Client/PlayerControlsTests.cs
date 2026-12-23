@@ -100,7 +100,7 @@ public class PlayerControlsTests
         Assert.That(grael, Is.Not.Null);
         Assert.That(grael!.Length, Is.EqualTo(AbilitySlots.Count));
         Assert.That(grael.Take(4).Select(d => d!.Id), Is.EqualTo(Content.Claimants.Get("claimant.grael").Abilities.Select(d => d.Id)));
-        Assert.That(grael.Skip(4), Has.All.Null);
+        Assert.That(grael.Skip(4), Is.EqualTo(new[] { Content.Devices[0].Ability, Content.Devices[1].Ability }), "and what everybody can carry");
         Assert.That(Kits[0], Is.Null, "the unknown archetype");
         Assert.That(Kits[Archetype(Content.Levies.Ids.First())], Is.Null, "a Levy has no kit");
         Assert.That(Kits[-1], Is.Null);
@@ -346,11 +346,11 @@ public class PlayerControlsTests
         Assert.That((c.Aiming, c.AimingAttackMove), Is.EqualTo((-1, true)), "attack-move takes over the aim");
         c.AbilityDown(1, false);
         Assert.That((c.Aiming, c.AimingAttackMove), Is.EqualTo((1, false)));
-        c.AbilityDown(5, false); // a spare slot with nothing in it
-        Assert.That(c.Aiming, Is.EqualTo(1), "an empty slot changes nothing");
         c.AbilityDown(99, false);
         c.AbilityDown(-1, false);
-        Assert.That(c.Aiming, Is.EqualTo(1));
+        Assert.That(c.Aiming, Is.EqualTo(1), "a slot there is not changes nothing");
+        c.AbilityDown(4, false);
+        Assert.That(c.Aiming, Is.EqualTo(4), "a candle is aimed as an ability is");
         c.Cancel();
         Assert.That((c.Aiming, c.CommandCount), Is.EqualTo((-1, 0)));
     }
@@ -467,7 +467,7 @@ public class PlayerControlsTests
         Assert.That((c.Aiming, c.Marker.Kind), Is.EqualTo((1, MarkerKind.None)));
         c.ClearCommands();
         foreach (int slot in new[] { 5, 99, -1 }) c.LevelUp(slot);
-        Assert.That(c.CommandCount, Is.Zero, "nothing there to level");
+        Assert.That(c.CommandCount, Is.Zero, "what is carried has no ranks to raise");
         c.AttackMoveKey();
         c.LevelUp(0);
         Assert.That(c.AimingAttackMove, Is.True);

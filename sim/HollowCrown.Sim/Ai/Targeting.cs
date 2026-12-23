@@ -32,7 +32,7 @@ namespace HollowCrown.Sim.Ai
 
         private static bool IsEnemy(Unit unit, Unit other) =>
             other.IsAlive && !other.IsDead && other.Health > 0f && !other.IsInvulnerable && !other.Hidden.IsActive &&
-            other.Team != unit.Team;
+            other.Team != unit.Team && other.Role != UnitRole.Device; // a device is broken by who means to
 
         /// <summary>
         /// True if <paramref name="enemy"/> damaged an allied Claimant of <paramref name="self"/> in the last

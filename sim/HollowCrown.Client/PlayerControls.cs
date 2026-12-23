@@ -264,7 +264,7 @@ namespace HollowCrown.Client
         /// <summary>Asks for a skill point on this ability; an aim goes on, and the fallen may too.</summary>
         public void LevelUp(int slot)
         {
-            if (Ability(slot) != null) Send(Sim.Commands.Command.LevelUp(Me, slot));
+            if (Ability(slot) is AbilityDefinition ability && !ability.IsCarried) Send(Sim.Commands.Command.LevelUp(Me, slot));
         }
 
         /// <summary>Asks for this piece of Regalia (its place in the catalogue); an aim goes on, and the fallen may too.</summary>

@@ -6,6 +6,7 @@ using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Structures;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
@@ -23,6 +24,7 @@ namespace HollowCrown.Client
         private readonly BrainKind[] _brain;
         private readonly float[] _radius;
         private readonly float[] _attackRange;
+        private readonly DeviceDefinition?[] _device;
         private readonly UnitStats?[] _claimantStats;
         private readonly int[] _at = new int[Snapshot.MaxUnits];
         private readonly int[] _stamp = new int[Snapshot.MaxUnits];
@@ -37,6 +39,7 @@ namespace HollowCrown.Client
             _brain = new BrainKind[n];
             _radius = new float[n];
             _attackRange = new float[n];
+            _device = new DeviceDefinition?[n];
             _claimantStats = new UnitStats?[n];
             for (int a = 1; a < n; a++) Describe(content, a, wire.Archetype(a));
         }
@@ -68,7 +71,7 @@ namespace HollowCrown.Client
                 if (v.IsDead) continue;
                 perception.Append(new Sighting(v.Id, v.Team, v.Role, _brain[v.Archetype], _wire.LaneAt(v.Lane), v.Position,
                     _radius[v.Archetype], v.Health, v.MaxHealth, AttackRange(v.Archetype, v.Level), v.Invulnerable,
-                    v.Role == UnitRole.Claimant ? v.Level : 1, k.Visible, k.SeenAtTick));
+                    v.Role == UnitRole.Claimant ? v.Level : 1, k.Visible, k.SeenAtTick, _device[v.Archetype]));
             }
         }
 
@@ -104,6 +107,11 @@ namespace HollowCrown.Client
             {
                 BrainKind kind = id == "throne" ? BrainKind.Throne : s!.Attacks ? BrainKind.Bulwark : BrainKind.None;
                 (_brain[archetype], _radius[archetype], _attackRange[archetype]) = (kind, s!.Radius, s.AttackRange);
+                return;
+            }
+            if (content.Devices.Find(id) is DeviceDefinition device)
+            {
+                (_radius[archetype], _device[archetype]) = (device.Radius, device);
                 return;
             }
             var m = content.Monsters.Monster(id);

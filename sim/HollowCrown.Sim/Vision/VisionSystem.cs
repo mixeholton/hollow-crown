@@ -51,12 +51,34 @@ namespace HollowCrown.Sim.Vision
                     continue;
                 }
                 byte mask = 0;
-                if (unit.Team == TeamId.Team1 || grid.Sees(TeamId.Team1, unit.Position)) mask |= Unit.VisibleToTeam1;
-                if (unit.Team == TeamId.Team2 || grid.Sees(TeamId.Team2, unit.Position)) mask |= Unit.VisibleToTeam2;
+                if (unit.Team == TeamId.Team1 || (grid.Sees(TeamId.Team1, unit.Position) && Finds(world, TeamId.Team1, unit))) mask |= Unit.VisibleToTeam1;
+                if (unit.Team == TeamId.Team2 || (grid.Sees(TeamId.Team2, unit.Position) && Finds(world, TeamId.Team2, unit))) mask |= Unit.VisibleToTeam2;
                 unit.VisibleMask = mask;
                 Watch(unit, tick);
             }
         }
+
+        /// <summary>
+        /// Whether a team that sees the ground a unit is on makes it out: a hidden device only with a living Claimant
+        /// near it, or in the light of a lantern or a candle of its own.
+        /// </summary>
+        private static bool Finds(World world, TeamId team, Unit unit)
+        {
+            float near = unit.Device.Definition?.HiddenBeyond ?? 0f;
+            if (!(near > 0f)) return true;
+            VisionSources lanterns = world.Lanterns;
+            for (int i = 0; i < lanterns.Capacity; i++)
+                if (lanterns.IsActive(i) && lanterns.TeamAt(i) == team && Within(lanterns.CentreAt(i), unit.Position, lanterns.RadiusAt(i))) return true;
+            foreach (Unit other in world.Units)
+            {
+                if (other.Team != team || other.IsDead) continue;
+                float reach = other.Role == UnitRole.Claimant ? near : other.Device.Definition?.Lights == true ? other.SightRange : 0f;
+                if (reach > 0f && Within(other.Position, unit.Position, reach)) return true;
+            }
+            return false;
+        }
+
+        private static bool Within(Core.Vec2 a, Core.Vec2 b, float distance) => Core.Vec2.DistanceSquared(a, b) <= distance * distance;
 
         /// <summary>Since when the other team has had its eyes on a Claimant (<see cref="Unit.SeenSinceTick"/>).</summary>
         private static void Watch(Unit unit, long tick)

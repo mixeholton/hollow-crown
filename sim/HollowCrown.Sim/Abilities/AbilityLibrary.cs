@@ -31,6 +31,9 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>Every ability id, in no set order.</summary>
         public IReadOnlyCollection<string> Ids => _abilities.Keys;
 
+        /// <summary>One that is not from the abilities' own file: what sets a device down.</summary>
+        internal void Add(AbilityDefinition ability) => _abilities.Add(ability.Id, ability);
+
         public static AbilityLibrary Load(string json, EffectRegistry effects)
         {
             var errors = new List<string>();

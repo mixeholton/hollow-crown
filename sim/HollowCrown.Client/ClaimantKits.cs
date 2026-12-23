@@ -8,8 +8,8 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Client
 {
     /// <summary>
-    /// Each Claimant's abilities by wire archetype, slot by slot (<see cref="AbilitySlots.Count"/> long; spare slots
-    /// empty), from content: what a snapshot's archetype number means for casting. Null for every other archetype.
+    /// Each Claimant's abilities by wire archetype, slot by slot (<see cref="AbilitySlots.Count"/> long; what is set
+    /// down after its own), from content: what a snapshot's archetype number means for casting. Null for every other archetype.
     /// </summary>
     public sealed class ClaimantKits
     {
@@ -31,6 +31,7 @@ namespace HollowCrown.Client
                     var kit = new AbilityDefinition?[AbilitySlots.Count];
                     AbilityDefinition[] abilities = content.Claimants[c].Abilities;
                     for (int s = 0; s < kit.Length && s < abilities.Length; s++) kit[s] = abilities[s];
+                    for (int d = 0; d < content.Devices.Count; d++) kit[content.Devices[d].Slot] = content.Devices[d].Ability;
                     _kits[a] = kit;
                     _claimants[a] = content.Claimants[c];
                 }

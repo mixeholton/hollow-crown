@@ -36,7 +36,7 @@ namespace HollowCrown.Tests
             foreach (UnitLook look in Looks())
             {
                 Mesh mesh = Paint(look.Id, Blue);
-                int triangles = mesh.triangles.Length / 3, most = look.Kind == UnitKind.Levy ? 1000 : look.Id == "monster.gaoler" ? 10000 : 8000;
+                int triangles = mesh.triangles.Length / 3, most = look.Kind == UnitKind.Levy || look.Kind == UnitKind.Device ? 1000 : look.Id == "monster.gaoler" ? 10000 : 8000;
                 Assert.That(triangles, Is.InRange(50, most), look.Id);
                 var key = (mesh.vertexCount, mesh.vertices[mesh.vertexCount / 2].x);
                 Assert.That(seen.TryGetValue(key, out string other), Is.False, $"{look.Id} looks like {other}");
@@ -44,7 +44,7 @@ namespace HollowCrown.Tests
                 Object.DestroyImmediate(mesh);
                 count++;
             }
-            Assert.That(count, Is.GreaterThanOrEqualTo(24), "fifteen Claimants, three Levies, six monsters");
+            Assert.That(count, Is.GreaterThanOrEqualTo(26), "fifteen Claimants, three Levies, six monsters, and what is set down");
         }
 
         [Test]
@@ -116,7 +116,7 @@ namespace HollowCrown.Tests
                     if (m.w == (float)PaintedMotion.Throw && m.z > 0f) throws = true;
                     if (m.w == (float)PaintedMotion.Flap && m.z > 0f) flaps = true;
                 }
-                bool walks = look.Id != "levy.mangonel" && look.Id != "monster.raven";
+                bool walks = look.Id != "levy.mangonel" && look.Id != "monster.raven" && look.Kind != UnitKind.Device;
                 Assert.That((one, other), Is.EqualTo((walks, walks)), look.Id);
                 Assert.That((throws, flaps), Is.EqualTo((look.Id == "levy.mangonel", look.Id == "monster.raven")), look.Id);
                 Object.DestroyImmediate(mesh);

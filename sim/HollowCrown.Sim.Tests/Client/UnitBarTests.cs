@@ -109,12 +109,13 @@ public class UnitBarTests
             interpolator.Update(history, (uint)session.World.Tick, session.World.Tick);
             scene.Update(interpolator);
             int bars = 0, living = 0;
-            foreach (Unit unit in session.World.Units) if (!unit.IsDead && session.World.CanSee(TeamId.Team2, unit)) living++;
+            foreach (Unit unit in session.World.Units) if (!unit.IsDead && unit.Role != UnitRole.Device && session.World.CanSee(TeamId.Team2, unit)) living++;
             for (int i = 0; i < scene.Count; i++)
             {
                 Assert.That(session.World.Units.TryGet(scene[i].Id, out Unit? u), Is.True);
-                Assert.That(UnitBar.TryRead(scene[i], me, TeamId.Team2, out UnitBar bar), Is.EqualTo(!u!.IsDead));
-                if (u.IsDead) continue;
+                bool shown = UnitBar.TryRead(scene[i], me, TeamId.Team2, out UnitBar bar);
+                Assert.That(shown, Is.EqualTo(!u!.IsDead && (u.Role != UnitRole.Device || u.Health < u.Stats.Get(StatId.MaxHealth))));
+                if (!shown || u.Role == UnitRole.Device) continue;
                 bars++;
                 sides[bar.Side] = sides.GetValueOrDefault(bar.Side) + 1;
                 float max = u.Stats.Get(StatId.MaxHealth), whole = Math.Max(max, u.Health + u.Shields.Total), within = 1.5f / max;

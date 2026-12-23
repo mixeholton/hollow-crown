@@ -5,6 +5,7 @@ using HollowCrown.Net;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
@@ -113,14 +114,29 @@ namespace HollowCrown.Tests
             {
                 AbilityButton b = _view.Ability(s);
                 Assert.That(b.Key.text, Is.EqualTo(keys[s]));
-                Assert.That(Displayed(b.Root), Is.EqualTo(s < 4), $"slot {s}");
+                Assert.That(Displayed(b.Root), Is.True, $"slot {s}");
                 Assert.That(Plus(b), Is.EqualTo(s < 3), $"slot {s}: one point, and no ultimate yet");
-                if (s >= 4) continue;
                 Assert.That(b.Picture.Picture, Is.Not.Null.And.SameAs(Picture.Of(_me.Abilities[s].Definition!.Id)));
                 Assert.That(Veil(b), Is.EqualTo(AbilityButton.Unlearned));
                 for (int i = 0; i < b.Pips.Length; i++)
                     Assert.That(Displayed(b.Pips[i]), Is.EqualTo(i < _me.Abilities[s].Definition!.MaxRank), $"slot {s}, rank {i + 1}");
             }
+        }
+
+        [Test]
+        public void What_is_carried_shows_how_many_are_left_and_is_veiled_when_none_is()
+        {
+            AbilityButton b = _view.Ability(DeviceCatalogue.FirstSlot);
+            Color[] Pips() => new[] { b.Pips[0].style.backgroundColor.value, b.Pips[1].style.backgroundColor.value };
+            Show();
+            Assert.That(Veil(b), Is.EqualTo(AbilityButton.Unlearned));
+            Assert.That(Pips(), Is.EqualTo(new[] { OwnHudView.NoRank, OwnHudView.NoRank }));
+            _me.Abilities.Learn(DeviceCatalogue.FirstSlot);
+            Show();
+            Assert.That(Veil(b), Is.EqualTo(AbilityButton.NoVeil));
+            Assert.That(Pips(), Is.EqualTo(new[] { OwnHudView.Gold, OwnHudView.NoRank }));
+            Assert.That(b.Root.style.width.value.value, Is.LessThan(_view.Ability(0).Root.style.width.value.value), "told from an ability");
+            Assert.That(Plus(b), Is.False, "no point is spent on it");
         }
 
         [Test]

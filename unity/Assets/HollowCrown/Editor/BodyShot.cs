@@ -19,13 +19,14 @@ namespace HollowCrown.Editor
         public static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
         {
             var looks = new UnitLooks(content, new WireContent(content));
-            List<string> claimants = new List<string>(), levies = new List<string>(), monsters = new List<string>();
+            List<string> claimants = new List<string>(), levies = new List<string>(), monsters = new List<string>(), devices = new List<string>();
             for (int a = 1; a < looks.Count; a++)
             {
                 UnitLook look = looks[a];
                 if (look.Kind == UnitKind.Claimant && !ClipSet.ByUnit.ContainsKey(look.Id)) claimants.Add(look.Id);
                 else if (look.Kind == UnitKind.Levy) levies.Add(look.Id);
                 else if (look.Kind == UnitKind.Monster) monsters.Add(look.Id);
+                else if (look.Kind == UnitKind.Device) devices.Add(look.Id);
             }
             var root = new GameObject("Bodies");
             using (var views = new UnitViews(root.transform, materials))
@@ -34,6 +35,9 @@ namespace HollowCrown.Editor
                 for (int from = 0; from < claimants.Count; from += row)
                     Row(root, views, claimants.GetRange(from, Math.Min(row, claimants.Count - from)), $"claimants-{from / row + 1}", 1.75f, camera, shoot, 0u);
                 Row(root, views, monsters, "monsters", 3.1f, camera, shoot, 0u);
+                devices.AddRange(devices); // both sides' in turn, a Levy beside them for their size
+                devices.Add("levy.footman");
+                Row(root, views, devices, "devices", 1.1f, camera, shoot, 0u);
                 // Standing, two halves of a step, drawn back, at the blow, hurt, hidden.
                 var states = new[] { 0u, 255u << 8 | 64u, 255u << 8 | 192u, 129u << 16, 127u << 16, 31u << 24, 1u << 29 };
                 Row(root, views, levies, "levies", 1.5f, camera, shoot, states);

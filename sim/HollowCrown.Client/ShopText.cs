@@ -20,6 +20,7 @@ namespace HollowCrown.Client
             RegaliaKind.Guard => "Guard: health, armor and resist",
             RegaliaKind.Aid => "Aid: haste and regeneration",
             RegaliaKind.Boots => "Boots: one pair at a time",
+            RegaliaKind.Device => "To set down: carried apart, no slot needed",
             _ => "Draughts: drunk at once, no slot needed",
         };
 
@@ -38,6 +39,7 @@ namespace HollowCrown.Client
             var text = new StringBuilder();
             Line(text, HudText.Growth(piece, slot < 0 ? -1 : hud.Grown(slot)));
             if (piece.LastsTicks > 0) Line(text, $"Works for {piece.LastsTicks / SimInfo.TicksPerSecond / 60f:0.#} minutes, even if you fall. One at a time.");
+            if (piece.Device != null) Line(text, AbilityText.Set(piece.Device) + $"\nYou carry {hud.Carried(piece.Device)} of {piece.Device.Ability.MaxRank}.");
             var into = new List<RegaliaDefinition>();
             for (int i = 0; i < hud.Shop.Count; i++)
                 if (Array.IndexOf(hud.Shop[i].Definition.Components, piece) >= 0) into.Add(hud.Shop[i].Definition);
@@ -58,6 +60,7 @@ namespace HollowCrown.Client
                 case ShopRefusal.HasIt: return "You have it already: one of each finished piece.";
                 case ShopRefusal.WearsBoots: return "You wear boots already.";
                 case ShopRefusal.LevelTooLow: return $"Sold from level {offer.Definition.FromLevel}.";
+                case ShopRefusal.CarriesEnough: return "You carry as many as you can: set one down first.";
                 case ShopRefusal.StillDrunk: return "You are still under a draught: the next in its last minute.";
             }
             if (offer.HandedIn < 0) return "";

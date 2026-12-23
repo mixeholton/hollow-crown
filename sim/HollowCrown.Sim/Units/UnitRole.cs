@@ -9,5 +9,7 @@ namespace HollowCrown.Sim.Units
         Claimant,
         /// <summary>Bulwarks and Thrones: stay as ruins (M3).</summary>
         Structure,
+        /// <summary>A candle or a trap a Claimant has set down: only auto-attacks break it, one blow each; then it is gone.</summary>
+        Device,
     }
 }

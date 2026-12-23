@@ -81,6 +81,8 @@ namespace HollowCrown.Client
             ["quill.glyph_of_binding"] = 0xA071C9,
             ["quill.blot"] = 0x4B3A78,
             ["quill.final_edict"] = 0xFFB454,
+            ["device.watch_candle"] = 0xFFB454,
+            ["device.rusty_shackle"] = 0x9C6A4A,
             ["vesper.wick_bolt"] = 0xFFA63D,
             ["vesper.lantern"] = 0xFFA63D,
             ["vesper.snuff"] = 0x1C1A26,

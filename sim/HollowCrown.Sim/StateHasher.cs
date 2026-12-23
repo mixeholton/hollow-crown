@@ -94,6 +94,13 @@ namespace HollowCrown.Sim
                     WriteInt(unit.Hidden.Rank);
                     WriteLong(unit.Hidden.ExpiresAt);
                 }
+                WriteInt(unit.Device.Definition?.Index ?? -1);
+                if (unit.Device.Definition != null)
+                {
+                    WriteInt(unit.Device.Owner.Index);
+                    WriteInt(unit.Device.Owner.Generation);
+                    WriteLong(unit.Device.SetAtTick);
+                }
                 WriteInt(unit.Oath.IsActive ? 1 : 0);
                 if (unit.Oath.IsActive)
                 {

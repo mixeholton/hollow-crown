@@ -123,7 +123,7 @@ namespace HollowCrown.Client
             float cost = ability.Cost.At(at);
             string reach = ability.Targeting.Type == TargetingType.Self ? "" : $", reaches {Number(ability.Targeting.Range, "0.#")} m";
             return string.Format(CultureInfo.InvariantCulture, "{0}\n{1}, again after {2:0.#} s{3}",
-                rank < 1 ? "Not learned yet" : $"Rank {rank} of {ability.MaxRank}",
+                ability.IsCarried ? (rank < 1 ? "None left: sold at the shop" : $"{rank} left") : rank < 1 ? "Not learned yet" : $"Rank {rank} of {ability.MaxRank}",
                 cost > 0f ? "Costs " + cost.ToString("0", CultureInfo.InvariantCulture) : "Costs nothing", again, reach);
         }
 

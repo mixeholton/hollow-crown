@@ -51,13 +51,14 @@ namespace HollowCrown.Client
         /// <summary>What selling this slot pays; 0 when it is empty.</summary>
         public int SellPrice(int slot) => _sell[slot];
 
-        internal void Update(in UnitView me, RegaliaDefinition?[] regalia, int gold, int draughtTicks)
+        internal void Update(in UnitView me, RegaliaDefinition?[] regalia, int gold, int draughtTicks, int[] ranks)
         {
             IsOpen = _shop.CanShop(me.Role, me.Team, me.Position, me.IsDead);
             for (int i = 0; i < _offers.Length; i++)
             {
                 ref ShopOffer o = ref _offers[i];
-                Deal deal = Deal.For(_shop.Catalogue, regalia, o.Definition, me.Level, draughtTicks);
+                Deal deal = Deal.For(_shop.Catalogue, regalia, o.Definition, me.Level, draughtTicks,
+                    o.Definition.Device == null ? 0 : ranks[o.Definition.Device.Slot]);
                 o.Price = deal.Price;
                 o.UsedSlots = deal.UsedSlots;
                 o.HandedIn = deal.HandedIn;

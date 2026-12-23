@@ -7,6 +7,7 @@ using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Jungle;
@@ -164,7 +165,7 @@ namespace HollowCrown.Sim.Setup
             new MovementSystem(),
             new AttackSystem(),
             new ProjectileSystem(),
-            new AreaSystem(),
+            new AreaSystem(), new DeviceSystem(),
             // Economy: abilities settle first, so this tick's oath, vow, prophecy and execution kills are paid for.
             new HideSystem(), new OathSystem(), new SentenceSystem(), new VowSystem(), new PealSystem(), new ProphecySystem(), new RecallSystem(content.Economy),
             new EconomySystem(content.Economy), new IncomeSystem(content.Economy), new FountainSystem(content.Economy, content.Map),
@@ -192,6 +193,7 @@ namespace HollowCrown.Sim.Setup
             {
                 Vec2 spot = team == TeamId.Team1 ? FountainSpots[i] : map.MirrorOffset(FountainSpots[i]);
                 units[i] = ClaimantSetup.Spawn(world, content.Claimants.Get(picks[i]), team, fountain + spot);
+                content.Devices.Equip(units[i]);
             }
             return units;
         }

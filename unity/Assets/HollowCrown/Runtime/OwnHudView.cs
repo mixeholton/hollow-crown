@@ -3,6 +3,7 @@ using System.Globalization;
 using HollowCrown.Client;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Units;
 using UnityEngine;
@@ -22,7 +23,7 @@ namespace HollowCrown.View
     {
         /// <summary>In Resources.</summary>
         public const string PanelName = "HudPanel";
-        public const float ButtonSize = 76f, BarWidth = 420f;
+        public const float ButtonSize = 70f, CarriedSize = 52f, BarWidth = 420f;
 
         public static readonly Color Back = new Color(0.07f, 0.06f, 0.09f, 0.88f), Slot = new Color(0.14f, 0.12f, 0.17f),
             Gold = new Color(0.93f, 0.78f, 0.36f), Trim = new Color(0.42f, 0.35f, 0.21f), Text = new Color(0.93f, 0.91f, 0.86f),
@@ -107,7 +108,9 @@ namespace HollowCrown.View
             row.style.justifyContent = Justify.Center;
             row.style.marginBottom = 14;
             middle.Add(row);
-            for (int s = 0; s < _abilities.Length; s++) row.Add((_abilities[s] = new AbilityButton(keys.FindAction(ControlBindings.Ability(s), true))).Root);
+            row.style.alignItems = Align.FlexEnd;
+            for (int s = 0; s < _abilities.Length; s++)
+                row.Add((_abilities[s] = new AbilityButton(keys.FindAction(ControlBindings.Ability(s), true), s < DeviceCatalogue.FirstSlot ? ButtonSize : CarriedSize)).Root);
 
             VisualElement health = Bar(24, 5);
             HealthFill = Fill(health, HealthColour);

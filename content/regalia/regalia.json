@@ -90,7 +90,10 @@
     { "id": "regalia.candle_cordial", "kind": "draught", "cost": 500, "fromLevel": 9, "lastsSeconds": 180,
       "stats": { "abilityPower": 50, "abilityHaste": 10, "resourceRegen": 1 } },
     { "id": "regalia.gaolers_stout", "kind": "draught", "cost": 500, "fromLevel": 9, "lastsSeconds": 180,
-      "stats": { "maxHealth": 300, "armor": 20, "resist": 20 } }
+      "stats": { "maxHealth": 300, "armor": 20, "resist": 20 } },
+
+    { "id": "regalia.watch_candle", "kind": "device", "cost": 60, "device": "device.watch_candle" },
+    { "id": "regalia.rusty_shackle", "kind": "device", "cost": 80, "device": "device.rusty_shackle" }
   ],
   "builds": {
     "tank": ["regalia.iron_sabatons", "regalia.hollow_heart", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.mourning_rosary", "regalia.broken_oath", "regalia.gaolers_stout"],

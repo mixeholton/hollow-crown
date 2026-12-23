@@ -41,6 +41,20 @@ public class AbilityTextTests
     private static string Words(string id, int rank) => AbilityText.Of(Ability(id), rank, Stats).Split("\n\n")[1];
 
     [Test]
+    public void What_is_carried_says_how_many_are_left_and_what_it_does_once_set_down()
+    {
+        Assert.That(AbilityText.Of(Content.Devices[0].Ability, 2, Stats), Is.EqualTo(
+            "2 left\nCosts nothing, again after 0.8 s, reaches 4 m\n\n" +
+            "You set down a candle, and your side sees everything within 7.5 m of it. Its light shows enemy traps. " +
+            "It stands for 150 s or until struck 3 times. Of more than 3 the oldest goes."));
+        Assert.That(AbilityText.Of(Content.Devices[1].Ability, 0, Stats), Is.EqualTo(
+            "None left: sold at the shop\nCosts nothing, again after 0.8 s, reaches 4 m\n\n" +
+            "You set down a trap. The first enemy Claimant who comes within 0.8 m springs it: it takes 50 physical damage and cannot walk for 1 s. " +
+            "Your side sees everything within 3 m of it for 3 s, in bushes and behind walls too. Enemies see it only from 3.5 m or in a light of theirs. " +
+            "It stands for 120 s or until struck 2 times. Of more than 3 the oldest goes."));
+    }
+
+    [Test]
     public void A_text_says_what_it_takes_what_it_does_and_what_the_next_rank_brings()
     {
         Assert.That(AbilityText.Of(Ability("brakka.chisel_strike"), 2, Stats), Is.EqualTo(
@@ -67,7 +81,7 @@ public class AbilityTextTests
     [TestCase("mordaunt.execution", 1, "If your Sentence on the target is above its health, it dies at once. Otherwise the target takes 214 (150 + 80% attack damage) physical damage.")]
     [TestCase("quill.glyph_of_fire", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it take 24 (16 + 20% ability power) magic damage a second. Written over your other glyph, both are gone and enemies within 3 m of the middle take 110 (90 + 50% ability power) magic damage and are stunned for 0.75 s.")]
     [TestCase("quill.glyph_of_binding", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it are slowed by 35%. Written over your other glyph, both are gone and enemies within 3 m of the middle take 110 (90 + 50% ability power) magic damage and are stunned for 0.75 s.")]
-    [TestCase("vesper.lantern", 1, "Your side sees everything within 7 m of the spot for 6 s, in bushes and behind walls too.")]
+    [TestCase("vesper.lantern", 1, "Your side sees everything within 7 m of the spot for 6 s, in bushes and behind walls too. Enemy candles and traps within 7 m of the spot are gone at once. Enemies within 7 m of the spot are slowed by 20% for 1.25 s.")]
     [TestCase("vesper.snuff", 1, "A circle of 3.5 m lasts for 4 s: enemies in it see 70% less far and take 26 (20 + 16% ability power) magic damage a second.")]
     [TestCase("vesper.lights_out", 1, "A circle of 8 m around you lasts for 4 s: enemies in it see 90% less far and are slowed by 20%. Enemies within 8 m take 232 (200 + 80% ability power) magic damage.")]
     [TestCase("ilse.piercing_arrow", 1, "The first 3 enemies it hits take 128 (60 + 85% attack damage) physical damage.")]

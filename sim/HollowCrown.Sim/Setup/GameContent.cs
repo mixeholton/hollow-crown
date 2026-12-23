@@ -4,6 +4,7 @@ using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Data;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Jungle;
@@ -31,6 +32,7 @@ namespace HollowCrown.Sim.Setup
         public EconomyRules Economy { get; private set; } = null!;
         public EffectRegistry Effects { get; private set; } = null!;
         public AbilityLibrary Abilities { get; private set; } = null!;
+        public DeviceCatalogue Devices { get; private set; } = null!;
         public ClaimantCatalogue Claimants { get; private set; } = null!;
 
         private GameContent() { }
@@ -67,9 +69,12 @@ namespace HollowCrown.Sim.Setup
             c.Regalia = Read(errors, read, "regalia/regalia.json", RegaliaCatalogue.Load)!;
             c.Economy = Read(errors, read, "economy/economy.json", EconomyRules.Load)!;
             c.Abilities = Read(errors, read, "abilities/claimants.json", json => AbilityLibrary.Load(json, c.Effects))!;
+            c.Devices = Read(errors, read, "devices/devices.json", json => DeviceCatalogue.Load(json, c.Effects))!;
+            if (c.Devices != null && c.Regalia != null) c.Regalia.Know(c.Devices, errors, "regalia/regalia.json: ");
             if (c.Abilities != null)
                 c.Claimants = Read(errors, read, "claimants/claimants.json", json => ClaimantCatalogue.Load(json, c.Abilities))!;
             if (errors.Count > 0) throw new ContentException(errors);
+            for (int i = 0; i < c.Devices!.Count; i++) c.Abilities!.Add(c.Devices[i].Ability);
             return c;
         }
 

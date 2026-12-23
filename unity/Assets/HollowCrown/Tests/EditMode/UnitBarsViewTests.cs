@@ -130,6 +130,7 @@ namespace HollowCrown.Tests
             int off = 0, fallen = 0;
             for (int second = 0; second < 5 * 60; second += 2)
             {
+                if (second % 60 == 30) _session.World.Combat.Deal(null, _session.Team1[1], HollowCrown.Sim.Combat.DamageType.True, 1e7f); // so that some lie
                 Play(60);
                 Unit eye = _session.Team1[second / 2 % 3];
                 PlayerCamera.Look(_camera, second % 20 == 0 ? _session.Team2[0].Position : eye.Position);
@@ -143,6 +144,11 @@ namespace HollowCrown.Tests
                     {
                         fallen++;
                         Assert.That(bar, Is.EqualTo(-1));
+                        continue;
+                    }
+                    if (u.Kind == UnitKind.Device && u.Health >= 1f)
+                    {
+                        Assert.That(bar, Is.EqualTo(-1), "a candle nobody has struck needs none");
                         continue;
                     }
                     // Unity's own projection, against the view's.

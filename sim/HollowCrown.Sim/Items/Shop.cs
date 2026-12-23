@@ -79,7 +79,8 @@ namespace HollowCrown.Sim.Items
 
         /// <summary>What <paramref name="regalia"/> would come to for this unit now.</summary>
         public Deal DealFor(Unit unit, RegaliaDefinition regalia, long tick) =>
-            Deal.For(Catalogue, unit.Regalia.AsSpan(), regalia, unit.Stats.Level, unit.Regalia.DraughtTicks(tick));
+            Deal.For(Catalogue, unit.Regalia.AsSpan(), regalia, unit.Stats.Level, unit.Regalia.DraughtTicks(tick),
+                regalia.Device == null ? 0 : unit.Abilities[regalia.Device.Slot].Rank);
 
         public bool TryBuy(World world, Unit unit, int regaliaIndex)
         {
@@ -87,7 +88,9 @@ namespace HollowCrown.Sim.Items
             RegaliaDefinition regalia = Catalogue[regaliaIndex];
             Deal deal = DealFor(unit, regalia, world.Tick);
             if (deal.Refusal != ShopRefusal.None || unit.Gold < deal.Price) return false;
+            if (regalia.Device != null && (unit.Abilities[regalia.Device.Slot].Definition != regalia.Device.Ability || !unit.Abilities.Learn(regalia.Device.Slot))) return false;
             unit.Gold -= deal.Price;
+            if (regalia.Device != null) return true;
             if (regalia.Kind == RegaliaKind.Draught)
             {
                 Draughts.Drink(world, unit, regalia);

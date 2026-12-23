@@ -27,7 +27,7 @@ namespace HollowCrown.Client
     /// What the minimap shows (M6 HUD e), from the match as the player's team knows it: every living unit in sight, both
     /// sides' standing structures (one that fell in the fog is told by the news), an enemy Claimant for
     /// <see cref="RememberTicks"/> after it was last seen, and the Crown while it lies or is worn. In drawing order, so
-    /// the ones that matter lie on top: structures, monsters, Levies, the remembered, Claimants, the player's own. It
+    /// the ones that matter lie on top: structures, monsters, Levies and devices, the remembered, Claimants, the player's own. It
     /// also turns ground into places on the map and back. Fixed arrays: updating allocates nothing.
     /// </summary>
     public sealed class MiniMap

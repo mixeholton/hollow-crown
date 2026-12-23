@@ -67,16 +67,20 @@ namespace HollowCrown.View
             Window.Add(Note);
 
             _cards = new ShopCard[shop.Count];
+            VisualElement line = Window;
             foreach (RegaliaKind kind in (RegaliaKind[])Enum.GetValues(typeof(RegaliaKind)))
             {
+                if (kind != RegaliaKind.Device) Window.Add(line = Row()); // what is set down shares the draughts' line: the window has no height to spare
+                var block = new VisualElement();
+                line.Add(block);
                 var name = new Label(ShopText.Shelf(kind));
                 name.style.fontSize = 13;
                 name.style.color = Quiet;
                 name.style.marginTop = name.style.marginBottom = name.style.paddingTop = name.style.paddingBottom = 1;
-                Window.Add(name);
+                block.Add(name);
                 _shelves.Add(name);
                 VisualElement shelf = Row();
-                Window.Add(shelf);
+                block.Add(shelf);
                 for (int i = 0; i < _cards.Length; i++)
                     if (shop[i].Definition.Kind == kind) shelf.Add((_cards[i] = NewCard(shop[i].Definition)).Root);
             }

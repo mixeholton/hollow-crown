@@ -119,7 +119,8 @@ public class OwnHudTests
             }
         }
         TestContext.Progress.WriteLine($"{string.Join(", ", Enum.GetValues<AbilityState>().Select(s => $"{s} {seen[(int)s]}"))}, casting {casting}, may level {levels}, dead {dead}, recalling {recalls}");
-        Assert.That(seen, Has.All.GreaterThan(0), "every state came up");
+        Assert.That(seen[(int)AbilityState.Empty], Is.Zero, "whoever plays has six");
+        Assert.That(seen.Skip(1), Has.All.GreaterThan(0), "every other state came up");
         Assert.That(new[] { casting, levels, dead, recalls }, Has.All.GreaterThan(0));
     }
 
@@ -136,7 +137,7 @@ public class OwnHudTests
             Assert.That(rig.Hud.Ability(s).CanLevel, Is.EqualTo(s != AbilitySlots.Ultimate), $"slot {s}");
             Assert.That(rig.Hud.Ability(s).Cost, Is.EqualTo(Shown(rig.Me.Abilities[s].Definition!.Cost.At(1))), "what it will cost");
         }
-        Assert.That(rig.Hud.Ability(4).State, Is.EqualTo(AbilityState.Empty));
+        Assert.That((rig.Hud.Ability(4).State, rig.Hud.Carried(Content.Devices[0])), Is.EqualTo((AbilityState.NoneCarried, 0)));
         Assert.That(rig.Hud.Ability(4).CanLevel, Is.False);
     }
 

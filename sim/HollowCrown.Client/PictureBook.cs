@@ -11,6 +11,11 @@ namespace HollowCrown.Client
     /// </summary>
     public static class PictureBook
     {
+        /// <summary>The same in the shop and on the button that sets it down.</summary>
+        private const string
+            WatchCandle = "deep M20 84 L80 84 L70 95 L30 95 Z|own M37 50 L63 50 L65 84 L35 84 Z|deep M37 50 Q42 68 47 50 Z|fire @flame 50 30 36 0|pale4 M16 46 Q16 18 38 7|pale4 M84 46 Q84 18 62 7",
+            RustyShackle = "own9 M28 62 Q14 24 50 14 Q86 24 72 62|deep M24 56 L76 56 L80 72 L20 72 Z|pale @thorn 34 50 24 0|pale @thorn 50 48 28 0|pale @thorn 66 50 24 0|deep5 O 50 82 8|own5 O 64 89 7|deep5 O 79 90 6";
+
         /// <summary>Written round their middle, 100 across.</summary>
         internal static readonly Dictionary<string, string> Shapes = new Dictionary<string, string>
         {
@@ -82,6 +87,8 @@ namespace HollowCrown.Client
             ["regalia.wrath_cordial"] = 0xB5764A,
             ["regalia.candle_cordial"] = 0xC2AE7C,
             ["regalia.gaolers_stout"] = 0x7E8A6C,
+            ["regalia.watch_candle"] = 0xD0B98A,
+            ["regalia.rusty_shackle"] = 0x9C6A4A,
         };
 
         internal static readonly Dictionary<string, string> Pages = new Dictionary<string, string>
@@ -200,6 +207,10 @@ namespace HollowCrown.Client
             ["regalia.wrath_cordial"] = "own M42 12 L58 12 L58 32 Q84 44 84 68 Q84 96 50 96 Q16 96 16 68 Q16 44 42 32 Z|deep M38 4 L62 4 L62 16 L38 16 Z|dark O 50 66 22|pale @knife 50 66 36 28|pale4 M26 62 Q26 50 36 44",
             ["regalia.candle_cordial"] = "own M40 14 L60 14 L60 40 L84 88 Q86 96 76 96 L24 96 Q14 96 16 88 L40 40 Z|deep M36 5 L64 5 L64 18 L36 18 Z|dark M41 54 L59 54 L74 86 L26 86 Z|fire @flame 50 70 28 0|pale4 M44 24 L44 38",
             ["regalia.gaolers_stout"] = "own7 M68 42 Q94 40 92 62 Q90 84 68 80|own M16 30 L70 30 L74 96 L12 96 Z|deep M15 50 L71 50 L72 58 L14 58 Z|deep M13 80 L73 80 L74 88 L12 88 Z|pale O 24 26 10 O 40 20 12 O 58 25 11|pale4 M26 64 L26 74",
+            ["regalia.watch_candle"] = WatchCandle,
+            ["regalia.rusty_shackle"] = RustyShackle,
+            ["device.watch_candle"] = WatchCandle,
+            ["device.rusty_shackle"] = RustyShackle,
         };
     }
 }

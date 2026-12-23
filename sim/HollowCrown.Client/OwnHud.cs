@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HollowCrown.Net;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
@@ -20,6 +21,8 @@ namespace HollowCrown.Client
         /// <summary>No ability in this slot.</summary>
         Empty,
         Unlearned,
+        /// <summary>Something to set down, and none carried (<see cref="AbilityDefinition.IsCarried"/>).</summary>
+        NoneCarried,
         /// <summary>On cooldown: <see cref="HudAbility.CooldownShare"/> of the sweep left.</summary>
         Cooling,
         /// <summary>Dead, stunned, silenced, knocked up or being moved: nothing casts now.</summary>
@@ -142,6 +145,9 @@ namespace HollowCrown.Client
         public float DraughtSeconds { get; private set; }
         public OwnShop Shop { get; }
 
+        /// <summary>How many of a device the Claimant carries.</summary>
+        public int Carried(DeviceDefinition device) => _abilities[device.Slot].Rank;
+
         /// <summary>Takes in a snapshot: false, showing nothing, if this Claimant's private block is not in it.</summary>
         public bool Update(Snapshot snapshot, UnitId claimant)
         {
@@ -200,7 +206,7 @@ namespace HollowCrown.Client
             Array.Copy(p.Grown, _grown, _grown.Length);
             Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
             DraughtSeconds = p.DraughtTicks / (float)SimInfo.TicksPerSecond;
-            Shop.Update(in v, _regalia, Gold, p.DraughtTicks);
+            Shop.Update(in v, _regalia, Gold, p.DraughtTicks, p.Ranks);
         }
 
         private void TakeStats(ClaimantPrivate p)
@@ -245,7 +251,7 @@ namespace HollowCrown.Client
                 CooldownSeconds = left / (float)SimInfo.TicksPerSecond,
                 CooldownShare = Share(left, _whole[s]),
             };
-            a.State = rank == 0 ? AbilityState.Unlearned
+            a.State = rank == 0 ? (ability.IsCarried ? AbilityState.NoneCarried : AbilityState.Unlearned)
                 : left > 0 ? AbilityState.Cooling
                 : blocked ? AbilityState.Blocked
                 : Resource < a.Cost ? AbilityState.NoResource

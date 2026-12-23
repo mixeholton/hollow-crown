@@ -74,6 +74,7 @@ public class ClientPerceptionTests
                     Assert.That(c.Lane, Is.SameAs(s.Lane), what);
                     Assert.That((c.Position, c.Health, c.MaxHealth, c.Radius),
                         Is.EqualTo((Quantize.Point(s.Position), (float)Quantize.ToWhole(s.Health), (float)Quantize.ToWhole(s.MaxHealth), s.Radius)), what);
+                    Assert.That(c.Device, Is.SameAs(s.Device), what);
                     if (s.Role == UnitRole.Claimant) Assert.That(c.Level, Is.EqualTo(s.Level), what);
                     else Assert.That(c.Level, Is.EqualTo(1), what);
                     if (s.Role != UnitRole.Claimant) Assert.That(c.AttackRange, Is.EqualTo(s.AttackRange), what);

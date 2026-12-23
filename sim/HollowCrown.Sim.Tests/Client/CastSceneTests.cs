@@ -137,7 +137,7 @@ public class CastSceneTests
             Assert.That(Looks[c.Ability].Colour, Is.Not.EqualTo(EffectLooks.NoColour), "a colour somebody chose");
 
             AimPicture aimed = AimPicture.At(a, 1, Rig.Home, 0.5f, Rig.Home + new Vec2(3f, 1f));
-            bool circle = aimed.Radius > 0f && ability != "vesper.lantern" && a.Targeting.Type != TargetingType.Unit;
+            bool circle = aimed.Radius > 0f && a.Targeting.Type != TargetingType.Unit;
             Assert.That(c.OnBody, Is.EqualTo(!circle));
             Assert.That(c.Radius, circle ? Is.EqualTo(aimed.Radius) : Is.InRange(0.3f, 1f), "as wide as the aim said it would be");
             Vec2 there = a.Targeting.Type switch

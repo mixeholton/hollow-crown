@@ -8,7 +8,7 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// One ability on the player's panel: its picture, key, cost and rank; the sweep and the seconds while it cools, a
-    /// flash when it is back; a beating gold + over it when it may be levelled. What bars it lies over the picture as a veil.
+    /// flash when it is back; under what is carried, how many are left in place of its rank; a beating gold + over it when it may be levelled. What bars it lies over the picture as a veil.
     /// </summary>
     public sealed class AbilityButton
     {
@@ -26,11 +26,12 @@ namespace HollowCrown.View
         private double _readyAt = double.NegativeInfinity;
         private float _flash, _beat = 1f;
 
-        internal AbilityButton(InputAction key)
+        /// <param name="size">Its side: less for what is carried than for an ability.</param>
+        internal AbilityButton(InputAction key, float size)
         {
             OwnHudView.Box(Root, OwnHudView.Slot, OwnHudView.Trim);
-            Root.style.width = Root.style.height = OwnHudView.ButtonSize;
-            Root.style.marginLeft = Root.style.marginRight = 5;
+            Root.style.width = Root.style.height = size;
+            Root.style.marginLeft = Root.style.marginRight = 3;
             Root.style.marginTop = 24;
             Root.style.display = DisplayStyle.None;
             foreach (VisualElement layer in new VisualElement[] { Picture, Veil, Sweep, Flash, Seconds })
@@ -41,7 +42,7 @@ namespace HollowCrown.View
             }
             Flash.style.backgroundColor = new Color(1f, 0.95f, 0.8f);
             Flash.style.opacity = 0f;
-            Seconds.style.fontSize = 34;
+            Seconds.style.fontSize = Mathf.Round(size * 0.45f);
             Seconds.style.unityFontStyleAndWeight = FontStyle.Bold;
             Seconds.style.color = Color.white;
             OwnHudView.Shadowed(Seconds);
@@ -55,7 +56,7 @@ namespace HollowCrown.View
             Cost.style.color = new Color(0.66f, 0.79f, 1f);
             Cost.style.display = DisplayStyle.None;
             Ranks();
-            Plus();
+            Plus(size);
         }
 
         internal void Show(in HudAbility a, double now)
@@ -98,6 +99,7 @@ namespace HollowCrown.View
         private static Color Over(AbilityState state) => state switch
         {
             AbilityState.Unlearned => Unlearned,
+            AbilityState.NoneCarried => Unlearned,
             AbilityState.NoResource => Lacking,
             AbilityState.Blocked => Barred,
             AbilityState.Cooling => Cooling,
@@ -127,14 +129,14 @@ namespace HollowCrown.View
         private const float PlusWidth = 54f;
 
         /// <summary>It stands out over the panel's edge: points to spend are not to be missed.</summary>
-        private void Plus()
+        private void Plus(float size)
         {
             OwnHudView.Box(Level, OwnHudView.Gold, new Color(1f, 0.95f, 0.8f));
             Level.usageHints = UsageHints.DynamicTransform;
             Level.style.position = Position.Absolute;
             Level.style.top = -46;
             Level.style.marginTop = Level.style.marginBottom = Level.style.marginLeft = Level.style.marginRight = 0;
-            Level.style.left = (OwnHudView.ButtonSize - 4f - PlusWidth) / 2f; // from inside the border
+            Level.style.left = (size - 4f - PlusWidth) / 2f; // from inside the border
             Level.style.width = PlusWidth;
             Level.style.height = 34;
             Level.style.fontSize = 32;

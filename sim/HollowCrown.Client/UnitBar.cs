@@ -18,7 +18,8 @@ namespace HollowCrown.Client
 
     /// <summary>
     /// The bar over one unit (M6 HUD d), from the scene as drawn: which side, how much health and shield, and a
-    /// Claimant's level and resource. The fallen, rubble and what the content does not know have none.
+    /// Claimant's level and resource. The fallen, rubble and what the content does not know have
+    /// none, nor has a device until it is struck.
     /// </summary>
     public readonly struct UnitBar
     {
@@ -47,7 +48,7 @@ namespace HollowCrown.Client
         /// <param name="team">The player's team.</param>
         public static bool TryRead(in SceneUnit u, UnitId me, TeamId team, out UnitBar bar)
         {
-            if (u.Dead || u.Kind == UnitKind.Unknown)
+            if (u.Dead || u.Kind == UnitKind.Unknown || (u.Kind == UnitKind.Device && u.Health >= 1f))
             {
                 bar = default;
                 return false;

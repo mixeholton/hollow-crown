@@ -37,7 +37,7 @@ namespace HollowCrown.Editor
             session.Match.Step();
             session.World.Shop!.TryBuy(session.World, me, content.Regalia.Get("regalia.pilgrim_boots").Index);
             EconomySystem.GrantExperience(me, (Progression.TotalExperienceFor(7) + Progression.TotalExperienceFor(8)) / 2);
-            foreach (int slot in new[] { 0, 1, 2, 0, 3 }) me.Abilities.Learn(slot);
+            foreach (int slot in new[] { 0, 1, 2, 0, 3, 4 }) me.Abilities.Learn(slot);
             for (int t = 0; t < (shop ? 400 : 95) * 30; t++) session.Match.Step();
             if (shop) session.World.Shop!.TryBuy(session.World, me, content.Regalia.Get("regalia.kingsbane").Index);
             if (!shop) session.World.Commands.Enqueue(Command.Recall(me.Id));

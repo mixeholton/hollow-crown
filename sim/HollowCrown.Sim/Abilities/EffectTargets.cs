@@ -104,7 +104,7 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>True if <paramref name="unit"/> is alive and on the side <paramref name="affects"/> picks for <paramref name="team"/>.</summary>
         public static bool Matches(TeamId team, Unit unit, Affects affects)
         {
-            if (!unit.IsAlive || unit.IsDead || unit.Health <= 0f || unit.Hidden.IsActive) return false; // nothing reaches inside a Levy
+            if (!unit.IsAlive || unit.IsDead || unit.Health <= 0f || unit.Hidden.IsActive || unit.Role == UnitRole.Device) return false; // nothing reaches inside a Levy, and only a blow breaks a device
             switch (affects)
             {
                 case Affects.Enemies: return unit.Team != team;

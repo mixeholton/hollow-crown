@@ -109,6 +109,9 @@ namespace HollowCrown.Sim.Units
             Vow.Clear();
         }
 
+        /// <summary>What it is if somebody set it down (<see cref="UnitRole.Device"/>).</summary>
+        public Devices.DeviceState Device { get; } = new Devices.DeviceState();
+
         /// <summary>Kesh's hiding inside an allied Levy, if he is in one.</summary>
         public HiddenState Hidden { get; } = new HiddenState();
 
@@ -360,6 +363,7 @@ namespace HollowCrown.Sim.Units
             LongShot = default;
             SeenSinceTick = 0;
             Hidden.Clear();
+            Device.Clear();
             SentenceRatio = 0f;
             ClearSentence();
             BallistaDeployed = false;

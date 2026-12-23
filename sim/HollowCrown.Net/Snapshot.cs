@@ -818,7 +818,7 @@ namespace HollowCrown.Net
             WriteId(w, v.Id);
             w.WriteVarUInt((uint)v.Archetype);
             w.WriteRanged((int)v.Team, 0, 2);
-            w.WriteRanged((int)v.Role, 0, 2);
+            w.WriteRanged((int)v.Role, 0, (int)UnitRole.Device);
             WritePoint(w, v.Position);
             w.WriteBits((uint)v.Facing, Quantize.AngleBits);
             w.WriteBool(v.IsDead);
@@ -843,7 +843,7 @@ namespace HollowCrown.Net
             v.Id = ReadId(r);
             if (!ReadInt(r, out v.Archetype) || v.Archetype >= content.ArchetypeCount) return false;
             v.Team = (TeamId)r.ReadRanged(0, 2);
-            v.Role = (UnitRole)r.ReadRanged(0, 2);
+            v.Role = (UnitRole)r.ReadRanged(0, (int)UnitRole.Device);
             v.Position = ReadPoint(r);
             v.Facing = (int)r.ReadBits(Quantize.AngleBits);
             v.IsDead = r.ReadBool();

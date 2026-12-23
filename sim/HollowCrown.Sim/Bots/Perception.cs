@@ -28,13 +28,16 @@ namespace HollowCrown.Sim.Bots
         /// seen (a structure never seen reports full health), never live.
         /// </summary>
         public readonly bool Visible;
+        /// <summary>What it is if somebody set it down; null for all else.</summary>
+        public readonly Devices.DeviceDefinition? Device;
         /// <summary>When this information was true.</summary>
         public readonly long SeenAtTick;
 
         /// <summary>A sighting from what a client was shown (<c>ClientPerception</c>), field by field.</summary>
         public Sighting(UnitId id, TeamId team, UnitRole role, BrainKind brain, Lane? lane, Vec2 position, float radius,
-            float health, float maxHealth, float attackRange, bool isInvulnerable, int level, bool visible, long seenAtTick)
+            float health, float maxHealth, float attackRange, bool isInvulnerable, int level, bool visible, long seenAtTick, Devices.DeviceDefinition? device = null)
         {
+            Device = device;
             Id = id;
             Team = team;
             Role = role;
@@ -63,6 +66,7 @@ namespace HollowCrown.Sim.Bots
             Team = u.Team;
             Role = u.Role;
             Brain = u.Brain.Kind;
+            Device = u.Device.Definition;
             Lane = u.Brain.Lane;
             Position = position;
             Radius = u.Radius;

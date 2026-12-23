@@ -33,11 +33,18 @@ namespace HollowCrown.Sim.Units
             Rank++;
             return true;
         }
+
+        internal bool Spend()
+        {
+            if (Definition == null || !Definition.IsCarried || Rank == 0) return false;
+            Rank--;
+            return true;
+        }
     }
 
     /// <summary>
-    /// A unit's abilities: slots 0–3 are a Claimant's four abilities, 4–5 spare (summoner-style spells, item
-    /// actives). Empty slots are allowed.
+    /// A unit's abilities: slots 0–3 are a Claimant's four abilities, 4–5 what it carries to set down
+    /// (<see cref="Devices.DeviceDefinition"/>), whose rank is how many. Empty slots are allowed.
     /// </summary>
     public sealed class AbilitySlots
     {
@@ -63,6 +70,9 @@ namespace HollowCrown.Sim.Units
 
         /// <summary>Raises the slot's rank by one, up to the ability's max rank. Returns false if it cannot.</summary>
         public bool Learn(int slot) => IsValidSlot(slot) && _slots[slot].Learn();
+
+        /// <summary>One fewer of what a slot carries; false if it carries none.</summary>
+        internal bool Spend(int slot) => IsValidSlot(slot) && _slots[slot].Spend();
 
         internal void Clear()
         {

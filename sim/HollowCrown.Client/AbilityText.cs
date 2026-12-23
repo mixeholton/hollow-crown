@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
@@ -25,6 +26,9 @@ namespace HollowCrown.Client
             string next = words.Next();
             return next.Length == 0 ? text : text + "\n\nNext rank: " + next;
         }
+
+        /// <summary>What setting a device down does.</summary>
+        public static string Set(DeviceDefinition device) => new EffectWords(device.Ability, 1, null).Whole();
     }
 
     /// <summary>Writes one ability's text. Units hit alike share a sentence: "The target takes 75 physical damage and is slowed by 30% for 1.5 s."</summary>
@@ -64,7 +68,7 @@ namespace HollowCrown.Client
         {
             _ability = ability;
             _rank = Math.Max(1, rank);
-            _hasNext = rank >= 1 && rank < ability.MaxRank;
+            _hasNext = !ability.IsCarried && rank >= 1 && rank < ability.MaxRank;
             _stats = stats;
         }
 
@@ -179,6 +183,8 @@ namespace HollowCrown.Client
                     return $"a wall {Plain(e.Length, "wall", " m")} long stands across the way for {Plain(e.Duration, "lasts", " s")}";
                 case RevealEffect e:
                     return $"your side sees everything within {Plain(e.Radius, "light", " m")}{at.Around} for {Plain(e.Duration, "lasts", " s")}, in bushes and behind walls too";
+                case PutOutEffect e: return $"enemy candles and traps within {Plain(e.Radius, "light", " m")}{at.Around} are gone at once";
+                case SetDownEffect e: return Device(e);
                 case OathEffect e:
                     var you = new Place("you", true, "");
                     return $"you swear to stay within {Plain(e.Range, "distance", " m")} of {at.Who} for {Plain(e.Duration, "lasts", " s")}. " +
@@ -208,6 +214,18 @@ namespace HollowCrown.Client
                            $"Cast again to pack it up in {Plain(e.PackSeconds, "lasts", " s")}";
                 default: throw new NotSupportedException($"no words for {effect.GetType().Name} (AbilityText)");
             }
+        }
+
+        private string Device(SetDownEffect e)
+        {
+            DeviceDefinition d = e.Device;
+            float seconds = d.LastsTicks / (float)Sim.SimInfo.TicksPerSecond;
+            string text = d.IsTrap
+                ? $"you set down a trap. The first enemy Claimant who comes within {Number(d.TrapReach)} m springs it: {All(d.OnSprung, new Place("it", false, " of it"))}"
+                : $"you set down a candle, and your side sees everything within {Number(d.Sight)} m of it";
+            if (d.Lights) text += ". Its light shows enemy traps";
+            if (d.HiddenBeyond > 0f) text += $". Enemies see it only from {Number(d.HiddenBeyond)} m or in a light of theirs";
+            return text + $". It stands for {Number(seconds)} s or until struck {d.Blows} times. Of more than {e.Standing} the oldest goes";
         }
 
         private string Circle(SpawnAreaEffect e, in Place at)

@@ -68,6 +68,7 @@ namespace HollowCrown.Sim.Bots
             }
             // Channelling a recall: leave it alone unless something is about to break it anyway.
             if (me.Order.Type == OrderType.Recall && !UnderThreat(context)) return;
+            if (BotDevices.TrySetDown(context, _seat, _reasoner.Current?.Name == "retreat")) return;
             _reasoner.Think(context);
         }
 
@@ -174,7 +175,7 @@ namespace HollowCrown.Sim.Bots
                 _bot = bot;
             }
 
-            private static float Kind(in Sighting u) =>
+            private static float Kind(in Sighting u) => u.Role == UnitRole.Device ? 0.3f :
                 u.Role == UnitRole.Claimant ? 1f : u.Role == UnitRole.Expendable ? 0.45f : 0.35f;
 
             public override bool IsTargeted => true;

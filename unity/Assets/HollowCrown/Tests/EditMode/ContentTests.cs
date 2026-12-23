@@ -43,7 +43,7 @@ namespace HollowCrown.Tests
                 Assert.That(looks[i].Radius, Is.InRange(0.2f, 6f), Wire.Archetype(i));
                 kinds.Add(looks[i].Kind);
             }
-            Assert.That(kinds, Is.EquivalentTo(new[] { UnitKind.Claimant, UnitKind.Levy, UnitKind.Structure, UnitKind.Monster }));
+            Assert.That(kinds, Is.EquivalentTo(new[] { UnitKind.Claimant, UnitKind.Levy, UnitKind.Structure, UnitKind.Monster, UnitKind.Device }));
         }
 
         [Test]

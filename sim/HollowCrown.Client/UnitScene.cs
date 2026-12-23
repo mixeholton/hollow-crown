@@ -5,6 +5,7 @@ using HollowCrown.Sim;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Statuses;
+using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
@@ -17,6 +18,8 @@ namespace HollowCrown.Client
         Levy,
         Structure,
         Monster,
+        /// <summary>A candle or a trap somebody has set down.</summary>
+        Device,
     }
 
     /// <summary>How one archetype is drawn, from its content: the kind and the radius the sim gives it.</summary>
@@ -60,6 +63,7 @@ namespace HollowCrown.Client
         {
             "levy.footman" => 0.95f, "levy.bowman" => 0.95f, "levy.mangonel" => 1.1f,
             "monster.wolf" => 0.95f, "monster.wolf_alpha" => 1.3f, "monster.stone_golem" => 2f, "monster.raven" => 1.35f, "monster.bog_boar" => 1.35f, "monster.gaoler" => 3.3f,
+            "device.watch_candle" => 0.8f, "device.rusty_shackle" => 0.3f,
             "throne" => ThroneHeight,
             _ => id.StartsWith("claimant.", StringComparison.Ordinal) ? ClaimantHeight : id.StartsWith("bulwark.", StringComparison.Ordinal) ? BulwarkHeight : 1.4f,
         };
@@ -89,6 +93,7 @@ namespace HollowCrown.Client
                 else if (levies.Contains(id)) _looks[i] = new UnitLook(UnitKind.Levy, content.Levies.Get(id).Radius, id, content.Levies.Get(id).Sight);
                 else if (content.Structures.TryGet(id, out var structure)) _looks[i] = new UnitLook(UnitKind.Structure, structure!.Radius, id, structure.Sight);
                 else if (monsters.Contains(id)) _looks[i] = new UnitLook(UnitKind.Monster, content.Monsters.Monster(id).Radius, id);
+                else if (content.Devices.Find(id) is DeviceDefinition device) _looks[i] = new UnitLook(UnitKind.Device, device.Radius, id, device.Sight);
                 else _looks[i] = new UnitLook(UnitKind.Unknown, UnknownRadius, id);
             }
         }

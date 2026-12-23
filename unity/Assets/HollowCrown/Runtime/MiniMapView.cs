@@ -20,7 +20,7 @@ namespace HollowCrown.View
         /// <summary>HUD units (1080 to the screen's height) to a metre of map.</summary>
         public const float Scale = 2.2f;
         public const float Margin = 12f;
-        public const float ClaimantRadius = 7f, LevyRadius = 2.2f, MonsterRadius = 3.6f, StructureRadius = 3.6f, CrownRadius = 4.5f, Outline = 1.6f;
+        public const float ClaimantRadius = 7f, LevyRadius = 2.2f, MonsterRadius = 3.6f, DeviceRadius = 3f, StructureRadius = 3.6f, CrownRadius = 4.5f, Outline = 1.6f;
         /// <summary>How much of its colour the mark of an enemy last seen keeps.</summary>
         public const float RememberedAlpha = 0.45f;
 
@@ -181,6 +181,10 @@ namespace HollowCrown.View
                     break;
                 case UnitKind.Monster:
                     Shape(Diamond, at, MonsterRadius, colour);
+                    break;
+                case UnitKind.Device:
+                    Shape(Diamond, at, DeviceRadius + 1f, OutlineColour);
+                    Shape(Diamond, at, DeviceRadius, colour);
                     break;
                 default:
                     Shape(Square, at, LevyRadius, colour);

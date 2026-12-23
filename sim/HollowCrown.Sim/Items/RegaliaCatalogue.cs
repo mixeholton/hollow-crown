@@ -122,6 +122,7 @@ namespace HollowCrown.Sim.Items
                 ReadStats(e, "percentStats", out d.PercentStats, out d.PercentValues);
                 ReadGrowth(e, d);
                 ReadDraught(e, d);
+                ReadDevice(e, d);
                 e.ReportUnknownProperties();
 
                 if (d.Id.Length == 0) continue;
@@ -152,6 +153,25 @@ namespace HollowCrown.Sim.Items
             else if (d.Components.Length > 0 || d.Grows != GrowsWith.Nothing) e.Error("a draught has no parts and does not grow");
         }
 
+        private static void ReadDevice(ObjectReader e, RegaliaDefinition d)
+        {
+            d.DeviceId = e.OptionalString("device", "");
+            if (d.Kind == RegaliaKind.Device != d.DeviceId.Length > 0) e.Error("kind \"device\" and the device it is go together");
+            if (d.Kind == RegaliaKind.Device && (d.Components.Length > 0 || d.Grows != GrowsWith.Nothing || d.FlatStats.Length + d.PercentStats.Length > 0))
+                e.Error("a device has no parts and no stats and does not grow");
+        }
+
+        /// <summary>Says which device each piece of that kind is; one that is none is an error.</summary>
+        internal void Know(Devices.DeviceCatalogue devices, List<string> errors, string file)
+        {
+            foreach (RegaliaDefinition d in _all)
+            {
+                if (d.Kind != RegaliaKind.Device) continue;
+                d.Device = devices.Find(d.DeviceId);
+                if (d.Device == null) errors.Add($"{file}{d.Id}: no device '{d.DeviceId}'");
+            }
+        }
+
         private static void ReadGrowth(ObjectReader e, RegaliaDefinition d)
         {
             ObjectReader? g = e.OptionalObject("grows");
@@ -179,7 +199,7 @@ namespace HollowCrown.Sim.Items
                 {
                     string id = list[i].Kind == JsonKind.String ? list[i].AsString() : "";
                     if (!byId.TryGetValue(id, out RegaliaDefinition? piece)) block.Error($"{name}: no regalia '{id}'");
-                    else if (build.Exists(b => piece.Excludes(b) || b.Kind == RegaliaKind.Draught)) block.Error($"{name}: '{id}' cannot be held with those before it");
+                    else if (build.Exists(b => piece.Excludes(b) || b.Kind == RegaliaKind.Draught) || piece.Kind == RegaliaKind.Device) block.Error($"{name}: '{id}' cannot be held with those before it");
                     else build.Add(piece);
                 }
                 int holds = build.FindAll(b => b.Kind != RegaliaKind.Draught).Count;

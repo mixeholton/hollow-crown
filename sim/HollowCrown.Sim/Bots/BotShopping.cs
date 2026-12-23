@@ -20,6 +20,7 @@ namespace HollowCrown.Sim.Bots
             if (shop == null || seat.Advisor == null || !shop.CanShop(me.Role, me.Team, me.Position, me.IsDead)) return;
             seat.Advisor.Advise(seat.Claimant, me.Id, me.Team, me.Level, me.Regalia, context.News.Muster, advice);
             int piece = Next(shop.Catalogue, me.Regalia, me.Gold, me.Level, me.DraughtTicks, advice);
+            if (piece < 0) piece = BotDevices.ToBuy(shop.Catalogue, me);
             if (piece >= 0) context.Commands.Enqueue(Command.Buy(me.Id, piece));
         }
 

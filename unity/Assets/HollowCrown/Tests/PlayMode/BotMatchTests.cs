@@ -224,11 +224,21 @@ namespace HollowCrown.Tests
             int gold = link.Hud.Gold;
             yield return Click(runner.Shop.Held(0).worldBound.center, _mouse.leftButton);
             yield return Until(3, "the piece sold", () => link.Hud.Regalia(0) == null && link.Hud.Gold > gold, Check);
-            piece = Enumerable.Range(0, link.Hud.Shop.Count).Last(i => link.Hud.Shop[i].CanBuy);
+            yield return Click(runner.Shop.Card(Content.Regalia.Get("regalia.watch_candle").Index).Root.worldBound.center, _mouse.leftButton);
+            yield return Until(3, "a candle bought", () => link.Hud.Carried(Content.Devices[0]) == 1, Check);
+            piece = Enumerable.Range(0, link.Hud.Shop.Count).Last(i => link.Hud.Shop[i].CanBuy && link.Hud.Shop[i].Definition.Device == null);
             yield return Click(runner.Shop.Card(piece).Root.worldBound.center, _mouse.leftButton);
             yield return Until(3, "another bought", () => link.Hud.Regalia(0)?.Id == Content.Regalia[piece].Id, Check);
             yield return Tap(_keyboard.pKey);
             Assert.That(runner.Shop.Shown, Is.False);
+
+            // D and a click set the candle down.
+            yield return Tap(_keyboard.dKey);
+            Rect whole = runner.Hud!.Screen.worldBound;
+            Vector3 beside = Camera.main.WorldToViewportPoint(MapSpace.ToWorld(Mine() + new Vec2(-2f, 0f)));
+            yield return Click(whole.position + new Vector2(whole.width * beside.x, whole.height * (1f - beside.y)), _mouse.leftButton);
+            yield return Until(3, "the candle set down", () => Enumerable.Range(0, runner.Connection.Scene.Count).Any(i => runner.Connection.Scene[i].Kind == UnitKind.Device), Check);
+            Assert.That(link.Hud.Carried(Content.Devices[0]), Is.Zero);
 
             // The board while Tab is held.
             Press(_keyboard.tabKey, queueEventOnly: true);
@@ -258,7 +268,6 @@ namespace HollowCrown.Tests
             // The ability learned: its key aims, a left click on the ground beside the Claimant casts.
             const int slot = 0;
             Assert.That(link.Hud.Ability(slot).CooldownSeconds, Is.Zero);
-            Rect whole = runner.Hud!.Screen.worldBound;
             Set(_mouse.position, new Vector2(Screen.width * 0.6f, Screen.height * 0.5f), queueEventOnly: true);
             Assert.That(runner.Aim!.Bar.Shown, Is.False);
             yield return Tap(_keyboard.qKey);

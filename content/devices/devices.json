@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "reach": 4,
+  "cooldown": 1,
+  "carry": 2,
+  "standing": 3,
+  "bounty": 15,
+  "devices": [
+    { "id": "device.watch_candle", "radius": 0.3, "blows": 3, "lastsSeconds": 150, "sight": 7.5, "lights": true },
+    { "id": "device.rusty_shackle", "radius": 0.35, "blows": 2, "lastsSeconds": 120, "sight": 2, "hiddenBeyond": 3.5,
+      "trap": { "armSeconds": 0.5, "reach": 0.8, "effects": [
+        { "type": "Damage", "damageType": "Physical", "amount": 50 },
+        { "type": "ApplyStatus", "status": "Root", "duration": 1 },
+        { "type": "Reveal", "radius": 3, "duration": 3 } ] } }
+  ]
+}

@@ -19,6 +19,8 @@ namespace HollowCrown.Sim.Items
         Boots,
         /// <summary>Drunk where it is bought: works for a time and takes no slot.</summary>
         Draught,
+        /// <summary>Carried apart, in a slot of its own kind, and set down (<see cref="Devices.DeviceDefinition"/>).</summary>
+        Device,
     }
 
     /// <summary>What a piece that grows grows with.</summary>
@@ -52,6 +54,10 @@ namespace HollowCrown.Sim.Items
         public int FromLevel;
         /// <summary>How long a draught works; 0 for all else.</summary>
         public int LastsTicks;
+
+        /// <summary>What it is once set down; null for all else.</summary>
+        public Devices.DeviceDefinition? Device { get; internal set; }
+        internal string DeviceId = "";
 
         public GrowsWith Grows;
         /// <summary>How many times it grows at most.</summary>

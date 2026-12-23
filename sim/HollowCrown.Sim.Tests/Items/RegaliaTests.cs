@@ -124,6 +124,7 @@ public class RegaliaTests
         for (int i = 0; i < _regalia.Count; i++)
         {
             RegaliaDefinition d = _regalia[i];
+            if (d.Kind == RegaliaKind.Device) continue; // no stats to weigh
             float value = 0f, grown = 0f;
             for (int s = 0; s < d.FlatStats.Length; s++) value += d.FlatValues[s] * worth[d.FlatStats[s]];
             for (int s = 0; s < d.PercentStats.Length; s++) value += d.PercentValues[s] * worth[d.PercentStats[s]];

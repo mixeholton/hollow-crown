@@ -38,6 +38,7 @@ public class UnitSceneTests
         Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.EqualTo(content.Levies.Ids.Count));
         Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.EqualTo(content.Structures.Ids.Count));
         Assert.That(kinds.GetValueOrDefault(UnitKind.Monster), Is.EqualTo(content.Monsters.MonsterIds.Count));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Device), Is.EqualTo(content.Devices.Count));
         Assert.That(kinds.ContainsKey(UnitKind.Unknown), Is.False);
 
         for (int i = 1; i < wire.ArchetypeCount; i++)
@@ -49,6 +50,7 @@ public class UnitSceneTests
                 UnitKind.Claimant => content.Claimants.Get(look.Id).Radius,
                 UnitKind.Levy => content.Levies.Get(look.Id).Radius,
                 UnitKind.Structure => content.Structures.Get(look.Id).Radius,
+                UnitKind.Device => content.Devices.Find(look.Id)!.Radius,
                 _ => content.Monsters.Monster(look.Id).Radius,
             };
             Assert.That(look.Radius, Is.EqualTo(radius), look.Id);
@@ -58,6 +60,7 @@ public class UnitSceneTests
                 UnitKind.Claimant => content.Claimants.Get(look.Id).Sight,
                 UnitKind.Levy => content.Levies.Get(look.Id).Sight,
                 UnitKind.Structure => content.Structures.Get(look.Id).Sight,
+                UnitKind.Device => content.Devices.Find(look.Id)!.Sight,
                 _ => 0f,
             };
             Assert.That(look.Sight, Is.EqualTo(sight), look.Id);

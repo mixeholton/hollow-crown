@@ -88,6 +88,7 @@ namespace HollowCrown.View
             UnitKind.Claimant => new Vector2(LevelWidth + 104f, 12f + ResourceHeight + 3 * Line),
             UnitKind.Structure => new Vector2(130f, 10f + 2 * Line),
             UnitKind.Monster => new Vector2(78f, 6f + 2 * Line),
+            UnitKind.Device => new Vector2(34f, 4f + 2 * Line),
             _ => new Vector2(52f, 4f + 2 * Line),
         };
 
