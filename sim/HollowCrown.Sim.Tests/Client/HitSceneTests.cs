@@ -138,11 +138,11 @@ public class HitSceneTests
         World world = live.World;
         int hidden = 0, seen = 0;
         int before = world.Combat.Hits.Count;
-        Unit[] claimants = world.Units.Where2(u => u.Role == UnitRole.Claimant && u.IsAlive);
+        Unit[] claimants = world.Units.Where2(u => u.Role == UnitRole.Claimant && !u.IsDead);
         foreach (Unit a in claimants)
             foreach (Unit b in claimants)
             {
-                if (a.Team == b.Team || !b.IsAlive || b.IsInvulnerable) continue;
+                if (a.Team == b.Team || b.IsDead || b.IsInvulnerable) continue;
                 long last = world.Combat.Tick;
                 float amount = 0.5f;
                 bool sees = world.CanSee(a.Team, b);

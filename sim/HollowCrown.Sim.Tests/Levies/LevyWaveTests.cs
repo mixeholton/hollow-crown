@@ -196,7 +196,7 @@ public class LevyWaveTests
         var world = new World(600, seed) { Navigation = NavGrid.Build(map) };
         var match = new Match(world, new ISimSystem[]
         {
-            new CommandSystem(), new LevySystem(), new MovementSystem(), new AttackSystem(), new ProjectileSystem(),
+            new CommandSystem(), new LevySystem(), new MovementSystem(), new CrowdSystem(), new AttackSystem(), new ProjectileSystem(),
             new EconomySystem(), new DeathSystem(), new LevyWaveSystem(map, RealRoster()),
         });
         return (world, match);
@@ -211,8 +211,10 @@ public class LevyWaveTests
         // Where do the first two waves meet? Watch for the first Levy fight on each lane.
         var firstFight = new Dictionary<string, Vec2>();
         long allocated = 0;
+        int red = 0, blue = 0;
         for (long t = 0; t < Ticks(300); t++)
         {
+            if (t == Ticks(160)) (red, blue) = (CountLevies(world, TeamId.Team1), CountLevies(world, TeamId.Team2));
             long before = GC.GetAllocatedBytesForCurrentThread();
             match.Step();
             if (world.Tick > Ticks(70)) allocated += GC.GetAllocatedBytesForCurrentThread() - before;
@@ -231,13 +233,14 @@ public class LevyWaveTests
             Assert.That(fromMiddle, Is.LessThan(12f), $"{lane.Id}: the waves should meet near the middle");
         }
 
-        int red = CountLevies(world, TeamId.Team1), blue = CountLevies(world, TeamId.Team2);
+        // Without Bulwarks a lane snowballs by chance. Over 60 matches whose Levies spawn a centimetre off, neither team
+        // leads on average at 2:40 (-0.2 +- 0.5 Levies, spread 3) or at 5:00 (0.8 +- 4.7, spread 37): one match tells only early.
+        Assert.That(Math.Abs(red - blue), Is.LessThanOrEqualTo(8), "a mirrored map with mirrored waves should stay close to even");
+        (red, blue) = (CountLevies(world, TeamId.Team1), CountLevies(world, TeamId.Team2));
         int spawnedPerTeam = 0;
         for (long w = 0; w * Ticks(30) + Ticks(60) <= Ticks(300); w++) spawnedPerTeam += (w + 1) % 3 == 0 ? 7 * 3 : 6 * 3;
         TestContext.Progress.WriteLine($"after 5:00: Team1 {red} Levies alive, Team2 {blue}; about {spawnedPerTeam} spawned each");
         Assert.That(red + blue, Is.LessThan(spawnedPerTeam * 2 - 40), "Levies are dying in lane fights");
-        // Early-game check only: without Bulwarks the lanes snowball after ~6 minutes (see PROGRESS, Levies (b)).
-        Assert.That(Math.Abs(red - blue), Is.LessThanOrEqualTo(Math.Max(4, (red + blue) / 6)), "a mirrored map with mirrored waves should stay close to even");
         Assert.That(allocated, Is.EqualTo(0), "waves, brains, paths and fights must not allocate");
     }
 

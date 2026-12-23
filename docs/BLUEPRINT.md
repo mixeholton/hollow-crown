@@ -144,6 +144,15 @@ hollow-crown/
   Homing auto-attacks and ground areas pass over them. Minions follow lane waypoints with local separation
   steering. Characters get **RVO-lite** avoidance against minions only. **[Guessing]** Measure before reaching
   for flow fields.
+- **Bodies take up room (as built, `Movement/CrowdSystem`):** after everybody has walked, those that stand in another
+  body are moved out of it, at most 1.2 times their step a tick. Levies and monsters give way to all; one that walks
+  takes 70% of it and one that fights 30%, so a line opens for those behind. A Claimant is never moved while walking,
+  or what the client foretells would be wrong: Levies part for them instead. Standing Claimants nudge each other apart
+  slowly. Nobody can hold a wave up by standing in its way: past one that gives no room a walker is moved aside, never
+  back. Straight behind another a unit passes on its team's side (the mirror image of the other team's). Levies also let
+  go of a target not reached yet for a nearer one. Measured over three 25-minute bot matches: a Levy stood in another
+  44% of the time before and 0.7% now, a Claimant in a Claimant 12% and 4%; about one Levy in a hundred waits three
+  seconds for room, nearly all of them round a Bulwark.
 - **Spatial queries:** uniform grid hash (cell ≈ 4 m) for range checks, area effects and target acquisition.
 - **Fog of war:** server-side visibility grid per team (1 m cells), recomputed at 10 Hz (`Vision/VisionGrid`,
   `VisionSystem`). Each living unit reveals the cells within its sight range that an integer Bresenham line from

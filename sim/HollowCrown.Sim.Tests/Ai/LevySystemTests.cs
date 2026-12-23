@@ -369,4 +369,33 @@ public class LevySystemTests
         ulong second = Run();
         Assert.That(second, Is.EqualTo(first));
     }
+
+    [Test]
+    public void One_not_reached_yet_is_let_go_for_one_nearer_but_not_one_already_fought()
+    {
+        Unit mine = Levy(TeamId.Team1, V(10, 0), 1f), far = Levy(TeamId.Team2, V(16, 0), 1f);
+        far.Stats.SetBase(StatId.MoveSpeed, 0);
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That(TargetOf(mine), Is.EqualTo(far.Id));
+        Unit near = Levy(TeamId.Team2, V(13.5f, 1), 1f);
+        near.Stats.SetBase(StatId.MoveSpeed, 0);
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That(TargetOf(mine), Is.EqualTo(near.Id));
+        Run(30); // there
+        Unit nearer = Levy(TeamId.Team2, mine.Position + V(0, -0.9f), 1f);
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That((nearer.IsAlive, TargetOf(mine)), Is.EqualTo((true, near.Id)));
+    }
+
+    [Test]
+    public void On_its_way_to_a_structure_it_is_not_drawn_off_by_a_Levy()
+    {
+        Unit mine = Levy(TeamId.Team1, V(10, 0), 1f), bulwark = Unit(TeamId.Team2, V(17, 0), 0f, UnitRole.Structure);
+        mine.Stats.SetBase(StatId.MoveSpeed, 1);
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That(TargetOf(mine), Is.EqualTo(bulwark.Id));
+        Levy(TeamId.Team2, V(12, 3), 1f).Stats.SetBase(StatId.MoveSpeed, 0);
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That(TargetOf(mine), Is.EqualTo(bulwark.Id));
+    }
 }

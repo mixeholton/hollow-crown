@@ -143,6 +143,7 @@ public class UnitSceneTests
                     Assert.That((u.Resource, u.Level), Is.EqualTo((v.MaxResource > 0 ? (float)v.Resource / v.MaxResource : 0f, v.Level)));
                     UnitKind expected = v.Role == UnitRole.Claimant ? UnitKind.Claimant
                         : v.Role == UnitRole.Structure ? UnitKind.Structure
+                        : v.Role == UnitRole.Device ? UnitKind.Device
                         : v.Team == TeamId.Neutral ? UnitKind.Monster : UnitKind.Levy;
                     Assert.That(u.Kind, Is.EqualTo(expected), $"{u.Id} {v.Role} {v.Team}");
                     kinds[u.Kind] = kinds.GetValueOrDefault(u.Kind) + 1;

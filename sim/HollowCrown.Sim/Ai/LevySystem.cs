@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Ai
@@ -16,7 +17,8 @@ namespace HollowCrown.Sim.Ai
     /// <item>the nearest enemy structure.</item>
     /// </list>
     /// Ties go to the nearer body, then the lower team serial (<see cref="Targeting.Beats"/>). A Levy keeps its target until it dies or gets further than
-    /// <see cref="LeashRange"/>, with two exceptions: a call for help takes over at once, and a Claimant who no longer
+    /// <see cref="LeashRange"/>, with three exceptions: a call for help takes over at once; one it has not reached yet is
+    /// let go for a nearer one, since its fellows may stand in the way; and a Claimant who no longer
     /// is one is let go for any Levy in reach (else one trade turns a whole wave on him all the way home; a structure
     /// is kept, or sieges stall: docs/BLUEPRINT.md §13). Without a target it walks on along the
     /// lane, skipping waypoints it is already past (so a chase never makes it walk back), and stops at the last one.
@@ -54,7 +56,9 @@ namespace HollowCrown.Sim.Ai
                     brain.NextScanTick = tick + ScanTicks;
                     int rank = Rank(world, unit, current);
                     if (rank == RankCallForHelp) continue;
-                    Unit? better = FindTarget(world, unit, below: rank == RankClaimant ? RankClaimant : RankExpendable);
+                    // One it has not reached yet is let go for one nearer by: its fellows may stand in the way.
+                    bool onTheWay = rank == RankExpendable && unit.EdgeDistanceTo(current) > unit.Stats.Get(StatId.AttackRange) + 0.05f;
+                    Unit? better = FindTarget(world, unit, below: rank == RankClaimant || onTheWay ? RankClaimant : RankExpendable);
                     if (better != null) unit.Order = UnitOrder.AttackUnit(better.Id);
                     continue;
                 }

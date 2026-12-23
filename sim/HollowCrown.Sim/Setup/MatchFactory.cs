@@ -162,7 +162,7 @@ namespace HollowCrown.Sim.Setup
             new CommandSystem(),
             new LevySystem(), new BulwarkSystem(), new MonsterSystem(), new AttackMoveSystem(),
             new CastingSystem(),
-            new MovementSystem(),
+            new MovementSystem(), new CrowdSystem(),
             new AttackSystem(),
             new ProjectileSystem(),
             new AreaSystem(), new DeviceSystem(),
