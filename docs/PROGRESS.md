@@ -201,6 +201,8 @@ Current milestone: M6
 - [ ] What each ability does, in words, with its numbers at this rank; what an ability is worth at the next rank
 - [ ] The own stats on the panel: attack damage, ability power, armor, resist, attack speed, haste, speed, regeneration
 - [ ] More Regalia: mana and regeneration, pieces that grow during a match, longer build paths, something to buy to the end (the owner ended with six Ashen Scepters and 3,508 gold)
+- [ ] Things to buy with all six slots full: potions that work for a while, and an old piece handed in for a new one in one click
+- [ ] A slot of its own for cheap things to set down: a ward that gives sight, a small trap. In the game's own words and look, and bots that use them. Vesper's Lantern must do more than a ward by then
 - [ ] Bots shop for their role, then every balance match again
 - [ ] Levies and other bodies do not stand in one another (48 % of the time one stood in another)
 - [ ] The Throne is better guarded: Bulwarks of its own (it fell 42 s after the last lane was open)
@@ -247,7 +249,7 @@ Current milestone: M6
 **2026-12-23, the owner alone as Lady Vesper, nine easy bots, 28:28, won** (replay 2026-12-23_123651, played back to the same hash)
 
 - Vesper: 13 kills, 9 deaths, level 13; casts Q 161, W 44, E 54, R 7. Killed by: Bulwarks 5 times (2:30, 4:42, 5:38, 7:01, 8:56), Levies 4 times, a Claimant never
-- In the owner's words: telling what the ability can; better map; the camera only fixed on me when pressing space; polish; more items, regenerate and more mana; tower focus on you when you attack an enemy; sound effects and music; events; the troops do not collide or are in the same spot; easier to kill and see if the auto attack kills it; corpses do not vanish and a grey screen when dead; more protection for the crown so it is not so easy to take; visual effects more and more polished; see the range of the towers but only a little; show stats also; scalable items
+- In the owner's words: telling what the ability can; better map; the camera only fixed on me when pressing space; polish; more items, regenerate and more mana; tower focus on you when you attack an enemy; sound effects and music; events; the troops do not collide or are in the same spot; easier to kill and see if the auto attack kills it; corpses do not vanish and a grey screen when dead; more protection for the crown so it is not so easy to take; visual effects more and more polished; see the range of the towers but only a little; show stats also; scalable items; items to rebuy when the slots are full, vision ward, minor traps
 - Read as: *the crown* that was easy to take is the Throne, as nobody ever took the Crown. To be asked if it is wrong
 - Still to do: two windows, leaving and coming back
 
