@@ -40,6 +40,15 @@ namespace HollowCrown.Editor
                 string path = $"{Folder}/{name}.mat"; // in Resources, or a build would leave its shader out
                 if (AssetDatabase.LoadAssetAtPath<Material>(path) == null) AssetDatabase.CreateAsset(new Material(Shader.Find("HollowCrown/" + name)), path);
             }
+            string[] surfaces = { PalaceGrounds.Things, PalaceGrounds.Ground, PalaceGrounds.StoneWork };
+            for (int surface = 0; surface < surfaces.Length; surface++)
+            {
+                string path = $"{Folder}/{surfaces[surface]}.mat";
+                var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (material == null) AssetDatabase.CreateAsset(material = new Material(Shader.Find("HollowCrown/Palace")), path);
+                material.SetFloat("_Surface", surface);
+                EditorUtility.SetDirty(material);
+            }
             AssetDatabase.SaveAssets();
             Debug.Log($"Hollow Crown: HUD panel set up ({PanelPath})");
         }

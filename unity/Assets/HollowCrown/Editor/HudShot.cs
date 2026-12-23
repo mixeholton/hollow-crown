@@ -136,10 +136,12 @@ namespace HollowCrown.Editor
             using (var views = new UnitViews(root.transform, materials))
             using (var ground = new FieldView(root.transform, materials))
             using (var landing = new CastGroundView(root.transform, materials, effects))
+            using (var structures = new StructuresView(root.transform, materials, looks))
             {
                 var drawn = new UnitScene(looks); // the views follow who appeared since the last frame: everybody, in their first
                 drawn.Update(interpolator);
                 views.Apply(drawn, 0, hits);
+                structures.Apply(known, 0, hits);
                 ground.Apply(field);
                 landing.Apply(casts);
                 PlayerCamera.Look(camera, me.Position);

@@ -40,7 +40,7 @@ namespace HollowCrown.View
     /// art comes later). Each <see cref="Apply"/> puts away the scene's gone units, takes out its new ones (reusing put
     /// away objects first) and places every drawn one: on the ground at its place, turned to its facing, sized by its
     /// radius. A Claimant, Levy or monster is a cylinder as tall as <see cref="Height"/> says, with a nose; a structure
-    /// is a low band round its greybox body (the map draws the body), rubble once fallen. A dead Claimant waiting to
+    /// is not drawn here but by <see cref="StructuresView"/>, seen or not. A dead Claimant waiting to
     /// respawn is not drawn; a hidden one (Kesh in a Levy) is drawn in its team's pale colour. A Claimant with a model
     /// (<see cref="UnitModels"/>) is that instead, in the pose <see cref="UnitClips"/> says, and lies a while where it
     /// fell. A unit just hurt is drawn lighter for a moment (<see cref="HitScene.Flash"/>). Nothing is allocated per frame once the pool is as big as the most units drawn at once.
@@ -50,10 +50,6 @@ namespace HollowCrown.View
         public const float ClaimantHeight = 1.8f;
         public const float LevyHeight = 1f;
         public const float MonsterHeight = 1.4f;
-        public const float BandHeight = 0.3f;
-        /// <summary>How far a structure's band stands out from its radius.</summary>
-        public const float BandMargin = 0.25f;
-        public const float RubbleHeight = 0.6f;
         public const float NoseLength = 0.5f;
         /// <summary>How near to white a unit is as it is hurt, and how much a painted model glows.</summary>
         public const float FlashWhite = 0.75f, FlashGlow = 0.55f;
@@ -92,13 +88,12 @@ namespace HollowCrown.View
 
         public bool TryGet(UnitId id, out UnitObject view) => _live.TryGetValue(id, out view);
 
-        /// <summary>How tall a kind is drawn (a structure's band; rubble is <see cref="RubbleHeight"/>).</summary>
+        /// <summary>How tall a kind is drawn here.</summary>
         public static float Height(UnitKind kind) => kind switch
         {
             UnitKind.Claimant => ClaimantHeight,
             UnitKind.Levy => LevyHeight,
             UnitKind.Monster => MonsterHeight,
-            UnitKind.Structure => BandHeight,
             _ => LevyHeight,
         };
 
@@ -185,13 +180,9 @@ namespace HollowCrown.View
                 view.Model.Apply(in _clips.Pose(in u, view.Clips!), Material(u));
                 return;
             }
-            bool structure = u.Kind == UnitKind.Structure;
-            bool drawn = !(u.Dead && !structure);
-            view.Body.enabled = drawn;
-            view.Nose.enabled = drawn && !structure;
+            view.Body.enabled = view.Nose.enabled = !u.Dead && u.Kind != UnitKind.Structure;
             Transform body = view.Body.transform;
-            float radius = structure && !u.Dead ? u.Radius + BandMargin : u.Radius;
-            float height = structure && u.Dead ? RubbleHeight : Height(u.Kind);
+            float radius = u.Radius, height = Height(u.Kind);
             body.localScale = new Vector3(radius, height, radius);
             Material material = Material(u);
             if (view.Body.sharedMaterial != material) view.Body.sharedMaterial = material;

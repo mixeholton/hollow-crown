@@ -30,6 +30,7 @@ namespace HollowCrown.View
         private string? _seats;
 
         public ClientConnection? Connection { get; private set; }
+        public StructuresView? Structures { get; private set; }
         public UnitViews? Views { get; private set; }
         public FieldView? Field { get; private set; }
         public CastGroundView? Casts { get; private set; }
@@ -69,6 +70,7 @@ namespace HollowCrown.View
                 if (map.Built != null) map.Build(content); // it started first, in the teams' own colours
             }
             Views = new UnitViews(transform, materials);
+            Structures = new StructuresView(transform, materials, Connection.Scene.Looks);
             Field = new FieldView(transform, materials);
             Casts = new CastGroundView(transform, materials, Connection.Looks);
             _map = ControlBindings.CreateDefault();
@@ -108,6 +110,7 @@ namespace HollowCrown.View
             if (View != null) View.Shake = Connection.Hits.Shake;
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
             Views.Apply(Connection.Scene, now, Connection.Hits);
+            Structures?.Apply(Connection.Link.View, now, Connection.Hits);
             Field?.Apply(Connection.Field);
             Casts?.Apply(Connection.Casts);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
@@ -151,6 +154,8 @@ namespace HollowCrown.View
             Casts = null;
             Field?.Dispose();
             Field = null;
+            Structures?.Dispose();
+            Structures = null;
             Views?.Dispose();
             Views = null;
             Connection?.Dispose();

@@ -127,5 +127,6 @@ game or a living artist. If something reminds a tester of one, change it.
    a hollow cage and a light inside.
 2. **The owner says yes, or what to change.** Nothing else is modelled before that.
 3. Levies (they are most of what is on screen), then the Bulwark and the Throne.
-4. The other nine, then the Hollows and the Gaoler, then the palace grounds.
+4. The other nine, then the Hollows and the Gaoler, then the palace grounds. *(The owner asked for the grounds first,
+   2026-12-22: they, the Bulwarks and the Thrones are in; pictures in docs/art/grounds-*.png.)*
 5. Sound beside each: a Claimant is done when it looks, moves and sounds like itself.

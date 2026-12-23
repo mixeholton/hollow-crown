@@ -42,6 +42,13 @@ colour is where one just went off. Whoever is hurt turns white for a moment. The
 larger; `+21` under one is the gold you got for a kill. Stone with a coloured top is a wall that Brakka raised: nobody walks
 or shoots through it, whoever raised it, for four seconds.
 
+## The palace
+
+The middle road is the King's, of worn slabs; the northern one is the Moat, planks over mud; the southern one the Orchard,
+under the dead queen's petals. What stops you is stone, and only stone: whatever else lies about is lower than your knee,
+and you walk through it. Tall grass hides whoever stands in it. The towers with a fire in a crown are the **Bulwarks**, in
+their side's colour; when one falls it sinks and leaves a heap you can walk over. The empty chair is the **Throne**.
+
 ## The first round: what to look at
 
 Play one whole match, then write down what comes to mind; one line each is plenty.
@@ -60,5 +67,5 @@ again exactly.
 
 ## Known, no need to write down
 
-Only Vesper has a body yet; the others are cylinders. No sound. No settings and no menu. A bush or a tower can hide the
+Only Vesper has a body yet; the others, the Levies and the monsters are cylinders. No sound. No settings and no menu. A bush or a tower can hide the
 ground behind it. Selling in the shop is one click and cannot be undone.

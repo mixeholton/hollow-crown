@@ -1,7 +1,10 @@
 using System.IO;
 using System.Linq;
+using HollowCrown.Client;
+using HollowCrown.Net;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Units;
 using HollowCrown.View;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -57,9 +60,15 @@ namespace HollowCrown.Editor
             var sun = new GameObject("Sun");
             Light light = sun.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.intensity = 1.2f;
+            light.intensity = 0.95f;
+            light.color = new Color(0.80f, 0.86f, 1f); // a cold evening; what is warm is the household's own light
             light.shadows = LightShadows.Soft;
             sun.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.36f, 0.40f, 0.50f);
+            RenderSettings.ambientEquatorColor = new Color(0.27f, 0.28f, 0.33f);
+            RenderSettings.ambientGroundColor = new Color(0.17f, 0.15f, 0.15f);
 
             var cameraObject = new GameObject("Overview Camera") { tag = "MainCamera" };
             Camera camera = cameraObject.AddComponent<Camera>();
@@ -95,9 +104,21 @@ namespace HollowCrown.Editor
             GameContent content = ContentSource.Load();
             view.Build(content);
             Camera camera = Camera.main;
+            var wire = new WireContent(content);
+            var root = new GameObject("Structures");
+            var structures = new StructuresView(root.transform, view.Materials, new UnitLooks(content, wire));
+            structures.Apply(new ClientMatchView(content, wire, TeamId.Team1), 0);
             Shot(camera, 1600, 1000, "greybox.png");
             PlayerCamera.Look(camera, new Vec2(4f, 55f));
             Shot(camera, 1920, 1080, "greybox-fountain.png");
+            PlayerCamera.Look(camera, new Vec2(50f, 90f));
+            Shot(camera, 1920, 1080, "greybox-moat.png");
+            PlayerCamera.Look(camera, new Vec2(48f, 16f));
+            Shot(camera, 1920, 1080, "greybox-orchard.png");
+            PlayerCamera.Look(camera, new Vec2(80f, 80f));
+            Shot(camera, 1920, 1080, "greybox-pit.png");
+            structures.Dispose(); // a fight has its own
+            Object.DestroyImmediate(root);
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             Shot(camera, 1920, 1080, "shop.png", target => HudShot.Draw(content, target, shop: true));
             Shot(camera, 1920, 1080, "notice.png", target => HudShot.Draw(content, target, notice: true));
@@ -109,7 +130,35 @@ namespace HollowCrown.Editor
             CastShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             PlayerCamera.Look(camera, new Vec2(80f, 55f));
             Shot(camera, 1920, 1080, "greybox-middle.png");
+            Cost(camera, "the middle");
+            PlayerCamera.Look(camera, new Vec2(48f, 16f));
+            Cost(camera, "the orchard");
             view.Clear();
+        }
+
+        /// <summary>Logs what one picture costs at 1920 x 1080, drawing and all: many in a row, and the last one read back.</summary>
+        private static void Cost(Camera camera, string what)
+        {
+            const int frames = 300;
+            var target = new RenderTexture(1920, 1080, 24) { antiAliasing = 4 };
+            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+            var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            void Wait()
+            {
+                RenderTexture previous = RenderTexture.active;
+                RenderTexture.active = target;
+                pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // the card has to be done with everything before it
+                RenderTexture.active = previous;
+            }
+            RenderPipeline.SubmitRenderRequest(camera, request);
+            Wait();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < frames; i++) RenderPipeline.SubmitRenderRequest(camera, request);
+            Wait();
+            Debug.Log($"Hollow Crown: {what} costs {watch.Elapsed.TotalMilliseconds / frames:0.00} ms a picture at 1920 x 1080 ({SystemInfo.graphicsDeviceName})");
+            Object.DestroyImmediate(pixel);
+            target.Release();
+            Object.DestroyImmediate(target);
         }
 
         private static void Shot(Camera camera, int width, int height, string name, System.Action<RenderTexture>? over = null)

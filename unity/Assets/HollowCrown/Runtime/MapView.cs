@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace HollowCrown.View
 {
-    /// <summary>Draws the map greybox from the content when the scene starts; frees it when destroyed.</summary>
+    /// <summary>Draws the palace grounds from the content when the scene starts; frees them when destroyed.</summary>
     public sealed class MapView : MonoBehaviour
     {
         [SerializeField] private GreyboxMaterials _materials = new GreyboxMaterials();
@@ -14,7 +14,7 @@ namespace HollowCrown.View
             set => _materials = value;
         }
 
-        /// <summary>The greybox as built, or null before <see cref="Build"/>.</summary>
+        /// <summary>The grounds as built, or null before <see cref="Build"/>.</summary>
         public GameObject? Built { get; private set; }
 
         private void Start()
@@ -25,13 +25,13 @@ namespace HollowCrown.View
         public void Build(GameContent content)
         {
             Clear();
-            Built = MapGreybox.Build(content, transform, _materials);
+            Built = PalaceGrounds.Build(content, transform, _materials);
         }
 
         public void Clear()
         {
             if (Built == null) return;
-            MapGreybox.Destroy(Built);
+            PalaceGrounds.Destroy(Built);
             Built = null;
         }
 

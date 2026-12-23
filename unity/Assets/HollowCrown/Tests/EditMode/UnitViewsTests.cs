@@ -120,12 +120,11 @@ namespace HollowCrown.Tests
                         continue;
                     }
                     Assert.That(scene.Looks[u.Archetype].Id, Is.Not.EqualTo("claimant.vesper"));
-                    Assert.That(view.Body.enabled, Is.EqualTo(!u.Dead || structure), $"{u.Id} {u.Kind} dead {u.Dead}");
+                    Assert.That(view.Body.enabled, Is.EqualTo(!u.Dead && !structure), $"{u.Id} {u.Kind} dead {u.Dead}: structures are StructuresView's");
                     Assert.That(view.Nose.enabled, Is.EqualTo(!u.Dead && !structure));
                     Assert.That(view.Body.sharedMaterial, Is.SameAs(_views.Material(u)));
                     Vector3 scale = view.Body.transform.localScale;
-                    float radius = structure && !u.Dead ? u.Radius + UnitViews.BandMargin : u.Radius;
-                    float height = structure && u.Dead ? UnitViews.RubbleHeight : UnitViews.Height(u.Kind);
+                    float radius = u.Radius, height = UnitViews.Height(u.Kind);
                     Assert.That((scale.x, scale.y, scale.z), Is.EqualTo((radius, height, radius)));
                     kinds[u.Kind] = kinds.TryGetValue(u.Kind, out int n) ? n + 1 : 1;
                     if (u.Dead && u.Kind == UnitKind.Claimant) deadClaimants++;
