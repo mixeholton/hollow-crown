@@ -62,6 +62,8 @@ namespace HollowCrown.Sim.Data
             return (int)d;
         }
 
+        public bool OptionalBool(string name, bool fallback) => Get(name, required: false, JsonKind.Bool)?.AsBool() ?? fallback;
+
         public RankedValue RequireRanked(string name) => ReadRanked(name, required: true, fallback: 0f);
 
         public RankedValue OptionalRanked(string name, float fallback) => ReadRanked(name, required: false, fallback);

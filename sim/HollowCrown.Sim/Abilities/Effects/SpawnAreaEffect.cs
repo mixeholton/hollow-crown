@@ -7,7 +7,8 @@ namespace HollowCrown.Sim.Abilities
     /// "onPulse": [ { "type": "Damage", … } ] }</c>. Leaves a circle on the aimed point (the caster's position for
     /// self-cast) that runs <c>onPulse</c> on every matching unit inside, first after <c>delay</c> seconds and then
     /// every <c>interval</c> seconds while the area lasts. 3 s at 0.5 s from delay 0 is 6 pulses. With
-    /// <c>"trampleRadius"</c> it is a seed: an enemy body within that radius before the first pulse destroys it.
+    /// <c>"trampleRadius"</c> it is a seed: an enemy body within that radius before the first pulse destroys it. With <c>"contested": true</c> it is a
+    /// standard, for whoever holds the ground.
     /// </summary>
     public sealed class SpawnAreaEffect : IEffect
     {
@@ -17,6 +18,8 @@ namespace HollowCrown.Sim.Abilities
         public RankedValue Delay { get; private set; }
         /// <summary>Above 0: enemies stepping within this radius before the first pulse destroy the area (a seed).</summary>
         public RankedValue TrampleRadius { get; private set; }
+        /// <summary>Blaise's standard: works only while his side holds the ground (<see cref="Areas.GroundArea.IsContested"/>).</summary>
+        public bool Contested { get; private set; }
         public Affects Affects { get; private set; }
         public IEffect[] OnPulse { get; private set; } = System.Array.Empty<IEffect>();
         /// <summary>The ability this effect belongs to, given to the area so clients know what to draw.</summary>
@@ -27,7 +30,7 @@ namespace HollowCrown.Sim.Abilities
             int rank = ctx.Rank;
             ctx.World.Areas.Spawn(ctx.Caster, ctx.Point, Radius.At(rank), Affects, rank, ctx.World.Tick,
                 SimInfo.SecondsToTicks(Delay.At(rank)), SimInfo.SecondsToTicks(Interval.At(rank)),
-                SimInfo.SecondsToTicks(Duration.At(rank)), OnPulse, trampleRadius: TrampleRadius.At(rank), ability: Ability);
+                SimInfo.SecondsToTicks(Duration.At(rank)), OnPulse, trampleRadius: TrampleRadius.At(rank), ability: Ability, contested: Contested);
         }
 
         public static SpawnAreaEffect Read(ObjectReader r, EffectRegistry registry)
@@ -39,6 +42,7 @@ namespace HollowCrown.Sim.Abilities
                 Interval = r.RequireRanked("interval"),
                 Delay = r.OptionalRanked("delay", 0f),
                 TrampleRadius = r.OptionalRanked("trampleRadius", 0f),
+                Contested = r.OptionalBool("contested", false),
                 Affects = r.OptionalEnum("affects", Affects.Enemies),
                 OnPulse = registry.ParseList(r, "onPulse"),
                 Ability = EffectOwner.AbilityOf(r.Path),

@@ -54,6 +54,11 @@ namespace HollowCrown.Sim.Claimants
         /// <summary>Ilse's passive: most tethers on one target (0: none) and how long they last.</summary>
         public int TetherLimit;
         public float TetherSeconds;
+        /// <summary>Tobias's passive: the share of a blow his bell stores (0: no bell), and the most it holds as a share of max health.</summary>
+        public float PealRatio;
+        public float PealCap;
+        /// <summary>Gawen's passive: more damage from further away.</summary>
+        public Combat.LongShot LongShot;
     }
 
     /// <summary>All Claimants. Strict loading against an ability library; every error at once.</summary>
@@ -122,24 +127,7 @@ namespace HollowCrown.Sim.Claimants
                 ReadStats(c, d);
                 ReadAbilities(c, d, abilities);
                 ObjectReader? passive = c.OptionalObject("passive");
-                if (passive != null)
-                {
-                    string type = passive.RequireString("type");
-                    if (type == "Sentence")
-                    {
-                        d.SentenceRatio = passive.RequireFloat("ratio");
-                        if (!(d.SentenceRatio > 0f)) passive.Error("ratio must be positive");
-                    }
-                    else if (type == "Tether")
-                    {
-                        float max = passive.RequireFloat("max");
-                        d.TetherLimit = (int)max;
-                        d.TetherSeconds = passive.RequireFloat("seconds");
-                        if (d.TetherLimit < 1 || d.TetherLimit != max || !(d.TetherSeconds > 0f)) passive.Error("max must be a whole number from 1 and seconds positive");
-                    }
-                    else passive.Error($"unknown passive '{type}' (known: Sentence, Tether)");
-                    passive.ReportUnknownProperties();
-                }
+                if (passive != null) ReadPassive(passive, d);
                 c.ReportUnknownProperties();
                 if (d.Id.Length == 0) continue;
                 if (!ids.Add(d.Id)) c.Error($"duplicate claimant id '{d.Id}'");
@@ -148,6 +136,37 @@ namespace HollowCrown.Sim.Claimants
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
             return new ClaimantCatalogue(all.ToArray());
+        }
+
+        private static void ReadPassive(ObjectReader passive, ClaimantDefinition d)
+        {
+            string type = passive.RequireString("type");
+            switch (type)
+            {
+                case "Sentence":
+                    d.SentenceRatio = passive.RequireFloat("ratio");
+                    if (!(d.SentenceRatio > 0f)) passive.Error("ratio must be positive");
+                    break;
+                case "Tether":
+                    float max = passive.RequireFloat("max");
+                    d.TetherLimit = (int)max;
+                    d.TetherSeconds = passive.RequireFloat("seconds");
+                    if (d.TetherLimit < 1 || d.TetherLimit != max || !(d.TetherSeconds > 0f)) passive.Error("max must be a whole number from 1 and seconds positive");
+                    break;
+                case "Peal":
+                    d.PealRatio = passive.RequireFloat("ratio");
+                    d.PealCap = passive.RequireFloat("cap");
+                    if (!(d.PealRatio > 0f) || !(d.PealCap > 0f)) passive.Error("ratio and cap must be positive");
+                    break;
+                case "LongShot":
+                    d.LongShot = new Combat.LongShot(passive.RequireFloat("from"), passive.RequireFloat("perMetre"), passive.RequireFloat("max"));
+                    if (d.LongShot.From < 0f || !(d.LongShot.PerMetre > 0f) || !(d.LongShot.Max > 0f)) passive.Error("from must not be negative, perMetre and max must be positive");
+                    break;
+                default:
+                    passive.Error($"unknown passive '{type}' (known: Sentence, Tether, Peal, LongShot)");
+                    break;
+            }
+            passive.ReportUnknownProperties();
         }
 
         private static ClaimantStrength[] ReadStrengths(ObjectReader c)

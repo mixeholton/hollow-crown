@@ -116,6 +116,24 @@ namespace HollowCrown.Sim
                     WriteFloat(unit.Vow.Share);
                     WriteFloat(unit.Vow.Effect!.Range.At(unit.Vow.Rank));
                 }
+                WriteFloat(unit.Peal.Ratio);
+                WriteFloat(unit.Peal.Cap);
+                WriteFloat(unit.Peal.Stored);
+                WriteLong(unit.Peal.RungAtTick);
+                WriteFloat(unit.LongShot.From);
+                WriteFloat(unit.LongShot.PerMetre);
+                WriteFloat(unit.LongShot.Max);
+                WriteLong(unit.SeenSinceTick);
+                WriteInt(unit.Prophecy.IsActive ? 1 : 0);
+                if (unit.Prophecy.IsActive)
+                {
+                    WriteInt(unit.Prophecy.Seer.Index);
+                    WriteInt(unit.Prophecy.Seer.Generation);
+                    WriteInt(unit.Prophecy.Rank);
+                    WriteLong(unit.Prophecy.ExpiresAt);
+                    WriteFloat(unit.Prophecy.Owed);
+                    WriteFloat(unit.Prophecy.Lost);
+                }
                 WriteInt(unit.HasCrownAura ? 1 : 0);
                 for (int s = 0; s < Items.Inventory.Slots; s++)
                 {
@@ -306,6 +324,7 @@ namespace HollowCrown.Sim
                 WriteInt(a.OnPulse.Length);
                 WriteInt(a.GlyphKind);
                 WriteFloat(a.TrampleRadius);
+                WriteInt(a.IsContested ? 1 : 0);
             }
         }
 

@@ -86,6 +86,21 @@ namespace HollowCrown.Sim.Units
         public OathState Oath { get; } = new OathState();
         public VowState Vow { get; } = new VowState();
 
+        /// <summary>Tobias's bell, if this unit carries it.</summary>
+        public PealState Peal { get; } = new PealState();
+
+        /// <summary>What Ysolt foretold for this unit, if anything.</summary>
+        public ProphecyState Prophecy { get; } = new ProphecyState();
+
+        /// <summary>Gawen's passive; the default for everyone else.</summary>
+        public Combat.LongShot LongShot { get; internal set; }
+
+        /// <summary>
+        /// Claimants, with fog: the vision update since which the other team has seen this unit without a break; 0
+        /// while it does not (Linnet's <see cref="Abilities.UnseenEffect"/>).
+        /// </summary>
+        public long SeenSinceTick { get; internal set; }
+
         /// <summary>Ends this unit's vow, if any, for its partner too.</summary>
         internal void BreakVow()
         {
@@ -340,6 +355,10 @@ namespace HollowCrown.Sim.Units
             RecallStartTick = 0;
             Oath.Clear();
             Vow.Clear();
+            Peal.Clear();
+            Prophecy.Clear();
+            LongShot = default;
+            SeenSinceTick = 0;
             Hidden.Clear();
             SentenceRatio = 0f;
             ClearSentence();
@@ -369,6 +388,9 @@ namespace HollowCrown.Sim.Units
             BreakVow();
             PackBallista(0);
             ClearSentence();
+            Peal.Silence();
+            Prophecy.Clear();
+            SeenSinceTick = 0;
             ClearTethers();
             StopOrders();
             Displacement.Clear();

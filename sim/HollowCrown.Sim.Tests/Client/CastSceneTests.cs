@@ -97,18 +97,18 @@ public class CastSceneTests
         }
     }
 
-    // ---------------------------------------------------------------- all forty
+    // ---------------------------------------------------------------- every one
 
-    private static IEnumerable<ClaimantDefinition> Ten() => Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i]);
-    private static IEnumerable<string> Forty() => Ten().SelectMany(c => c.Abilities.Select(a => a.Id));
+    private static IEnumerable<ClaimantDefinition> Everybody() => Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i]);
+    private static IEnumerable<string> Every() => Everybody().SelectMany(c => c.Abilities.Select(a => a.Id));
 
     /// <summary>
     /// Whatever is cast, both sides are shown it landing, in its own colour, where it lands and as wide as it hits.
     /// </summary>
-    [TestCaseSource(nameof(Forty))]
-    public void Each_of_the_forty_abilities_is_seen_to_go_off(string ability)
+    [TestCaseSource(nameof(Every))]
+    public void Every_ability_there_is_is_seen_to_go_off(string ability)
     {
-        ClaimantDefinition who = Ten().Single(c => c.Abilities.Any(x => x.Id == ability));
+        ClaimantDefinition who = Everybody().Single(c => c.Abilities.Any(x => x.Id == ability));
         int slot = who.Abilities.ToList().FindIndex(x => x.Id == ability);
         AbilityDefinition a = who.Abilities[slot];
         var rig = new Rig(who.Id);
@@ -151,7 +151,7 @@ public class CastSceneTests
     }
 
     [Test]
-    public void There_are_forty() => Assert.That(Forty().Distinct().Count(), Is.EqualTo(40));
+    public void Each_Claimant_has_four_of_its_own() => Assert.That(Every().Distinct().Count(), Is.EqualTo(4 * Content.Claimants.Count));
 
     // ---------------------------------------------------------------- the warning
 

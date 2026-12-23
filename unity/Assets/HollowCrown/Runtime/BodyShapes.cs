@@ -48,6 +48,11 @@ namespace HollowCrown.View
                 case "claimant.rook": Rook(mesh, side); break;
                 case "claimant.sorrel": Sorrel(mesh, side); break;
                 case "claimant.wren": Wren(mesh, side); break;
+                case "claimant.tobias": Tobias(mesh, side); break;
+                case "claimant.linnet": Linnet(mesh, side); break;
+                case "claimant.ysolt": Ysolt(mesh, side); break;
+                case "claimant.gawen": Gawen(mesh, side); break;
+                case "claimant.blaise": Blaise(mesh, side); break;
                 default: Person(mesh, Wool, Wool * 0.8f, 0.32f, 0.27f, side); break;
             }
             mesh.Still();

@@ -20,6 +20,9 @@ namespace HollowCrown.Sim.Claimants
             u.SentenceRatio = definition.SentenceRatio;
             u.TetherLimit = definition.TetherLimit;
             u.TetherTicks = SimInfo.SecondsToTicks(definition.TetherSeconds);
+            u.Peal.Ratio = definition.PealRatio;
+            u.Peal.Cap = definition.PealCap;
+            u.LongShot = definition.LongShot;
             for (int s = 0; s < definition.Abilities.Length; s++) u.Abilities.Assign(s, definition.Abilities[s]);
             u.SkillPoints = 1;
             u.RespawnPoint = at;

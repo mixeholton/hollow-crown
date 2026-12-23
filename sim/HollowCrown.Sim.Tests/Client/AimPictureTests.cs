@@ -112,7 +112,7 @@ public class AimPictureTests
             for (int t = 0; t < 100 && !felt; t++)
             {
                 match.Step();
-                felt = body.Health != before || body.Statuses.Has(StatusKind.Slow, world.Tick);
+                felt = body.Health != before || body.Statuses.Has(StatusKind.Slow, world.Tick) || body.Statuses.Has(StatusKind.StatModifier, world.Tick);
             }
             Assert.That(felt, Is.EqualTo(outside < 0f), $"aimed at {aim}, a body at {place}, {outside:F3} m outside the picture");
             if (felt) hit++;

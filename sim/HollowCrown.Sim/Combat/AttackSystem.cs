@@ -74,7 +74,7 @@ namespace HollowCrown.Sim.Combat
         /// <summary>Melee hits instantly; ranged launches a homing projectile with damage fixed now.</summary>
         private static void LandAttack(World world, Unit unit, Unit target)
         {
-            float damage = unit.Stats.Get(StatId.AttackDamage);
+            float damage = unit.Stats.Get(StatId.AttackDamage) * unit.LongShot.Multiplier(unit.EdgeDistanceTo(target));
             float projectileSpeed = unit.AutoAttack.ProjectileSpeed;
             if (projectileSpeed > 0f)
                 world.Projectiles.SpawnHoming(unit, target, projectileSpeed, DamageType.Physical, damage);

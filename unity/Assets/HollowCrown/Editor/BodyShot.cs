@@ -30,7 +30,9 @@ namespace HollowCrown.Editor
             var root = new GameObject("Bodies");
             using (var views = new UnitViews(root.transform, materials))
             {
-                Row(root, views, claimants, "claimants", 1.75f, camera, shoot, 0u);
+                const int row = 8; // as many as the close picture is wide
+                for (int from = 0; from < claimants.Count; from += row)
+                    Row(root, views, claimants.GetRange(from, Math.Min(row, claimants.Count - from)), $"claimants-{from / row + 1}", 1.75f, camera, shoot, 0u);
                 Row(root, views, monsters, "monsters", 3.1f, camera, shoot, 0u);
                 // Standing, two halves of a step, drawn back, at the blow, hurt, hidden.
                 var states = new[] { 0u, 255u << 8 | 64u, 255u << 8 | 192u, 129u << 16, 127u << 16, 31u << 24, 1u << 29 };

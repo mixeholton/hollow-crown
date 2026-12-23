@@ -33,6 +33,11 @@ namespace HollowCrown.Harness
         /// match (a check for side bias).
         /// </summary>
         public bool Mirror { get; set; }
+        /// <summary>
+        /// Who plays five a side: "first", the first two of every role (the ten every tuned number was made with, and
+        /// every line-up of them in 32 matches), or "all", everybody in turn (<see cref="Soak.Pairing"/>).
+        /// </summary>
+        public string Roster { get; set; } = "first";
         /// <summary>Matches played at once. More than one makes the tick timings noisier: use 1 for a clean profile.</summary>
         public int Parallel { get; set; } = Environment.ProcessorCount;
     }
@@ -148,19 +153,43 @@ namespace HollowCrown.Harness
             var roles = new List<string>[5];
             for (int r = 0; r < roles.Length; r++) roles[r] = new List<string>();
             for (int i = 0; i < content.Claimants.Count; i++) roles[(int)content.Claimants[i].Role].Add(content.Claimants[i].Id);
-            if (roles.Any(r => r.Count != 2))
+            if (roles.Any(r => r.Count < 2))
                 throw new InvalidOperationException("five-a-side soaks need two Claimants of every role");
+            bool everybody = options.Roster == "all";
             int mask = (index / 2) % 16; // the Solo pair is fixed: the other half of each split is its swap
             var one = new string[5];
             var two = new string[5];
             for (int r = 0; r < 5; r++)
             {
                 int pick = r == 0 ? 0 : (mask >> (r - 1)) & 1;
-                one[r] = roles[r][pick];
-                two[r] = roles[r][1 - pick];
+                (int a, int b) = everybody ? Pairing(roles[r].Count, r, index / 2) : (pick, 1 - pick);
+                one[r] = roles[r][a];
+                two[r] = roles[r][b];
             }
             bool swapped = index % 2 == 1;
             return new MatchConfig { Seed = seed, Team1 = swapped ? two : one, Team2 = swapped ? one : two };
+        }
+
+        /// <summary>
+        /// Which two of a role's <paramref name="count"/> Claimants meet in split <paramref name="split"/>. Every pair
+        /// meets once before any meets again, in an order drawn anew for each role and round, so everybody plays as
+        /// often as the others of their role and with ever different company. The same for every seed.
+        /// </summary>
+        public static (int One, int Two) Pairing(int count, int role, int split)
+        {
+            int pairs = count * (count - 1) / 2;
+            var order = new (int, int)[pairs];
+            int n = 0;
+            for (int a = 0; a < count; a++)
+                for (int b = a + 1; b < count; b++) order[n++] = (a, b);
+            var random = new Pcg32((ulong)(split / pairs * 5 + role), stream: 0x51);
+            for (int i = pairs - 1; i > 0; i--)
+            {
+                int j = random.NextInt(i + 1);
+                (order[i], order[j]) = (order[j], order[i]);
+            }
+            (int one, int two) = order[split % pairs];
+            return (new Pcg32((ulong)(split * 5 + role), stream: 0x52).NextInt(2) == 0) ? (one, two) : (two, one);
         }
 
         /// <summary>

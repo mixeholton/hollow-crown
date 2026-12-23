@@ -24,6 +24,9 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("Reel", r => ReelEffect.Read(r, registry));
             registry.Register("Deploy", DeployEffect.Read);
             registry.Register("Vow", r => VowEffect.Read(r, registry));
+            registry.Register("Toll", r => TollEffect.Read(r, registry));
+            registry.Register("Unseen", r => UnseenEffect.Read(r, registry));
+            registry.Register("Foretell", r => ForetellEffect.Read(r, registry));
         }
     }
 }

@@ -23,7 +23,7 @@ public class MatchFactoryTests
     {
         GameContent c = Content();
         Assert.That(c.Map.Id, Is.EqualTo("hollow_court"));
-        Assert.That(c.Claimants.Count, Is.EqualTo(10));
+        Assert.That(c.Claimants.Count, Is.GreaterThanOrEqualTo(15));
         Assert.That(new object[] { c.Structures, c.Levies, c.Monsters, c.Crown, c.Regalia, c.Economy, c.Abilities }, Has.None.Null);
     }
 
@@ -39,6 +39,33 @@ public class MatchFactoryTests
         var e = Assert.Throws<ContentException>(() => GameContent.Load(Broken))!;
         Assert.That(e.Errors.Any(m => m.StartsWith("economy/economy.json: ")), Is.True, string.Join("\n", e.Errors));
         Assert.That(e.Errors.Any(m => m.StartsWith("abilities/claimants.json: ")), Is.True);
+    }
+
+    private static string Teams(int size, params string[] picks)
+    {
+        MatchConfig c = MatchConfig.WithPicks(Content(), size, 9, picks);
+        Assert.That(c.Seed, Is.EqualTo(9UL));
+        return string.Join(" v ", new[] { c.Team1, c.Team2 }.Select(t => string.Join(",", t.Select(id => id.Substring(9)))));
+    }
+
+    [Test]
+    public void Whoever_is_picked_takes_the_seat_of_their_role_from_the_standard_line_up()
+    {
+        const string standard = "brakka,mordaunt,vesper,ilse,sorrel v grael,kesh,quill,rook,wren";
+        Assert.That(Teams(5), Is.EqualTo(standard));
+        Assert.That(Teams(5, "quill", "brakka"), Is.EqualTo(standard), "in it already");
+        Assert.That(Teams(5, "tobias"), Is.EqualTo("tobias,mordaunt,vesper,ilse,sorrel v grael,kesh,quill,rook,wren"));
+        Assert.That(Teams(5, "vesper", "claimant.Ysolt"), Is.EqualTo("brakka,mordaunt,vesper,ilse,sorrel v grael,kesh,ysolt,rook,wren"), "not from another pick");
+        Assert.That(Teams(5, "LINNET", "gawen", "blaise", "linnet"), Is.EqualTo("brakka,linnet,vesper,gawen,blaise v grael,kesh,quill,rook,wren"));
+        Assert.That(Teams(1, "ysolt"), Is.EqualTo("ysolt v quill"));
+    }
+
+    [Test]
+    public void A_pick_nobody_knows_or_without_a_seat_is_refused()
+    {
+        Assert.That(Assert.Throws<System.ArgumentException>(() => Teams(5, "odo"))!.Message, Does.Contain("no Claimant is called 'odo'"));
+        Assert.That(Assert.Throws<System.ArgumentException>(() => Teams(5, "vesper", "quill", "ysolt"))!.Message, Does.Contain("no seat for claimant.ysolt"));
+        Assert.That(Assert.Throws<System.ArgumentException>(() => Teams(1, "tobias"))!.Message, Does.Contain("none left for a Solo"));
     }
 
     [TestCase(1)]

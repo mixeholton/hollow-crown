@@ -53,6 +53,45 @@ namespace HollowCrown.Sim.Setup
             }
             return new MatchConfig { Seed = seed, Team1 = one, Team2 = two };
         }
+
+        /// <summary>
+        /// The default line-ups with <paramref name="picks"/> in them ("tobias" or "claimant.tobias"): whoever is not
+        /// there already takes the seat of the same role, on Team 1 first and on Team 2 if another pick has that one.
+        /// </summary>
+        /// <exception cref="ArgumentException">Nobody has that name, or there is no seat left for them.</exception>
+        public static MatchConfig WithPicks(GameContent content, int teamSize, ulong seed, IReadOnlyList<string> picks)
+        {
+            MatchConfig config = Standard(teamSize, seed);
+            string[][] teams = { new List<string>(config.Team1).ToArray(), new List<string>(config.Team2).ToArray() };
+            var wanted = new HashSet<string>();
+            foreach (string pick in picks) wanted.Add(Named(content, pick).Id);
+            foreach (string id in wanted)
+            {
+                if (Array.IndexOf(teams[0], id) >= 0 || Array.IndexOf(teams[1], id) >= 0) continue;
+                Claimants.ClaimantRole role = content.Claimants.Get(id).Role;
+                bool seated = false;
+                for (int t = 0; t < 2 && !seated; t++)
+                    for (int s = 0; s < teams[t].Length && !seated; s++)
+                    {
+                        if (wanted.Contains(teams[t][s]) || content.Claimants.Get(teams[t][s]).Role != role) continue;
+                        teams[t][s] = id;
+                        seated = true;
+                    }
+                if (!seated) throw new ArgumentException($"no seat for {id}: a {teamSize}v{teamSize} has none left for a {role}");
+            }
+            return new MatchConfig { Seed = seed, Team1 = teams[0], Team2 = teams[1] };
+        }
+
+        private static Claimants.ClaimantDefinition Named(GameContent content, string name)
+        {
+            for (int i = 0; i < content.Claimants.Count; i++)
+            {
+                string id = content.Claimants[i].Id;
+                if (string.Equals(id, name, StringComparison.OrdinalIgnoreCase) || string.Equals(id, "claimant." + name, StringComparison.OrdinalIgnoreCase))
+                    return content.Claimants[i];
+            }
+            throw new ArgumentException($"no Claimant is called '{name}'");
+        }
     }
 
     /// <summary>A world ready to play, the match that steps it, and each team's Claimants in pick order.</summary>
@@ -126,8 +165,8 @@ namespace HollowCrown.Sim.Setup
             new AttackSystem(),
             new ProjectileSystem(),
             new AreaSystem(),
-            // Economy: abilities settle first, so this tick's oath, vow and execution kills are paid for.
-            new HideSystem(), new OathSystem(), new SentenceSystem(), new VowSystem(), new RecallSystem(content.Economy),
+            // Economy: abilities settle first, so this tick's oath, vow, prophecy and execution kills are paid for.
+            new HideSystem(), new OathSystem(), new SentenceSystem(), new VowSystem(), new PealSystem(), new ProphecySystem(), new RecallSystem(content.Economy),
             new EconomySystem(content.Economy), new IncomeSystem(content.Economy), new FountainSystem(content.Economy, content.Map),
             new CrownSystem(),
             new VisionSystem(),

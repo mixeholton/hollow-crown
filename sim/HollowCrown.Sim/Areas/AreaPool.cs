@@ -29,7 +29,7 @@ namespace HollowCrown.Sim.Areas
         /// </summary>
         public bool Spawn(Unit source, Vec2 center, float radius, Affects affects, int rank, long nowTick,
             long delayTicks, long intervalTicks, long durationTicks, IEffect[] onPulse, int glyphKind = 0,
-            float trampleRadius = 0f, string ability = "")
+            float trampleRadius = 0f, string ability = "", bool contested = false)
         {
             if (!(radius > 0f) || durationTicks <= 0 || delayTicks < 0) return false;
             if (Count == _slots.Length)
@@ -53,6 +53,7 @@ namespace HollowCrown.Sim.Areas
             a.GlyphKind = glyphKind;
             a.Ability = ability;
             a.TrampleRadius = trampleRadius > 0f ? trampleRadius : 0f;
+            a.IsContested = contested;
             Count++;
             return true;
         }

@@ -41,18 +41,30 @@ namespace HollowCrown.Sim.Vision
                 if (unit.Id == carrier)
                 {
                     unit.VisibleMask = Unit.VisibleToTeam1 | Unit.VisibleToTeam2; // the Crowned one hides from nobody
+                    Watch(unit, tick);
                     continue;
                 }
                 if (unit.Hidden.IsActive)
                 {
                     unit.VisibleMask = unit.Team == TeamId.Team1 ? Unit.VisibleToTeam1 : Unit.VisibleToTeam2; // inside a Levy
+                    Watch(unit, tick);
                     continue;
                 }
                 byte mask = 0;
                 if (unit.Team == TeamId.Team1 || grid.Sees(TeamId.Team1, unit.Position)) mask |= Unit.VisibleToTeam1;
                 if (unit.Team == TeamId.Team2 || grid.Sees(TeamId.Team2, unit.Position)) mask |= Unit.VisibleToTeam2;
                 unit.VisibleMask = mask;
+                Watch(unit, tick);
             }
+        }
+
+        /// <summary>Since when the other team has had its eyes on a Claimant (<see cref="Unit.SeenSinceTick"/>).</summary>
+        private static void Watch(Unit unit, long tick)
+        {
+            if (unit.Role != UnitRole.Claimant) return;
+            byte others = unit.Team == TeamId.Team1 ? Unit.VisibleToTeam2 : Unit.VisibleToTeam1;
+            if ((unit.VisibleMask & others) == 0) unit.SeenSinceTick = 0;
+            else if (unit.SeenSinceTick == 0) unit.SeenSinceTick = tick;
         }
     }
 }

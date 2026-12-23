@@ -440,7 +440,7 @@ public class FieldSceneTests
             float most = Math.Max(r, Math.Max(g, b)), least = Math.Min(r, Math.Min(g, b)), strong = most - least;
             Assert.That(b - Math.Max(r, g) > 0.25f && r < 0.6f && g > r || r - Math.Max(g, b) > 0.35f && strong > 0.45f, Is.False, $"{look.Ability} looks like a team");
         }
-        Assert.That((launched, laid), Is.EqualTo((6, 9)));
+        Assert.That((launched, laid), Is.EqualTo((8, 14)));
         Assert.That(looks[0].Colour, Is.EqualTo(EffectLooks.AttackColour));
         Assert.That(looks[9999], Is.SameAs(looks[0]));
     }

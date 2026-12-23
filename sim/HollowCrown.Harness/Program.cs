@@ -14,7 +14,7 @@ namespace HollowCrown.Harness
     {
         public const string Usage =
             "usage: soak|balance [--matches N] [--size 1|3|5] [--seed N] [--bots dummy|easy|medium|hard] [--vs ...]\n" +
-            "            [--minutes M] [--parallel P] [--mirror] [--content DIR]\n" +
+            "            [--minutes M] [--parallel P] [--mirror] [--roster first|all] [--content DIR]\n" +
             "       replay record --out FILE [--size --seed --bots --vs --minutes --content]\n" +
             "       replay check FILE... [--content DIR]   |   replay rerecord FILE... [--content DIR]\n" + Chaos.Usage;
 
@@ -113,6 +113,10 @@ namespace HollowCrown.Harness
                     case "--minutes":
                         o.MaxMinutes = double.Parse(value, CultureInfo.InvariantCulture);
                         if (!(o.MaxMinutes > 0)) throw new ArgumentException("--minutes must be above 0");
+                        break;
+                    case "--roster":
+                        if (value != "first" && value != "all") throw new ArgumentException($"--roster is first (two of every role) or all, not '{value}'");
+                        o.Roster = value;
                         break;
                     case "--parallel": o.Parallel = Positive(flag, value); break;
                     case "--content": content = value; break;

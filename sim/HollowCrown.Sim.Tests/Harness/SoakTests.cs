@@ -39,6 +39,7 @@ public class SoakTests
         Assert.That((o.Matches, o.TeamSize, o.Seed, o.Team1Bots, o.Team2Bots, o.MaxMinutes, o.Parallel), Is.EqualTo((3, 3, 9UL, "hard", "easy", 12.5, 2)));
         Assert.That(o.Mirror, Is.True);
         Assert.That(Program.Parse(new[] { "soak" }).Item1.Mirror, Is.False, "off unless asked for");
+        Assert.That((Program.Parse(new[] { "balance", "--roster", "all" }).Item1.Roster, o.Roster), Is.EqualTo(("all", "first")));
         Assert.That(content, Is.EqualTo("/x"));
     }
 
@@ -50,6 +51,7 @@ public class SoakTests
     [TestCase("soak --bots brilliant")]
     [TestCase("soak --minutes 0")]
     [TestCase("soak --fast 1")]
+    [TestCase("soak --roster ten")]
     public void A_bad_command_line_is_refused(string line)
     {
         string[] args = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -95,7 +97,9 @@ public class SoakTests
         Assert.That(lineups.Distinct().Count(), Is.EqualTo(32), "every line-up once");
         for (int i = 0; i < 32; i += 2)
             Assert.That(all[i + 1].Team1, Is.EqualTo(all[i].Team2), "each split is also played swapped");
-        foreach (string id in Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i].Id))
+        string[] ten = all[0].Team1.Concat(all[0].Team2).ToArray();
+        Assert.That(ten, Is.EquivalentTo(MatchConfig.Standard(5).Team1.Concat(MatchConfig.Standard(5).Team2)), "the first two of every role");
+        foreach (string id in ten)
             Assert.That(all.Count(c => c.Team1.Contains(id)), Is.EqualTo(16), $"{id} plays on each side equally");
     }
 
@@ -107,6 +111,46 @@ public class SoakTests
         foreach (MatchConfig c in all) Assert.That(c.Team2, Is.EqualTo(c.Team1));
         Assert.That(all.Select(c => string.Join(",", c.Team1)).Distinct().Count(), Is.EqualTo(4));
         Assert.That(all[1].Team1, Is.EqualTo(Soak.Lineup(Content, new SoakOptions(), 1).Team1), "the same seats as an ordinary soak's Team 1");
+    }
+
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(10)]
+    public void Every_pair_of_a_role_meets_once_before_any_meets_again(int count)
+    {
+        int pairs = count * (count - 1) / 2;
+        for (int role = 0; role < 5; role++)
+            for (int round = 0; round < 3; round++)
+            {
+                var met = Enumerable.Range(round * pairs, pairs).Select(k => Soak.Pairing(count, role, k)).ToArray();
+                foreach (var (a, b) in met) Assert.That((a, b), Is.EqualTo((Math.Clamp(a, 0, count - 1), Math.Clamp(b, 0, count - 1))));
+                Assert.That(met.Select(p => (Math.Min(p.One, p.Two), Math.Max(p.One, p.Two))).Where(p => p.Item1 != p.Item2).Distinct().Count(), Is.EqualTo(pairs));
+            }
+        string Round(int role, int round) => string.Join(" ", Enumerable.Range(round * pairs, pairs).Select(k => Soak.Pairing(count, role, k)).Select(p => $"{Math.Min(p.One, p.Two)}-{Math.Max(p.One, p.Two)}"));
+        if (count == 10) Assert.That(new[] { Round(0, 0), Round(0, 1), Round(1, 0), Round(1, 1) }, Is.Unique, "a new order each round, and for each role");
+        int first = Enumerable.Range(0, 400).Count(k => { var (a, b) = Soak.Pairing(count, 0, k); return a < b; });
+        Assert.That(first, Is.InRange(150, 250), "either of the two is as often on the first team");
+    }
+
+    [Test]
+    public void A_soak_of_everybody_gives_all_of_a_role_as_many_matches_in_ever_new_company()
+    {
+        var options = new SoakOptions { Roster = "all" };
+        int each = Content.Claimants.Count / 5, matches = 2 * 2 * each * (each - 1) / 2; // two rounds of every pair, both ways round
+        MatchConfig[] all = Enumerable.Range(0, matches).Select(i => Soak.Lineup(Content, options, i)).ToArray();
+        foreach (string id in Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i].Id))
+        {
+            Assert.That(all.Count(c => c.Team1.Contains(id)), Is.EqualTo(matches / each), id);
+            Assert.That(all.Count(c => c.Team2.Contains(id)), Is.EqualTo(matches / each), id);
+        }
+        foreach (MatchConfig c in all)
+        {
+            Assert.That(c.Team1.Concat(c.Team2).Distinct().Count(), Is.EqualTo(10));
+            Assert.That(c.Team1.Select(id => Content.Claimants.Get(id).Role), Is.EqualTo(Enum.GetValues<HollowCrown.Sim.Claimants.ClaimantRole>()));
+        }
+        Assert.That(all[1].Team1, Is.EqualTo(all[0].Team2), "swapped");
+        Assert.That(all.Select(c => string.Join(",", c.Team1)).Distinct().Count(), Is.GreaterThan(matches * 3 / 4));
+        Assert.That(all[2].Team1, Is.Not.EqualTo(all[4].Team1));
     }
 
     [Test]

@@ -14,7 +14,7 @@ namespace HollowCrown.Server
     public static class Program
     {
         public const string Usage =
-            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--wait PLAYERS] [--ticks N] [--fast]\n" +
+            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,...] [--wait PLAYERS] [--ticks N] [--fast]\n" +
             "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
 
         public sealed class Options
@@ -34,6 +34,8 @@ namespace HollowCrown.Server
             public string? Replay;
             public int MinLatency, MaxLatency, Loss;
             public string? Content;
+            /// <summary>Claimants that must be in the match; the standard line-ups give up the seats of their roles.</summary>
+            public string[] Picks = Array.Empty<string>();
             /// <summary>Seconds of match time between bandwidth lines (0: only the summary at the end).</summary>
             public int StatsEvery = 60;
         }
@@ -53,7 +55,16 @@ namespace HollowCrown.Server
             }
             string root = o.Content ?? FindContent();
             GameContent content = GameContent.Load(relative => File.ReadAllText(Path.Combine(root, relative)));
-            MatchConfig config = MatchConfig.Standard(o.Size, o.Seed);
+            MatchConfig config;
+            try
+            {
+                config = MatchConfig.WithPicks(content, o.Size, o.Seed, o.Picks);
+            }
+            catch (ArgumentException e)
+            {
+                Console.Error.WriteLine(e.Message);
+                return 2;
+            }
             using var transport = new LiteNetTransport(maxConnections: 2 * o.Size + 4);
             var server = new MatchServer(content, config, transport, MatchOptions(o));
             // A bad link on purpose goes through a proxy in front of the server: clients connect to the proxy.
@@ -66,6 +77,7 @@ namespace HollowCrown.Server
                               $"key {LiteNetTransport.Key}" + (o.Fast ? ", unpaced" : ", 30 Hz") +
                               (proxy != null ? $", through a link of {o.MinLatency}-{o.MaxLatency} ms each way and {o.Loss}% loss" : "") +
                               (o.Wait > 0 ? $"; waiting for {o.Wait} player{(o.Wait == 1 ? "" : "s")}" : ""));
+            Console.WriteLine(Seats(config));
 
             using var cancel = new CancellationTokenSource();
             Console.CancelKeyPress += (_, e) =>
@@ -135,6 +147,20 @@ namespace HollowCrown.Server
             WaitForPlayers = o.Wait,
         };
 
+        /// <summary>
+        /// "seats: brakka 1-1, mordaunt 1-2, ...": who sits where, as the game's -hc-seat takes it (tools/play.sh reads it).
+        /// </summary>
+        public static string Seats(MatchConfig config)
+        {
+            var seats = new List<string>();
+            for (int team = 1; team <= 2; team++)
+            {
+                IReadOnlyList<string> side = team == 1 ? config.Team1 : config.Team2;
+                for (int place = 0; place < side.Count; place++) seats.Add($"{side[place].Substring("claimant.".Length)} {team}-{place + 1}");
+            }
+            return "seats: " + string.Join(", ", seats);
+        }
+
         public static Options Parse(string[] args)
         {
             var o = new Options();
@@ -182,6 +208,7 @@ namespace HollowCrown.Server
                         o.MaxLatency = Whole(flag, parts[1], o.MinLatency, 5000);
                         break;
                     case "--content": o.Content = value; break;
+                    case "--pick": o.Picks = value.Split(',', StringSplitOptions.RemoveEmptyEntries); break;
                     case "--stats-every": o.StatsEvery = Whole(flag, value, 0, 3600); break;
                     default: throw new ArgumentException($"unknown option {flag}");
                 }

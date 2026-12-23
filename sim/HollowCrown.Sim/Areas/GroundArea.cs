@@ -35,6 +35,12 @@ namespace HollowCrown.Sim.Areas
         /// </summary>
         public float TrampleRadius { get; internal set; }
 
+        /// <summary>
+        /// Blaise's standard: it pulses only while his side's Claimants inside are at least as many as the enemy's,
+        /// and is torn down at the first pulse that finds an enemy Claimant there and none of his own.
+        /// </summary>
+        public bool IsContested { get; internal set; }
+
         internal GroundArea(int slot) => Slot = slot;
 
         /// <summary>Its place in the pool, fixed for life: a client's handle for "the same area" from tick to tick.</summary>

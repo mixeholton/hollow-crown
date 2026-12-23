@@ -3,7 +3,7 @@
 # in your seat. On Windows play.cmd runs it.
 #   tools/play.sh [CLAIMANT [CLAIMANT]] [--bots easy|medium|hard]
 # One name: that seat, on the whole screen (vesper without a name). Two names: a window in each seat. Bots are easy
-# unless told otherwise. The game is built first when anything in it has changed since (about two minutes).
+# unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
 #   tools/play.sh --check   plays nothing: starts the same, without a window, and saves a picture 20 s into the match
 # Each match leaves its replay and its logs in playtests/ (ignored by git).
 set -euo pipefail
@@ -22,8 +22,9 @@ done
 case "$bots" in easy|medium|hard) ;; *) usage ;; esac
 [ ${#seats[@]} -gt 0 ] || seats=(vesper)
 [ ${#seats[@]} -le 2 ] || usage
+known=$(sed -n 's/.*"id": "claimant\.\([a-z]*\)".*/\1/p' content/claimants/claimants.json | tr '\n' ' ')
 for seat in "${seats[@]}"; do
-  case " brakka mordaunt vesper ilse sorrel grael kesh quill rook wren " in *" ${seat,,} "*) ;; *) echo "no Claimant is called '$seat': brakka mordaunt vesper ilse sorrel, against grael kesh quill rook wren"; exit 2 ;; esac
+  case " $known" in *" ${seat,,} "*) ;; *) echo "no Claimant is called '$seat': $known"; exit 2 ;; esac
 done
 if [ ${#seats[@]} -eq 2 ] && [ "${seats[0],,}" = "${seats[1],,}" ]; then echo "two windows need two Claimants"; exit 2; fi
 
@@ -43,15 +44,23 @@ fi
 windows() { command -v cygpath >/dev/null && cygpath -w "$1" || echo "$1"; } # a path as the game and .NET read it
 name="playtests/$(date +%Y-%m-%d_%H%M%S)"
 seed=$(( $(date +%s) % 100000 ))
-coproc SERVER { exec dotnet "$(windows "$server")" --port "$port" --bots "$bots" --wait "${#seats[@]}" --seed "$seed" --stats-every 0 --stop-on-input \
+coproc SERVER { exec dotnet "$(windows "$server")" --port "$port" --bots "$bots" --wait "${#seats[@]}" --pick "$(IFS=,; echo "${seats[*],,}")" --seed "$seed" --stats-every 0 --stop-on-input \
   --replay "$(windows "$root/$name.hcr")" --content "$(windows "$root/content")" > "$name.server.txt" 2>&1; }
 server_pid=$SERVER_PID
 exec {to_server}>&"${SERVER[1]}"
 stop_server() { echo stop 2>/dev/null >&"$to_server" || true; wait "$server_pid" 2>/dev/null || true; }
 trap stop_server EXIT
 trap '' PIPE
-for _ in $(seq 100); do grep -q '^server: ' "$name.server.txt" 2>/dev/null && break; kill -0 "$server_pid" 2>/dev/null || break; sleep 0.1; done
-grep -q '^server: ' "$name.server.txt" || { cat "$name.server.txt"; echo "the server did not start: is another match running?"; exit 1; }
+for _ in $(seq 100); do grep -q '^seats: ' "$name.server.txt" 2>/dev/null && break; kill -0 "$server_pid" 2>/dev/null || break; sleep 0.1; done
+grep -q '^seats: ' "$name.server.txt" || { cat "$name.server.txt"; echo "the server did not start: is another match running?"; exit 1; }
+
+# where each of them sits, as the server says: "seats: brakka 1-1, mordaunt 1-2, ..."
+places=()
+for seat in "${seats[@]}"; do
+  place=$(tr -d '\r' < "$name.server.txt" | sed -n "s/^seats: \(.*, \)\{0,1\}${seat,,} \([12]-[1-5]\).*/\2/p")
+  [ -n "$place" ] || { cat "$name.server.txt"; echo "$seat has no seat"; exit 1; }
+  places+=("$place")
+done
 
 # play: the game in every seat, until all windows are closed
 round=0
@@ -59,7 +68,7 @@ play() {
   local pids=() i options
   round=$((round + 1))
   for i in "${!seats[@]}"; do
-    options=(-hc-join "127.0.0.1:$port" -hc-seat "${seats[$i]}" -logFile "$(windows "$root/$name.${seats[$i]}-$round.log")")
+    options=(-hc-join "127.0.0.1:$port" -hc-seat "${places[$i]}" -logFile "$(windows "$root/$name.${seats[$i]}-$round.log")")
     [ ${#seats[@]} -eq 1 ] || options+=(-hc-window 1280x720)
     [ "$check" -eq 0 ] || options+=(-batchmode -hc-picture "$(windows "$root/$name.${seats[$i]}.png")")
     "$game" "${options[@]}" > /dev/null & # it writes its own log

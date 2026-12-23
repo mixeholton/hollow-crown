@@ -10,6 +10,7 @@ the other nine seats.
 |---|---|
 | `play.cmd` | Vesper, whole screen, easy bots |
 | `play.cmd ilse` | another Claimant: brakka, mordaunt, vesper, ilse, sorrel (one side); grael, kesh, quill, rook, wren (the other). Your own side is always blue |
+| `play.cmd tobias` | one of the five new ones: tobias (tank, takes Brakka's seat), linnet (assassin, Mordaunt's), ysolt (mage, Vesper's), gawen (marksman, Ilse's), blaise (support, Sorrel's). Their bodies are simple stand-ins |
 | `play.cmd vesper --bots medium` | better bots: `easy`, `medium`, `hard` |
 | `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
 

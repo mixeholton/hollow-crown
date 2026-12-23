@@ -980,7 +980,44 @@ starting points for playtests.
   Q Rebuke (targeted damage and a 1 s silence), E Sanctuary (a shield on an ally), R Last Rites (an 8 m heal and
   shield around her).
 
-Post-MVP: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
+### The bigger roster: fifty Claimants in all
+
+The owner wants forty more. They come in groups of five, one of every role, each with one mechanic nobody has yet.
+Rules, data, tests and bot matches first; bodies are painted stand-ins until the first ten have their models. The
+standard line-ups and every tuned number stay with the first ten; `soak`/`balance --roster all` plays everybody
+(`Soak.Pairing`: every pair of a role meets once before any meets again), and a match with somebody in particular
+comes from `MatchConfig.WithPicks` (the server's `--pick`).
+
+**Group 1**
+
+| Claimant | Role | Signature mechanic |
+|---|---|---|
+| **Tobias, the Bellringer** | Solo lane tank | Every blow he takes rings up in the cracked bell on his back; he lets it all out at once, and a full bell stuns. |
+| **Linnet, the Whisperer** | Jungle assassin | Hits far harder when the enemy does not see her, or has only just seen her. Counter-play is vision. |
+| **Ysolt, the Stargazer** | Mid mage | Foretells that an enemy will lose 15% of its health within 4 s. If anyone makes it come true, the stars strike too. |
+| **Gawen, the Longbowman** | Ranged carry | The further away he looses, the harder the arrow hits. Counter-play is to get close. |
+| **Blaise, the Herald** | Support | Plants a standard that serves whoever holds the ground: outnumbered it is dumb, enemies alone tear it down. |
+
+- **Tobias** (passive `{"type":"Peal","ratio":0.3,"cap":0.2}`, `Units/PealState`, `Toll` effect, `PealSystem`): 30% of
+  every enemy blow, after mitigation and shielded or not, is stored, up to 20% of his max health. Five seconds
+  without a blow and it dies away by a quarter of what it holds a second. Q Clapper (hit and slow), W Bronze Hymn (a shield for allies within 4 m), E Toll
+  (the store hurts every enemy within 3.5 m, each in full; full, it stuns 1 s), R Last Bell (three rings over 2 s, each lifting enemies off their feet).
+- **Linnet** (`Unseen` effect, `Unit.SeenSinceTick` kept by the vision system): unseen means the other team does not
+  see her, or has seen her for less than 1.5 s without a break. The Crowned one is always seen; without fog everybody is.
+  Q Stiletto (unseen: about +50% and a 0.75 s silence), W Slip Away (dash and speed), E Pinch the Wick (the target
+  keeps 15% of its sight for 2 to 3 s, so she can step out of it), R Word in the Dark (a leap to the target and a heavy blow, heavier unseen).
+- **Ysolt** (`Foretell` effect, `Units/ProphecyState` on the victim, `ProphecySystem`): any health lost counts, whoever
+  deals it; what a shield takes does not. True: magic damage and a 1 s stun at once. Time out: a small slow. One
+  prophecy a victim; it dies with the victim and outlives Ysolt's death. Q Falling Star (lands after 0.5 s), E Solar Wind (pushes all around her 3 m away), R Conjunction (three blasts).
+- **Gawen** (passive `{"type":"LongShot","from":3,"perMetre":0.07,"max":0.28}`, `Combat/LongShot`): attacks only,
+  measured edge to edge when the arrow leaves the bow. Q Clothyard Shaft (13 m skillshot), W Stave (pushes all around him 3.5 m away),
+  E Draw to the Ear (+1.25 m range and attack speed for 4 s), R Arrow Storm (3 s of arrows on a 4 m circle, with a slow).
+- **Blaise** (SpawnArea `"contested": true`): W Standard is a 4 m circle for 6 s that gives allies attack damage and
+  armour. At each pulse Claimants inside are counted: fewer allies than enemies and it does nothing, only enemies
+  and it is gone. Levies gain from it but do not count. Q Proclamation (skillshot with a push), E To Me! (shield and
+  speed for allies within 6 m), R King's Silence (damage and silence for enemies, a shield for allies, within 6 m).
+
+Later ideas: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).
 
 ### Earlier name candidates (kept for the record)

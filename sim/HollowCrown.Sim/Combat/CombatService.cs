@@ -80,10 +80,12 @@ namespace HollowCrown.Sim.Combat
                 target.LastAttacker = source.Id;
                 target.LastAttackedAtTick = Tick;
                 _score.Acted(source, target, Tick);
+                if (target.Peal.Ratio > 0f) target.Peal.Ring(mitigated, target.Stats.Get(StatId.MaxHealth), Tick);
             }
             float absorbed = target.Shields.Absorb(mitigated);
             float healthLost = Math.Min(target.Health, mitigated - absorbed);
             target.Health -= healthLost;
+            if (target.Prophecy.IsActive) target.Prophecy.Lost += healthLost;
             if (source != null && source.SentenceRatio > 0f && healthLost > 0f && source.Team != target.Team)
             {
                 // Mordaunt's Sentence: one Headsman per victim; a new one starts the count again.

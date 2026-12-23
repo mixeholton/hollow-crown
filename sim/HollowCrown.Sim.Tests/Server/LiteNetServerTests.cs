@@ -380,10 +380,27 @@ public class LiteNetServerTests
     // ---------------- Command line ----------------
 
     [Test]
+    public void The_server_tells_where_everybody_sits_as_the_game_takes_it()
+    {
+        MatchConfig config = MatchConfig.WithPicks(Content, 5, 1, new[] { "ysolt", "vesper" });
+        string seats = Program.Seats(config);
+        Assert.That(seats, Does.StartWith("seats: brakka 1-1, ").And.Contain(", vesper 1-3, ").And.Contain(", ysolt 2-3, "));
+        string[] all = seats.Substring("seats: ".Length).Split(", ");
+        Assert.That(all, Has.Length.EqualTo(10));
+        foreach (string[] seat in all.Select(s => s.Split(' ')))
+        {
+            var game = LaunchOptions.Parse(new[] { "-hc-join", "here", "-hc-seat", seat[1] });
+            Assert.That((game.Team == TeamId.Team1 ? config.Team1 : config.Team2)[game.Pick], Is.EqualTo("claimant." + seat[0]));
+        }
+    }
+
+    [Test]
     public void The_command_line_reads_every_option_and_refuses_bad_ones()
     {
         Program.Options o = Program.Parse(Array.Empty<string>());
         Assert.That((o.Port, o.Size, o.Seed, o.Bots, o.Fast, o.Ticks, o.StatsEvery), Is.EqualTo((7770, 5, 1UL, true, false, 60L * 60 * 30, 60)));
+        Assert.That(o.Picks, Is.Empty);
+        Assert.That(Program.Parse(new[] { "--pick", "tobias,ysolt" }).Picks, Is.EqualTo(new[] { "tobias", "ysolt" }));
         o = Program.Parse(new[] { "--port", "9000", "--size", "3", "--seed", "42", "--no-bots", "--ticks", "100", "--fast",
             "--replay", "r.hcr", "--latency", "60-90", "--loss", "5", "--content", "c", "--stats-every", "0" });
         Assert.That((o.Port, o.Size, o.Seed, o.Bots, o.Ticks, o.Fast, o.Replay, o.MinLatency, o.MaxLatency, o.Loss, o.Content, o.StatsEvery),
