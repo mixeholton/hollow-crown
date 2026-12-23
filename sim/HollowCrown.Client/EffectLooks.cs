@@ -24,12 +24,25 @@ namespace HollowCrown.Client
         /// <summary>Full width in metres of what it launches, as it hits.</summary>
         internal RankedValue Width;
         internal RankedValue Duration, Delay;
+        /// <summary>The circles it touches where it lands, the widest of which is drawn; none for one that touches only a unit.</summary>
+        internal readonly List<RankedValue> Circles = new List<RankedValue>();
+        /// <summary>It is cast on a unit, and lands wherever that one goes.</summary>
+        public bool OnUnit { get; internal set; }
+        /// <summary>It is cast on the caster itself, or away from it.</summary>
+        public bool OnSelf { get; internal set; }
         /// <summary>It does its own side good (a grove that heals), not the other harm.</summary>
         public bool Helps { get; internal set; }
 
         private static int Rank(int rank) => Math.Max(1, rank);
         public float WidthAt(int rank) => Width.At(Rank(rank));
         public float SpeedAt(int rank) => Speed.At(Rank(rank));
+        /// <summary>How far from where it lands it touches anyone, in metres; 0 for one that touches only a unit.</summary>
+        public float RadiusAt(int rank)
+        {
+            float widest = 0f;
+            for (int i = 0; i < Circles.Count; i++) widest = Math.Max(widest, Circles[i].At(Rank(rank)));
+            return widest;
+        }
         /// <summary>Seconds its area lies there, and of those the ones before it first does anything.</summary>
         public float DurationAt(int rank) => Duration.At(Rank(rank));
         public float DelayAt(int rank) => Delay.At(Rank(rank));
@@ -45,21 +58,46 @@ namespace HollowCrown.Client
 
         private static readonly Dictionary<string, int> Colours = new Dictionary<string, int>(StringComparer.Ordinal)
         {
+            ["brakka.chisel_strike"] = 0xC9B48E,
+            ["brakka.mortar_skin"] = 0xB9AE98,
+            ["brakka.raise_wall"] = 0xB9AE98,
+            ["brakka.collapse"] = 0xC9B48E,
+            ["grael.shield_bash"] = 0xD0D2C4,
+            ["grael.oath_of_advance"] = 0xE6C878,
+            ["grael.oath_of_guard"] = 0xE8E2C8,
+            ["grael.last_stand"] = 0xE6C878,
+            ["kesh.knife_flurry"] = 0xC4CDB8,
+            ["kesh.smoke_step"] = 0x6F6A78,
+            ["kesh.turncloak"] = 0x6F6A78,
+            ["kesh.betrayal"] = 0x8C6A9C,
+            ["mordaunt.cleave"] = 0xD9CFB4,
+            ["mordaunt.march_to_the_block"] = 0x9C8468,
+            ["mordaunt.execution"] = 0xEFE3BE,
             ["mordaunt.shackle"] = 0xD9CFB4,
             ["quill.glyph_of_fire"] = 0xFFB454,
             ["quill.glyph_of_binding"] = 0xA071C9,
             ["quill.blot"] = 0x4B3A78,
+            ["quill.final_edict"] = 0xFFB454,
             ["vesper.wick_bolt"] = 0xFFA63D,
             ["vesper.lantern"] = 0xFFA63D,
             ["vesper.snuff"] = 0x1C1A26,
             ["vesper.lights_out"] = 0x1C1A26,
             ["ilse.piercing_arrow"] = 0xA9C46A,
+            ["ilse.slip_the_line"] = 0xCDBE8A,
+            ["ilse.reel_in"] = 0xCDBE8A,
+            ["ilse.grand_hunt"] = 0xA9C46A,
             ["rook.bolt"] = 0xC08A50,
             ["rook.caltrops"] = 0x4F9A86,
+            ["rook.recoil"] = 0xC08A50,
+            ["rook.deploy"] = 0xC08A50,
             ["sorrel.thornwhip"] = 0x7FA05A,
             ["sorrel.seed"] = 0xD8A9B2,
             ["sorrel.bramble"] = 0x8A7A3A,
             ["sorrel.dead_queens_garden"] = 0xD8A9B2,
+            ["wren.rebuke"] = 0xEFE6D0,
+            ["wren.vow"] = 0xE4D3A0,
+            ["wren.sanctuary"] = 0xEFE6D0,
+            ["wren.last_rites"] = 0xE4D3A0,
         };
 
         private readonly EffectLook[] _looks;
@@ -74,13 +112,23 @@ namespace HollowCrown.Client
             {
                 string id = wire.Ability(i);
                 var look = new EffectLook(id, Colours.TryGetValue(id, out int colour) ? colour : NoColour);
-                foreach (IEffect effect in content.Abilities.Get(id).Effects)
+                AbilityDefinition ability = content.Abilities.Get(id);
+                look.OnUnit = ability.Targeting.Type == TargetingType.Unit;
+                look.OnSelf = ability.Targeting.Type == TargetingType.Self || ability.Targeting.Type == TargetingType.Direction;
+                foreach (IEffect effect in ability.Effects)
                 {
                     switch (effect)
                     {
                         case SpawnProjectileEffect e: (look.Speed, look.Width) = (e.Speed, e.Width); break;
-                        case SpawnAreaEffect e: (look.Duration, look.Delay, look.Helps) = (e.Duration, e.Delay, e.Affects == Affects.Allies); break;
-                        case GlyphEffect e: look.Duration = e.Duration; break;
+                        case SpawnAreaEffect e:
+                            (look.Duration, look.Delay, look.Helps) = (e.Duration, e.Delay, e.Affects == Affects.Allies);
+                            look.Circles.Add(e.Radius);
+                            break;
+                        case GlyphEffect e:
+                            look.Duration = e.Duration;
+                            look.Circles.Add(e.Radius);
+                            break;
+                        case IAreaEffect e when e.Area.Shape == AreaShape.Circle: look.Circles.Add(new RankedValue(e.Area.Radius)); break;
                     }
                 }
                 _looks[i] = look;

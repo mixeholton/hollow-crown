@@ -164,6 +164,60 @@ namespace HollowCrown.Tests
             Assert.That(UnitViews.Height(UnitKind.Claimant), Is.GreaterThan(UnitViews.Height(UnitKind.Levy)), "a Claimant stands above a Levy");
         }
 
+        /// <summary>Two minutes of a match with the hits: whoever the scene says was just hurt is lighter, and nobody else.</summary>
+        [Test]
+        public void Who_is_hurt_flashes_and_is_itself_again()
+        {
+            var match = new Match(MatchConfig.Standard(1, 3));
+            var hits = new HitScene();
+            var flashed = new HashSet<UnitKind>();
+            var block = new MaterialPropertyBlock();
+            int colour = Shader.PropertyToID("_BaseColor"), glow = Shader.PropertyToID("_Glow"), after = 0;
+            bool vesper = false;
+            for (int tick = 0; tick < 3 * 60 * 30; tick++)
+            {
+                match.Tick(_views, () =>
+                {
+                    match.History.TryGet((uint)match.Session.World.Tick, out Snapshot newest);
+                    hits.Update(match.Interpolator, match.Scene, newest, match.Session.Team1[0].Id);
+                    _views.Apply(match.Scene, match.Interpolator.RenderTick / 30, hits);
+                    for (int i = 0; i < match.Scene.Count; i++)
+                    {
+                        SceneUnit u = match.Scene[i];
+                        _views.TryGet(u.Id, out UnitObject view);
+                        float flash = hits.Flash(u.Id);
+                        if (view.Flashing != flash > 0f) Assert.Fail($"{u.Kind} flash {flash}, drawn {view.Flashing}");
+                        if (view.Body.HasPropertyBlock() != flash > 0f) Assert.Fail($"{u.Kind} flash {flash}, its block left over");
+                        if (flash <= 0f) continue;
+                        flashed.Add(u.Kind);
+                        view.Body.GetPropertyBlock(block);
+                        Color was = _views.Material(u).color, now = block.GetColor(colour);
+                        if (now.grayscale <= was.grayscale) Assert.Fail($"{u.Kind} no lighter: {now}, was {was}");
+                        if (view.Model != null)
+                        {
+                            vesper = true;
+                            Assert.That(view.Model.Renderer.HasPropertyBlock(), Is.True);
+                            float brightest = 0f;
+                            for (int m = 0; m < view.Model.Renderer.sharedMaterials.Length; m++)
+                            {
+                                view.Model.Renderer.GetPropertyBlock(block, m);
+                                if (!block.isEmpty && block.HasColor(glow)) brightest = block.GetColor(glow).r;
+                            }
+                            Assert.That(brightest, Is.EqualTo(UnitViews.FlashGlow * flash).Within(1e-3f));
+                        }
+                        after++;
+                    }
+                });
+            }
+            Assert.That(after, Is.GreaterThan(500));
+            Assert.That(flashed, Is.SupersetOf(new[] { UnitKind.Claimant, UnitKind.Levy }));
+            Debug.Log($"flashes: {after} of {string.Join(", ", flashed)}; a model among them: {vesper}");
+
+            match.Scene.Update(new SnapshotInterpolator());
+            _views.Apply(match.Scene, 1000, hits);
+            foreach (MeshRenderer r in _root.GetComponentsInChildren<MeshRenderer>(true)) Assert.That(r.HasPropertyBlock(), Is.False, "put away as it was made");
+        }
+
         [Test]
         public void Units_that_go_are_put_away_and_their_objects_reused()
         {

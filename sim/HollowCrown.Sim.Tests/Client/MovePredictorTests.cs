@@ -143,6 +143,7 @@ public class MovePredictorTests
         public MovePredictor Predictor { get; }
         public Random Random => _random;
         public ushort Frame { get; private set; }
+        public bool KnowsWalls = true;
 
         /// <summary>
         /// Sends <paramref name="command"/> in the next frame. The server applies it <paramref name="late"/> ticks after
@@ -188,6 +189,7 @@ public class MovePredictorTests
             foreach (var m in _inFlight.Where(m => m.Arrives <= t).OrderBy(m => m.Arrives).ToArray())
             {
                 Assert.That(_back.TryRead(new BitReader(m.Bytes, m.Bytes.Length), Wire), Is.True);
+                if (KnowsWalls && _back.Tick > Predictor.BaseTick) Navigation.UpdateWalls(_back);
                 Predictor.Reconcile(_back, Me.Id);
             }
             _inFlight.RemoveAll(m => m.Arrives <= t);
@@ -289,6 +291,43 @@ public class MovePredictorTests
         Assert.That(compared, Is.GreaterThan(4000), "most ticks are compared");
         Assert.That(moving, Is.GreaterThan(compared / 2), "mostly while walking");
         Assert.That(corners, Is.GreaterThanOrEqualTo(15), "round corners, not only straight at where it was sent");
+    }
+
+    /// <summary>
+    /// Walls rise across the way it walks, every three seconds for two minutes. A client that knows them walks round them
+    /// as the server does, but for the ticks until the news of each has come; one that does not walks into them.
+    /// </summary>
+    [Test]
+    public void Round_a_raised_wall_the_prediction_goes_as_the_server_does()
+    {
+        (int Compared, int Misses, float Worst, int Walls) Walk(bool knows)
+        {
+            const int delay = 4;
+            var rig = new Rig(12, delay) { KnowsWalls = knows };
+            int compared = 0, misses = 0, walls = 0;
+            float worst = 0f;
+            while (rig.World.Tick < 120 * 30)
+            {
+                if (rig.World.Tick % 45 == 0) rig.Send(Command.Move(rig.Me.Id, rig.Around(30f)));
+                if (rig.World.Tick % 90 == 30 && rig.Me.Order.Type == OrderType.Move)
+                {
+                    Vec2 way = rig.Me.Facing;
+                    if (rig.World.Terrain.Raise(rig.World.Navigation, rig.Me.Position + way * 3f, way, 7f, 1f, rig.World.Tick + 60, TeamId.Team1)) walls++;
+                }
+                rig.Tick();
+                if (!rig.FreeSinceBase()) continue;
+                compared++;
+                worst = Math.Max(worst, rig.Error);
+                if (rig.Error > 0.05f) misses++;
+            }
+            return (compared, misses, worst, walls);
+        }
+        var with = Walk(true);
+        var without = Walk(false);
+        TestContext.Progress.WriteLine($"WALLWALK knowing them: {with}; not: {without}");
+        Assert.That(with.Walls, Is.GreaterThan(15));
+        Assert.That(with.Compared, Is.GreaterThan(1500));
+        Assert.That(without.Misses, Is.GreaterThan(3 * with.Misses), "it is worth telling");
     }
 
     /// <summary>

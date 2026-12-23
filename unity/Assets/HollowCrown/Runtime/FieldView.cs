@@ -13,7 +13,8 @@ namespace HollowCrown.View
     /// <summary>
     /// Draws a <see cref="FieldScene"/> (M7): each missile as a drop of light with its tail behind it, in its ability's
     /// colour with its side's round it, and each circle on the ground as large as it hits. A skillshot flies at breast
-    /// height, and under it lies a mark of its side as wide as it hits, for where on the ground it really is. The objects
+    /// height, and under it lies a mark of its side as wide as it hits, for where on the ground it really is. A wall raised
+    /// during the match is a block of stone with its side's colour along the top, where it really stands. The objects
     /// are used again from frame to frame, the first for the first missile and so on, and nothing is allocated once there
     /// are as many as were ever shown at once.
     /// </summary>
@@ -28,6 +29,9 @@ namespace HollowCrown.View
         public const float Tail = 6f;
         /// <summary>A circle fades out over its last moments.</summary>
         public const float FadeSeconds = 0.25f;
+        public const float RaisedHeight = 1.6f, CapHeight = 0.14f, CapMargin = 0.08f;
+        /// <summary>A raised wall goes down over its last moments, but not wholly: it stops everybody to the end.</summary>
+        public const float SinkSeconds = 0.25f, SunkShare = 0.2f;
         public const float Harms = 0f, Helps = 1f, IsLantern = 2f;
         private const int Around = 10;
 
@@ -56,11 +60,22 @@ namespace HollowCrown.View
             public bool Shown => Object.activeSelf;
         }
 
+        /// <summary>A raised wall's object: a block of stone, and the band along its top.</summary>
+        public sealed class Block
+        {
+            public readonly GameObject Object;
+            public readonly MeshRenderer Stone, Cap;
+
+            internal Block(GameObject o, MeshRenderer stone, MeshRenderer cap) => (Object, Stone, Cap) = (o, stone, cap);
+            public bool Shown => Object.activeSelf;
+        }
+
         private readonly GreyboxMaterials _materials;
         private readonly Material _missile, _area, _mark;
-        private readonly Mesh _drop, _square;
+        private readonly Mesh _drop, _square, _box;
         private readonly List<Missile> _missiles = new List<Missile>();
         private readonly List<Circle> _circles = new List<Circle>();
+        private readonly List<Block> _blocks = new List<Block>();
         /// <summary>By the ability's colour and the side: missiles of a kind share one.</summary>
         private readonly Dictionary<int, Material> _colours = new Dictionary<int, Material>();
 
@@ -75,12 +90,17 @@ namespace HollowCrown.View
             if (parent != null) Root.transform.SetParent(parent, false);
             _drop = Drop();
             _square = AimView.Square("Field square");
+            var box = new MeshData();
+            box.AddPrism(new[] { new Vec2(-0.5f, -0.5f), new Vec2(0.5f, -0.5f), new Vec2(0.5f, 0.5f), new Vec2(-0.5f, 0.5f) }, 0f, 1f);
+            _box = box.ToMesh("Raised wall");
         }
 
         public GameObject Root { get; }
         /// <summary>How many are shown, and how many objects there are.</summary>
         public int Missiles { get; private set; }
         public int Circles { get; private set; }
+        public int Blocks { get; private set; }
+        public Block BlockAt(int index) => _blocks[index];
         public int MissilesMade => _missiles.Count;
         public int CirclesMade => _circles.Count;
         public Missile MissileAt(int index) => _missiles[index];
@@ -89,11 +109,7 @@ namespace HollowCrown.View
         public static Color Rgb(int colour) => new Color((colour >> 16 & 255) / 255f, (colour >> 8 & 255) / 255f, (colour & 255) / 255f);
 
         /// <summary>A side's colour as this player sees it.</summary>
-        public Color SideColour(TeamId team)
-        {
-            Material? material = _materials.ForTeam(team);
-            return material != null ? material.color : Color.white;
-        }
+        public Color SideColour(TeamId team) => _materials.SideColour(team);
 
         public void Apply(FieldScene scene)
         {
@@ -117,6 +133,29 @@ namespace HollowCrown.View
             }
             for (int i = scene.AreaCount; i < Circles; i++) _circles[i].Object.SetActive(false);
             Circles = scene.AreaCount;
+
+            for (int i = 0; i < scene.WallCount; i++)
+            {
+                if (i == _blocks.Count) _blocks.Add(MakeBlock());
+                Show(_blocks[i], in scene.Wall(i));
+            }
+            for (int i = scene.WallCount; i < Blocks; i++) _blocks[i].Object.SetActive(false);
+            Blocks = scene.WallCount;
+        }
+
+        private void Show(Block b, in SceneWall wall)
+        {
+            Vec2 along = wall.To - wall.From;
+            Transform t = b.Object.transform;
+            t.localPosition = MapSpace.ToWorld((wall.From + wall.To) * 0.5f);
+            t.localRotation = Quaternion.LookRotation(MapSpace.ToWorld(along), Vector3.up);
+            float height = RaisedHeight * Mathf.Lerp(SunkShare, 1f, Mathf.Clamp01(wall.Left / SinkSeconds)), length = along.Length;
+            b.Stone.transform.localScale = new Vector3(wall.Thickness, height, length);
+            b.Cap.transform.localPosition = new Vector3(0f, height, 0f);
+            b.Cap.transform.localScale = new Vector3(wall.Thickness + 2f * CapMargin, CapHeight, length + 2f * CapMargin);
+            Material? side = _materials.ForTeam(wall.Team);
+            if (b.Cap.sharedMaterial != side) b.Cap.sharedMaterial = side;
+            if (!b.Object.activeSelf) b.Object.SetActive(true);
         }
 
         private void Show(Missile m, in SceneShot shot)
@@ -169,6 +208,22 @@ namespace HollowCrown.View
             MeshRenderer renderer = Make("Missile", _drop, _missile);
             var mark = new AimView.Shape("Missile mark", Root.transform, _square, _mark, 0.05f, 0.35f);
             return new Missile(renderer.gameObject, renderer, mark);
+        }
+
+        private Block MakeBlock()
+        {
+            var o = new GameObject("Raised wall");
+            o.transform.SetParent(Root.transform, false);
+            MeshRenderer Part(string name, Material? material)
+            {
+                var part = new GameObject(name);
+                part.transform.SetParent(o.transform, false);
+                part.AddComponent<MeshFilter>().sharedMesh = _box;
+                var renderer = part.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                return renderer;
+            }
+            return new Block(o, Part("Stone", _materials.Wall), Part("Cap", _materials.Neutral));
         }
 
         private Circle MakeCircle()
@@ -237,6 +292,7 @@ namespace HollowCrown.View
             foreach (Material material in _colours.Values) Object.DestroyImmediate(material);
             Object.DestroyImmediate(_drop);
             Object.DestroyImmediate(_square);
+            Object.DestroyImmediate(_box);
         }
     }
 }

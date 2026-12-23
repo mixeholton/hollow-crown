@@ -62,7 +62,7 @@ public class FieldSceneTests
             Assert.That(_now.Update(History, latest, at), Is.True);
             Assert.That(_drawn.Update(History, latest, unitsAt ?? at), Is.True);
             Units.Update(_drawn);
-            Field.Update(_now, Units);
+            Field.Update(_now, Units, History.TryGet(latest, out Snapshot newest) ? newest : null);
         }
 
         public void Bolt(Vec2 way, int rank = 1) => Assert.That(World.Projectiles.SpawnLine(Archer, way, 24, 9, 0.7f, 1, Affects.Enemies, rank,
@@ -122,7 +122,7 @@ public class FieldSceneTests
             {
                 Assert.That(now.Update(history, tick, before + alpha * gap), Is.True);
                 units.Update(now);
-                field.Update(now, units);
+                field.Update(now, units, null);
                 Assert.That((field.ShotCount, field.AreaCount), Is.EqualTo((from.ProjectileCount, from.AreaCount + from.LanternCount)));
                 for (int i = 0; i < from.ProjectileCount; i++)
                 {
@@ -335,7 +335,7 @@ public class FieldSceneTests
             Snapshot s = history.Capture(live.World, TeamId.Team1, Wire);
             now.Update(history, s.Tick, s.Tick);
             units.Update(now);
-            field.Update(now, units);
+            field.Update(now, units, null);
             for (int i = 0; i < s.ProjectileCount; i++)
             {
                 if (s.Projectile(i).Kind != ProjectileKind.Homing || s.Projectile(i).Source.IsNone) continue;
@@ -415,7 +415,7 @@ public class FieldSceneTests
 
     /// <summary>Each has a colour somebody chose, and none that could be taken for a side: blue and red are the teams'.</summary>
     [Test]
-    public void Everything_launched_or_laid_has_its_casters_colour_and_none_is_a_teams()
+    public void Every_ability_has_its_casters_colour_and_none_is_a_teams()
     {
         var looks = new EffectLooks(Content, Wire);
         Assert.That(looks.Count, Is.EqualTo(Wire.AbilityCount));
@@ -424,23 +424,17 @@ public class FieldSceneTests
         {
             EffectLook look = looks[i];
             Assert.That(look.Ability, Is.EqualTo(Wire.Ability(i)));
-            bool shown = false;
             foreach (IEffect e in Content.Abilities.Get(look.Ability).Effects)
             {
                 if (e is SpawnProjectileEffect p)
                 {
                     launched++;
-                    shown = true;
                     for (int rank = 1; rank <= Math.Max(1, p.Width.Length); rank++) Assert.That(look.WidthAt(rank), Is.EqualTo(p.Width.At(rank)));
                     Assert.That((look.WidthAt(0), look.SpeedAt(1)), Is.EqualTo((p.Width.At(1), p.Speed.At(1))));
                 }
                 if (e is SpawnAreaEffect || e is GlyphEffect || e is RevealEffect)
-                {
                     laid++;
-                    shown = true;
-                }
             }
-            if (!shown) continue;
             Assert.That(look.Colour, Is.Not.EqualTo(EffectLooks.NoColour), $"no colour for {look.Ability}");
             float r = (look.Colour >> 16 & 255) / 255f, g = (look.Colour >> 8 & 255) / 255f, b = (look.Colour & 255) / 255f;
             float most = Math.Max(r, Math.Max(g, b)), least = Math.Min(r, Math.Min(g, b)), strong = most - least;
@@ -463,18 +457,18 @@ public class FieldSceneTests
         var now = new SnapshotInterpolator();
         now.Update(rig.History, (uint)rig.World.Tick, at);
         rig.Units.Update(now);
-        for (int i = 0; i < 100; i++) rig.Field.Update(now, rig.Units);
+        for (int i = 0; i < 100; i++) rig.Field.Update(now, rig.Units, null);
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++) rig.Field.Update(now, rig.Units);
+        for (int i = 0; i < 100; i++) rig.Field.Update(now, rig.Units, null);
         Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
         Assert.That((rig.Field.ShotCount, rig.Field.AreaCount), Is.EqualTo((2, 1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => rig.Field.Shot(2));
         Assert.Throws<ArgumentOutOfRangeException>(() => rig.Field.Area(1));
-        rig.Field.Update(new SnapshotInterpolator(), rig.Units);
+        rig.Field.Update(new SnapshotInterpolator(), rig.Units, null);
         Assert.That((rig.Field.ShotCount, rig.Field.AreaCount), Is.EqualTo((0, 0)), "nothing before the first snapshot");
         Assert.Throws<ArgumentNullException>(() => _ = new FieldScene(null!));
         Assert.Throws<ArgumentNullException>(() => _ = new EffectLooks(Content, null!));
-        Assert.Throws<ArgumentNullException>(() => rig.Field.Update(null!, rig.Units));
-        Assert.Throws<ArgumentNullException>(() => rig.Field.Update(now, null!));
+        Assert.Throws<ArgumentNullException>(() => rig.Field.Update(null!, rig.Units, null));
+        Assert.Throws<ArgumentNullException>(() => rig.Field.Update(now, null!, null));
     }
 }

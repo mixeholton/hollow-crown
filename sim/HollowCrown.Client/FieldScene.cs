@@ -35,12 +35,25 @@ namespace HollowCrown.Client
         public bool IsLantern;
     }
 
+    /// <summary>One wall raised during the match as the view draws it this frame.</summary>
+    public struct SceneWall
+    {
+        public TeamId Team;
+        /// <summary>The ends of its middle line, and how thick it is: the stone itself, which stops skillshots.</summary>
+        public Vec2 From, To;
+        public float Thickness;
+        /// <summary>Seconds it still stands.</summary>
+        public float Left;
+    }
+
     /// <summary>
     /// What flies and what lies on the ground this frame, beside the <see cref="UnitScene"/>: missiles between the two
     /// snapshots the units are drawn from, ground areas, and the team's own lanterns. A missile gone from the newer
     /// snapshot struck or ran out in between, so it flies its last tick on, into its target or straight ahead, instead of
     /// stopping up to a metre short. One that follows its target is bent, over the last metres, to where the target is
     /// drawn: the player's own Claimant is drawn ahead of the snapshots, and arrows would land behind its back.
+    /// Raised walls are those of the newest snapshot, not of the moment drawn: the player's own Claimant walks by that one,
+    /// and would stop at a wall not there yet.
     /// No allocation after construction.
     /// </summary>
     public sealed class FieldScene
@@ -55,6 +68,7 @@ namespace HollowCrown.Client
 
         private readonly EffectLooks _looks;
         private readonly SceneShot[] _shots = new SceneShot[Snapshot.MaxProjectiles];
+        private readonly SceneWall[] _walls = new SceneWall[Snapshot.MaxWalls];
         private readonly SceneArea[] _areas = new SceneArea[Snapshot.MaxAreas + Snapshot.MaxLanterns];
 
         public FieldScene(EffectLooks looks)
@@ -65,6 +79,7 @@ namespace HollowCrown.Client
         public EffectLooks Looks => _looks;
         public int ShotCount { get; private set; }
         public int AreaCount { get; private set; }
+        public int WallCount { get; private set; }
 
         public ref readonly SceneShot Shot(int index)
         {
@@ -78,13 +93,21 @@ namespace HollowCrown.Client
             return ref _areas[index];
         }
 
+        public ref readonly SceneWall Wall(int index)
+        {
+            if ((uint)index >= (uint)WallCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return ref _walls[index];
+        }
+
         /// <param name="interpolator">The moment drawn, and the units where the snapshots have them.</param>
         /// <param name="units">The units where they are drawn, updated for the same frame.</param>
-        public void Update(SnapshotInterpolator interpolator, UnitScene units)
+        /// <param name="newest">The newest snapshot there is, for the walls.</param>
+        public void Update(SnapshotInterpolator interpolator, UnitScene units, Snapshot? newest)
         {
             if (interpolator == null) throw new ArgumentNullException(nameof(interpolator));
             if (units == null) throw new ArgumentNullException(nameof(units));
-            ShotCount = AreaCount = 0;
+            ShotCount = AreaCount = WallCount = 0;
+            if (newest != null) Walls(newest);
             Snapshot? from = interpolator.From;
             if (from == null) return;
             Shots(from, interpolator, units);
@@ -175,6 +198,20 @@ namespace HollowCrown.Client
             drawn = units[i].Position;
             body = units[i].Radius;
             return true;
+        }
+
+        private void Walls(Snapshot newest)
+        {
+            for (int i = 0; i < newest.WallCount; i++)
+            {
+                ref readonly WallView v = ref newest.Wall(i);
+                ref SceneWall w = ref _walls[WallCount++];
+                w.Team = v.Team;
+                w.From = v.From;
+                w.To = v.To;
+                w.Thickness = v.ThicknessCm / (float)Quantize.CoordinateScale;
+                w.Left = (float)((v.Until - newest.Tick) * SimInfo.SecondsPerTick);
+            }
         }
 
         private void Areas(Snapshot from, double renderTick)

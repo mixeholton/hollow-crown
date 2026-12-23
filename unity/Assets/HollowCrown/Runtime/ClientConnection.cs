@@ -17,6 +17,7 @@ namespace HollowCrown.View
         private readonly LiteNetClientTransport _transport = new LiteNetClientTransport();
 
         private readonly SeatMemory? _memory;
+        private int _reconnects;
 
         /// <param name="seats">
         /// The folder where the seat's token is kept while the match lasts, so that the game started again gets the seat
@@ -29,7 +30,9 @@ namespace HollowCrown.View
             Session = new ClientSession(wire, _transport, team, pick, _memory?.Token ?? 0);
             Link = new ClientLink(content, Session);
             Scene = new UnitScene(new UnitLooks(content, wire));
-            Field = new FieldScene(new EffectLooks(content, wire));
+            Looks = new EffectLooks(content, wire);
+            Field = new FieldScene(Looks);
+            Casts = new CastScene(Looks);
             Kits = new ClaimantKits(content, wire);
             _transport.Connect(Session, host, port);
         }
@@ -40,6 +43,11 @@ namespace HollowCrown.View
         public UnitScene Scene { get; }
         /// <summary>The missiles and the circles on the ground to draw, as of the last <see cref="Frame"/>.</summary>
         public FieldScene Field { get; }
+        /// <summary>Where casts land, as of the last <see cref="Frame"/>.</summary>
+        public CastScene Casts { get; }
+        /// <summary>What shows that a hit landed, as of the last <see cref="Frame"/>.</summary>
+        public HitScene Hits { get; } = new HitScene();
+        public EffectLooks Looks { get; }
         /// <summary>What to tell the player over the game, as of the last <see cref="Frame"/>.</summary>
         public ClientNotice Notice { get; private set; }
         /// <summary>Every Claimant's kit by wire archetype, for the player's controls.</summary>
@@ -56,7 +64,15 @@ namespace HollowCrown.View
             _transport.Keep(now);
             bool drawn = Link.Frame(now);
             Scene.Update(Link.Interpolator, Link.Own);
-            Field.Update(Link.Interpolator, Scene);
+            if (Session.Stats.Reconnects != _reconnects)
+            {
+                _reconnects = Session.Stats.Reconnects;
+                Hits.Reset(); // hurt while nobody looked
+            }
+            Snapshot? newest = Session.Latest;
+            Field.Update(Link.Interpolator, Scene, newest);
+            Casts.Update(Link.Interpolator, Scene, newest);
+            Hits.Update(Link.Interpolator, Scene, newest, Session.Claimant);
             Notice = ClientNotice.Of(Link, now);
             return drawn;
         }

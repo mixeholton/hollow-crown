@@ -145,6 +145,29 @@ namespace HollowCrown.Tests
             Assert.That(model.Root.activeSelf, Is.True);
         }
 
+        [TestCaseSource(nameof(Ids))]
+        public void Hurt_its_paint_glows_and_its_team_pales_and_then_no_more(string id)
+        {
+            UnitModel model = _models.Take(id, _root.transform);
+            model.Apply(At(Clip.Idle, 0f), _team);
+            MaterialPropertyBlock glow = new MaterialPropertyBlock(), pale = new MaterialPropertyBlock(), seen = new MaterialPropertyBlock();
+            glow.SetColor("_Glow", Color.grey);
+            pale.SetColor("_BaseColor", Color.white);
+            model.Flash(glow, pale);
+            Material[] surfaces = model.Renderer.sharedMaterials;
+            for (int i = 0; i < surfaces.Length; i++)
+            {
+                model.Renderer.GetPropertyBlock(seen, i);
+                Assert.That((seen.HasColor("_Glow"), seen.HasColor("_BaseColor")), Is.EqualTo((surfaces[i].name == UnitModels.Body, surfaces[i] == _team)), surfaces[i].name);
+            }
+            model.Flash(null, null);
+            for (int i = 0; i < surfaces.Length; i++)
+            {
+                model.Renderer.GetPropertyBlock(seen, i);
+                Assert.That(seen.isEmpty, Is.True);
+            }
+        }
+
         [Test]
         public void A_model_put_away_is_given_out_again()
         {

@@ -68,6 +68,7 @@ namespace HollowCrown.Client
         {
             if (claimant != Id && !Id.IsNone) Reset();
             Navigation.Update(view);
+            Navigation.UpdateWalls(snapshot);
             if (!Predictor.Reconcile(snapshot, claimant)) return;
             Id = claimant;
             _casts.OnSnapshot(snapshot, claimant);

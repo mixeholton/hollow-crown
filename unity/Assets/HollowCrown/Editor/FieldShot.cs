@@ -61,7 +61,7 @@ namespace HollowCrown.Editor
             var units = new UnitScene(new UnitLooks(content, wire));
             units.Update(interpolator);
             var field = new FieldScene(new EffectLooks(content, wire));
-            field.Update(interpolator, units);
+            field.Update(interpolator, units, null);
 
             var root = new GameObject("Field shot");
             using (var view = new FieldView(root.transform, materials))

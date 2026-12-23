@@ -123,6 +123,42 @@ public class OwnMotionTests
         Assert.That(errors[^1], Is.LessThan(0.5f), "the first click, before the clock has learnt the line");
     }
 
+    /// <summary>A wall is raised across the way, and a second later the click goes to its other side: drawn walking round it at once.</summary>
+    [Test]
+    public void A_raised_wall_is_walked_round_as_the_server_does()
+    {
+        var rig = new Rig(80);
+        Vec2 home = rig.Me.Position, goal = home + new Vec2(0f, 8f);
+        rig.Me.RestoreFullHealth();
+        Assert.That(rig.Server.World.Terrain.Raise(rig.Server.World.Navigation, home + new Vec2(0f, 4f), new Vec2(0f, 1f), 6f, 1f, rig.Server.World.Tick + 600, TeamId.Team1), Is.True);
+        for (int f = 0; f < 60; f++) rig.Step();
+        Assert.That(rig.Link.Own.Navigation.Grid.IsOpen(home + new Vec2(0f, 4f)), Is.False);
+        rig.Move(goal);
+        var drawn = new List<(double Tick, Vec2 At)>();
+        float aside = 0f;
+        for (int f = 0; f < 60 * 12; f++)
+        {
+            double at = rig.Time;
+            rig.Step();
+            drawn.Add((rig.Link.Prediction.PredictTick(at), rig.Link.Own.Position));
+            aside = Math.Max(aside, Math.Abs(rig.Link.Own.Position.X - home.X));
+        }
+        for (int f = 0; f < 30; f++) rig.Step();
+        float worst = 0f;
+        int late = 0;
+        for (int i = 6; i < drawn.Count; i++)
+        {
+            float off = Vec2.Distance(rig.TruthAt(drawn[i].Tick), drawn[i].At);
+            if (off > 0.05f) late = i;
+            worst = Math.Max(worst, off);
+        }
+        TestContext.Progress.WriteLine($"ROUND worst {worst * 100:0.0} cm, {aside:0.0} m aside; last over 5 cm in frame {late}");
+        Assert.That(aside, Is.GreaterThan(2.5f), "round its end");
+        Assert.That(Vec2.Distance(rig.Me.Position, goal), Is.LessThan(0.1f));
+        Assert.That(worst, Is.LessThan(0.15f));
+        Assert.That(late, Is.LessThan(60), "only while the clock learns when the click arrived");
+    }
+
     /// <summary>
     /// A minute of clicks, more than one a second, over a line with delay, jitter and loss: each frame the Claimant is
     /// drawn where the server turns out to have it when what is sent in that frame arrives.

@@ -29,6 +29,12 @@ namespace HollowCrown.Sim.Combat
             _score = score;
         }
 
+        /// <summary>The latest hits by Claimants, for telling their players.</summary>
+        public HitLog Hits { get; } = new HitLog();
+
+        /// <summary>Whether a team sees a unit (<see cref="World.CanSee"/>); null: everyone sees everything.</summary>
+        internal Func<TeamId, Unit, bool>? Sees { get; set; }
+
         /// <summary>The tick being simulated, kept in step by <see cref="World"/>; stamps who attacked whom.</summary>
         public long Tick { get; internal set; }
 
@@ -93,6 +99,9 @@ namespace HollowCrown.Sim.Combat
                 target.IsDead = true;
                 target.Killer = source?.Id ?? UnitId.None;
             }
+            if (source != null && source.Role == UnitRole.Claimant && source.Team != target.Team && absorbed + healthLost > 0f &&
+                (Sees == null || Sees(source.Team, target)))
+                Hits.Add(source, target, Tick, absorbed + healthLost, killed);
             return new DamageResult(mitigated, absorbed, healthLost, killed);
         }
 

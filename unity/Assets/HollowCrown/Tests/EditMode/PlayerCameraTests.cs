@@ -129,6 +129,26 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void A_big_hit_shakes_it_a_little_and_leaves_it_where_it_was()
+        {
+            Run(10);
+            Vector3 still = _camera.transform.position;
+            Quaternion down = _camera.transform.rotation;
+            float most = 0f;
+            for (int f = 0; f <= 12; f++)
+            {
+                _view.Shake = 1f - f / 12f;
+                Run(1);
+                float far = Vector3.Distance(_camera.transform.position, still);
+                Assert.That(far, Is.LessThan(PlayerCamera.ShakeMetres * 1.42f * _view.Shake + 1e-4f));
+                most = Mathf.Max(most, far);
+            }
+            Assert.That(most, Is.GreaterThan(0.05f));
+            Assert.That(Vector3.Distance(_camera.transform.position, still), Is.LessThan(1e-4f));
+            Assert.That(_camera.transform.rotation, Is.EqualTo(down));
+        }
+
+        [Test]
         public void Space_held_centres_it()
         {
             Run(1);

@@ -1,5 +1,6 @@
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Pathing;
+using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Terrain
 {
@@ -19,6 +20,7 @@ namespace HollowCrown.Sim.Terrain
         private readonly Vec2[][] _shut;
         private readonly long[] _expiresAt;
         private readonly bool[] _active;
+        private readonly TeamId[] _team;
 
         public TerrainWalls(int capacity = DefaultCapacity)
         {
@@ -31,6 +33,7 @@ namespace HollowCrown.Sim.Terrain
             }
             _expiresAt = new long[capacity];
             _active = new bool[capacity];
+            _team = new TeamId[capacity];
         }
 
         public int Capacity => _active.Length;
@@ -41,13 +44,19 @@ namespace HollowCrown.Sim.Terrain
         public bool IsActive(int slot) => _active[slot];
         public long ExpiresAt(int slot) => _expiresAt[slot];
         public Vec2 Corner(int slot, int corner) => _corners[slot][corner];
+        /// <summary>Whose wall it is. It stops both sides alike: for clients to draw it, not hashed.</summary>
+        public TeamId TeamAt(int slot) => _team[slot];
+        /// <summary>The two ends of its middle line.</summary>
+        public Vec2 End(int slot, bool far) => far ? (_corners[slot][1] + _corners[slot][2]) * 0.5f : (_corners[slot][0] + _corners[slot][3]) * 0.5f;
+        public float Thickness(int slot) => Vec2.Distance(_corners[slot][0], _corners[slot][3]);
 
         /// <summary>
         /// Raises a wall <paramref name="length"/> long and <paramref name="thickness"/> thick, centred on
         /// <paramref name="centre"/> and running across <paramref name="facing"/> (a unit vector), until
         /// <paramref name="expiresAt"/>. Returns false if every slot is in use.
         /// </summary>
-        public bool Raise(NavGrid? nav, Vec2 centre, Vec2 facing, float length, float thickness, long expiresAt)
+        public bool Raise(NavGrid? nav, Vec2 centre, Vec2 facing, float length, float thickness, long expiresAt,
+            TeamId team = TeamId.Neutral)
         {
             int slot = -1;
             for (int i = 0; i < _active.Length && slot < 0; i++) if (!_active[i]) slot = i;
@@ -60,6 +69,7 @@ namespace HollowCrown.Sim.Terrain
             float grow = nav == null ? 0f : nav.Clearance * 2f;
             Rectangle(_shut[slot], centre, facing, length + grow, thickness + grow);
             _expiresAt[slot] = expiresAt;
+            _team[slot] = team;
             _active[slot] = true;
             Count++;
             nav?.SetBlocked(_shut[slot], true);

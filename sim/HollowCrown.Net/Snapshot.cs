@@ -2,12 +2,14 @@ using System;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Areas;
 using HollowCrown.Sim.Bots;
-using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Statuses;
+using HollowCrown.Sim.Terrain;
 using HollowCrown.Sim.Units;
 using HollowCrown.Sim.Vision;
 
@@ -109,6 +111,45 @@ namespace HollowCrown.Net
         public int RadiusCm;
     }
 
+    /// <summary>A wall raised during the match (<see cref="Sim.Terrain.TerrainWalls"/>) as a team is shown it: its middle line and how thick it is.</summary>
+    public struct WallView
+    {
+        public TeamId Team;
+        public Vec2 From, To;
+        /// <summary>Thickness in centimetres.</summary>
+        public int ThicknessCm;
+        /// <summary>The first tick it no longer stands on.</summary>
+        public uint Until;
+    }
+
+    /// <summary>What one of the team's own Claimants did to one unit in one tick (<see cref="Sim.Combat.HitLog"/>).</summary>
+    public struct StrikeView
+    {
+        public uint Tick;
+        public UnitId Source, Target;
+        /// <summary>What shields and health lost by it, 1 at least.</summary>
+        public int Amount;
+        public bool Killed;
+        /// <summary>The bounty a kill paid; 0 for a Claimant, whose worth the kill feed settles.</summary>
+        public int Gold;
+    }
+
+    /// <summary>One cast as a team is shown it (<see cref="CastLog"/>): winding up, or gone off a moment ago.</summary>
+    public struct CastView
+    {
+        /// <summary>When it began, and the ticks from there until it goes off.</summary>
+        public uint Tick;
+        public int Windup;
+        public TeamId Team;
+        /// <summary>The ability, as <see cref="WireContent.Ability"/> numbers it; never 0.</summary>
+        public int Ability;
+        public int Rank;
+        /// <summary>Who casts and on whom; none if this team cannot see them, or it is cast on nobody.</summary>
+        public UnitId Source, Target;
+        /// <summary>Where it lands; the caster's own place for one cast on itself or in a direction.</summary>
+        public Vec2 At;
+    }
+
     /// <summary>What only a Claimant's own team is shown: purse, experience, cooldowns, Regalia.</summary>
     public sealed class ClaimantPrivate
     {
@@ -156,6 +197,18 @@ namespace HollowCrown.Net
         public const int MaxProjectiles = World.DefaultProjectileCapacity;
         public const int MaxAreas = World.DefaultAreaCapacity;
         public const int MaxLanterns = VisionSources.DefaultCapacity;
+        public const int MaxWalls = TerrainWalls.DefaultCapacity;
+        /// <summary>Strikes told at once; with more in <see cref="StrikeTicks"/>, the latest.</summary>
+        public const int MaxStrikes = 127;
+        /// <summary>
+        /// A strike is told in every snapshot of this many ticks (0.4 s), its own the first: so a client that missed
+        /// eleven in a row still hears of it.
+        /// </summary>
+        public const int StrikeTicks = 12;
+        /// <summary>Casts told at once; with more, the latest.</summary>
+        public const int MaxCasts = 63;
+        /// <summary>A cast is told while it winds up and in this many snapshots from the one it goes off in (0.67 s).</summary>
+        public const int CastTicks = 20;
         public const int MaxAbilityRank = Sim.Abilities.AbilityLibrary.MaxAllowedRank;
         /// <summary>The fastest walk the wire carries, 30 m/s, in millimetres a second: far past any Claimant's.</summary>
         public const int MaxMoveSpeedMm = 30_000;
@@ -178,6 +231,9 @@ namespace HollowCrown.Net
         private readonly ProjectileView[] _projectiles = new ProjectileView[MaxProjectiles];
         private readonly AreaView[] _areas = new AreaView[MaxAreas];
         private readonly LanternView[] _lanterns = new LanternView[MaxLanterns];
+        private readonly WallView[] _walls = new WallView[MaxWalls];
+        private readonly StrikeView[] _strikes = new StrikeView[MaxStrikes];
+        private readonly CastView[] _casts = new CastView[MaxCasts];
         private PublicNews _news = new PublicNews(), _readNews = new PublicNews();
         private PublicScore _score = new PublicScore(), _readScore = new PublicScore();
         [ThreadStatic] private static MatchNews? t_source; // one per capturing thread, made at its first capture
@@ -238,6 +294,30 @@ namespace HollowCrown.Net
         {
             if ((uint)index >= (uint)LanternCount) throw new ArgumentOutOfRangeException(nameof(index));
             return ref _lanterns[index];
+        }
+
+        /// <summary>The raised walls that stand: this team's own, and the others of which it sees any part.</summary>
+        public int WallCount { get; private set; }
+        public ref readonly WallView Wall(int index)
+        {
+            if ((uint)index >= (uint)WallCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return ref _walls[index];
+        }
+
+        /// <summary>What the team's own Claimants hit in the last <see cref="StrikeTicks"/>, oldest first.</summary>
+        public int StrikeCount { get; private set; }
+        public ref readonly StrikeView Strike(int index)
+        {
+            if ((uint)index >= (uint)StrikeCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return ref _strikes[index];
+        }
+
+        /// <summary>The casts winding up and just gone off, in the order they began: this team's, and of the other what it sees.</summary>
+        public int CastCount { get; private set; }
+        public ref readonly CastView Cast(int index)
+        {
+            if ((uint)index >= (uint)CastCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return ref _casts[index];
         }
 
         public int PrivateCount { get; private set; }
@@ -319,6 +399,9 @@ namespace HollowCrown.Net
             CaptureProjectiles(world, team, content);
             CaptureAreas(world, team, content);
             CaptureLanterns(world.Lanterns, team);
+            CaptureWalls(world, team);
+            CaptureStrikes(world.Combat.Hits, team, tick);
+            CaptureCasts(world, team, content, tick);
             _score.Capture(world, content);
             MatchNews source = t_source ??= new MatchNews();
             source.Update(world);
@@ -399,6 +482,95 @@ namespace HollowCrown.Net
             }
         }
 
+        private void CaptureWalls(World world, TeamId team)
+        {
+            WallCount = 0;
+            TerrainWalls walls = world.Terrain;
+            for (int i = 0; i < walls.Capacity && WallCount < MaxWalls; i++)
+            {
+                if (!walls.IsActive(i) || walls.ExpiresAt(i) <= world.Tick) continue;
+                Vec2 from = walls.End(i, false), to = walls.End(i, true);
+                if (walls.TeamAt(i) != team && !SeesAny(world, team, from, to)) continue;
+                ref WallView v = ref _walls[WallCount++];
+                v.Team = walls.TeamAt(i);
+                v.From = Quantize.Point(from);
+                v.To = Quantize.Point(to);
+                v.ThicknessCm = (int)MathF.Round(walls.Thickness(i) * Quantize.CoordinateScale);
+                v.Until = (uint)Math.Min(uint.MaxValue, walls.ExpiresAt(i));
+            }
+        }
+
+        private void CaptureStrikes(HitLog hits, TeamId team, long tick)
+        {
+            int first = hits.Count, count = 0;
+            while (first > 0 && count < MaxStrikes && hits[first - 1].Tick > tick - StrikeTicks)
+                if (hits[--first].Team == team) count++;
+            StrikeCount = 0;
+            for (int i = first; i < hits.Count; i++)
+            {
+                ref readonly LoggedHit h = ref hits[i];
+                if (h.Team != team) continue;
+                ref StrikeView v = ref _strikes[StrikeCount++];
+                v.Tick = (uint)h.Tick;
+                v.Source = h.Source;
+                v.Target = h.Target;
+                v.Amount = Quantize.ToWhole(h.Amount); // rounded up: never a hit for nothing
+                v.Killed = h.Killed;
+                v.Gold = h.Gold;
+            }
+        }
+
+        private void CaptureCasts(World world, TeamId team, WireContent content, long tick)
+        {
+            CastLog casts = world.Casts;
+            int first = casts.Count, count = 0;
+            while (first > 0 && count < MaxCasts)
+                if (Told(world, team, in casts[--first], tick)) count++;
+            CastCount = 0;
+            for (int i = first; i < casts.Count; i++)
+            {
+                ref readonly LoggedCast c = ref casts[i];
+                if (!Told(world, team, in c, tick)) continue;
+                int ability = content.AbilityIndex(c.Ability.Id);
+                if (ability == 0) continue;
+                ref CastView v = ref _casts[CastCount++];
+                v.Tick = (uint)c.BeganAtTick;
+                v.Windup = Math.Min(MaxActWindup, c.WindupTicks);
+                v.Team = c.Team;
+                v.Ability = ability;
+                v.Rank = c.Rank;
+                v.Source = Shown(world, team, c.Caster);
+                v.Target = Shown(world, team, c.Target);
+                v.At = Quantize.Point(c.At);
+            }
+        }
+
+        /// <summary>
+        /// Whether a cast is told to <paramref name="team"/>. Its own always. The enemy's: on ground this team sees, whoever
+        /// casts it and from wherever, for it is about to land there; on one of its own units; and otherwise if it sees
+        /// both the caster and whom it is cast on. So Kesh gone into a Levy does not give himself away by it.
+        /// </summary>
+        private static bool Told(World world, TeamId team, in LoggedCast c, long tick)
+        {
+            long since = tick - c.BeganAtTick - Math.Min(MaxActWindup, c.WindupTicks);
+            if (since >= CastTicks) return false;
+            bool known = world.Units.TryGet(c.Caster, out Unit? caster);
+            // Called off: it has not gone off, and nobody is casting it.
+            if (!c.WentOff && (c.Dropped || !known || caster!.IsDead || !caster.Casting.IsActive)) return false;
+            if (c.Team == team) return true;
+            if (c.Ability.Targeting.Type == TargetingType.Point && SeesPoint(world, team, c.At)) return true;
+            if (c.Target.IsNone) return known && world.CanSee(team, caster!);
+            return world.Units.TryGet(c.Target, out Unit? target) && (target.Team == team || known && world.CanSee(team, caster!) && world.CanSee(team, target));
+        }
+
+        /// <summary>Whether a team sees the line anywhere: looked at every quarter of it, two metres at most.</summary>
+        private static bool SeesAny(World world, TeamId team, Vec2 from, Vec2 to)
+        {
+            for (int k = 0; k <= 4; k++)
+                if (SeesPoint(world, team, from + (to - from) * (k * 0.25f))) return true;
+            return false;
+        }
+
         private static bool SeesPoint(World world, TeamId team, Vec2 point) => world.Vision == null || world.Vision.Sees(team, point);
 
         /// <summary><paramref name="id"/> if that unit is alive and <paramref name="team"/> can see it, else none.</summary>
@@ -414,6 +586,9 @@ namespace HollowCrown.Net
             _news.Write(w);
             _score.Write(w);
             WriteLanterns(w);
+            WriteWalls(w);
+            WriteStrikes(w, 0);
+            WriteCasts(w, 0);
             w.WriteRanged(Count, 0, MaxUnits);
             for (int i = 0; i < Count; i++) WriteUnit(w, in _units[i], Tick);
             w.WriteRanged(ProjectileCount, 0, MaxProjectiles);
@@ -442,7 +617,10 @@ namespace HollowCrown.Net
             if (!ReadState(r, tick)) return false;
             _readNews.Read(r); // a bad read shows in the reader, checked as the message ends
             if (!_readScore.Read(r, content)) return false;
-            if (!ReadLanterns(r)) return false;
+            if (!ReadLanterns(r) || !ReadWalls(r, tick)) return false;
+            _readStrikeCount = 0;
+            _readCastCount = 0;
+            if (!ReadStrikes(r, tick) || !ReadCasts(r, content, tick)) return false;
 
             int count = r.ReadRanged(0, MaxUnits);
             int last = -1;
@@ -481,7 +659,7 @@ namespace HollowCrown.Net
         private void Invalidate()
         {
             IsValid = false;
-            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = 0;
+            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = WallCount = StrikeCount = CastCount = 0;
         }
 
         // The fields read before the lists are kept here until the whole message has been read and checked.
@@ -493,7 +671,7 @@ namespace HollowCrown.Net
         private Vec2 _readCrownPosition;
         private UnitId _readCarrier;
         private ushort _readInputAck;
-        private int _readLanternCount;
+        private int _readLanternCount, _readWallCount, _readStrikeCount, _readCastCount;
 
         /// <summary>The input acknowledgement, team, result and the Crown: sent whole in full snapshots and deltas alike (a few bytes).</summary>
         private void WriteState(BitWriter w)
@@ -549,6 +727,9 @@ namespace HollowCrown.Net
             AreaCount = areaCount;
             PrivateCount = privateCount;
             LanternCount = _readLanternCount;
+            WallCount = _readWallCount;
+            StrikeCount = _readStrikeCount;
+            CastCount = _readCastCount;
             IsValid = true;
             return true;
         }
@@ -685,6 +866,120 @@ namespace HollowCrown.Net
                 if (!ReadInt(r, out _lanterns[i].RadiusCm)) return false;
             }
             return !r.IsBad;
+        }
+
+        private void WriteWalls(BitWriter w)
+        {
+            w.WriteRanged(WallCount, 0, MaxWalls);
+            for (int i = 0; i < WallCount; i++)
+            {
+                w.WriteRanged((int)_walls[i].Team, 0, 2);
+                WritePoint(w, _walls[i].From);
+                WritePoint(w, _walls[i].To);
+                w.WriteVarUInt((uint)_walls[i].ThicknessCm);
+                w.WriteVarUInt(_walls[i].Until - Tick);
+            }
+        }
+
+        /// <summary>A wall without length or thickness, or whose time is up, is none.</summary>
+        private bool ReadWalls(BitReader r, uint tick)
+        {
+            _readWallCount = r.ReadRanged(0, MaxWalls);
+            for (int i = 0; i < _readWallCount; i++)
+            {
+                ref WallView v = ref _walls[i];
+                v.Team = (TeamId)r.ReadRanged(0, 2);
+                v.From = ReadPoint(r);
+                v.To = ReadPoint(r);
+                if (!ReadInt(r, out v.ThicknessCm) || v.ThicknessCm == 0 || v.From == v.To) return false;
+                uint left = r.ReadVarUInt();
+                if (left == 0 || left > uint.MaxValue - tick) return false;
+                v.Until = tick + left;
+            }
+            return !r.IsBad;
+        }
+
+        /// <summary>The strikes from <paramref name="first"/> on.</summary>
+        private void WriteStrikes(BitWriter w, int first)
+        {
+            w.WriteVarBits((uint)(StrikeCount - first), GapBits);
+            for (int i = first; i < StrikeCount; i++)
+            {
+                ref readonly StrikeView v = ref _strikes[i];
+                w.WriteRanged((int)(Tick - v.Tick), 0, StrikeTicks - 1);
+                WriteId(w, v.Source);
+                WriteId(w, v.Target);
+                w.WriteVarBits((uint)v.Amount, StepBits);
+                w.WriteBool(v.Killed);
+                if (v.Killed) w.WriteVarBits((uint)v.Gold, StepBits);
+            }
+        }
+
+        /// <summary>Reads strikes after the <see cref="_readStrikeCount"/> there are: each no older than the one before it.</summary>
+        private bool ReadStrikes(BitReader r, uint tick)
+        {
+            uint count = r.ReadVarBits(GapBits);
+            if (r.IsBad || count > MaxStrikes - _readStrikeCount) return false;
+            for (uint i = 0; i < count; i++)
+            {
+                uint age = (uint)r.ReadRanged(0, StrikeTicks - 1);
+                if (age > tick) return false;
+                StrikeView v = default;
+                v.Tick = tick - age;
+                v.Source = ReadId(r);
+                v.Target = ReadId(r);
+                uint amount = r.ReadVarBits(StepBits);
+                v.Killed = r.ReadBool();
+                uint gold = v.Killed ? r.ReadVarBits(StepBits) : 0;
+                if (r.IsBad || amount == 0 || amount > int.MaxValue || gold > int.MaxValue) return false;
+                if (_readStrikeCount > 0 && _strikes[_readStrikeCount - 1].Tick > v.Tick) return false;
+                v.Amount = (int)amount;
+                v.Gold = (int)gold;
+                _strikes[_readStrikeCount++] = v;
+            }
+            return true;
+        }
+
+        /// <summary>The casts from <paramref name="first"/> on.</summary>
+        private void WriteCasts(BitWriter w, int first)
+        {
+            w.WriteVarBits((uint)(CastCount - first), GapBits);
+            for (int i = first; i < CastCount; i++)
+            {
+                ref readonly CastView v = ref _casts[i];
+                w.WriteVarBits(Tick - v.Tick, GapBits);
+                w.WriteVarBits((uint)v.Windup, GapBits);
+                w.WriteRanged((int)v.Team, 0, 2);
+                w.WriteVarUInt((uint)v.Ability);
+                w.WriteRanged(v.Rank, 0, MaxAbilityRank);
+                WriteOptionalId(w, v.Source);
+                WriteOptionalId(w, v.Target);
+                WritePoint(w, v.At);
+            }
+        }
+
+        /// <summary>Reads casts after the <see cref="_readCastCount"/> there are: each begun no earlier than the one before it.</summary>
+        private bool ReadCasts(BitReader r, WireContent content, uint tick)
+        {
+            uint count = r.ReadVarBits(GapBits);
+            if (r.IsBad || count > MaxCasts - _readCastCount) return false;
+            for (uint i = 0; i < count; i++)
+            {
+                CastView v = default;
+                uint age = r.ReadVarBits(GapBits), windup = r.ReadVarBits(GapBits);
+                if (r.IsBad || age > tick || windup > MaxActWindup || age >= windup + CastTicks) return false;
+                v.Tick = tick - age;
+                v.Windup = (int)windup;
+                v.Team = (TeamId)r.ReadRanged(0, 2);
+                if (!ReadInt(r, out v.Ability) || v.Ability == 0 || v.Ability >= content.AbilityCount) return false;
+                v.Rank = r.ReadRanged(0, MaxAbilityRank);
+                v.Source = ReadOptionalId(r);
+                v.Target = ReadOptionalId(r);
+                v.At = ReadPoint(r);
+                if (r.IsBad || _readCastCount > 0 && _casts[_readCastCount - 1].Tick > v.Tick) return false;
+                _casts[_readCastCount++] = v;
+            }
+            return true;
         }
 
         private static void WriteShot(BitWriter w, in ProjectileView v)

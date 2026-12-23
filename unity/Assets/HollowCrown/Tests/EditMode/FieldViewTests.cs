@@ -83,7 +83,8 @@ namespace HollowCrown.Tests
             }
             Assert.That(_interpolator.Update(_history, (uint)_world.Tick, _world.Tick - 0.5), Is.True);
             _units.Update(_interpolator);
-            _scene.Update(_interpolator, _units);
+            _history.TryGet((uint)_world.Tick, out Snapshot newest);
+            _scene.Update(_interpolator, _units, newest);
             _view.Apply(_scene);
         }
 
@@ -150,6 +151,36 @@ namespace HollowCrown.Tests
             Assert.That(seed.GetFloat("_Fade"), Is.EqualTo(_scene.Area(1).Left / FieldView.FadeSeconds).Within(1e-4f));
             Play(2);
             Assert.That((_view.Circles, _view.CircleAt(2).Shown, _view.CirclesMade), Is.EqualTo((2, false, 3)), "gone, and its object kept for the next");
+        }
+
+        [Test]
+        public void A_raised_wall_stands_where_it_stops_people_with_its_side_along_the_top_and_goes_down()
+        {
+            Assert.That(_world.Terrain.Raise(null, new Vec2(20f, 10f), new Vec2(0.6f, 0.8f), 6f, 1f, _world.Tick + 30, TeamId.Team2), Is.True);
+            Assert.That(_world.Terrain.Raise(null, new Vec2(30f, 10f), new Vec2(1f, 0f), 5f, 1f, _world.Tick + 9, TeamId.Team1), Is.True);
+            foreach (Vec2 at in new[] { new Vec2(28f, 8f), new Vec2(28f, 12f) }) Spawn(TeamId.Team2, at);
+            Play(2);
+            Assert.That((_view.Blocks, _view.Missiles, _view.Circles), Is.EqualTo((2, 0, 0)));
+            FieldView.Block mine = _view.BlockAt(0), theirs = _view.BlockAt(1);
+            Transform stone = mine.Stone.transform;
+            for (int k = 0; k < 4; k++) // the stone's four corners on the ground are the sim's
+            {
+                Vec2 corner = _world.Terrain.Corner(0, k);
+                float best = float.MaxValue;
+                foreach (float x in new[] { -0.5f, 0.5f })
+                    foreach (float z in new[] { -0.5f, 0.5f }) best = Mathf.Min(best, Vec2.Distance(MapSpace.ToSim(stone.TransformPoint(x, 0f, z)), corner));
+                Assert.That(best, Is.LessThan(0.02f), $"corner {k}");
+            }
+            Assert.That(stone.TransformPoint(0f, 1f, 0f).y, Is.EqualTo(FieldView.RaisedHeight).Within(1e-4f));
+            Assert.That(mine.Cap.transform.position.y, Is.EqualTo(FieldView.RaisedHeight).Within(1e-4f));
+            Assert.That(mine.Stone.sharedMaterial, Is.SameAs(_materials.Wall));
+            Assert.That((mine.Cap.sharedMaterial.color, theirs.Cap.sharedMaterial.color), Is.EqualTo((_materials.Team1!.color, _materials.Team2!.color)), "the own side blue");
+
+            Play(5); // a fifteenth of a second left
+            Assert.That(theirs.Stone.transform.localScale.y, Is.InRange(FieldView.RaisedHeight * FieldView.SunkShare, FieldView.RaisedHeight * 0.6f), "going down");
+            _world.Terrain.Expire(null, _world.Tick + 5);
+            Play(1);
+            Assert.That((_view.Blocks, mine.Shown, theirs.Shown), Is.EqualTo((1, true, false)));
         }
 
         [Test]

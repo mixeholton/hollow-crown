@@ -89,6 +89,7 @@ namespace HollowCrown.Sim.Abilities
 
             long windup = SimInfo.SecondsToTicks(ability.CastTime);
             unit.Act = UnitAct.Cast(order.Slot, tick, windup);
+            world.Casts.Begin(unit, ability, slot.Rank, point, target, tick, windup);
             if (windup <= 0)
             {
                 Release(world, unit, slot, ability, point, target, tick);
@@ -133,6 +134,7 @@ namespace HollowCrown.Sim.Abilities
             }
 
             unit.Resource -= cost;
+            world.Casts.GoOff(unit, ability, point);
             slot.ReadyAtTick = tick + CastRules.CooldownTicks(ability, rank, unit.Stats);
 
             var ctx = new EffectContext(world, unit, rank, point, target);

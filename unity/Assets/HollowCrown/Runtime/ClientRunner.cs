@@ -32,6 +32,8 @@ namespace HollowCrown.View
         public ClientConnection? Connection { get; private set; }
         public UnitViews? Views { get; private set; }
         public FieldView? Field { get; private set; }
+        public CastGroundView? Casts { get; private set; }
+        public HitNumbersView? Numbers { get; private set; }
         public ClientControls? Controls { get; private set; }
         public ClickMarkerView? Marker { get; private set; }
         public AimView? Aim { get; private set; }
@@ -68,6 +70,7 @@ namespace HollowCrown.View
             }
             Views = new UnitViews(transform, materials);
             Field = new FieldView(transform, materials);
+            Casts = new CastGroundView(transform, materials, Connection.Looks);
             _map = ControlBindings.CreateDefault();
             _map.Enable();
             Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
@@ -78,6 +81,7 @@ namespace HollowCrown.View
             Hud = new OwnHudView(root, _map);
             Shop = new ShopView(Hud.Screen, Connection.Link.Hud.Shop, _map);
             Bars = new UnitBarsView(Hud.Screen);
+            Numbers = new HitNumbersView(Hud.Screen);
             Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map, Connection.Link.Fog);
             Score = new ScoreView(Hud.Screen);
             Notice = new NoticeView(root);
@@ -101,9 +105,11 @@ namespace HollowCrown.View
             bool clicks = !_hudInput.Frame(Controls.Driver, Controls.Controls, Connection.Link.Hud, Screen.width, Screen.height);
             Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks);
             Connection.Frame(now);
+            if (View != null) View.Shake = Connection.Hits.Shake;
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
-            Views.Apply(Connection.Scene, now);
+            Views.Apply(Connection.Scene, now, Connection.Hits);
             Field?.Apply(Connection.Field);
+            Casts?.Apply(Connection.Casts);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
             // Units and camera have moved since the input was taken: the aim is drawn from where they are now. Not with
@@ -112,6 +118,7 @@ namespace HollowCrown.View
             Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground) ?? default);
             Hud.Apply(Connection.Link.Hud);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team);
+            if (_camera != null) Numbers?.Apply(Connection.Hits, _camera);
             Shop.Apply(Connection.Link.Hud);
             Map?.Apply(_camera);
             Score?.Apply(Connection.Link.Score);
@@ -124,6 +131,7 @@ namespace HollowCrown.View
             View = null;
             _hudInput = null;
             Bars = null;
+            Numbers = null;
             Map?.Dispose();
             Map = null;
             Score = null;
@@ -139,6 +147,8 @@ namespace HollowCrown.View
             _map?.Disable();
             _map?.Dispose();
             _map = null;
+            Casts?.Dispose();
+            Casts = null;
             Field?.Dispose();
             Field = null;
             Views?.Dispose();

@@ -106,6 +106,7 @@ namespace HollowCrown.Editor
             ModelShot.Draw(camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             AimShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             FieldShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
+            CastShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             PlayerCamera.Look(camera, new Vec2(80f, 55f));
             Shot(camera, 1920, 1080, "greybox-middle.png");
             view.Clear();

@@ -345,6 +345,9 @@ public class ShotsAndAreasTests
         w.WriteBool(false);
         SnapshotNewsTests.WriteNoNews(w);
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
+        w.WriteRanged(0, 0, Snapshot.MaxWalls);
+        w.WriteVarBits(0, 4); // no strikes
+        w.WriteVarBits(0, 4); // no casts
         w.WriteRanged(0, 0, Snapshot.MaxUnits);
         if (areas) w.WriteRanged(0, 0, Snapshot.MaxProjectiles);
         w.WriteRanged(slots.Length, 0, areas ? Snapshot.MaxAreas : Snapshot.MaxProjectiles);

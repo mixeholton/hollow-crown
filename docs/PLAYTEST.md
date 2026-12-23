@@ -37,6 +37,11 @@ Blue is your side, red the other, always round the edge; the colour inside says 
 hurts, one with a **double ring** heals its side, a dashed one is how far a lantern sees. One that fills up from the middle
 does nothing until it is full. The small ring under a flying spell is where it really is, and as wide as it hits.
 
+A circle that fills outwards is a **warning**: the blow falls when it is full, so leave it. A flash in the spell's own
+colour is where one just went off. Whoever is hurt turns white for a moment. The numbers are what *you* hit for, big ones
+larger; `+21` under one is the gold you got for a kill. Stone with a coloured top is a wall that Brakka raised: nobody walks
+or shoots through it, whoever raised it, for four seconds.
+
 ## The first round: what to look at
 
 Play one whole match, then write down what comes to mind; one line each is plenty.

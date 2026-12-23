@@ -29,6 +29,13 @@ namespace HollowCrown.View
 
         public Material? ForTeam(TeamId team) => team == TeamId.Team1 ? Team1 : team == TeamId.Team2 ? Team2 : Neutral;
 
+        /// <summary>A side's colour as this player sees it.</summary>
+        public Color SideColour(TeamId team)
+        {
+            Material? material = ForTeam(team);
+            return material != null ? material.color : Color.white;
+        }
+
         /// <summary>Plain URP Lit materials in the greybox colours: for tests and the editor (a player build uses the assets).</summary>
         public static GreyboxMaterials CreateDefault()
         {

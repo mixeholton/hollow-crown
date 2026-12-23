@@ -36,7 +36,7 @@ namespace HollowCrown.Sim
             TargetBuffer = new List<Unit>(unitCapacity);
             Rng = new Pcg32(seed, RngStream);
             Commands = new CommandQueue(commandCapacity);
-            Combat = new CombatService(_siegeUntilTick, Score);
+            Combat = new CombatService(_siegeUntilTick, Score) { Sees = CanSee };
         }
 
         /// <summary>Per team (indexed by <see cref="TeamId"/>): the tick its siege ends. 0 = never besieged.</summary>
@@ -113,6 +113,9 @@ namespace HollowCrown.Sim
 
         /// <summary>The single path for damage; see <see cref="CombatService"/>.</summary>
         public CombatService Combat { get; }
+
+        /// <summary>The latest casts, for showing them.</summary>
+        public Abilities.CastLog Casts { get; } = new Abilities.CastLog();
 
         /// <summary>Commands waiting to be applied at the start of the next tick.</summary>
         public CommandQueue Commands { get; }

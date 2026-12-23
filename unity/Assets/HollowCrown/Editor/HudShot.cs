@@ -74,6 +74,7 @@ namespace HollowCrown.Editor
         /// <summary>
         /// A fight as a player sees it: a Medium 5v5 up to the first moment, three minutes in or later, with five living
         /// Claimants or more near one of Team 1's, two of each side at least; the units as drawn and the bars over them.
+        /// Then on, for a moment, until one of the player's own hits has just landed.
         /// </summary>
         /// <param name="board">With the scoreboard up instead, at the first moment with two deaths in the kill feed.</param>
         /// <param name="shoot">Takes the picture and calls back with it, to draw the HUD over it.</param>
@@ -102,11 +103,25 @@ namespace HollowCrown.Editor
             if (me == null) throw new InvalidOperationException("no such moment in twenty minutes");
 
             var history = new SnapshotHistory();
-            history.Capture(session.World, me.Team, wire);
             var interpolator = new SnapshotInterpolator();
-            interpolator.Update(history, (uint)session.World.Tick, session.World.Tick);
             var scene = new UnitScene(looks);
-            scene.Update(interpolator);
+            var effects = new EffectLooks(content, wire);
+            var field = new FieldScene(effects);
+            var casts = new CastScene(effects);
+            var hits = new HitScene();
+            for (int t = 0; t < 600; t++)
+            {
+                snapshot = history.Capture(session.World, me.Team, wire);
+                known.Update(snapshot);
+                interpolator.Update(history, (uint)session.World.Tick, session.World.Tick);
+                scene.Update(interpolator);
+                field.Update(interpolator, scene, snapshot);
+                casts.Update(interpolator, scene, snapshot);
+                hits.Update(interpolator, scene, snapshot, me.Id);
+                if (board || hits.PopCount > 1 && casts.Count > 1 && hits.Pop(hits.PopCount - 1).Age > 0f) break;
+                driver.Think();
+                session.Match.Step();
+            }
             var hud = new OwnHud(content, wire);
             hud.Update(snapshot, me.Id);
             var map = new MiniMap(content.Map, looks);
@@ -119,8 +134,14 @@ namespace HollowCrown.Editor
             TeamId team = me.Team;
             var root = new GameObject("Units");
             using (var views = new UnitViews(root.transform, materials))
+            using (var ground = new FieldView(root.transform, materials))
+            using (var landing = new CastGroundView(root.transform, materials, effects))
             {
-                views.Apply(scene, 0);
+                var drawn = new UnitScene(looks); // the views follow who appeared since the last frame: everybody, in their first
+                drawn.Update(interpolator);
+                views.Apply(drawn, 0, hits);
+                ground.Apply(field);
+                landing.Apply(casts);
                 PlayerCamera.Look(camera, me.Position);
                 shoot(target =>
                 {
@@ -129,12 +150,14 @@ namespace HollowCrown.Editor
                     Overlay(target, hud, (view, _) =>
                     {
                         var bars = new UnitBarsView(view.Screen);
+                        var numbers = new HitNumbersView(view.Screen);
                         miniMap = new MiniMapView(view.Screen, content.Map, map, fog);
                         var tally = new ScoreView(view.Screen);
                         tally.Show(board);
                         tally.Apply(score);
                         RuntimePanels.Layout();
                         bars.Apply(scene, camera, id, team);
+                        numbers.Apply(hits, camera);
                         miniMap.Apply(camera);
                     });
                     miniMap?.Dispose(); // drawn by now

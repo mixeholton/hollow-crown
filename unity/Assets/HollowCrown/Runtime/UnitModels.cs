@@ -19,19 +19,20 @@ namespace HollowCrown.View
         public readonly SkinnedMeshRenderer Renderer;
 
         private readonly Material[] _materials;
-        private readonly int _teamSlot;
+        private readonly int _teamSlot, _bodySlot;
         private readonly AnimationClipPlayable[] _clips = new AnimationClipPlayable[ClipSet.Count];
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
         private int _shown = -1, _from = -1;
 
-        internal UnitModel(string id, GameObject root, GameObject figure, SkinnedMeshRenderer renderer, Material[] materials, int teamSlot, AnimationClip[] clips)
+        internal UnitModel(string id, GameObject root, GameObject figure, SkinnedMeshRenderer renderer, Material[] materials, int teamSlot, int bodySlot, AnimationClip[] clips)
         {
             Id = id;
             Root = root;
             Renderer = renderer;
             _materials = materials;
             _teamSlot = teamSlot;
+            _bodySlot = bodySlot;
             Animator animator = figure.GetComponent<Animator>();
             if (animator == null) animator = figure.AddComponent<Animator>(); // a file without an avatar has none
             animator.applyRootMotion = false;
@@ -73,6 +74,13 @@ namespace HollowCrown.View
             _mixer.SetInputWeight(clip, from != clip ? pose.Weight : 1f);
             (_shown, _from) = (clip, from);
             _graph.Evaluate(0f);
+        }
+
+        /// <summary>Lit up from within for a moment, its painted and its team's surfaces; as it is with null.</summary>
+        public void Flash(MaterialPropertyBlock? painted, MaterialPropertyBlock? team)
+        {
+            Renderer.SetPropertyBlock(painted, _bodySlot);
+            Renderer.SetPropertyBlock(team, _teamSlot);
         }
 
         public void Dispose()
@@ -158,18 +166,19 @@ namespace HollowCrown.View
             // It lies down, throws and kneels far outside the box round its rest pose.
             renderer.localBounds = new Bounds(renderer.localBounds.center, Vector3.one * 6f);
             Material[] materials = renderer.sharedMaterials;
-            int team = -1;
+            int team = -1, body = -1;
             for (int i = 0; i < materials.Length; i++)
             {
                 string name = materials[i].name;
-                if (name == Body) materials[i] = _body;
+                if (name == Body) materials[body = i] = _body;
                 else if (name == Glow) materials[i] = _glow;
                 else if (name == TeamSurface) team = i;
                 else throw new InvalidOperationException($"{id} has a surface {name}: a model has {Body}, {TeamSurface} and {Glow}");
             }
             if (team < 0) throw new InvalidOperationException($"{id} shows no team: no surface {TeamSurface}");
+            if (body < 0) throw new InvalidOperationException($"{id} has nothing painted: no surface {Body}");
             renderer.sharedMaterials = materials;
-            return new UnitModel(id, root, figure, renderer, materials, team, source.Clips);
+            return new UnitModel(id, root, figure, renderer, materials, team, body, source.Clips);
         }
 
         private static Material Surface(string name)

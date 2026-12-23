@@ -17,8 +17,11 @@ namespace HollowCrown.Net
         /// 10: the score: every Claimant's pick, kills, deaths, assists and respawn, and the last deaths.
         /// 11: what each unit is doing (an attack, a cast, a recall, a claim), since when, and when its blow falls,
         /// in place of the slot being cast.
+        /// 12: the walls raised during the match, for drawing them and for prediction to walk round them; and what
+        /// the team's own Claimants hit in the last moments, for showing it to who hit; and
+        /// where each cast in sight lands, from its beginning.
         /// </summary>
-        public const uint Version = 11;
+        public const uint Version = 12;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

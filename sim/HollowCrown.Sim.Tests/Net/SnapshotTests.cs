@@ -574,6 +574,9 @@ public class SnapshotTests
             Point(w, new Vec2(10, 10));
             w.WriteVarUInt(radius);
         }
+        w.WriteRanged(0, 0, Snapshot.MaxWalls);
+        w.WriteVarBits(0, 4); // no strikes
+        w.WriteVarBits(0, 4); // no casts
         w.WriteRanged(s.Count, 0, Snapshot.MaxUnits);
         for (int k = 0; k < s.Count; k++)
         {

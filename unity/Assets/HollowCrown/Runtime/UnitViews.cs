@@ -31,6 +31,8 @@ namespace HollowCrown.View
         public UnitKind Kind { get; internal set; }
         public UnitModel? Model { get; internal set; }
         internal ClipSet? Clips { get; set; }
+        /// <summary>Drawn lighter now, because it was just hurt.</summary>
+        public bool Flashing { get; internal set; }
     }
 
     /// <summary>
@@ -41,7 +43,7 @@ namespace HollowCrown.View
     /// is a low band round its greybox body (the map draws the body), rubble once fallen. A dead Claimant waiting to
     /// respawn is not drawn; a hidden one (Kesh in a Levy) is drawn in its team's pale colour. A Claimant with a model
     /// (<see cref="UnitModels"/>) is that instead, in the pose <see cref="UnitClips"/> says, and lies a while where it
-    /// fell. Nothing is allocated per frame once the pool is as big as the most units drawn at once.
+    /// fell. A unit just hurt is drawn lighter for a moment (<see cref="HitScene.Flash"/>). Nothing is allocated per frame once the pool is as big as the most units drawn at once.
     /// </summary>
     public sealed class UnitViews : IDisposable
     {
@@ -53,6 +55,9 @@ namespace HollowCrown.View
         public const float BandMargin = 0.25f;
         public const float RubbleHeight = 0.6f;
         public const float NoseLength = 0.5f;
+        /// <summary>How near to white a unit is as it is hurt, and how much a painted model glows.</summary>
+        public const float FlashWhite = 0.75f, FlashGlow = 0.55f;
+        private static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Glow = Shader.PropertyToID("_Glow");
 
         private readonly Transform _parent;
         private readonly GreyboxMaterials _materials;
@@ -62,6 +67,7 @@ namespace HollowCrown.View
         private readonly Stack<UnitObject> _free = new Stack<UnitObject>();
         private readonly UnitModels _models = new UnitModels();
         private readonly UnitClips _clips = new UnitClips();
+        private readonly MaterialPropertyBlock _whiter = new MaterialPropertyBlock(), _glowing = new MaterialPropertyBlock();
 
         public UnitViews(Transform parent, GreyboxMaterials materials)
         {
@@ -105,13 +111,15 @@ namespace HollowCrown.View
         }
 
         /// <param name="now">The frame's time in seconds, for the clips.</param>
-        public void Apply(UnitScene scene, double now)
+        /// <param name="hits">Who was just hurt; null for nobody.</param>
+        public void Apply(UnitScene scene, double now, HitScene? hits = null)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
             _clips.Begin(now);
             for (int i = 0; i < scene.GoneCount; i++)
             {
                 if (!_live.Remove(scene.Gone(i), out UnitObject view)) continue;
+                Flash(view, _rubble, 0f); // its object is somebody else's next
                 view.Root.SetActive(false);
                 view.Id = UnitId.None;
                 if (view.Model != null) _models.PutAway(view.Model);
@@ -134,7 +142,24 @@ namespace HollowCrown.View
                 if (!_live.TryGetValue(u.Id, out UnitObject view)) continue; // cannot happen: the scene says what came
                 if (view.Kind == UnitKind.Unknown && u.Kind == UnitKind.Claimant) Model(view, scene.Looks[u.Archetype].Id);
                 Place(view, u);
+                if (hits != null) Flash(view, Material(u), hits.Flash(u.Id));
             }
+        }
+
+        private void Flash(UnitObject view, Material material, float flash)
+        {
+            bool on = flash > 0f;
+            if (!on && !view.Flashing) return;
+            view.Flashing = on;
+            if (on)
+            {
+                _whiter.SetColor(BaseColour, Color.Lerp(material.color, Color.white, FlashWhite * flash));
+                float glow = FlashGlow * flash;
+                _glowing.SetColor(Glow, new Color(glow, glow, glow, 1f));
+            }
+            if (view.Model != null) view.Model.Flash(on ? _glowing : null, on ? _whiter : null);
+            view.Body.SetPropertyBlock(on ? _whiter : null);
+            view.Nose.SetPropertyBlock(on ? _whiter : null);
         }
 
         /// <summary>Gives a Claimant just come its model, if there is one.</summary>

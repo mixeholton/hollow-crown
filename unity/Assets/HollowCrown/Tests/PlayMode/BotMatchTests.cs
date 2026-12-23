@@ -184,7 +184,7 @@ namespace HollowCrown.Tests
             int snapshots = link.Snapshots, frames = 0;
             var times = new List<float>();
             var garbage = new List<long>();
-            int missiles = 0;
+            int missiles = 0, casts = 0, hurt = 0;
             using var allocated = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame");
 
             void Check()
@@ -196,6 +196,10 @@ namespace HollowCrown.Tests
                 Assert.That(runner.Views!.Live, Is.EqualTo(runner.Connection.Scene.Count), "every unit in the scene is drawn");
                 Assert.That((runner.Field!.Missiles, runner.Field.Circles), Is.EqualTo((runner.Connection.Field.ShotCount, runner.Connection.Field.AreaCount)), "so is every missile and circle");
                 missiles = Math.Max(missiles, runner.Field.Missiles);
+                Assert.That((runner.Casts!.Count, runner.Field.Blocks), Is.EqualTo((runner.Connection.Casts.Count, runner.Connection.Field.WallCount)), "and every cast and raised wall");
+                casts = Math.Max(casts, runner.Casts.Count);
+                for (int i = 0; i < runner.Connection.Scene.Count; i++)
+                    if (runner.Connection.Hits.Flash(runner.Connection.Scene[i].Id) > 0f) hurt++;
                 Assert.That(runner.Hud!.Shown, Is.True);
             }
 
@@ -272,12 +276,13 @@ namespace HollowCrown.Tests
             garbage.Sort();
             Debug.Log($"smoke: {frames} frames in {seconds:0.0} s, {Screen.width} x {Screen.height}, frame p50 {times[times.Count / 2]:0.0} ms, " +
                       $"p99 {times[(int)(times.Count * 0.99)]:0.0} ms, worst {times[times.Count - 1]:0.0} ms; {link.Snapshots - snapshots} snapshots, " +
-                      $"clock snaps {link.Clock.Snaps}, {runner.Views!.Created} unit objects, {missiles} missiles at once; {link.Hud.Gold} gold, level {link.Hud.Level}; {_warnings.Count} warnings; " +
+                      $"clock snaps {link.Clock.Snaps}, {runner.Views!.Created} unit objects, {missiles} missiles and {casts} casts at once, {hurt} flashes; {link.Hud.Gold} gold, level {link.Hud.Level}; {_warnings.Count} warnings; " +
                       $"garbage a frame, the test's own included: p50 {garbage[garbage.Count / 2]} B, p99 {garbage[(int)(garbage.Count * 0.99)]} B");
             Assert.That((link.Snapshots - snapshots) / seconds, Is.InRange(28, 31), "thirty snapshots a second");
             Assert.That(link.Hud.MatchSeconds, Is.GreaterThan(58));
             Assert.That(runner.Bars!.Count, Is.GreaterThan(0));
             Assert.That(missiles, Is.GreaterThan(0), "somebody shot in a minute, and it was seen");
+            Assert.That(hurt, Is.GreaterThan(0), "and somebody was hurt");
             Assert.That(_warnings, Is.Empty);
 
             // Gone, it leaves nothing of its own behind.

@@ -19,7 +19,7 @@ namespace HollowCrown.Sim.Abilities
             Vec2 aim = ctx.Point - ctx.Caster.Position;
             Vec2 facing = aim.LengthSquared > 1e-6f ? aim * (1f / aim.Length) : ctx.Caster.Facing;
             long expires = ctx.World.Tick + System.Math.Max(1, SimInfo.SecondsToTicks(Duration.At(ctx.Rank)));
-            ctx.World.Terrain.Raise(ctx.World.Navigation, ctx.Point, facing, Length.At(ctx.Rank), Thickness.At(ctx.Rank), expires);
+            ctx.World.Terrain.Raise(ctx.World.Navigation, ctx.Point, facing, Length.At(ctx.Rank), Thickness.At(ctx.Rank), expires, ctx.Caster.Team);
         }
 
         public static RaiseWallEffect Read(ObjectReader r)

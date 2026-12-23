@@ -19,6 +19,9 @@ namespace HollowCrown.View
     {
         public const float Pitch = 56f, Distance = 26f, FieldOfView = 40f;
 
+        /// <summary>How far a big hit moves the view at most, in metres: felt, and no reason to miss a click.</summary>
+        public const float ShakeMetres = 0.14f;
+
         private readonly Camera _camera;
         private double _last = double.NaN;
 
@@ -29,6 +32,8 @@ namespace HollowCrown.View
         }
 
         public CameraRig Rig { get; }
+        /// <summary>1 as a big hit of the player's lands, falling to 0 (<see cref="HitScene.Shake"/>).</summary>
+        public float Shake { get; set; }
 
         /// <summary>One frame: the own Claimant as the scene draws it. Unfocused, the pointer pans nothing.</summary>
         public void Frame(double now, ControlsDriver driver, bool focused, UnitScene scene, UnitId me)
@@ -46,7 +51,12 @@ namespace HollowCrown.View
             Vector2 pointer = driver.Pointer;
             Vec2 pan = focused ? CameraRig.EdgePan(pointer.x, pointer.y, _camera.pixelWidth, _camera.pixelHeight) : Vec2.Zero;
             Rig.Frame(seconds, pan, driver.CameraCentreHeld, own, alive);
-            if (Rig.IsPlaced) Look(_camera, Rig.Focus);
+            if (!Rig.IsPlaced) return;
+            Look(_camera, Rig.Focus);
+            if (!(Shake > 0f)) return;
+            float far = ShakeMetres * Shake * Shake, turn = (float)(now % 60.0);
+            Transform t = _camera.transform;
+            t.position += (t.right * Mathf.Sin(turn * 97f) + t.up * Mathf.Cos(turn * 83f)) * far;
         }
 
         /// <summary>Puts a camera where the player's stands with this ground point in the middle of its view.</summary>

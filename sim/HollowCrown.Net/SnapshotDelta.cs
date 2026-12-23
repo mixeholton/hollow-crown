@@ -55,6 +55,25 @@ namespace HollowCrown.Net
             bool lanterns = !SameLanterns(baseline); // nor do the lanterns: two or three at most, sent whole
             w.WriteBool(lanterns);
             if (lanterns) WriteLanterns(w);
+            bool walls = !SameWalls(baseline); // told by when they fall, so a standing one costs nothing
+            w.WriteBool(walls);
+            if (walls) WriteWalls(w);
+            // The baseline's strikes that are still told, then the new ones: so each is sent until it is acknowledged, not
+            // for as long as it is told. All of them if that is not what there is (more than fit).
+            int kept = KeptStrikes(baseline);
+            w.WriteBool(kept != StrikeCount);
+            if (kept != StrikeCount)
+            {
+                w.WriteBool(kept < 0);
+                WriteStrikes(w, Math.Max(0, kept));
+            }
+            kept = KeptCasts(baseline); // the same of the casts; one called off, or come into sight, sends them all
+            w.WriteBool(kept != CastCount);
+            if (kept != CastCount)
+            {
+                w.WriteBool(kept < 0);
+                WriteCasts(w, Math.Max(0, kept));
+            }
             WriteUnitChanges(w, baseline);
             WriteShotChanges(w, baseline);
             WriteAreaChanges(w, baseline, gap);
@@ -91,6 +110,27 @@ namespace HollowCrown.Net
                 _readLanternCount = baseline.LanternCount;
                 Array.Copy(baseline._lanterns, _lanterns, _readLanternCount);
             }
+            if (r.ReadBool())
+            {
+                if (!ReadWalls(r, tick)) return false;
+            }
+            else
+            {
+                _readWallCount = baseline.WallCount;
+                Array.Copy(baseline._walls, _walls, _readWallCount);
+            }
+            _readStrikeCount = 0;
+            bool strikes = r.ReadBool();
+            if (!strikes || !r.ReadBool())
+                for (int i = 0; i < baseline.StrikeCount; i++)
+                    if (tick - baseline._strikes[i].Tick < StrikeTicks) _strikes[_readStrikeCount++] = baseline._strikes[i];
+            if (strikes && !ReadStrikes(r, tick)) return false;
+            _readCastCount = 0;
+            bool casts = r.ReadBool();
+            if (!casts || !r.ReadBool())
+                for (int i = 0; i < baseline.CastCount; i++)
+                    if (StillTold(in baseline._casts[i], tick)) _casts[_readCastCount++] = baseline._casts[i];
+            if (casts && !ReadCasts(r, content, tick)) return false;
 
             if (!ReadUnitChanges(r, baseline, content, out int count)) return false;
             if (!ReadShotChanges(r, baseline, content, out int projectileCount)) return false;
@@ -105,6 +145,45 @@ namespace HollowCrown.Net
             for (int i = 0; i < LanternCount; i++)
                 if (_lanterns[i].Center != other._lanterns[i].Center || _lanterns[i].RadiusCm != other._lanterns[i].RadiusCm) return false;
             return true;
+        }
+
+        private bool SameWalls(Snapshot other)
+        {
+            if (WallCount != other.WallCount) return false;
+            for (int i = 0; i < WallCount; i++)
+                if (!WallEquals(in _walls[i], in other._walls[i])) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// How many of these strikes, the first ones, are exactly those of <paramref name="baseline"/> not too old to be
+        /// told now; −1 if they are not.
+        /// </summary>
+        private int KeptStrikes(Snapshot baseline)
+        {
+            int kept = 0;
+            for (int i = 0; i < baseline.StrikeCount; i++)
+            {
+                if (Tick - baseline._strikes[i].Tick >= StrikeTicks) continue;
+                if (kept >= StrikeCount || !StrikeEquals(in _strikes[kept], in baseline._strikes[i])) return -1;
+                kept++;
+            }
+            return kept;
+        }
+
+        private static bool StillTold(in CastView v, uint tick) => tick - v.Tick < (uint)(v.Windup + CastTicks);
+
+        /// <summary>As <see cref="KeptStrikes"/>, of the casts.</summary>
+        private int KeptCasts(Snapshot baseline)
+        {
+            int kept = 0;
+            for (int i = 0; i < baseline.CastCount; i++)
+            {
+                if (!StillTold(in baseline._casts[i], Tick)) continue;
+                if (kept >= CastCount || !CastEquals(in _casts[kept], in baseline._casts[i])) return -1;
+                kept++;
+            }
+            return kept;
         }
 
         // ---------------- Units ----------------
@@ -612,7 +691,8 @@ namespace HollowCrown.Net
             if (IsValid != other.IsValid || Tick != other.Tick || Team != other.Team || Result != other.Result ||
                 CrownStatus != other.CrownStatus || CrownSeen != other.CrownSeen || CrownPosition != other.CrownPosition ||
                 CrownCarrier != other.CrownCarrier || Count != other.Count || ProjectileCount != other.ProjectileCount ||
-                AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || LanternCount != other.LanternCount ||
+                AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || LanternCount != other.LanternCount || WallCount != other.WallCount ||
+                StrikeCount != other.StrikeCount || CastCount != other.CastCount ||
                 !_news.ContentEquals(other._news) || !_score.ContentEquals(other._score)) return false;
             for (int i = 0; i < Count; i++)
                 if (!UnitEquals(in _units[i], in other._units[i])) return false;
@@ -622,6 +702,12 @@ namespace HollowCrown.Net
                 if (!AreaEquals(in _areas[i], in other._areas[i])) return false;
             for (int i = 0; i < LanternCount; i++)
                 if (!LanternEquals(in _lanterns[i], in other._lanterns[i])) return false;
+            for (int i = 0; i < WallCount; i++)
+                if (!WallEquals(in _walls[i], in other._walls[i])) return false;
+            for (int i = 0; i < StrikeCount; i++)
+                if (!StrikeEquals(in _strikes[i], in other._strikes[i])) return false;
+            for (int i = 0; i < CastCount; i++)
+                if (!CastEquals(in _casts[i], in other._casts[i])) return false;
             for (int i = 0; i < PrivateCount; i++)
                 if (!PrivateEquals(_private[i], other._private[i])) return false;
             return true;
@@ -642,6 +728,16 @@ namespace HollowCrown.Net
         private static bool AreaEquals(in AreaView a, in AreaView b) =>
             a.Slot == b.Slot && a.Team == b.Team && a.Ability == b.Ability && a.Rank == b.Rank && a.Source == b.Source &&
             a.Center == b.Center && a.RadiusCm == b.RadiusCm && a.TicksLeft == b.TicksLeft;
+
+        private static bool CastEquals(in CastView a, in CastView b) =>
+            a.Tick == b.Tick && a.Windup == b.Windup && a.Team == b.Team && a.Ability == b.Ability && a.Rank == b.Rank &&
+            a.Source == b.Source && a.Target == b.Target && a.At == b.At;
+
+        private static bool StrikeEquals(in StrikeView a, in StrikeView b) =>
+            a.Tick == b.Tick && a.Source == b.Source && a.Target == b.Target && a.Amount == b.Amount && a.Killed == b.Killed && a.Gold == b.Gold;
+
+        private static bool WallEquals(in WallView a, in WallView b) =>
+            a.Team == b.Team && a.From == b.From && a.To == b.To && a.ThicknessCm == b.ThicknessCm && a.Until == b.Until;
 
         private static bool LanternEquals(in LanternView a, in LanternView b) => a.Center == b.Center && a.RadiusCm == b.RadiusCm;
 
