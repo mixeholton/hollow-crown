@@ -168,6 +168,7 @@ namespace HollowCrown.Tests
                 Rect r = card.Root.worldBound;
                 Assert.That(card.Name.text, Is.EqualTo(HudText.Name(Content.Regalia[i].Id)));
                 Assert.That(card.Price.text, Is.EqualTo(Content.Regalia[i].Cost.ToString()));
+                Assert.That(card.Picture.Picture, Is.Not.Null.And.SameAs(Picture.Of(Content.Regalia[i].Id)));
                 Assert.That(card.Gives.text, Is.EqualTo(HudText.Stats(Content.Regalia[i])));
                 Assert.That(r.xMin >= window.xMin && r.xMax <= window.xMax && r.yMin >= window.yMin && r.yMax <= window.yMax, Is.True, card.Name.text);
                 Assert.That(card.Gives.worldBound.yMax, Is.LessThanOrEqualTo(card.Parts.text == "" ? r.yMax : card.Parts.worldBound.yMin + 1f), card.Name.text + ": the lines do not run together");
@@ -194,6 +195,7 @@ namespace HollowCrown.Tests
             Step();
             Assert.That(_me.Regalia[0], Is.SameAs(Content.Regalia[boots]));
             Assert.That(_shop.Held(0).text, Is.EqualTo("Pilgrim Boots\nsells for 210"));
+            Assert.That(_shop.PictureHeld(0).Picture, Is.SameAs(card.Picture.Picture));
             Assert.That(_shop.Card(Piece("courier_greaves")).Price.text, Is.EqualTo("600"), "the boots count");
             Assert.That(card.Root.style.borderTopColor.value, Is.EqualTo(OwnHudView.Trim));
             Assert.That(card.Price.style.color.value, Is.EqualTo(ShopView.TooDear));
@@ -205,6 +207,7 @@ namespace HollowCrown.Tests
             Assert.That(_me.Regalia[0], Is.Null);
             Assert.That(_me.Gold, Is.EqualTo(410));
             Assert.That(_shop.Held(0).text, Is.EqualTo(""));
+            Assert.That(_shop.PictureHeld(0).Picture, Is.Null);
         }
 
         [Test]

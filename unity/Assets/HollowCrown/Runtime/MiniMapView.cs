@@ -54,7 +54,8 @@ namespace HollowCrown.View
             _map = model ?? throw new ArgumentNullException(nameof(model));
             _fog = fog ?? throw new ArgumentNullException(nameof(fog));
 
-            Window = OwnHudView.Box(new VisualElement { name = "minimap" }, OwnHudView.Back, OwnHudView.Trim);
+            Window = HudOrnaments.Plate(new VisualElement { name = "minimap" }, OwnHudView.Trim);
+            Window.style.paddingLeft = Window.style.paddingRight = Window.style.paddingTop = Window.style.paddingBottom = 8;
             Window.style.position = Position.Absolute;
             Window.style.right = Window.style.bottom = Margin;
             screen.Add(Window);

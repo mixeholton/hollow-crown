@@ -1,0 +1,154 @@
+using System.Globalization;
+using HollowCrown.Client;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace HollowCrown.View
+{
+    /// <summary>
+    /// One ability on the player's panel: its picture, key, cost and rank; the sweep and the seconds while it cools, a
+    /// flash when it is back; + when it may be levelled. What bars it lies over the picture as a veil.
+    /// </summary>
+    public sealed class AbilityButton
+    {
+        public const float FlashSeconds = 0.4f;
+        public static readonly Color NoVeil = new Color(0f, 0f, 0f, 0f), Unlearned = new Color(0.05f, 0.04f, 0.07f, 0.72f),
+            Lacking = new Color(0.10f, 0.20f, 0.52f, 0.62f), Barred = new Color(0.45f, 0.10f, 0.10f, 0.55f), Cooling = new Color(0.05f, 0.04f, 0.07f, 0.35f);
+
+        public readonly VisualElement Root = new VisualElement(), Veil = new VisualElement(), Flash = new VisualElement();
+        public readonly PictureElement Picture = new PictureElement();
+        public readonly SweepElement Sweep = new SweepElement();
+        public readonly Label Key = new Label(), Cost = new Label(), Seconds = new Label(), Level = new Label("+");
+        public readonly VisualElement[] Pips = new VisualElement[5];
+        internal HudAbility Shown;
+        private int _shownTenths;
+        private double _readyAt = double.NegativeInfinity;
+        private float _flash;
+
+        internal AbilityButton(InputAction key)
+        {
+            OwnHudView.Box(Root, OwnHudView.Slot, OwnHudView.Trim);
+            Root.style.width = Root.style.height = OwnHudView.ButtonSize;
+            Root.style.marginLeft = Root.style.marginRight = 5;
+            Root.style.marginTop = 24;
+            Root.style.display = DisplayStyle.None;
+            foreach (VisualElement layer in new VisualElement[] { Picture, Veil, Sweep, Flash, Seconds })
+            {
+                OwnHudView.Cover(layer);
+                layer.pickingMode = PickingMode.Ignore;
+                Root.Add(layer);
+            }
+            Flash.style.backgroundColor = new Color(1f, 0.95f, 0.8f);
+            Flash.style.opacity = 0f;
+            Seconds.style.fontSize = 34;
+            Seconds.style.unityFontStyleAndWeight = FontStyle.Bold;
+            Seconds.style.color = Color.white;
+            OwnHudView.Shadowed(Seconds);
+
+            Key.text = key.GetBindingDisplayString();
+            Corner(Key, top: true);
+            Key.style.left = 0;
+            Key.style.unityFontStyleAndWeight = FontStyle.Bold;
+            Corner(Cost, top: false);
+            Cost.style.right = 0;
+            Cost.style.color = new Color(0.66f, 0.79f, 1f);
+            Cost.style.display = DisplayStyle.None;
+            Ranks();
+            Plus();
+        }
+
+        internal void Show(in HudAbility a, double now)
+        {
+            ref HudAbility was = ref Shown;
+            if (!ReferenceEquals(a.Definition, was.Definition))
+            {
+                Root.style.display = a.Definition == null ? DisplayStyle.None : DisplayStyle.Flex;
+                Picture.Picture = a.Definition == null ? null : Client.Picture.Of(a.Definition.Id);
+                for (int i = 0; i < Pips.Length; i++)
+                    Pips[i].style.display = a.Definition != null && i < a.Definition.MaxRank ? DisplayStyle.Flex : DisplayStyle.None;
+                _readyAt = double.NegativeInfinity;
+            }
+            else if (was.CooldownSeconds > 0f && !(a.CooldownSeconds > 0f)) _readyAt = now;
+            if (a.Cost != was.Cost)
+            {
+                Cost.text = a.Cost == 0 ? "" : a.Cost.ToString(CultureInfo.InvariantCulture);
+                Cost.style.display = a.Cost == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+            if (a.Rank != was.Rank)
+                for (int i = 0; i < Pips.Length; i++) Pips[i].style.backgroundColor = i < a.Rank ? OwnHudView.Gold : OwnHudView.NoRank;
+            if (a.CanLevel != was.CanLevel) Level.style.visibility = a.CanLevel ? Visibility.Visible : Visibility.Hidden;
+            if (a.State != was.State || !ReferenceEquals(a.Definition, was.Definition)) Veil.style.backgroundColor = Over(a.State);
+            if (a.State != was.State || a.Casting != was.Casting)
+                OwnHudView.Border(Root, a.Casting ? Color.white : a.State == AbilityState.Ready ? OwnHudView.Gold : OwnHudView.Trim);
+            Sweep.Share = a.CooldownShare;
+            int tenths = a.State == AbilityState.Cooling ? HudText.CooldownTenths(a.CooldownSeconds) : 0;
+            if (tenths != _shownTenths)
+            {
+                _shownTenths = tenths;
+                Seconds.text = tenths == 0 ? "" : HudText.Cooldown(a.CooldownSeconds);
+            }
+            float flash = 0.75f * Mathf.Clamp01(1f - (float)((now - _readyAt) / FlashSeconds));
+            if (flash != _flash) Flash.style.opacity = _flash = flash;
+            was = a;
+        }
+
+        private static Color Over(AbilityState state) => state switch
+        {
+            AbilityState.Unlearned => Unlearned,
+            AbilityState.NoResource => Lacking,
+            AbilityState.Blocked => Barred,
+            AbilityState.Cooling => Cooling,
+            _ => NoVeil,
+        };
+
+        private void Ranks()
+        {
+            var pips = new VisualElement();
+            pips.style.position = Position.Absolute;
+            pips.style.left = pips.style.right = 0;
+            pips.style.bottom = -11;
+            pips.style.flexDirection = FlexDirection.Row;
+            pips.style.justifyContent = Justify.Center;
+            for (int i = 0; i < Pips.Length; i++)
+            {
+                VisualElement pip = Pips[i] = new VisualElement();
+                pip.style.width = 9;
+                pip.style.height = 5;
+                pip.style.marginLeft = pip.style.marginRight = 1;
+                pip.style.backgroundColor = OwnHudView.NoRank;
+                pips.Add(pip);
+            }
+            Root.Add(pips);
+        }
+
+        private void Plus()
+        {
+            Level.style.position = Position.Absolute;
+            Level.style.top = -32;
+            Level.style.marginTop = Level.style.marginBottom = 0;
+            Level.style.left = Level.style.right = 0;
+            Level.style.fontSize = 24;
+            Level.style.color = OwnHudView.Gold;
+            Level.style.unityTextAlign = TextAnchor.MiddleCenter;
+            Level.style.unityFontStyleAndWeight = FontStyle.Bold;
+            Level.style.visibility = Visibility.Hidden;
+            Level.style.paddingTop = Level.style.paddingBottom = 0;
+            Root.Add(Level);
+        }
+
+        /// <summary>A small dark tab in a corner, so that its letters are read on any picture.</summary>
+        private void Corner(Label label, bool top)
+        {
+            label.style.position = Position.Absolute;
+            if (top) label.style.top = 0;
+            else label.style.bottom = 0;
+            label.style.fontSize = 13;
+            label.style.marginLeft = label.style.marginRight = label.style.marginTop = label.style.marginBottom = 0;
+            label.style.paddingLeft = label.style.paddingRight = 4;
+            label.style.paddingTop = label.style.paddingBottom = 0;
+            label.style.backgroundColor = new Color(0.05f, 0.04f, 0.07f, 0.8f);
+            Root.Add(label);
+        }
+    }
+}

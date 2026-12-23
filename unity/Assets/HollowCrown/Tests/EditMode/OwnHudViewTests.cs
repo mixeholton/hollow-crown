@@ -79,16 +79,17 @@ namespace HollowCrown.Tests
             }
         }
 
-        private void Show(Action<ClaimantPrivate>? change = null)
+        private void Show(Action<ClaimantPrivate>? change = null, double now = 0d)
         {
             _snapshot.Capture(_session.World, TeamId.Team1, Wire);
             change?.Invoke(_snapshot.Private(0));
             Assert.That(_hud.Update(_snapshot, _me.Id), Is.True);
-            _view.Apply(_hud);
+            _view.Apply(_hud, now);
         }
 
         private static bool Displayed(VisualElement element) => element.style.display != DisplayStyle.None;
         private static bool Plus(AbilityButton button) => button.Level.style.visibility == Visibility.Visible;
+        private static Color Veil(AbilityButton button) => button.Veil.style.backgroundColor.value;
         private static Color Edge(VisualElement element) => element.style.borderTopColor.value;
 
         [Test]
@@ -114,7 +115,8 @@ namespace HollowCrown.Tests
                 Assert.That(Displayed(b.Root), Is.EqualTo(s < 4), $"slot {s}");
                 Assert.That(Plus(b), Is.EqualTo(s < 3), $"slot {s}: one point, and no ultimate yet");
                 if (s >= 4) continue;
-                Assert.That(b.Name.text, Is.EqualTo(HudText.Name(_me.Abilities[s].Definition!.Id)));
+                Assert.That(b.Picture.Picture, Is.Not.Null.And.SameAs(Picture.Of(_me.Abilities[s].Definition!.Id)));
+                Assert.That(Veil(b), Is.EqualTo(AbilityButton.Unlearned));
                 for (int i = 0; i < b.Pips.Length; i++)
                     Assert.That(Displayed(b.Pips[i]), Is.EqualTo(i < _me.Abilities[s].Definition!.MaxRank), $"slot {s}, rank {i + 1}");
             }
@@ -130,28 +132,32 @@ namespace HollowCrown.Tests
             Assert.That(b.Pips[0].style.backgroundColor.value, Is.EqualTo(OwnHudView.Gold));
             Assert.That(b.Pips[1].style.backgroundColor.value, Is.EqualTo(OwnHudView.NoRank));
             Assert.That(b.Cost.text, Is.EqualTo(_hud.Ability(0).Cost.ToString()));
-            Assert.That((b.Sweep.Share, b.Seconds.text), Is.EqualTo((0f, "")));
+            Assert.That((b.Sweep.Share, b.Seconds.text, Veil(b)), Is.EqualTo((0f, "", AbilityButton.NoVeil)));
 
             Show(p => p.CooldownTicks[0] = 3_000);
             Show(p => p.CooldownTicks[0] = 1_500);
             Assert.That(b.Sweep.Share, Is.EqualTo(0.5f).Within(1e-4f));
             Assert.That(b.Seconds.text, Is.EqualTo("50"));
-            Assert.That(b.Name.style.visibility.value, Is.EqualTo(Visibility.Hidden), "the number in its place");
-            Assert.That(Edge(b.Root), Is.EqualTo(OwnHudView.Trim));
+            Assert.That((Edge(b.Root), Veil(b)), Is.EqualTo((OwnHudView.Trim, AbilityButton.Cooling)));
             Show(p => p.CooldownTicks[0] = 12);
             Assert.That(b.Seconds.text, Is.EqualTo("0.4"));
 
             _me.AddResource(-1e6f);
-            Show();
+            Assert.That(b.Flash.style.opacity.value, Is.Zero);
+            Show(now: 20d);
             Assert.That((b.Sweep.Share, b.Seconds.text), Is.EqualTo((0f, "")), "over");
-            Assert.That(b.Name.style.visibility.value, Is.EqualTo(Visibility.Visible));
-            Assert.That(b.Root.style.backgroundColor.value, Is.EqualTo(OwnHudView.Lacking));
+            Assert.That(b.Flash.style.opacity.value, Is.GreaterThan(0.5f), "it is back: seen from the corner of the eye");
+            Show(now: 20d + AbilityButton.FlashSeconds / 2f);
+            Assert.That(b.Flash.style.opacity.value, Is.InRange(0.2f, 0.5f));
+            Show(now: 21d);
+            Assert.That(b.Flash.style.opacity.value, Is.Zero);
+            Assert.That(Veil(b), Is.EqualTo(AbilityButton.Lacking));
             Assert.That(_view.ResourceFill.style.scale.value.value.x, Is.EqualTo(0f));
             _me.RestoreFullResource();
             Show(p => p.Displaced = true);
-            Assert.That(b.Root.style.backgroundColor.value, Is.EqualTo(OwnHudView.Barred));
+            Assert.That(Veil(b), Is.EqualTo(AbilityButton.Barred));
             Show();
-            Assert.That(b.Root.style.backgroundColor.value, Is.EqualTo(OwnHudView.Slot));
+            Assert.That(Veil(b), Is.EqualTo(AbilityButton.NoVeil));
         }
 
         [Test]
@@ -164,17 +170,18 @@ namespace HollowCrown.Tests
             for (int t = 0; t < 75 * 30; t++) _session.Match.Step();
             Show();
             Assert.That(_view.LevelText.text, Is.EqualTo(_me.Stats.Level.ToString()));
-            Assert.That(_view.LevelFill.style.scale.value.value.y, Is.EqualTo(_hud.LevelShare));
+            Assert.That(_view.LevelRing.Share, Is.EqualTo(_hud.LevelShare));
             Assert.That(Plus(_view.Ability(3)), Is.True, "the ultimate at 6");
             Assert.That(_view.Clock.text, Is.EqualTo("1:15"));
             Assert.That(_view.GoldText.text, Is.EqualTo($"{_me.Gold} gold"));
             Assert.That(_me.Gold, Is.Not.EqualTo(gold));
-            Assert.That((_view.Regalia(0).text, _view.Regalia(1).text), Is.EqualTo(("Pilgrim Boots", "")));
+            Assert.That((_view.Regalia(0).Picture, _view.Regalia(1).Picture), Is.EqualTo((Picture.Of("regalia.pilgrim_boots"), (Picture?)null)));
+            Assert.That(_view.Regalia(0).Picture, Is.Not.Null);
             Assert.That(Edge(_view.Regalia(0)), Is.EqualTo(OwnHudView.Gold));
             Assert.That(_session.World.Shop!.TrySell(_me, 0), Is.True);
             _me.Shields.Add(default, 100f, _session.World.Tick + 900);
             Show();
-            Assert.That(_view.Regalia(0).text, Is.EqualTo(""));
+            Assert.That(_view.Regalia(0).Picture, Is.Null);
             Assert.That(_view.ShieldFill.style.scale.value.value.x, Is.EqualTo(100f / _hud.MaxHealth).Within(1e-5f));
         }
 
@@ -228,7 +235,9 @@ namespace HollowCrown.Tests
 
             Assert.That(_view.Regalia(2).worldBound.y, Is.EqualTo(_view.Regalia(0).worldBound.y), "three a row");
             Assert.That(_view.Regalia(3).worldBound.y, Is.GreaterThan(_view.Regalia(0).worldBound.yMax));
-            Assert.That(_view.Ability(0).Name.worldBound.yMin, Is.GreaterThanOrEqualTo(_view.Ability(0).Key.worldBound.center.y));
+            Rect button = _view.Ability(0).Root.worldBound, picture = _view.Ability(0).Picture.worldBound;
+            Assert.That(picture.width, Is.EqualTo(button.width - 4f).Within(1.5f), "whole, inside its edge");
+            Assert.That(picture.height, Is.EqualTo(button.height - 4f).Within(1.5f));
 
             float scale = height / 1080f, top = panel.height * scale, half = panel.width * scale / 2f;
             Assert.That(OnPanel(width / 2f, 1f), Is.True);
@@ -239,6 +248,40 @@ namespace HollowCrown.Tests
             Assert.That(_view.TryPlace(new Vector2(width / 2f, 1f), 0f, 0f, out _), Is.False);
 
             bool OnPanel(float x, float y) => _view.TryPlace(new Vector2(x, y), width, height, out Vector2 at) && _view.Panel.worldBound.Contains(at);
+        }
+
+        [Test]
+        public void What_the_pointer_rests_on_is_said_over_the_panel()
+        {
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Content.Regalia.Get("regalia.pilgrim_boots").Index), Is.True);
+            Show();
+            RuntimePanels.Layout();
+            Assert.That(Displayed(_view.Hint.Root), Is.False);
+            for (int s = 0; s < 4; s++)
+            {
+                AbilityButton b = _view.Ability(s);
+                _view.Point(b.Root.worldBound.center, _hud);
+                RuntimePanels.Layout();
+                Assert.That((_view.Hint.Shown, Displayed(_view.Hint.Root)), Is.EqualTo((true, true)));
+                Assert.That(_view.Hint.Title.text, Is.EqualTo(HudText.Name(_me.Abilities[s].Definition!.Id)));
+                Assert.That(_view.Hint.Body.text, Is.EqualTo(HudText.Casting(_me.Abilities[s].Definition!, 0)));
+                Assert.That(_view.Hint.Root.worldBound.center.x, Is.EqualTo(b.Root.worldBound.center.x).Within(1.5f));
+                Assert.That(_view.Hint.Root.worldBound.yMax, Is.LessThan(_view.Panel.worldBound.yMin));
+            }
+            _me.Abilities.Learn(0);
+            _view.Point(_view.Ability(0).Root.worldBound.center, _hud);
+            Show();
+            _view.Point(_view.Ability(0).Root.worldBound.center, _hud);
+            Assert.That(_view.Hint.Body.text, Does.StartWith("Rank 1 of 5"), "learned with the pointer on it");
+            _view.Point(_view.Regalia(0).worldBound.center, _hud);
+            Assert.That((_view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo(("Pilgrim Boots", HudText.Stats(Content.Regalia.Get("regalia.pilgrim_boots")))));
+            _view.Point(_view.Regalia(1).worldBound.center, _hud);
+            Assert.That((_view.Hint.Shown, Displayed(_view.Hint.Root)), Is.EqualTo((false, false)), "an empty place");
+            _view.Point(_view.Ability(0).Root.worldBound.center, _hud);
+            Vector2 on = _view.Ability(0).Root.worldBound.center;
+            Assert.That(() => _view.Point(on, _hud), Is.Not.AllocatingGCMemory());
+            _view.Point(null, _hud);
+            Assert.That(_view.Hint.Shown, Is.False);
         }
 
         [Test]

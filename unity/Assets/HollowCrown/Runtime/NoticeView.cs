@@ -23,7 +23,7 @@ namespace HollowCrown.View
             line.style.top = Length.Percent(56);
             line.style.alignItems = Align.Center;
             root.Add(line);
-            Box = OwnHudView.Box(new VisualElement { pickingMode = PickingMode.Ignore }, OwnHudView.Back, OwnHudView.Gold);
+            Box = HudOrnaments.Plate(new VisualElement { pickingMode = PickingMode.Ignore }, OwnHudView.Gold);
             Box.style.alignItems = Align.Center;
             Box.style.paddingLeft = Box.style.paddingRight = 36;
             Box.style.paddingTop = Box.style.paddingBottom = 14;

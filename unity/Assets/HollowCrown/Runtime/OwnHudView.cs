@@ -10,23 +10,10 @@ using UnityEngine.UIElements;
 
 namespace HollowCrown.View
 {
-    /// <summary>One ability's button: name, key, cost, rank, the sweep and the seconds while it cools, + when it may be levelled.</summary>
-    public sealed class AbilityButton
-    {
-        public readonly VisualElement Root = new VisualElement();
-        public readonly SweepElement Sweep = new SweepElement();
-        public readonly Label Name = new Label(), Key = new Label(), Cost = new Label(), Seconds = new Label(), Level = new Label("+");
-        public readonly VisualElement[] Pips;
-        internal HudAbility Shown;
-        internal int ShownTenths;
-
-        internal AbilityButton(int pips) => Pips = new VisualElement[pips];
-    }
-
     /// <summary>
     /// The player's panel on screen (M6 HUD b), drawn with UI Toolkit from <see cref="OwnHud"/>: at the foot of the
-    /// screen the level, the abilities over the health and resource bars, the Regalia and the gold; over them a bar
-    /// while channelling; the match clock at the top. Built once in code; <see cref="Apply"/> writes only what changed,
+    /// screen the level in its ring, the abilities over the health and resource bars, the Regalia and the gold; over them
+    /// a bar while channelling and what the pointer rests on; the match clock at the top. Built once in code; <see cref="Apply"/> writes only what changed,
     /// so a frame in which nothing did costs a few comparisons and allocates nothing. Laid out for 1920 × 1080 and
     /// scaled with the screen's height (<see cref="PanelSettings"/>, made by the project setup).
     /// </summary>
@@ -39,13 +26,13 @@ namespace HollowCrown.View
         public static readonly Color Back = new Color(0.07f, 0.06f, 0.09f, 0.88f), Slot = new Color(0.14f, 0.12f, 0.17f),
             Gold = new Color(0.93f, 0.78f, 0.36f), Trim = new Color(0.42f, 0.35f, 0.21f), Text = new Color(0.93f, 0.91f, 0.86f),
             NoRank = new Color(0.30f, 0.27f, 0.34f), HealthColour = new Color(0.27f, 0.62f, 0.30f), ResourceColour = new Color(0.22f, 0.44f, 0.82f),
-            ShieldColour = new Color(0.86f, 0.87f, 0.92f), Lacking = new Color(0.12f, 0.19f, 0.42f), Barred = new Color(0.38f, 0.12f, 0.12f);
+            ShieldColour = new Color(0.86f, 0.87f, 0.92f);
 
         private readonly AbilityButton[] _abilities = new AbilityButton[AbilitySlots.Count];
-        private readonly Label[] _regalia = new Label[Inventory.Slots];
+        private readonly PictureElement[] _regalia = new PictureElement[Inventory.Slots];
         private readonly RegaliaDefinition?[] _shownRegalia = new RegaliaDefinition?[Inventory.Slots];
         private int _health = -1, _maxHealth = -1, _resource = -1, _maxResource = -1, _level = -1, _gold = -1, _clock = -1, _respawn = -1;
-        private float _levelShare = -1f, _shieldShare = -1f, _channelShare = -1f;
+        private float _shieldShare = -1f, _channelShare = -1f;
         private HudChannel _channel;
         private bool _dead;
 
@@ -83,7 +70,7 @@ namespace HollowCrown.View
             Channel.style.display = DisplayStyle.None;
             foot.Add(Channel);
 
-            Panel = Box(new VisualElement { name = "panel" }, Back, Trim);
+            Panel = HudOrnaments.Plate(new VisualElement { name = "panel" }, Trim, open: true);
             Panel.style.flexDirection = FlexDirection.Row;
             Panel.style.alignItems = Align.Center;
             Panel.style.paddingLeft = Panel.style.paddingRight = 14;
@@ -91,15 +78,12 @@ namespace HollowCrown.View
             Panel.style.borderBottomWidth = 0;
             foot.Add(Panel);
 
-            VisualElement badge = Box(new VisualElement(), Slot, Gold);
-            badge.style.width = badge.style.height = 72;
-            badge.style.marginRight = 14;
-            LevelFill = Fill(badge, new Color(Gold.r, Gold.g, Gold.b, 0.30f));
-            LevelFill.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(100), 0);
-            LevelText = Over(badge);
+            LevelRing.style.width = LevelRing.style.height = 92;
+            LevelRing.style.marginRight = 14;
+            LevelText = Over(LevelRing);
             LevelText.style.fontSize = 32;
             LevelText.style.unityFontStyleAndWeight = FontStyle.Bold;
-            Panel.Add(badge);
+            Panel.Add(LevelRing);
 
             var middle = new VisualElement();
             middle.style.width = BarWidth;
@@ -109,7 +93,7 @@ namespace HollowCrown.View
             row.style.justifyContent = Justify.Center;
             row.style.marginBottom = 14;
             middle.Add(row);
-            for (int s = 0; s < _abilities.Length; s++) row.Add((_abilities[s] = Button(keys.FindAction(ControlBindings.Ability(s), true))).Root);
+            for (int s = 0; s < _abilities.Length; s++) row.Add((_abilities[s] = new AbilityButton(keys.FindAction(ControlBindings.Ability(s), true))).Root);
 
             VisualElement health = Bar(24, 5);
             HealthFill = Fill(health, HealthColour);
@@ -125,7 +109,7 @@ namespace HollowCrown.View
             middle.Add(resource);
 
             var right = new VisualElement();
-            right.style.width = 290; // three pieces a row, with a little to spare for rounding to whole pixels
+            right.style.width = 200; // three pieces a row, with a little to spare for rounding to whole pixels
             right.style.marginLeft = 14;
             Panel.Add(right);
             var grid = new VisualElement();
@@ -134,14 +118,9 @@ namespace HollowCrown.View
             right.Add(grid);
             for (int i = 0; i < _regalia.Length; i++)
             {
-                Label item = Box(new Label(), Slot, Trim);
-                item.style.width = 88;
-                item.style.height = 44;
-                item.style.marginRight = 6;
-                item.style.marginBottom = 6;
-                item.style.fontSize = 13;
-                item.style.whiteSpace = WhiteSpace.Normal;
-                item.style.unityTextAlign = TextAnchor.MiddleCenter;
+                PictureElement item = Box(new PictureElement(), Slot, Trim);
+                item.style.width = item.style.height = 58;
+                item.style.marginRight = item.style.marginBottom = 6;
                 grid.Add(_regalia[i] = item);
             }
             GoldText = new Label();
@@ -149,6 +128,7 @@ namespace HollowCrown.View
             GoldText.style.fontSize = 20;
             GoldText.style.unityFontStyleAndWeight = FontStyle.Bold;
             right.Add(GoldText);
+            Hint = new HintView(Panel);
 
             Screen.style.display = DisplayStyle.None;
         }
@@ -160,7 +140,7 @@ namespace HollowCrown.View
         public VisualElement Channel { get; }
         public VisualElement ChannelFill { get; }
         public Label ChannelText { get; }
-        public VisualElement LevelFill { get; }
+        public RingElement LevelRing { get; } = new RingElement();
         public Label LevelText { get; }
         public VisualElement HealthFill { get; }
         public VisualElement ShieldFill { get; }
@@ -169,7 +149,8 @@ namespace HollowCrown.View
         public Label ResourceText { get; }
         public Label GoldText { get; }
         public AbilityButton Ability(int slot) => _abilities[slot];
-        public Label Regalia(int slot) => _regalia[slot];
+        public PictureElement Regalia(int slot) => _regalia[slot];
+        public HintView Hint { get; }
         public bool Shown { get; private set; }
 
         /// <summary>The panel as the <see cref="PanelSettings"/> in Resources lays it out, under <paramref name="parent"/>.</summary>
@@ -202,7 +183,30 @@ namespace HollowCrown.View
             return -1;
         }
 
-        public void Apply(OwnHud hud)
+        /// <summary>Says what the pointer rests on; nowhere on the panel, nothing.</summary>
+        public void Point(Vector2? place, OwnHud hud)
+        {
+            if (hud == null) throw new ArgumentNullException(nameof(hud));
+            if (place is Vector2 at && Shown)
+            {
+                for (int s = 0; s < _abilities.Length; s++)
+                {
+                    if (!(hud.Ability(s).Definition is AbilityDefinition ability) || !_abilities[s].Root.worldBound.Contains(at)) continue;
+                    Hint.Show(ability, hud.Ability(s).Rank, _abilities[s].Root);
+                    return;
+                }
+                for (int i = 0; i < _regalia.Length; i++)
+                {
+                    if (!(hud.Regalia(i) is RegaliaDefinition piece) || !_regalia[i].worldBound.Contains(at)) continue;
+                    Hint.Show(piece, _regalia[i]);
+                    return;
+                }
+            }
+            Hint.Hide();
+        }
+
+        /// <param name="now">Seconds on any clock that runs evenly, for what lights up and fades.</param>
+        public void Apply(OwnHud hud, double now = 0d)
         {
             if (hud == null) throw new ArgumentNullException(nameof(hud));
             if (hud.IsShown != Shown)
@@ -215,17 +219,17 @@ namespace HollowCrown.View
             int clock = (int)hud.MatchSeconds;
             if (clock != _clock) Clock.text = HudText.Clock(_clock = clock);
             if (hud.Level != _level) LevelText.text = Number(_level = hud.Level);
-            if (hud.LevelShare != _levelShare) LevelFill.style.scale = new Scale(new Vector3(1f, _levelShare = hud.LevelShare, 1f));
+            LevelRing.Share = hud.LevelShare;
             if (hud.Gold != _gold) GoldText.text = string.Format(CultureInfo.InvariantCulture, "{0} gold", _gold = hud.Gold);
             Bars(hud);
             ShowChannel(hud);
-            for (int s = 0; s < _abilities.Length; s++) Show(_abilities[s], in hud.Ability(s));
+            for (int s = 0; s < _abilities.Length; s++) _abilities[s].Show(in hud.Ability(s), now);
             for (int i = 0; i < _regalia.Length; i++)
             {
                 RegaliaDefinition? piece = hud.Regalia(i);
                 if (ReferenceEquals(piece, _shownRegalia[i])) continue;
                 _shownRegalia[i] = piece;
-                _regalia[i].text = piece == null ? "" : HudText.Name(piece.Id);
+                _regalia[i].Picture = piece == null ? null : Picture.Of(piece.Id);
                 Border(_regalia[i], piece == null ? Trim : Gold);
             }
         }
@@ -265,102 +269,7 @@ namespace HollowCrown.View
             if (hud.ChannelShare != _channelShare) Scale(ChannelFill, _channelShare = hud.ChannelShare);
         }
 
-        private static void Show(AbilityButton b, in HudAbility a)
-        {
-            ref HudAbility was = ref b.Shown;
-            if (!ReferenceEquals(a.Definition, was.Definition))
-            {
-                b.Root.style.display = a.Definition == null ? DisplayStyle.None : DisplayStyle.Flex;
-                b.Name.text = a.Definition == null ? "" : HudText.Name(a.Definition.Id);
-                for (int i = 0; i < b.Pips.Length; i++)
-                    b.Pips[i].style.display = a.Definition != null && i < a.Definition.MaxRank ? DisplayStyle.Flex : DisplayStyle.None;
-            }
-            if (a.Cost != was.Cost) b.Cost.text = a.Cost == 0 ? "" : Number(a.Cost);
-            if (a.Rank != was.Rank)
-                for (int i = 0; i < b.Pips.Length; i++) b.Pips[i].style.backgroundColor = i < a.Rank ? Gold : NoRank;
-            if (a.CanLevel != was.CanLevel) b.Level.style.visibility = a.CanLevel ? Visibility.Visible : Visibility.Hidden;
-            if (a.State != was.State)
-            {
-                b.Root.style.backgroundColor = a.State == AbilityState.NoResource ? Lacking : a.State == AbilityState.Blocked ? Barred : Slot;
-                b.Name.style.opacity = b.Key.style.opacity = a.State == AbilityState.Unlearned ? 0.4f : 1f;
-            }
-            if (a.State != was.State || a.Casting != was.Casting)
-                Border(b.Root, a.Casting ? Color.white : a.State == AbilityState.Ready ? Gold : Trim);
-            b.Sweep.Share = a.CooldownShare;
-            int tenths = a.State == AbilityState.Cooling ? HudText.CooldownTenths(a.CooldownSeconds) : 0;
-            if (tenths != b.ShownTenths)
-            {
-                b.ShownTenths = tenths;
-                b.Seconds.text = tenths == 0 ? "" : HudText.Cooldown(a.CooldownSeconds);
-                b.Name.style.visibility = tenths == 0 ? Visibility.Visible : Visibility.Hidden; // the number stands there
-            }
-            was = a;
-        }
-
         // ---------------------------------------------------------------- building
-
-        private static AbilityButton Button(InputAction key)
-        {
-            var b = new AbilityButton(5);
-            Box(b.Root, Slot, Trim);
-            b.Root.style.width = b.Root.style.height = ButtonSize;
-            b.Root.style.marginLeft = b.Root.style.marginRight = 5;
-            b.Root.style.marginTop = 24;
-            b.Root.style.display = DisplayStyle.None;
-
-            Cover(b.Name);
-            b.Name.style.top = b.Name.style.bottom = 15; // clear of the key and the cost
-            b.Name.style.marginTop = b.Name.style.marginBottom = 0;
-            b.Name.style.fontSize = 12; // three lines fit: Sorrel's Dead Queens Garden
-            b.Name.style.whiteSpace = WhiteSpace.Normal;
-            b.Root.Add(b.Name);
-            Cover(b.Sweep);
-            b.Root.Add(b.Sweep);
-            Cover(b.Seconds);
-            b.Seconds.style.fontSize = 28;
-            b.Seconds.style.unityFontStyleAndWeight = FontStyle.Bold;
-            b.Root.Add(b.Seconds);
-
-            b.Key.text = key.GetBindingDisplayString();
-            Corner(b.Key, top: true);
-            b.Key.style.left = 4;
-            b.Key.style.unityFontStyleAndWeight = FontStyle.Bold;
-            b.Root.Add(b.Key);
-            Corner(b.Cost, top: false);
-            b.Cost.style.right = 4;
-            b.Cost.style.color = new Color(0.62f, 0.76f, 1f);
-            b.Root.Add(b.Cost);
-
-            var pips = new VisualElement();
-            pips.style.position = Position.Absolute;
-            pips.style.left = pips.style.right = 0;
-            pips.style.bottom = -11;
-            pips.style.flexDirection = FlexDirection.Row;
-            pips.style.justifyContent = Justify.Center;
-            for (int i = 0; i < b.Pips.Length; i++)
-            {
-                VisualElement pip = b.Pips[i] = new VisualElement();
-                pip.style.width = 9;
-                pip.style.height = 5;
-                pip.style.marginLeft = pip.style.marginRight = 1;
-                pip.style.backgroundColor = NoRank;
-                pips.Add(pip);
-            }
-            b.Root.Add(pips);
-
-            b.Level.style.position = Position.Absolute;
-            b.Level.style.top = -32;
-            b.Level.style.marginTop = b.Level.style.marginBottom = 0;
-            b.Level.style.left = b.Level.style.right = 0;
-            b.Level.style.fontSize = 24;
-            b.Level.style.color = Gold;
-            b.Level.style.unityTextAlign = TextAnchor.MiddleCenter;
-            b.Level.style.unityFontStyleAndWeight = FontStyle.Bold;
-            b.Level.style.visibility = Visibility.Hidden;
-            b.Level.style.paddingTop = b.Level.style.paddingBottom = 0;
-            b.Root.Add(b.Level);
-            return b;
-        }
 
         internal static T Box<T>(T element, Color back, Color border) where T : VisualElement
         {
@@ -398,11 +307,12 @@ namespace HollowCrown.View
             var label = new Label();
             Cover(label);
             label.style.fontSize = 15;
+            Shadowed(label);
             bar.Add(label);
             return label;
         }
 
-        private static void Cover(VisualElement element)
+        internal static void Cover(VisualElement element)
         {
             element.style.position = Position.Absolute;
             element.style.left = element.style.right = element.style.top = element.style.bottom = 0;
@@ -410,14 +320,9 @@ namespace HollowCrown.View
             element.style.unityTextAlign = TextAnchor.MiddleCenter;
         }
 
-        private static void Corner(Label label, bool top)
-        {
-            label.style.position = Position.Absolute;
-            if (top) label.style.top = 1;
-            else label.style.bottom = 1;
-            label.style.fontSize = 13;
-            label.style.paddingLeft = label.style.paddingRight = label.style.paddingTop = label.style.paddingBottom = 0;
-        }
+        /// <summary>For letters that stand on a picture.</summary>
+        internal static void Shadowed(Label label) =>
+            label.style.textShadow = new TextShadow { offset = new Vector2(0f, 2f), blurRadius = 3f, color = Color.black };
 
         private static void Scale(VisualElement fill, float share) => fill.style.scale = new Scale(new Vector3(share, 1f, 1f));
 

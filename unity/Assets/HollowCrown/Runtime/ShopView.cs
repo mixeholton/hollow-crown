@@ -13,6 +13,7 @@ namespace HollowCrown.View
     public sealed class ShopCard
     {
         public readonly VisualElement Root = new VisualElement();
+        public readonly PictureElement Picture = new PictureElement();
         public readonly Label Name = new Label(), Price = new Label(), Gives = new Label(), Parts = new Label();
         internal int ShownPrice = -1;
         internal int ShownState = -1;
@@ -28,12 +29,13 @@ namespace HollowCrown.View
     public sealed class ShopView
     {
         public const int Columns = 4;
-        private const float CardWidth = 190f, CardHeight = 104f, SlotWidth = 122f, Gap = 6f;
+        private const float CardWidth = 190f, CardHeight = 104f, SlotWidth = 126f, Gap = 6f, CardPicture = 46f, HeldPicture = 36f;
 
         public static readonly Color TooDear = new Color(0.86f, 0.36f, 0.32f);
 
         private readonly ShopCard[] _cards;
         private readonly Label[] _held = new Label[Inventory.Slots];
+        private readonly PictureElement[] _heldPictures = new PictureElement[Inventory.Slots];
         private readonly RegaliaDefinition?[] _shownHeld = new RegaliaDefinition?[Inventory.Slots];
         private int _shownOpen = -1;
 
@@ -42,7 +44,7 @@ namespace HollowCrown.View
             if (screen == null) throw new ArgumentNullException(nameof(screen));
             if (shop == null) throw new ArgumentNullException(nameof(shop));
             if (keys == null) throw new ArgumentNullException(nameof(keys));
-            Window = OwnHudView.Box(new VisualElement { name = "shop" }, OwnHudView.Back, OwnHudView.Trim);
+            Window = HudOrnaments.Plate(new VisualElement { name = "shop" }, OwnHudView.Trim);
             Window.style.position = Position.Absolute;
             Window.style.left = 24;
             Window.style.top = 120;
@@ -78,10 +80,18 @@ namespace HollowCrown.View
                 Label slot = OwnHudView.Box(new Label(), OwnHudView.Slot, OwnHudView.Trim);
                 slot.style.width = SlotWidth;
                 slot.style.height = 46;
+                slot.style.marginLeft = 0;
                 slot.style.marginRight = Gap;
-                slot.style.fontSize = 13;
+                slot.style.fontSize = 12;
+                slot.style.paddingLeft = HeldPicture + 2f;
+                slot.style.paddingRight = slot.style.paddingTop = slot.style.paddingBottom = 0;
                 slot.style.whiteSpace = WhiteSpace.Normal;
                 slot.style.unityTextAlign = TextAnchor.MiddleCenter;
+                PictureElement picture = _heldPictures[s] = new PictureElement();
+                picture.style.position = Position.Absolute;
+                picture.style.left = picture.style.top = picture.style.bottom = 0;
+                picture.style.width = HeldPicture;
+                slot.Add(picture);
                 held.Add(_held[s] = slot);
             }
         }
@@ -91,6 +101,7 @@ namespace HollowCrown.View
         public Label Note { get; }
         public ShopCard Card(int regalia) => _cards[regalia];
         public Label Held(int slot) => _held[slot];
+        public PictureElement PictureHeld(int slot) => _heldPictures[slot];
         public bool Shown { get; private set; }
 
         public void Show(bool shown)
@@ -131,6 +142,7 @@ namespace HollowCrown.View
                 RegaliaDefinition? piece = hud.Regalia(s);
                 if (ReferenceEquals(piece, _shownHeld[s])) continue;
                 _shownHeld[s] = piece;
+                _heldPictures[s].Picture = piece == null ? null : Picture.Of(piece.Id);
                 _held[s].text = piece == null ? ""
                     : string.Format(CultureInfo.InvariantCulture, "{0}\nsells for {1}", HudText.Name(piece.Id), shop.SellPrice(s));
             }
@@ -166,6 +178,12 @@ namespace HollowCrown.View
             card.Price.style.fontSize = 15;
             card.Price.style.unityFontStyleAndWeight = FontStyle.Bold;
             head.Add(card.Price);
+            card.Picture.Picture = Picture.Of(piece.Id);
+            card.Picture.style.position = Position.Absolute;
+            card.Picture.style.right = 6;
+            card.Picture.style.top = 26;
+            card.Picture.style.width = card.Picture.style.height = CardPicture;
+            card.Root.Add(card.Picture);
             card.Gives.text = HudText.Stats(piece);
             card.Gives.style.fontSize = 13;
             card.Root.Add(card.Gives);

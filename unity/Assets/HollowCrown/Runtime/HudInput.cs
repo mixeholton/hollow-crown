@@ -11,6 +11,7 @@ namespace HollowCrown.View
     /// skill point on the ability whose + it hits. It asks only for what the HUD shows as possible; the server decides.
     /// The scoreboard is up while its key is held; orders go through it to the ground, but no click reaches the shop
     /// behind it (M6 HUD f). On the minimap the left button looks there while held and the right one walks there (M6 HUD e).
+    /// Where it rests on an ability or a piece of Regalia the panel says what that is.
     /// It goes by the layout last drawn, what the player saw when clicking, and through the same input actions as every
     /// key, so a rebound button works here too.
     /// </summary>
@@ -44,11 +45,16 @@ namespace HollowCrown.View
             if (model == null) throw new ArgumentNullException(nameof(model));
             if (!driver.ConfirmHeld) _looking = false;
             _score?.Show(driver.ScoreHeld);
-            if (!_hud.Shown || !_hud.TryPlace(driver.Pointer, screenWidth, screenHeight, out Vector2 at)) return false;
+            if (!_hud.Shown || !_hud.TryPlace(driver.Pointer, screenWidth, screenHeight, out Vector2 at))
+            {
+                _hud.Point(null, model);
+                return false;
+            }
             bool onMap = _map != null && _map.Window.worldBound.Contains(at);
             if (_map != null) OnMap(_map, driver, controls, at);
             bool on = _hud.Panel.worldBound.Contains(at) || (_shop.Shown && _shop.Window.worldBound.Contains(at));
             bool covered = _score != null && _score.Shown && _score.Board.worldBound.Contains(at);
+            _hud.Point(covered ? (Vector2?)null : at, model);
             if (on && !covered && controls != null && driver.ClickPressed) Click(controls, model, at);
             if (driver.ShopPressed) _shop.Show(!_shop.Shown);
             else if (driver.CancelPressed) _shop.Show(false);

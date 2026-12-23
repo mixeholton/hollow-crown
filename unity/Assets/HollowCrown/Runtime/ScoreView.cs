@@ -66,7 +66,7 @@ namespace HollowCrown.View
             middle.style.top = 150;
             middle.style.alignItems = Align.Center;
             screen.Add(middle);
-            Board = OwnHudView.Box(new VisualElement { name = "scoreboard" }, OwnHudView.Back, OwnHudView.Trim);
+            Board = HudOrnaments.Plate(new VisualElement { name = "scoreboard" }, OwnHudView.Trim);
             Board.style.flexDirection = FlexDirection.Row;
             Board.style.paddingLeft = Board.style.paddingRight = 16;
             Board.style.paddingTop = Board.style.paddingBottom = 12;

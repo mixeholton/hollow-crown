@@ -6,7 +6,8 @@
 #                          tools/unity.sh test EditMode, or PlayMode, runs only those
 #   tools/unity.sh shot    draws the greybox scene into unity/Logs: greybox.png whole, greybox-fountain.png and
 #                          greybox-middle.png as a player sees them, hud.png and shop.png with the player's panel and
-#                          the shop, bars.png a fight with the bars and the minimap,
+#                          the shop, pictures.png every ability's and piece's picture, bars.png a fight with the bars
+#                          and the minimap,
 #                          score.png the scoreboard and the kill feed, model-NAME.png and model-NAME-play.png each
 #                          model in all its clips, close by and as a player sees it,
 #                          aim.png abilities being aimed (needs a GPU)

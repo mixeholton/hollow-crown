@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Stats;
 
@@ -64,6 +65,16 @@ namespace HollowCrown.Client
                 if (text.Length > 0) text.Append('\n');
                 text.Append('+').Append(value.ToString("0.##", CultureInfo.InvariantCulture)).Append(unit).Append(' ').Append(Stat(stat));
             }
+        }
+
+        /// <summary>What casting an ability takes at this rank, or at its first while not learned: "Rank 2 of 5", "Costs 40, again after 7.5 s".</summary>
+        public static string Casting(AbilityDefinition ability, int rank)
+        {
+            int at = Math.Max(1, rank);
+            float cost = ability.Cost.At(at);
+            return string.Format(CultureInfo.InvariantCulture, "{0}\n{1}, again after {2:0.#} s",
+                rank < 1 ? "Not learned yet" : $"Rank {rank} of {ability.MaxRank}",
+                cost > 0f ? "Costs " + cost.ToString("0", CultureInfo.InvariantCulture) : "Costs nothing", ability.Cooldown.At(at));
         }
 
         /// <summary>Minutes and seconds: "37:30".</summary>

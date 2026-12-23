@@ -79,7 +79,14 @@ namespace HollowCrown.Tests
                     lines.Update(snapshot, session.Team1[0].Id);
                     score.Apply(lines);
                     RuntimePanels.Layout();
-                    for (int s = 0; s < 4; s++) Fits(misfits, view.Ability(s).Name, $"{claimant.Id}, ability {s}");
+                    for (int s = 0; s < 4; s++)
+                    {
+                        view.Point(view.Ability(s).Root.worldBound.center, hud);
+                        RuntimePanels.Layout();
+                        Assert.That(view.Hint.Title.text, Is.EqualTo(HudText.Name(claimant.Abilities[s]!.Id)));
+                        OneLine(misfits, view.Hint.Title, $"{claimant.Id}, ability {s}");
+                        Fits(misfits, view.Hint.Body, $"{claimant.Id}, ability {s}");
+                    }
                     Assert.That(score.Row(0, 0).Name.text, Is.EqualTo(HudText.ShortName(claimant.Name)));
                     Fits(misfits, score.Row(0, 0).Name, claimant.Id);
                 }
@@ -87,12 +94,12 @@ namespace HollowCrown.Tests
                 {
                     Assert.That(shop.Card(i).Name.text, Is.EqualTo(HudText.Name(Content.Regalia[i].Id)));
                     Fits(misfits, shop.Card(i).Name, $"{Content.Regalia[i].Id} in the shop");
-                    foreach (Label slot in new[] { view.Regalia(0), shop.Held(0) })
-                    {
-                        slot.text = HudText.Name(Content.Regalia[i].Id);
-                        RuntimePanels.Layout();
-                        Fits(misfits, slot, $"{Content.Regalia[i].Id} held");
-                    }
+                    OneLine(misfits, shop.Card(i).Name, $"{Content.Regalia[i].Id} in the shop");
+                    foreach (string line in shop.Card(i).Gives.text.Split('\n'))
+                        if (shop.Card(i).Gives.worldBound.x + Wide(shop.Card(i).Gives, line) > shop.Card(i).Picture.worldBound.x) misfits.Add($"'{line}' runs into its picture");
+                    shop.Held(0).text = HudText.Name(Content.Regalia[i].Id) + "\nsells for 1000";
+                    RuntimePanels.Layout();
+                    Fits(misfits, shop.Held(0), $"{Content.Regalia[i].Id} held");
                 }
                 Assert.That(string.Join("; ", misfits), Is.Empty);
 
@@ -104,8 +111,7 @@ namespace HollowCrown.Tests
                     Assert.That(text.resolvedStyle.unityFontDefinition.font != null ? text.resolvedStyle.unityFontDefinition.font.name : "Unity's own", Is.EqualTo(Letters), $"{text.name} '{text.text}'");
 
                 // A clock that runs does not wobble: every digit is as wide as the next.
-                float Wide(string digits) => view.Clock.MeasureTextSize(digits, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
-                for (char digit = '1'; digit <= '9'; digit++) Assert.That(Wide(new string(digit, 8)), Is.EqualTo(Wide("00000000")).Within(0.5f), digit.ToString());
+                for (char digit = '1'; digit <= '9'; digit++) Assert.That(Wide(view.Clock, new string(digit, 8)), Is.EqualTo(Wide(view.Clock, "00000000")).Within(0.5f), digit.ToString());
             }
             finally
             {
@@ -118,12 +124,22 @@ namespace HollowCrown.Tests
 
         private const string Letters = "HollowCrownSans-Medium";
 
+        private static float Wide(Label label, string text) =>
+            label.MeasureTextSize(text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+
+        private static void OneLine(List<string> misfits, Label label, string what)
+        {
+            float width = Wide(label, label.text);
+            if (width > label.contentRect.width + 0.5f) misfits.Add($"{what}: '{label.text}' is {width:0} wide in {label.contentRect.width:0}");
+            Fits(misfits, label, what);
+        }
+
         /// <summary>No word wider than the label, all of them no taller, and every letter in the label's font.</summary>
         private static void Fits(List<string> misfits, Label label, string what)
         {
             Assert.That(label.text, Is.Not.Empty, what);
             Rect room = label.contentRect;
-            foreach (string word in label.text.Split(' '))
+            foreach (string word in label.text.Split(' ', '\n'))
             {
                 float width = label.MeasureTextSize(word, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
                 if (width > room.width + 0.5f) misfits.Add($"{what}: '{word}' is {width:0} wide in {room.width:0}");
@@ -138,7 +154,7 @@ namespace HollowCrown.Tests
                 return;
             }
             foreach (char letter in label.text)
-                if (!font.HasCharacter(letter)) misfits.Add($"{what}: no '{letter}' in {font.name}");
+                if (letter != '\n' && !font.HasCharacter(letter)) misfits.Add($"{what}: no '{letter}' in {font.name}");
         }
 
         /// <summary>A reference to a deleted asset or script still has its id but gives nothing.</summary>

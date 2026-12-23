@@ -56,6 +56,9 @@ namespace HollowCrown.Client
         /// <summary>For an ability nobody chose a colour for; a test keeps the content free of it.</summary>
         public const int NoColour = 0xB0A898;
 
+        /// <summary>0xRRGGBB for an ability's id; <see cref="NoColour"/> if nobody chose one.</summary>
+        public static int ColourOf(string ability) => Colours.TryGetValue(ability, out int colour) ? colour : NoColour;
+
         private static readonly Dictionary<string, int> Colours = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             ["brakka.chisel_strike"] = 0xC9B48E,
@@ -131,7 +134,7 @@ namespace HollowCrown.Client
             for (int i = 1; i < _looks.Length; i++)
             {
                 string id = wire.Ability(i);
-                var look = new EffectLook(id, Colours.TryGetValue(id, out int colour) ? colour : NoColour);
+                var look = new EffectLook(id, ColourOf(id));
                 AbilityDefinition ability = content.Abilities.Get(id);
                 look.OnUnit = ability.Targeting.Type == TargetingType.Unit;
                 look.OnSelf = ability.Targeting.Type == TargetingType.Self || ability.Targeting.Type == TargetingType.Direction;

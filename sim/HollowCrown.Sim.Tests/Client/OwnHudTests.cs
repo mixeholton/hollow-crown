@@ -433,6 +433,18 @@ public class OwnHudTests
     [TestCase("", "")]
     public void A_name_from_an_id(string id, string name) => Assert.That(HudText.Name(id), Is.EqualTo(name));
 
+    [TestCase("vesper.wick_bolt", 0)]
+    [TestCase("vesper.wick_bolt", 1)]
+    [TestCase("vesper.wick_bolt", 5)]
+    [TestCase("vesper.lights_out", 2)]
+    public void What_casting_takes(string id, int rank)
+    {
+        AbilityDefinition ability = Enumerable.Range(0, Content.Claimants.Count).SelectMany(c => Content.Claimants[c].Abilities).First(a => a?.Id == id)!;
+        int at = Math.Max(1, rank);
+        Assert.That(HudText.Casting(ability, rank), Is.EqualTo(FormattableString.Invariant(
+            $"{(rank == 0 ? "Not learned yet" : $"Rank {rank} of {ability.MaxRank}")}\nCosts {ability.Cost.At(at)}, again after {ability.Cooldown.At(at)} s")));
+    }
+
     [TestCase(0.0, "0:00")]
     [TestCase(59.99, "0:59")]
     [TestCase(61.0, "1:01")]

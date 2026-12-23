@@ -119,7 +119,7 @@ namespace HollowCrown.View
             // the pointer on the panel or the map, where a click casts nothing.
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground);
             Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground) ?? default);
-            Hud.Apply(Connection.Link.Hud);
+            Hud.Apply(Connection.Link.Hud, now);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team);
             if (_camera != null) Numbers?.Apply(Connection.Hits, _camera);
             Shop.Apply(Connection.Link.Hud);
