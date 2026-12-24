@@ -37,7 +37,7 @@ public class ClientSelfTests
     /// the snapshot off the wire is the server's: exactly, but for the place, health, resource and the order's point,
     /// which the wire carries to the centimetre and the whole point; a ready ability is ready from now.
     /// </summary>
-    [TestCase(9_000, 4UL)]
+    [TestCase(12_000, 4UL)]
     [TestCase(36_000, 5UL, Category = "FullMatch")]
     public void From_snapshots_alone_a_bot_knows_itself_as_the_server_does(int ticks, ulong seed)
     {
@@ -111,6 +111,7 @@ public class ClientSelfTests
         if (c.Health != (s.IsDead ? 0 : Quantize.ToWhole(s.Health)) || c.MaxHealth != Quantize.ToWhole(s.MaxHealth) ||
             c.Resource != Quantize.ToWhole(s.Resource)) return "health or resource";
         if (c.DraughtTicks != s.DraughtTicks) return "draught";
+        if (c.Calling != s.Calling) return "role";
         if (c.LastAttackedAtTick != s.LastAttackedAtTick) return "last hit";
         if (c.Order.Type != s.Order.Type || c.Order.Target != s.Order.Target || c.Order.Slot != s.Order.Slot ||
             c.Order.Point != Quantize.Point(s.Order.Point)) return $"order {c.Order} vs {s.Order}";

@@ -1,6 +1,8 @@
+using System;
 using HollowCrown.Client;
 using HollowCrown.Editor;
 using HollowCrown.Net;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
@@ -172,6 +174,48 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void A_click_on_a_role_takes_it_and_opens_the_hunts_shelf()
+        {
+            Open();
+            SpellsView spells = _shop.Spells;
+            ShopCard knife = _shop.Card(Piece("skinning_knife"));
+            Assert.That(spells.Role(_me.Calling).style.borderTopColor.value, Is.EqualTo(OwnHudView.Gold));
+            Assert.That(Asked(spells.Role(_me.Calling)), Is.Zero, "it has it");
+            Assert.That(knife.Root.style.opacity.value, Is.LessThan(1f), "not sold to it");
+            Assert.That(Asked(spells.Role(ClaimantRole.Jungle)), Is.EqualTo(1));
+            Step();
+            Assert.That(_me.Calling, Is.EqualTo(ClaimantRole.Jungle));
+            Assert.That(spells.Role(ClaimantRole.Jungle).style.borderTopColor.value, Is.EqualTo(OwnHudView.Gold));
+            Assert.That(spells.Role(ClaimantRole.Mid).style.borderTopColor.value, Is.EqualTo(OwnHudView.Trim));
+            Assert.That(knife.Root.style.opacity.value, Is.EqualTo(1f));
+            Assert.That(Asked(knife.Root), Is.EqualTo(1));
+            Step();
+            Assert.That(_me.Regalia.Holds(Content.Regalia.Get("regalia.skinning_knife")), Is.True);
+            Assert.That(spells.Role(ClaimantRole.Mid).style.opacity.value, Is.LessThan(1f));
+            Assert.That(Asked(spells.Role(ClaimantRole.Mid)), Is.Zero, "with the hunt's own in hand");
+        }
+
+        [Test]
+        public void The_role_under_the_pointer_is_explained()
+        {
+            Open();
+            SpellsView spells = _shop.Spells;
+            foreach (ClaimantRole role in (ClaimantRole[])Enum.GetValues(typeof(ClaimantRole)))
+            {
+                VisualElement button = spells.Role(role);
+                PointAt(button);
+                Assert.That(Frame(), Is.True, "no order goes through it");
+                Assert.That((spells.Title.text, spells.Words.text.StartsWith(HudText.Duty(role), StringComparison.Ordinal)), Is.EqualTo((HudText.Role(role), true)));
+                RuntimePanels.Layout();
+                Assert.That(spells.Words.MeasureTextSize(spells.Words.text, spells.Words.resolvedStyle.width, VisualElement.MeasureMode.Exactly, 0, VisualElement.MeasureMode.Undefined).y,
+                    Is.LessThanOrEqualTo(spells.Words.resolvedStyle.height + 1f), $"{role}: it all fits");
+                var label = (Label)button;
+                Assert.That(label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, Is.LessThanOrEqualTo(label.contentRect.width), label.text);
+                Assert.That(Within(button.worldBound, spells.Window.worldBound), Is.True, label.text);
+            }
+        }
+
+        [Test]
         public void The_three_windows_of_the_shop_stand_side_by_side()
         {
             Open();
@@ -239,7 +283,7 @@ namespace HollowCrown.Tests
         public void Every_piece_is_on_the_window_whole_and_clear_of_the_others()
         {
             Open();
-            Rect screen = _view.Screen.worldBound, window = _shop.Window.worldBound;
+            Rect screen = _view.Screen.worldBound, window = _shop.Window.worldBound, middle = _shop.Spells.Window.worldBound;
             Assert.That(window.yMax, Is.LessThan(_view.Panel.worldBound.yMin), "clear of the panel");
             Assert.That(window.xMin >= screen.xMin && window.yMin >= screen.yMin && window.xMax < screen.center.x - 100f, Is.True, $"{window}: clear of the Claimant in the middle");
             for (int i = 0; i < Content.Regalia.Count; i++)
@@ -249,7 +293,7 @@ namespace HollowCrown.Tests
                 Assert.That(card.Name.text, Is.EqualTo(HudText.Name(Content.Regalia[i].Id)));
                 Assert.That(card.Price.text, Is.EqualTo((_hud.Shop[i].PartsPrice > 0 ? _hud.Shop[i].PartsPrice + " of " : "") + Content.Regalia[i].Cost));
                 Assert.That(card.Picture.Picture, Is.Not.Null.And.SameAs(Picture.Of(Content.Regalia[i].Id)));
-                Assert.That(r.xMin >= window.xMin && r.xMax <= window.xMax && r.yMin >= window.yMin && r.yMax <= window.yMax, Is.True, card.Name.text);
+                Assert.That(Within(r, Content.Regalia[i].Kind == RegaliaKind.Hunt ? middle : window), Is.True, card.Name.text + ": the hunt's under the roles, the rest in its own window");
                 Assert.That(card.Name.worldBound.xMax, Is.LessThanOrEqualTo(r.xMax), card.Name.text + ": its name fits");
                 Assert.That(card.Name.worldBound.yMax, Is.LessThanOrEqualTo(card.Price.worldBound.yMin + 2f), card.Name.text);
                 Assert.That(card.Price.worldBound.yMax, Is.LessThanOrEqualTo(r.yMax + 1f), card.Name.text);
@@ -259,7 +303,7 @@ namespace HollowCrown.Tests
                 Assert.That(_shop.PieceAt(r.center), Is.EqualTo(i));
                 for (int j = 0; j < i; j++) Assert.That(r.Overlaps(_shop.Card(j).Root.worldBound), Is.False);
             }
-            foreach (Label shelf in _shop.Shelves) Assert.That(shelf.worldBound.xMax, Is.LessThanOrEqualTo(window.xMax), shelf.text);
+            foreach (Label shelf in _shop.Shelves) Assert.That(Within(shelf.worldBound, window) || Within(shelf.worldBound, middle), Is.True, shelf.text);
             for (int s = 0; s < Inventory.Slots; s++) Assert.That(_shop.HeldAt(_shop.Held(s).worldBound.center), Is.EqualTo(s));
             Rect advice = _shop.Advice.Window.worldBound;
             float map = screen.yMax - MiniMapView.Margin - Content.Map.Height * MiniMapView.Scale - 30f;
@@ -488,7 +532,7 @@ namespace HollowCrown.Tests
         public void Off_the_HUD_the_pointer_is_the_Claimants_and_before_a_match_there_is_no_HUD()
         {
             Open();
-            Move(_mouse.position, new Vector2(Width / 2f, Height * 0.25f)); // between the shop and the panel
+            Move(_mouse.position, new Vector2((_shop.Spells.Window.worldBound.xMax + _shop.Advice.Window.worldBound.xMin) / 2f, Height / 2f)); // between two of its windows
             Press(_mouse.leftButton);
             Assert.That(Frame(), Is.False);
             Assert.That(_controls.CommandCount, Is.Zero);

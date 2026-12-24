@@ -129,6 +129,7 @@ public class BotShoppingTests
         {
             RegaliaAnswers a = Regalia.Answers;
             var parts = new HashSet<RegaliaDefinition>(Regalia.BuildFor(Content.Claimants.Get(id).Strengths)) { a.Armor!, a.Resist!, a.ArmorBoots!, a.ResistBoots!, a.ArmorPierce!, a.ResistPierce! };
+            if (unit.Calling == ClaimantRole.Jungle) parts.Add(Regalia.HuntFor(Content.Claimants.Get(id).Strengths)!);
             for (int i = 0; i < 3; i++) parts.UnionWith(parts.SelectMany(p => p.Components).ToArray());
             for (int slot = 0; slot < Inventory.Slots; slot++)
                 if (unit.Regalia[slot] is RegaliaDefinition piece)

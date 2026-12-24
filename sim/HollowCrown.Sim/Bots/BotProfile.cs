@@ -50,8 +50,8 @@ namespace HollowCrown.Sim.Bots
         /// </summary>
         public bool TakesObjectives { get; }
         /// <summary>
-        /// Whether its jungler clears its side's camps between fights (docs/BLUEPRINT.md §6.1). No tier does yet: over
-        /// 64 matches against Medium, Hard won 29 laning and 24 jungling, and Medium jungling won 28.
+        /// Whether its hunter clears its side's camps between fights (docs/BLUEPRINT.md §6.1): every tier's does. Until
+        /// the hunt had its Regalia it cost them games (24 of 64 against 29); with it, Hard won 35 of 64 against Hard without.
         /// </summary>
         public bool Jungles { get; }
         /// <summary>
@@ -67,7 +67,7 @@ namespace HollowCrown.Sim.Bots
         public bool Denies { get; }
 
         public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus,
-                          bool takesObjectives = true, bool jungles = false, bool groups = false, bool leads = false, bool denies = false)
+                          bool takesObjectives = true, bool jungles = true, bool groups = false, bool leads = false, bool denies = false)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -90,9 +90,9 @@ namespace HollowCrown.Sim.Bots
         public BotProfile LeavingObjectives() =>
             new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, takesObjectives: false, Jungles, Groups, Leads, Denies);
 
-        /// <summary>This profile, its jungler clearing camps.</summary>
-        public BotProfile Jungling() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: true, Groups, Leads, Denies);
+        /// <summary>This profile, its hunter holding a lane like the rest: for measuring what the camps are worth.</summary>
+        public BotProfile LeavingCamps() =>
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: false, Groups, Leads, Denies);
 
         /// <summary>This profile, grouping and pushing with its team after the laning phase.</summary>
         public BotProfile Grouping() =>

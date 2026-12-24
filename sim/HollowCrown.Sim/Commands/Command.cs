@@ -57,6 +57,9 @@ namespace HollowCrown.Sim.Commands
         public static Command Choose(UnitId unit, int spell, int place) =>
             new Command(CommandType.Choose, unit, Vec2.Zero, UnitId.None, Spells.SpellCatalogue.Code(spell, place));
 
+        /// <summary>Take this role (in base, or while dead).</summary>
+        public static Command Serve(UnitId unit, Claimants.ClaimantRole role) => new Command(CommandType.Serve, unit, Vec2.Zero, UnitId.None, (int)role);
+
         /// <summary>Channel, then return to base.</summary>
         public static Command Recall(UnitId unit) => new Command(CommandType.Recall, unit, Vec2.Zero, UnitId.None, 0);
 

@@ -5,6 +5,7 @@ using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
@@ -23,6 +24,10 @@ public class BuildAdvisorTests
 
     private readonly Muster _muster = new Muster();
     private readonly BuildAdvice _advice = new BuildAdvice();
+    private ClaimantRole _role;
+
+    [SetUp]
+    public void SetUp() => _role = ClaimantRole.Solo;
 
     private static RegaliaDefinition Piece(string id) => Regalia.Get("regalia." + id);
 
@@ -37,11 +42,28 @@ public class BuildAdvisorTests
     {
         var slots = new RegaliaDefinition?[Inventory.Slots];
         for (int i = 0; i < held.Length; i++) slots[i] = Piece(held[i]);
-        Advisor.Advise("claimant." + who, new UnitId(1, 1), TeamId.Team1, level, slots, _muster, _advice);
+        Advisor.Advise("claimant." + who, _role, new UnitId(1, 1), TeamId.Team1, level, slots, _muster, _advice);
         return string.Join(" ", _advice.Select(p => p.Id.Substring("regalia.".Length)));
     }
 
     private AdviceReason Why(string piece) => _advice.Reason(_advice.PlaceOf(Piece(piece)));
+
+    [TestCase("kesh", "boar_spear")]
+    [TestCase("mordaunt", "boar_spear")]
+    [TestCase("quill", "moor_lantern")]
+    [TestCase("brakka", "wolf_mantle")]
+    [TestCase("wren", "moor_lantern")]
+    public void A_hunter_begins_with_its_piece_of_the_hunt_in_the_place_of_the_last(string who, string piece)
+    {
+        Foes("quill", "grael");
+        string[] lane = Advise(who).Split(' ');
+        _role = ClaimantRole.Jungle;
+        string[] hunt = Advise(who).Split(' ');
+        Assert.That((hunt[0], Why(piece), hunt.Length), Is.EqualTo((piece, AdviceReason.Hunts, lane.Length)));
+        Assert.That(hunt.Skip(1).Except(lane), Is.Empty, "the rest are the build's own");
+        Assert.That(lane, Has.None.EqualTo(piece));
+        Assert.That(Regalia.Get("regalia." + hunt[^1]).Kind, Is.EqualTo(Regalia.Get("regalia." + lane[^1]).Kind), "the draught stays the last");
+    }
 
     [TestCase("kesh", 1f, 1f)]
     [TestCase("gawen", 1f, 1f)]
@@ -176,7 +198,7 @@ public class BuildAdvisorTests
                 gold += 60;
                 level = Math.Min(18, 1 + steps / 15);
                 if (steps % 50 == 0) _muster.Hold(1 + random.Next(5), random.Next(Inventory.Slots), Regalia[random.Next(Regalia.Count - 3)]);
-                Advisor.Advise("claimant." + who, new UnitId(1, 1), TeamId.Team1, level, held, _muster, _advice);
+                Advisor.Advise("claimant." + who, _role, new UnitId(1, 1), TeamId.Team1, level, held, _muster, _advice);
                 Assert.That(_advice.Count, Is.EqualTo(BuildAdvice.Most));
                 Assert.That(_advice.Distinct().Count(), Is.EqualTo(BuildAdvice.Most));
                 Assert.That((_advice.Count(p => p.Kind == RegaliaKind.Boots), _advice[6].Kind), Is.EqualTo((1, RegaliaKind.Draught)));
@@ -203,9 +225,9 @@ public class BuildAdvisorTests
         Assert.That(Advise("nobody"), Is.Empty);
         Assert.That(_advice.Count, Is.Zero);
         var held = new RegaliaDefinition?[Inventory.Slots];
-        for (int i = 0; i < 50; i++) Advisor.Advise("claimant.quill", new UnitId(1, 1), TeamId.Team1, 9, held, _muster, _advice);
+        for (int i = 0; i < 50; i++) Advisor.Advise("claimant.quill", ClaimantRole.Jungle, new UnitId(1, 1), TeamId.Team1, 9, held, _muster, _advice);
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 500; i++) Advisor.Advise("claimant.quill", new UnitId(1, 1), TeamId.Team1, 9, held, _muster, _advice);
+        for (int i = 0; i < 500; i++) Advisor.Advise("claimant.quill", ClaimantRole.Jungle, new UnitId(1, 1), TeamId.Team1, 9, held, _muster, _advice);
         Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
         _muster.Clear();
         Assert.That(Advise("ilse").Split(' '), Has.Length.EqualTo(7), "alone it gets its own build");

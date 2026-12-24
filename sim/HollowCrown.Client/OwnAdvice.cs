@@ -51,11 +51,11 @@ namespace HollowCrown.Client
             _shown = 0;
         }
 
-        internal void Update(Snapshot snapshot, ClaimantDefinition? me, UnitId id, int level, RegaliaDefinition?[] held, int gold, int draughtTicks)
+        internal void Update(Snapshot snapshot, ClaimantDefinition? me, ClaimantRole role, UnitId id, int level, RegaliaDefinition?[] held, int gold, int draughtTicks)
         {
             if (me == null) return;
             MusterReader.Read(snapshot.Score, _wire, _catalogue, Muster);
-            _advisor.Advise(me.Id, id, snapshot.Team, level, held, Muster, Build);
+            _advisor.Advise(me.Id, role, id, snapshot.Team, level, held, Muster, Build);
             Goal = -1;
             for (int i = 0; i < Build.Count && Goal < 0; i++) if (System.Array.IndexOf(held, Build[i]) < 0) Goal = i;
             Next = BotShopping.Next(_catalogue, held, gold, level, draughtTicks, Build);

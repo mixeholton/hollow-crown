@@ -45,6 +45,7 @@ namespace HollowCrown.Net
                 case CommandType.Sell:
                 case CommandType.LevelUp:
                 case CommandType.Choose:
+                case CommandType.Serve:
                     if (command.Slot < 0) throw new ArgumentException("negative slot", nameof(command));
                     writer.WriteVarUInt((uint)command.Slot);
                     break;
@@ -82,6 +83,7 @@ namespace HollowCrown.Net
                 case CommandType.Sell:
                 case CommandType.LevelUp:
                 case CommandType.Choose:
+                case CommandType.Serve:
                     uint raw = reader.ReadVarUInt();
                     if (raw > int.MaxValue) return false;
                     slot = (int)raw;

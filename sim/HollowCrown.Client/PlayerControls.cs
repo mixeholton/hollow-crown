@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
@@ -250,16 +251,16 @@ namespace HollowCrown.Client
         }
 
         /// <summary>Asks for this piece of Regalia (its place in the catalogue); an aim goes on, and the fallen may too.</summary>
-        public void Buy(int regalia)
-        {
-            if (regalia >= 0) Send(Sim.Commands.Command.Buy(Me, regalia));
-        }
+        public void Buy(int regalia) { if (regalia >= 0) Send(Sim.Commands.Command.Buy(Me, regalia)); }
 
         /// <summary>Asks for this spell (its place in the catalogue) in the first or second of the slots for them.</summary>
         public void Choose(int spell, int place)
         {
             if (spell >= 0 && (uint)place < SpellCatalogue.Places) Send(Sim.Commands.Command.Choose(Me, spell, place));
         }
+
+        /// <summary>Asks to play this role from now on.</summary>
+        public void Serve(ClaimantRole role) => Send(Sim.Commands.Command.Serve(Me, role));
 
         /// <summary>Which spell is in this place now, as the own panel has it; one that changes while it is aimed is aimed no more.</summary>
         public void Hold(int place, AbilityDefinition? spell)

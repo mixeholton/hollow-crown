@@ -75,6 +75,21 @@
       "buildsFrom": ["regalia.abbey_chalice", "regalia.hourglass", "regalia.ember_shard"],
       "stats": { "abilityPower": 60, "abilityHaste": 20, "resourceRegen": 3.5 } },
 
+    { "id": "regalia.skinning_knife", "kind": "hunt", "cost": 450, "monsterBounty": 0.5,
+      "stats": { "monsterDamage": 25, "monsterMending": 10, "resourceRegen": 1 } },
+    { "id": "regalia.boar_spear", "kind": "hunt", "cost": 2300, "monsterBounty": 0.5,
+      "buildsFrom": ["regalia.skinning_knife", "regalia.iron_band", "regalia.quick_gauntlet"],
+      "stats": { "attackDamage": 30, "monsterDamage": 35, "monsterMending": 12 }, "percentStats": { "attackSpeed": 0.2 },
+      "grows": { "with": "camps", "most": 20, "stats": { "attackDamage": 1.5 } } },
+    { "id": "regalia.moor_lantern", "kind": "hunt", "cost": 2300, "monsterBounty": 0.5,
+      "buildsFrom": ["regalia.skinning_knife", "regalia.ember_shard", "regalia.ember_shard"],
+      "stats": { "abilityPower": 50, "abilityHaste": 10, "resourceRegen": 2, "monsterDamage": 35, "monsterMending": 12 },
+      "grows": { "with": "camps", "most": 20, "stats": { "abilityPower": 2 } } },
+    { "id": "regalia.wolf_mantle", "kind": "hunt", "cost": 2300, "monsterBounty": 0.5,
+      "buildsFrom": ["regalia.skinning_knife", "regalia.ruby_heart", "regalia.ward_plate"],
+      "stats": { "maxHealth": 300, "armor": 30, "monsterDamage": 35, "monsterMending": 12 },
+      "grows": { "with": "camps", "most": 20, "stats": { "maxHealth": 25 } } },
+
     { "id": "regalia.pilgrim_boots", "kind": "boots", "cost": 300, "stats": { "moveSpeed": 0.4 } },
     { "id": "regalia.courier_greaves", "kind": "boots", "cost": 900, "buildsFrom": ["regalia.pilgrim_boots", "regalia.quick_gauntlet"],
       "stats": { "moveSpeed": 0.8 }, "percentStats": { "attackSpeed": 0.15 } },
@@ -103,6 +118,11 @@
     "mage": ["regalia.vigil_boots", "regalia.lasting_taper", "regalia.pyre_scepter", "regalia.vigil_censer", "regalia.black_ledger", "regalia.choir_bell", "regalia.candle_cordial"],
     "healer": ["regalia.vigil_boots", "regalia.choir_bell", "regalia.mourning_rosary", "regalia.vigil_censer", "regalia.lasting_taper", "regalia.pyre_scepter", "regalia.candle_cordial"],
     "protector": ["regalia.vigil_boots", "regalia.mourning_rosary", "regalia.choir_bell", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.hollow_heart", "regalia.gaolers_stout"]
+  },
+  "hunts": {
+    "tank": "regalia.wolf_mantle", "protector": "regalia.wolf_mantle",
+    "fighter": "regalia.boar_spear", "assassin": "regalia.boar_spear", "marksman": "regalia.boar_spear",
+    "mage": "regalia.moor_lantern", "healer": "regalia.moor_lantern"
   },
   "answers": {
     "armor": "regalia.dungeon_plate", "resist": "regalia.royal_shroud",

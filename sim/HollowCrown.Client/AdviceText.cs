@@ -17,6 +17,7 @@ namespace HollowCrown.Client
             {
                 case AdviceReason.Physical: return $"{advice.Percent}% of what they deal is physical, most of it {advice.NameOf(build.Loudest)}'s.";
                 case AdviceReason.Magic: return $"{100 - advice.Percent}% of what they deal is magic, most of it {advice.NameOf(build.Loudest)}'s.";
+                case AdviceReason.Hunts: return "You are the hunter: it makes the camps of the Hollows quicker to clear and worth more.";
                 case AdviceReason.Falls: return $"You have fallen {hud.Deaths} times: staying alive comes first.";
                 case AdviceReason.Armored: return $"Their armor is {build.Toughness:0} on average, {advice.NameOf(build.Toughest)}'s the highest.";
                 case AdviceReason.Warded: return $"Their resist is {build.Toughness:0} on average, {advice.NameOf(build.Toughest)}'s the highest.";

@@ -19,7 +19,9 @@ namespace HollowCrown.Sim.Commands
         Claim,
         /// <summary>Put a spell in one of the two slots for them, at the shop.</summary>
         Choose,
+        /// <summary>Take a role, at the shop.</summary>
+        Serve,
         /// <summary>The last there is; all from <see cref="Move"/> to here travel and are recorded.</summary>
-        Last = Choose,
+        Last = Serve,
     }
 }

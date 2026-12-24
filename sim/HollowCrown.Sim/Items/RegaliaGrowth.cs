@@ -4,7 +4,7 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Items
 {
     /// <summary>
-    /// Pieces that grow while they are held (docs/BLUEPRINT.md, Regalia): by blows, falls or minutes, up to so many
+    /// Pieces that grow while they are held (docs/BLUEPRINT.md, Regalia): by blows, falls, camps or minutes, up to so many
     /// times. How often is counted in the slot and goes with the piece when it is sold. Called by the economy system,
     /// which knows who felled whom.
     /// </summary>

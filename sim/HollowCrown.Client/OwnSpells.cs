@@ -6,8 +6,8 @@ using HollowCrown.Sim.Spells;
 namespace HollowCrown.Client
 {
     /// <summary>
-    /// The shelf of spells in the shop: what the player has in its two places, what suits its role, and which place the
-    /// next spell goes to. Part of <see cref="OwnHud"/>. No Unity, no allocation per update.
+    /// The shelf of spells in the shop: the player's role, what it has in its two places, what suits its role, and which
+    /// place the next spell goes to. Part of <see cref="OwnHud"/>. No Unity, no allocation per update.
     /// </summary>
     public sealed class OwnSpells
     {
@@ -37,6 +37,15 @@ namespace HollowCrown.Client
         /// <summary>The place a spell is in; −1 for none.</summary>
         public int PlaceOf(int spell) => System.Array.IndexOf(_held, spell);
 
+        /// <summary>The role the player plays; null while it is not known.</summary>
+        public ClaimantRole? Role => _known ? _role : (ClaimantRole?)null;
+
+        /// <summary>
+        /// Whether another role may be taken: only where the shop is open, and not with a piece of the hunt in hand, which
+        /// is made for the hunter alone and is sold first.
+        /// </summary>
+        public bool MayServe { get; private set; }
+
         /// <summary>It is one of the two that suit the player's role.</summary>
         public bool IsAdvised(int spell)
         {
@@ -55,16 +64,18 @@ namespace HollowCrown.Client
         internal void Clear()
         {
             System.Array.Fill(_held, -1);
-            _known = false;
+            _known = MayServe = false;
             Place = 0;
             Version++;
         }
 
-        internal void Update(ClaimantDefinition? me, ClaimantPrivate own)
+        internal void Update(ClaimantDefinition? me, ClaimantPrivate own, OwnShop shop)
         {
-            bool known = me != null, other = known != _known || (known && me!.Role != _role), filled = false;
+            bool known = me != null, may = known && shop.IsOpen && !shop.HoldsHunt;
+            bool other = known != _known || own.Calling != _role || may != MayServe, filled = false;
             _known = known;
-            if (known) _role = me!.Role;
+            _role = own.Calling;
+            MayServe = may;
             for (int p = 0; p < _held.Length; p++)
             {
                 int now = own.Spells[p] - 1;

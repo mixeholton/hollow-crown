@@ -466,7 +466,7 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   **[Guessing]** a team knows its own half's camps (its jungler cleared them), and bots read only their own side's.
   A bot seated as the Jungle role, if its profile `Jungles`, weighs "clear a camp" (0.3: above holding the lane,
   below any fight, the crown or the Gaoler): the nearest camp up on its side, kept until cleared, weakest visible
-  member first, started only above half health and finished down to the retreat share. **No tier jungles today:**
+  member first, started only above half health and finished down to the retreat share. **No tier jungled at M4 (every tier's hunter does since 2026-12-24, §13):**
   over 64 matches against Medium, Hard won 29 laning and 24 jungling, and Medium jungling won 28 against Medium.
   **[Guessing]** Why: these bots never gank, so a jungler in its camps leaves its mid laner alone against two,
   and the camps' gold and experience do not make up for it.
@@ -912,6 +912,26 @@ numbers failed it (at level 1 only the ravens fell, in 57 to 96 s; golems needed
 them even then), so camp monsters were cut to ×0.75 health and ×0.6 damage (growth the same). Gold and
 experience are unchanged. **[Guessing]** that the genre's norm is a level-1 jungler clearing its first camp; to
 be checked in playtests.
+
+### The hunter (sim: `Items/Hunting`, content `hunts` and kind `Hunt` in `content/regalia/regalia.json`)
+
+Asked for by the owner after the third playtest: the camps need a purpose, and a role that lives by them. Every Claimant
+begins the match with the role it is made for and may take any of the five at the shop (`Command.Serve`, protocol 21; five
+buttons in the shop's middle window). Two of a team may share one. The role itself does nothing but open the hunt's shelf:
+Regalia sold to the hunter alone, one piece at a time. Whoever holds one keeps the role until it is sold.
+
+| Piece | Price | Against monsters | Else |
+|---|---|---|---|
+| Skinning Knife | 450 | 25 % more damage, 10 % of it back as health | goes into each of the three |
+| Boar Spear, Moor Lantern, Wolf Mantle | 2300 | 35 % more damage, 12 % of it back | for blows, for power, for hide; grows with every camp the holder clears or helps to clear, 20 at most |
+
+A monster is worth half as much gold and experience again to whoever holds one, the great ones too. A camp counts once, when
+the last of it falls, for every holder of the team near by. **[Guessing]** All numbers but what the bots measured.
+
+*Bots:* every tier's hunter hunts now, buys the knife first and its finished piece next. Over 16 line-ups of 25 minutes Hard
+hunters cleared 24.0 camps a match (12.9 before), were level 6.3 at ten minutes (3.4) and none fell to a monster. Over 64
+matches a team whose hunter hunts won 35 against the same bots leaving the camps; Hard against Medium 42, was 36. A team
+without a middle seats its hunter there. **[Certain]** The counts. They never gank yet, so the first minutes are quiet.
 
 ### The Gaoler (sim: Gaoler camp in `content/monsters/camps.json`, `World.GrantSiege`, `CombatService`)
 

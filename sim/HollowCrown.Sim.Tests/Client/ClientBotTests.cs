@@ -86,11 +86,12 @@ public class ClientBotTests
     }
 
     /// <summary>
-    /// Snapshot-only bots play a Medium 5v5: somebody falls within five minutes, and to its end a team wins in under an
-    /// hour with both teams losing Claimants and structures; after the opening the clients allocate nothing. (In 4
-    /// line-ups of 16 nobody of one team falls so early, so that is asked of the whole match alone.)
+    /// Snapshot-only bots play a Medium 5v5: within seven minutes everybody has levels to show for it, and to
+    /// its end a team wins in under an hour with both teams losing Claimants and structures; after the opening the
+    /// clients allocate nothing. (Whether anybody falls so early is the line-up's luck while no bot leaves its place to
+    /// help another, so that is asked of the whole match alone.)
     /// </summary>
-    [TestCase(9_000, false)]
+    [TestCase(12_000, false)]
     [TestCase(108_000, true, Category = "FullMatch")]
     public void Snapshot_only_bots_play_a_match(int ticks, bool toTheEnd)
     {
@@ -114,7 +115,8 @@ public class ClientBotTests
         TestContext.Out.WriteLine($"{s.World.Tick / 30 / 60.0:F1} min, {s.World.Result}, deaths {deaths[TeamId.Team1]}-{deaths[TeamId.Team2]}, " +
                                   $"structures left {Units(s.World).Count(u => u.Role == UnitRole.Structure && !u.IsDead)}/{structures}, {issued} commands");
         Assert.That(allocated, Is.EqualTo(0), "the clients allocate nothing per tick");
-        Assert.That(deaths.Values.Sum(), Is.GreaterThan(0), "somebody fell");
+        foreach (Unit u in s.Team1.Concat(s.Team2))
+            Assert.That(u.Stats.Level, Is.GreaterThanOrEqualTo(3), $"{u}");
         foreach (TeamId t in Teams)
         {
             if (!toTheEnd) continue;

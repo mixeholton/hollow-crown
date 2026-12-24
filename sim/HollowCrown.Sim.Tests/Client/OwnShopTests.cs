@@ -201,12 +201,14 @@ public class OwnShopTests
     [TestCase("regalia.abbey_chalice", "+2 mana regeneration\n+2.5 health regeneration")]
     [TestCase("regalia.mourning_rosary", "+350 max health\n+25 ability haste\n+3 mana regeneration\n+2.5 health regeneration")]
     [TestCase("regalia.gaolers_mantle", "+35 armor\n+250 max health")]
+    [TestCase("regalia.skinning_knife", "+25% damage to monsters\n10% of it back as health\n+1 mana regeneration\nmonsters are worth 50% more gold and experience to you")]
     public void What_a_piece_gives(string id, string text) => Assert.That(HudText.Stats(Rich.Regalia.Get(id)), Is.EqualTo(text));
 
     [TestCase("notched_axe", -1, "Grows by 0.5 attack damage with every Levy or monster you strike down, up to 60 times.")]
     [TestCase("notched_axe", 1, "Grows by 0.5 attack damage with every Levy or monster you strike down, up to 60 times.\nSo far 1 time: +0.5 attack damage.")]
     [TestCase("black_ledger", 0, "Grows by 6 ability power with every enemy Claimant you fell or help to fell, up to 10 times.\nSo far 0 times.")]
     [TestCase("lasting_taper", 3, "Grows by 4 ability power, 20 max mana and 15 max health every minute you hold it, up to 10 times.\nSo far 3 times: +12 ability power, +60 max mana and +45 max health.")]
+    [TestCase("boar_spear", 2, "Grows by 1.5 attack damage with every camp you clear or help to clear, up to 20 times.\nSo far 2 times: +3 attack damage.")]
     [TestCase("iron_band", 0, "")]
     public void How_a_piece_grows(string id, int grown, string text) =>
         Assert.That(HudText.Growth(Rich.Regalia.Get("regalia." + id), grown), Is.EqualTo(text));

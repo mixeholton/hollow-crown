@@ -41,16 +41,19 @@ public class TierTests
     [Test]
     public void The_copy_helpers_keep_every_flag_they_do_not_set()
     {
-        BotProfile all = BotProfile.Hard.Jungling().Grouping();
+        BotProfile all = BotProfile.Hard.Grouping();
         Assert.That(all.TakesObjectives && all.Jungles && all.Groups && all.Leads && all.LeavingObjectives().Leads, Is.True);
         Assert.That(all.Denies && all.LeavingObjectives().Denies, Is.True);
         Assert.That((BotProfile.Easy.Leads, BotProfile.Medium.Leads), Is.EqualTo((false, false)));
         Assert.That((BotProfile.Easy.Denies, BotProfile.Medium.Denies), Is.EqualTo((false, false)));
         BotProfile lanes = all.LeavingObjectives();
         Assert.That((lanes.TakesObjectives, lanes.Jungles, lanes.Groups), Is.EqualTo((false, true, true)));
-        Assert.That((lanes.Jungling().TakesObjectives, lanes.Grouping().TakesObjectives), Is.EqualTo((false, false)));
+        BotProfile laning = all.LeavingCamps();
+        Assert.That((laning.TakesObjectives, laning.Jungles, laning.Groups, laning.Leads, laning.Denies), Is.EqualTo((true, false, true, true, true)));
+        Assert.That((lanes.LeavingCamps().TakesObjectives, lanes.Grouping().TakesObjectives), Is.EqualTo((false, false)));
         Assert.That(all.RetreatAt, Is.EqualTo(BotProfile.Hard.RetreatAt));
-        Assert.That(BotProfile.Hard.Grouping().Jungles, Is.False);
+        Assert.That(laning.Grouping().Jungles, Is.False);
+        Assert.That(new[] { BotProfile.Easy, BotProfile.Medium, BotProfile.Hard }.All(p => p.Jungles), Is.True, "every tier's hunter hunts");
     }
 
     [Test]

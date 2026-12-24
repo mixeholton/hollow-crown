@@ -63,6 +63,7 @@ namespace HollowCrown.Client
             self.IsDead = v.IsDead;
             self.Level = v.Level;
             self.SkillPoints = p.SkillPoints;
+            self.Calling = p.Calling;
             self.Gold = p.Gold;
             self.LastAttackedAtTick = p.HitTicksAgo < 0 ? 0 : tick - p.HitTicksAgo;
             self.Order = Order(p);

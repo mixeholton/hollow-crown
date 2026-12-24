@@ -70,6 +70,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Total experience earned; the level follows from it (Claimants only).</summary>
         public float Experience { get; internal set; }
 
+        /// <summary>The role a Claimant plays now: its own at first, then whichever it takes at the shop.</summary>
+        public Claimants.ClaimantRole Calling { get; internal set; }
+
         /// <summary>Unspent points for raising ability ranks.</summary>
         public int SkillPoints { get; set; }
 
@@ -357,6 +360,7 @@ namespace HollowCrown.Sim.Units
             Gold = 0;
             Experience = 0f;
             SkillPoints = 0;
+            Calling = default;
             GoldBounty = 0;
             SiegeBountyTicks = 0;
             LoyaltyBounty = 0;

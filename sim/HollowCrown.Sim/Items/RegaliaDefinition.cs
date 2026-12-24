@@ -15,6 +15,8 @@ namespace HollowCrown.Sim.Items
         Guard,
         /// <summary>For those who help: haste and regeneration.</summary>
         Aid,
+        /// <summary>For the hunter alone, one piece at a time (<see cref="Hunting"/>).</summary>
+        Hunt,
         /// <summary>One has two feet: one pair at a time, whichever.</summary>
         Boots,
         /// <summary>Drunk where it is bought: works for a time and takes no slot.</summary>
@@ -33,6 +35,8 @@ namespace HollowCrown.Sim.Items
         Falls,
         /// <summary>Every whole minute it is held, alive or fallen.</summary>
         Minutes,
+        /// <summary>Every camp whose last monster falls to its owner, or to one of its side with its owner near by.</summary>
+        Camps,
     }
 
     /// <summary>One piece of Regalia (an item), from content/regalia/regalia.json.</summary>
@@ -55,6 +59,9 @@ namespace HollowCrown.Sim.Items
         /// <summary>How long a draught works; 0 for all else.</summary>
         public int LastsTicks;
 
+        /// <summary>The share more gold and experience its owner gets for a monster.</summary>
+        public float MonsterBounty;
+
         /// <summary>What it is once set down; null for all else.</summary>
         public Devices.DeviceDefinition? Device { get; internal set; }
         internal string DeviceId = "";
@@ -68,10 +75,13 @@ namespace HollowCrown.Sim.Items
 
         /// <summary>
         /// Whether one who holds <paramref name="other"/> may not have this too: a second of the same finished piece,
-        /// or a second pair of boots. Parts are held as often as one likes.
+        /// a second pair of boots or a second piece of the hunt. Parts are held as often as one likes.
         /// </summary>
         public bool Excludes(RegaliaDefinition other) =>
-            Kind == RegaliaKind.Boots ? other.Kind == RegaliaKind.Boots : Kind != RegaliaKind.Part && other == this;
+            IsOneOfItsKind ? other.Kind == Kind : Kind != RegaliaKind.Part && other == this;
+
+        /// <summary>Of its kind one holds a single piece, whichever, and hands it in for another.</summary>
+        public bool IsOneOfItsKind => Kind == RegaliaKind.Boots || Kind == RegaliaKind.Hunt;
     }
 
     /// <summary>

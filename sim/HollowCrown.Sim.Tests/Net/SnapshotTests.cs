@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HollowCrown.Net;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
@@ -303,7 +304,7 @@ public class SnapshotTests
     }
 
     [Test]
-    public void A_full_snapshot_costs_under_twenty_one_bytes_a_unit()
+    public void A_full_snapshot_costs_under_twenty_two_bytes_a_unit()
     {
         // Measured over a whole Medium 5v5 (seed 4, 28.5 min): 1,304 bytes on average, 2,146 at most (131 units at 27
         // min). Too big for one datagram and about 39 KiB/s at 30 Hz, so full snapshots are for joining and
@@ -312,8 +313,9 @@ public class SnapshotTests
         (_, int bytes) = Encode(s);
         TestContext.Out.WriteLine($"full snapshot at 3:00: {s.Count} units, {bytes} bytes, {bytes / (double)s.Count:0.0} bytes a unit, {s.LanternCount} lanterns");
         // Beside the units: a lantern takes 46 bits, a line of the scoreboard up to 12 bytes, a death in the kill feed 6,
-        // an own Claimant's stats (protocol 14) up to 18, and its six slots of Regalia a byte each.
-        Assert.That(bytes, Is.LessThan(21 * s.Count + (18 + 6) * s.PrivateCount + 7 * s.LanternCount + (12 + 6) * s.Score.SeatCount + 6 * s.Score.RecentFalls));
+        // an own Claimant's stats (protocol 14) up to 22, its six slots of Regalia a byte each, its role and spells 2.
+        // Twenty-two and no longer twenty-one since the hunters are at their camps by now: wounded monsters say more.
+        Assert.That(bytes, Is.LessThan(22 * s.Count + (22 + 6 + 2) * s.PrivateCount + 7 * s.LanternCount + (12 + 6) * s.Score.SeatCount + 6 * s.Score.RecentFalls));
     }
 
     // ---------------- The Crown ----------------
@@ -503,6 +505,8 @@ public class SnapshotTests
         Assert.That(Rewritten(s, w => w.Spell = Wire.SpellCount, out Snapshot taught) && taught.Private(0).Spells[1] == Wire.SpellCount, Is.True, "the last spell there is");
         Assert.That(Rewritten(s, w => w.Spell = 1, out Snapshot untaught) && !untaught.ContentEquals(taught), Is.True, "another spell is another snapshot");
         Assert.That(Rewritten(s, w => w.Spell = Wire.SpellCount + 1), Is.False, "a spell that does not exist");
+        Assert.That(Rewritten(s, w => w.Calling = (int)ClaimantRole.Support, out Snapshot serves) && serves.Private(0).Calling == ClaimantRole.Support, Is.True);
+        Assert.That(Rewritten(s, w => w.Calling = (int)ClaimantRole.Jungle, out Snapshot hunts) && !hunts.ContentEquals(serves), Is.True, "another role is another snapshot");
         Assert.That(Rewritten(s, w => w.Lane = Wire.LaneCount), Is.True, "the last lane there is");
         Assert.That(Rewritten(s, w => w.Lane = Wire.LaneCount + 1), Is.False, "a lane the map does not have");
         Assert.That(Rewritten(s, w => w.DuplicatePrivate = true), Is.False, "the same Claimant twice");
@@ -555,7 +559,7 @@ public class SnapshotTests
 
     private sealed class Lie
     {
-        public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1, Spell = -1;
+        public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1, Spell = -1, Calling = -1;
         public int Speed = -1, Dim = -1, OtherStat = -1;
         public int? LastStat;
         public uint? LanternRadius;
@@ -644,6 +648,7 @@ public class SnapshotTests
                 w.WriteRanged(p.Ranks[a], 0, Snapshot.MaxRank);
                 w.WriteVarUInt((uint)p.CooldownTicks[a]);
             }
+            w.WriteRanged(i == 0 && l.Calling >= 0 ? l.Calling : (int)p.Calling, 0, ClaimantCatalogue.Roles - 1);
             for (int c = 0; c < p.Spells.Length; c++)
                 w.WriteRanged(i == 0 && c == 1 && l.Spell >= 0 ? l.Spell : p.Spells[c], 0, HollowCrown.Sim.Spells.SpellCatalogue.MostSpells);
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)

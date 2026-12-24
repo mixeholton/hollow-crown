@@ -320,7 +320,7 @@ namespace HollowCrown.Sim.Bots
             private readonly UtilityBot _bot;
 
             public ClearCamp(UtilityBot bot, LaneSeat seat, BotProfile profile) : base("clear a camp", 0.3f,
-                new Consideration("the jungler", (c, t) => profile.Jungles && seat.Role == Claimants.ClaimantRole.Jungle ? 1f : 0f, ResponseCurve.Linear()),
+                new Consideration("the hunter", (c, t) => profile.Jungles && c.Me.Calling == Items.Hunting.Role ? 1f : 0f, ResponseCurve.Linear()),
                 new Consideration("a camp is up", (c, t) => bot.ChooseCamp(c) >= 0 ? 1f : 0f, ResponseCurve.Linear()),
                 // Health above the bar, shifted to 0.5 (curves clamp inputs to 0..1): about 1 from 0.08 above it, 0 below.
                 new Consideration("health for it", (c, t) => 0.5f + BotSkills.HealthShare(c.Me) - (bot._clearing ? profile.RetreatAt : StartAbove),

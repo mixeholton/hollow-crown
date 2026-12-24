@@ -1,4 +1,5 @@
 using HollowCrown.Net;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
@@ -51,6 +52,9 @@ namespace HollowCrown.Client
         /// <summary>Near the own fountain, or fallen.</summary>
         public bool IsOpen { get; private set; }
 
+        /// <summary>A piece of the hunt is among those held.</summary>
+        public bool HoldsHunt { get; private set; }
+
         /// <summary>Every piece there is, by its place in the catalogue: what a buy command names.</summary>
         public int Count => _offers.Length;
         public ref readonly ShopOffer this[int regalia] => ref _offers[regalia];
@@ -65,7 +69,7 @@ namespace HollowCrown.Client
             return new System.ReadOnlySpan<int>(_parts, 0, _shop.PartsInReach(_held, _gold, _offers[regalia].Definition, _parts, out _));
         }
 
-        internal void Update(in UnitView me, RegaliaDefinition?[] regalia, int gold, int draughtTicks, int[] ranks)
+        internal void Update(in UnitView me, RegaliaDefinition?[] regalia, int gold, int draughtTicks, int[] ranks, ClaimantRole role)
         {
             IsOpen = _shop.CanShop(me.Role, me.Team, me.Position, me.IsDead);
             _gold = gold;
@@ -74,7 +78,7 @@ namespace HollowCrown.Client
             {
                 ref ShopOffer o = ref _offers[i];
                 Deal deal = Deal.For(_shop.Catalogue, regalia, o.Definition, me.Level, draughtTicks,
-                    o.Definition.Device == null ? 0 : ranks[o.Definition.Device.Slot]);
+                    o.Definition.Device == null ? 0 : ranks[o.Definition.Device.Slot], role);
                 o.Price = deal.Price;
                 o.UsedSlots = deal.UsedSlots;
                 o.HandedIn = deal.HandedIn;
@@ -84,13 +88,18 @@ namespace HollowCrown.Client
                 o.PartsPrice = 0;
                 if (IsOpen && !o.Affordable && o.Refusal == ShopRefusal.None) _shop.PartsInReach(regalia, gold, o.Definition, _parts, out o.PartsPrice);
             }
-            for (int s = 0; s < _sell.Length; s++) _sell[s] = regalia[s] is RegaliaDefinition piece ? _shop.Catalogue.SellPriceOf(piece) : 0;
+            HoldsHunt = false;
+            for (int s = 0; s < _sell.Length; s++)
+            {
+                _sell[s] = regalia[s] is RegaliaDefinition piece ? _shop.Catalogue.SellPriceOf(piece) : 0;
+                HoldsHunt |= regalia[s]?.Kind == RegaliaKind.Hunt;
+            }
         }
 
         /// <summary>No Claimant to shop for: full prices, nothing to buy or sell.</summary>
         internal void Close()
         {
-            IsOpen = false;
+            IsOpen = HoldsHunt = false;
             for (int i = 0; i < _offers.Length; i++)
                 _offers[i] = new ShopOffer { Definition = _offers[i].Definition, Price = _offers[i].Definition.Cost, HandedIn = -1 };
             System.Array.Clear(_sell, 0, _sell.Length);

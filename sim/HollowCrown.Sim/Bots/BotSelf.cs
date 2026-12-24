@@ -32,6 +32,8 @@ namespace HollowCrown.Sim.Bots
         public UnitId Id;
         public TeamId Team;
         public UnitRole Role;
+        /// <summary>The role it plays now, as taken at the shop.</summary>
+        public Claimants.ClaimantRole Calling;
         public Vec2 Position;
         public float Health, MaxHealth, Resource;
         public bool IsDead;
@@ -59,6 +61,7 @@ namespace HollowCrown.Sim.Bots
             Id = unit.Id;
             Team = unit.Team;
             Role = unit.Role;
+            Calling = unit.Calling;
             Position = unit.Position;
             Health = unit.Health;
             MaxHealth = unit.Stats.Get(StatId.MaxHealth);

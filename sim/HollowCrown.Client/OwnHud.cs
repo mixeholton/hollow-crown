@@ -181,7 +181,7 @@ namespace HollowCrown.Client
                 MatchSeconds = snapshot.Tick / (double)SimInfo.TicksPerSecond;
                 Show(in v, p, afresh, v.CastingSlot(snapshot.Tick));
                 Heat(snapshot.Tick);
-                Advice.Update(snapshot, Claimant, claimant, Level, _regalia, Gold, p.DraughtTicks);
+                Advice.Update(snapshot, Claimant, p.Calling, claimant, Level, _regalia, Gold, p.DraughtTicks);
                 int seat = Advice.Muster.SeatOf(claimant);
                 Deaths = seat < 0 ? 0 : Advice.Muster.Deaths(seat);
                 Watch(snapshot, in v, p, afresh);
@@ -226,8 +226,8 @@ namespace HollowCrown.Client
             Array.Copy(p.Grown, _grown, _grown.Length);
             Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
             DraughtSeconds = p.DraughtTicks / (float)SimInfo.TicksPerSecond;
-            Shop.Update(in v, _regalia, Gold, p.DraughtTicks, p.Ranks);
-            Spells.Update(Claimant, p);
+            Shop.Update(in v, _regalia, Gold, p.DraughtTicks, p.Ranks, p.Calling);
+            Spells.Update(Claimant, p, Shop);
         }
 
         private void TakeStats(ClaimantPrivate p)

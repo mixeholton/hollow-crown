@@ -19,6 +19,8 @@ namespace HollowCrown.Sim.Items
         Armored,
         /// <summary>Their resist is high.</summary>
         Warded,
+        /// <summary>It is the hunter: this makes the camps worth clearing.</summary>
+        Hunts,
     }
 
     /// <summary>What to buy in this match, in order, and why: written by <see cref="BuildAdvisor"/>, over and over into the same one.</summary>

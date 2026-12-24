@@ -1,3 +1,4 @@
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Maps;
@@ -90,7 +91,7 @@ namespace HollowCrown.Sim.Items
         /// <summary>What <paramref name="regalia"/> would come to for this unit now.</summary>
         public Deal DealFor(Unit unit, RegaliaDefinition regalia, long tick) =>
             Deal.For(Catalogue, unit.Regalia.AsSpan(), regalia, unit.Stats.Level, unit.Regalia.DraughtTicks(tick),
-                regalia.Device == null ? 0 : unit.Abilities[regalia.Device.Slot].Rank);
+                regalia.Device == null ? 0 : unit.Abilities[regalia.Device.Slot].Rank, unit.Calling);
 
         /// <summary>
         /// What <paramref name="gold"/> buys towards a piece it is not enough for: the dearest part in reach, and again,
@@ -169,6 +170,16 @@ namespace HollowCrown.Sim.Items
 
         /// <summary>Puts a spell in one of the two slots for them; <paramref name="code"/> as <see cref="Command.Choose"/> has it.</summary>
         public bool TryChoose(Unit unit, int code) => Spells != null && CanShop(unit) && Spells.Choose(unit, code);
+
+        /// <summary>
+        /// Takes this role from now on. Whoever holds a piece of the hunt sells it first: it is made for the hunter alone.
+        /// </summary>
+        public bool TryServe(Unit unit, int role)
+        {
+            if (role < 0 || role >= ClaimantCatalogue.Roles || (int)unit.Calling == role || !CanShop(unit) || Hunting.Holds(unit)) return false;
+            unit.Calling = (ClaimantRole)role;
+            return true;
+        }
 
         public bool TrySell(Unit unit, int slot)
         {

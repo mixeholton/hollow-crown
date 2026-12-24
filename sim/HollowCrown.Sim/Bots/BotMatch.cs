@@ -26,6 +26,7 @@ namespace HollowCrown.Sim.Bots
         /// <summary>
         /// A bot for every Claimant, made by <paramref name="factory"/>. Lanes go by role, the same for both teams so
         /// each Claimant meets its opposite: Solo the top lane, Jungle and Mid the middle, Carry and Support the bottom.
+        /// A hunter with nobody else for the middle is seated there as its Mid: a road left empty costs more than camps bring.
         /// </summary>
         public static IBot[] Seat(MatchSession session, GameContent content, MatchConfig config, Factory factory)
         {
@@ -54,6 +55,7 @@ namespace HollowCrown.Sim.Bots
                 {
                     ClaimantDefinition claimant = content.Claimants.Get(picks[i]);
                     ClaimantRole role = claimant.Role;
+                    if (role == Items.Hunting.Role && !AnyMid(content, picks)) role = ClaimantRole.Mid;
                     Lane lane = role == ClaimantRole.Solo ? top : role == ClaimantRole.Carry || role == ClaimantRole.Support ? bottom : middle;
                     // The phase is the seat within the team, so a Claimant and its opposite think on the same tick:
                     // numbering across both teams gave every Team2 bot a one-tick head start on its opposite (§6.3).
@@ -78,6 +80,12 @@ namespace HollowCrown.Sim.Bots
                 session.Match.Step();
             }
             return world.Result;
+        }
+
+        private static bool AnyMid(GameContent content, IReadOnlyList<string> picks)
+        {
+            for (int i = 0; i < picks.Count; i++) if (content.Claimants.Get(picks[i]).Role == ClaimantRole.Mid) return true;
+            return false;
         }
 
         private static float MeanY(Lane lane)

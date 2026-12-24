@@ -53,8 +53,9 @@ namespace HollowCrown.Sim.Items
         /// <summary>The share of what this Claimant deals that is physical: its attacks and what its abilities say.</summary>
         public float PhysicalShare(string claimant) => _natures[claimant].Physical;
 
+        /// <param name="role">What it plays: a hunter begins with its piece of the hunt, in the place of the last of its build.</param>
         /// <param name="held">Its six slots.</param>
-        public void Advise(string claimant, UnitId me, TeamId team, int level, ReadOnlySpan<RegaliaDefinition?> held, Muster muster, BuildAdvice into)
+        public void Advise(string claimant, ClaimantRole role, UnitId me, TeamId team, int level, ReadOnlySpan<RegaliaDefinition?> held, Muster muster, BuildAdvice into)
         {
             into.Clear();
             into.PhysicalShare = 0.5f;
@@ -63,6 +64,7 @@ namespace HollowCrown.Sim.Items
             if (!_natures.TryGetValue(claimant, out Nature own)) return;
             IReadOnlyList<RegaliaDefinition> build = _catalogue.BuildFor(own.Claimant.Strengths);
             for (int i = 0; i < build.Count; i++) into.Add(build[i]);
+            if (role == Hunting.Role) Hunt(own.Claimant, into);
 
             StatId harm = HarmOf(build);
             Judge(team, level, muster, harm == StatId.AttackDamage, into);
@@ -140,6 +142,16 @@ namespace HollowCrown.Sim.Items
 
         // ---------------------------------------------------------------- the answers
 
+        private void Hunt(ClaimantDefinition claimant, BuildAdvice into)
+        {
+            int last = into.Count - 1;
+            while (last >= 0 && into[last].Kind == RegaliaKind.Draught) last--;
+            if (last < 0 || !(_catalogue.HuntFor(claimant.Strengths) is RegaliaDefinition piece)) return;
+            into.Set(last, piece);
+            into.Because(last, AdviceReason.Hunts);
+            into.Forward(last, 0);
+        }
+
         private void Boots(ReadOnlySpan<RegaliaDefinition?> held, BuildAdvice into)
         {
             int at = -1;
@@ -180,7 +192,7 @@ namespace HollowCrown.Sim.Items
             into.Because(at, share < Most ? AdviceReason.Suits : armor ? AdviceReason.Physical : AdviceReason.Magic);
         }
 
-        /// <summary>The first piece of guard comes right after the boots and one piece of its own.</summary>
+        /// <summary>The first piece of guard comes right after the first two: its boots, and one of its own or of the hunt.</summary>
         private static void Sooner(BuildAdvice into)
         {
             const int After = 2;

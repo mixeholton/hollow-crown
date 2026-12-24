@@ -69,8 +69,7 @@ public class JungleBotTests
         public int Cleared(TeamId side) => _clears[(int)side];
     }
 
-    /// <summary>Hard, its jungler clearing camps.</summary>
-    private static readonly BotProfile Jungler = BotProfile.Hard.Jungling();
+    private static readonly BotProfile Jungler = BotProfile.Hard;
 
     [Test]
     public void The_news_lists_each_halfs_camps_and_their_timers()
@@ -122,7 +121,7 @@ public class JungleBotTests
     [TestCase(ClaimantRole.Jungle, false)]
     public void Only_a_jungler_whose_profile_jungles_clears_camps(ClaimantRole role, bool jungles)
     {
-        var rig = new Rig(jungles ? Jungler : BotProfile.Hard, role);
+        var rig = new Rig(jungles ? Jungler : Jungler.LeavingCamps(), role);
         rig.RunTo(CampsAt - Second);
         rig.Me.Position = new Vec2(45, 45); // beside its ravens, far from any lane
         rig.RunTo(CampsAt + 60 * Second);

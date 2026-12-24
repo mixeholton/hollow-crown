@@ -19,6 +19,7 @@ namespace HollowCrown.Client
             RegaliaKind.Candle => "Candles: ability power and mana",
             RegaliaKind.Guard => "Guard: health, armor and resist",
             RegaliaKind.Aid => "Aid: haste and regeneration",
+            RegaliaKind.Hunt => "The hunt: for the hunter alone, one at a time",
             RegaliaKind.Boots => "Boots: one pair at a time",
             RegaliaKind.Device => "To set down: carried apart, no slot needed",
             _ => "Draughts: drunk at once, no slot needed",
@@ -71,6 +72,8 @@ namespace HollowCrown.Client
                 case ShopRefusal.WearsBoots: return "You wear boots already.";
                 case ShopRefusal.LevelTooLow: return $"Sold from level {offer.Definition.FromLevel}.";
                 case ShopRefusal.CarriesEnough: return "You carry as many as you can: set one down first.";
+                case ShopRefusal.NotTheHunter: return "Sold to the hunter alone: take that role first, beside your spells.";
+                case ShopRefusal.HuntsAlready: return "You hold a piece of the hunt already: one at a time.";
                 case ShopRefusal.StillDrunk: return "You are still under a draught: the next in its last minute.";
             }
             if (offer.HandedIn < 0) return "";

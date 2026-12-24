@@ -69,11 +69,13 @@ namespace HollowCrown.View
             Note.style.marginBottom = 2;
             Window.Add(Note);
 
+            Spells = new SpellsView(screen, hud.Spells, keys, 24f + Columns * (CardWidth + Gap) + 32f + 12f);
             _cards = new ShopCard[shop.Count];
             VisualElement line = Window;
             foreach (RegaliaKind kind in (RegaliaKind[])Enum.GetValues(typeof(RegaliaKind)))
             {
-                if (kind != RegaliaKind.Device) Window.Add(line = Row()); // what is set down shares the draughts' line: the window has no height to spare
+                if (kind == RegaliaKind.Hunt) line = Spells.Hunt; // under the roles, for it is sold to one of them
+                else if (kind != RegaliaKind.Device) Window.Add(line = Row()); // what is set down shares the draughts' line: the window has no height to spare
                 var block = new VisualElement();
                 line.Add(block);
                 var name = new Label(ShopText.Shelf(kind));
@@ -114,7 +116,6 @@ namespace HollowCrown.View
                 held.Add(_held[s] = slot);
             }
             Advice = new AdviceView(screen);
-            Spells = new SpellsView(screen, hud.Spells, keys, 24f + Columns * (CardWidth + Gap) + 32f + 12f);
         }
 
         public VisualElement Window { get; }
@@ -124,7 +125,7 @@ namespace HollowCrown.View
         public IReadOnlyList<Label> Shelves => _shelves;
         /// <summary>What is best to buy, and all about the piece the pointer rests on.</summary>
         public AdviceView Advice { get; }
-        /// <summary>The spells of one's choice.</summary>
+        /// <summary>The roles, the hunt's shelf and the spells of one's choice.</summary>
         public SpellsView Spells { get; }
         public Label Held(int slot) => _held[slot];
         public PictureElement PictureHeld(int slot) => _heldPictures[slot];

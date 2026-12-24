@@ -170,6 +170,7 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Gold);
                 WriteFloat(unit.Experience);
                 WriteInt(unit.SkillPoints);
+                WriteInt((int)unit.Calling);
                 WriteInt(unit.GoldBounty);
                 WriteLong(unit.SiegeBountyTicks);
                 WriteInt(unit.LoyaltyBounty);

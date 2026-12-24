@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using HollowCrown.Client;
 using HollowCrown.Net;
@@ -60,6 +61,43 @@ public class OwnSpellsTests
         Assert.That((Spells.Held(0), Spells.Held(1)), Is.EqualTo((-1, Index("second_skin"))));
         Assert.That((Spells.PlaceOf(Index("second_skin")), Spells.PlaceOf(Index("kings_brand"))), Is.EqualTo((1, -1)));
         Assert.That(_hud.Ability(First + 1).Definition, Is.SameAs(Content.Spells[Index("second_skin")]));
+    }
+
+    [Test]
+    public void It_shows_the_role_and_when_another_may_be_taken()
+    {
+        ClaimantRole own = Content.Claimants.Get(Me.Archetype).Role;
+        Assert.That((Spells.Role, Spells.MayServe), Is.EqualTo(((ClaimantRole?)own, true)));
+        int was = Spells.Version;
+        _s.World.Commands.Enqueue(Command.Serve(Me.Id, ClaimantRole.Jungle));
+        Step();
+        Assert.That((Spells.Role, Spells.Version != was), Is.EqualTo(((ClaimantRole?)ClaimantRole.Jungle, true)));
+        Assert.That(Enumerable.Range(0, Spells.Count).Where(Spells.IsAdvised), Is.EquivalentTo(new[] { Content.Spells.Advised(ClaimantRole.Jungle, 0), Content.Spells.Advised(ClaimantRole.Jungle, 1) }));
+        int knife = Content.Regalia.Get("regalia.skinning_knife").Index;
+        Assert.That((_hud.Shop[knife].CanBuy, _hud.Shop.HoldsHunt, _hud.Advice.Build.PlaceOf(Content.Regalia.HuntFor(Content.Claimants.Get(Me.Archetype).Strengths)!)), Is.EqualTo((true, false, 0)));
+        _s.World.Commands.Enqueue(Command.Buy(Me.Id, knife));
+        Step();
+        Assert.That((Spells.MayServe, _hud.Shop.HoldsHunt), Is.EqualTo((false, true)), "with the hunt's own in hand");
+        _s.World.Commands.Enqueue(Command.Sell(Me.Id, 0));
+        Step();
+        Assert.That(Spells.MayServe, Is.True);
+        was = Spells.Version;
+        Me.Position = new Vec2(60f, 64f);
+        Step();
+        Assert.That((Spells.Role, Spells.MayServe, Spells.Version != was), Is.EqualTo(((ClaimantRole?)ClaimantRole.Jungle, false, true)), "away from the shop");
+        _hud.Update(_snapshot, UnitId.None);
+        Assert.That((Spells.Role, Spells.MayServe), Is.EqualTo(((ClaimantRole?)null, false)));
+    }
+
+    [Test]
+    public void The_player_asks_for_a_role()
+    {
+        PlayerControls c = Holding("second_skin");
+        c.Serve(ClaimantRole.Jungle);
+        Assert.That((c.CommandCount, c.Command(0).Type, c.Command(0).Slot, c.Command(0).Unit), Is.EqualTo((1, CommandType.Serve, (int)ClaimantRole.Jungle, Mine)));
+        foreach (ClaimantRole role in Enum.GetValues<ClaimantRole>())
+            Assert.That((HudText.Role(role).Length, HudText.Duty(role).Length > 20), Is.EqualTo((HudText.Role(role).Trim().Length, true)));
+        Assert.That(Enum.GetValues<ClaimantRole>().Select(HudText.Duty).Distinct().Count(), Is.EqualTo(5));
     }
 
     [Test]

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Scoring;
@@ -16,7 +17,8 @@ namespace HollowCrown.Sim.Economy
     /// <para>A Claimant with a seat has no bounty: its fall pays by the rules (<see cref="EconomyRules.KillGold"/>) and
     /// by the score's judgement, so the gold goes to whoever the kill feed names, a Levy's blow or not. Its experience
     /// goes to that Claimant's team, or with no one named to the team of whatever struck the blow.</para>
-    /// Regalia that grows does so here (<see cref="RegaliaGrowth"/>), by the same killers and assists.
+    /// Regalia that grows does so here (<see cref="RegaliaGrowth"/>), by the same killers and assists; and whoever holds a
+    /// piece of the hunt gets more for a monster (<see cref="Hunting"/>).
     /// Living units regenerate health and resource from their regen stats every tick.
     /// </summary>
     public sealed class EconomySystem : ISimSystem
@@ -81,12 +83,16 @@ namespace HollowCrown.Sim.Economy
             }
             if (killer.Role == UnitRole.Claimant && victim.GoldBounty > 0)
             {
-                killer.Gold += victim.GoldBounty;
+                bool hunted = victim.Brain.Kind == BrainKind.Monster;
+                killer.Gold += hunted ? (int)MathF.Round(victim.GoldBounty * (1f + Hunting.Bounty(killer))) : victim.GoldBounty;
                 if (victim.Role == UnitRole.Expendable) RegaliaGrowth.Count(killer, GrowsWith.Blows);
             }
             if (victim.SiegeBountyTicks > 0) world.GrantSiege(killer.Team, victim.SiegeBountyTicks);
             if (victim.LoyaltyBounty > 0) world.Loyalty?.Grant(world, killer.Team, victim.LoyaltyBounty);
             ShareExperience(world, victim, killer.Team, killer, victim.ExperienceBounty);
+            if (!Hunting.EndsCamp(world, victim)) return;
+            foreach (Unit unit in world.Units)
+                if (Shares(unit, victim, killer.Team, killer)) RegaliaGrowth.Count(unit, GrowsWith.Camps);
         }
 
         /// <summary>Pays the kill and the assists as the score will count them this tick; returns who got the kill.</summary>
@@ -116,17 +122,18 @@ namespace HollowCrown.Sim.Economy
             if (!(experience > 0f)) return;
             List<Unit> sharers = _sharers!;
             sharers.Clear();
-            float rangeSquared = Progression.ExperienceShareRange * Progression.ExperienceShareRange;
-            foreach (Unit unit in world.Units)
-            {
-                if (unit.Role != UnitRole.Claimant || unit.IsDead || unit.Team != team) continue;
-                if (unit == killer || Core.Vec2.DistanceSquared(unit.Position, victim.Position) <= rangeSquared) sharers.Add(unit);
-            }
+            foreach (Unit unit in world.Units) if (Shares(unit, victim, team, killer)) sharers.Add(unit);
             if (sharers.Count == 0) return;
 
             float share = experience / sharers.Count;
-            for (int i = 0; i < sharers.Count; i++) GrantExperience(sharers[i], share);
+            bool hunted = victim.Brain.Kind == BrainKind.Monster;
+            for (int i = 0; i < sharers.Count; i++) GrantExperience(sharers[i], hunted ? share * (1f + Hunting.Bounty(sharers[i])) : share);
         }
+
+        /// <summary>A living Claimant of the team near the body, or the killer wherever it is.</summary>
+        private static bool Shares(Unit unit, Unit victim, TeamId team, Unit? killer) =>
+            unit.Role == UnitRole.Claimant && !unit.IsDead && unit.Team == team &&
+            (unit == killer || Core.Vec2.DistanceSquared(unit.Position, victim.Position) <= Progression.ExperienceShareRange * Progression.ExperienceShareRange);
 
         private static void LevelUp(Unit unit)
         {

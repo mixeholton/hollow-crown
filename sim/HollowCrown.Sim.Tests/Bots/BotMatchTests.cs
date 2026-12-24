@@ -159,8 +159,8 @@ public class BotMatchTests
     }
 
     /// <summary>
-    /// A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard"), optionally with "+jungle", "+group" for a
-    /// behaviour no tier has yet, or "+lanes" for one that leaves the objectives alone.
+    /// A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard"), optionally with "+group" for a
+    /// behaviour no tier has yet, or "+lanes" or "+nocamps" for one that leaves the objectives or the camps alone.
     /// </summary>
     internal static BotMatch.Factory Brain(string name)
     {
@@ -168,7 +168,7 @@ public class BotMatchTests
         string[] parts = name.Split('+');
         BotProfile profile = BotProfile.For((BotTier)Enum.Parse(typeof(BotTier), parts[0], ignoreCase: true));
         foreach (string extra in parts.Skip(1))
-            profile = extra == "jungle" ? profile.Jungling() : extra == "lanes" ? profile.LeavingObjectives() : extra == "group" ? profile.Grouping()
+            profile = extra == "nocamps" ? profile.LeavingCamps() : extra == "lanes" ? profile.LeavingObjectives() : extra == "group" ? profile.Grouping()
                 : extra.Contains('=') ? Knob(profile, extra)
                 : throw new ArgumentException($"unknown extra '{extra}'", nameof(name));
         return (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
@@ -260,11 +260,11 @@ public class BotMatchTests
     [TestCase("hard+lanes", "medium", TestName = "Wide_ladder_hard_leaving_the_objectives_v_medium")]
     [TestCase("hard", "easy", TestName = "Wide_ladder_hard_v_easy")]
     [TestCase("medium", "easy", TestName = "Wide_ladder_medium_v_easy")]
-    [TestCase("hard+jungle", "medium", TestName = "Wide_ladder_hard_jungling_v_medium")]
-    [TestCase("medium+jungle", "medium", TestName = "Wide_ladder_medium_jungling_v_medium")]
+    [TestCase("hard", "hard+nocamps", TestName = "Wide_ladder_hard_v_hard_leaving_the_camps")]
+    [TestCase("medium", "medium+nocamps", TestName = "Wide_ladder_medium_v_medium_leaving_the_camps")]
     [TestCase("hard+group", "medium", TestName = "Wide_ladder_hard_grouping_v_medium")]
     [TestCase("medium+group", "medium", TestName = "Wide_ladder_medium_grouping_v_medium")]
-    [TestCase("hard+group+jungle", "medium", TestName = "Wide_ladder_hard_grouping_jungling_v_medium")]
+    [TestCase("hard+group+nocamps", "medium", TestName = "Wide_ladder_hard_grouping_leaving_the_camps_v_medium")]
     [TestCase("hard+react=15", "medium", TestName = "Wide_ladder_hard_slow_v_medium")]
     [TestCase("hard+gap=2.5", "medium", TestName = "Wide_ladder_hard_gapped_v_medium")]
     [TestCase("hard+focus=0.35", "medium", TestName = "Wide_ladder_hard_unfocused_v_medium")]

@@ -55,6 +55,7 @@ namespace HollowCrown.Sim.Combat
                 damage.Amount *= source.StructureDamageMultiplier;
                 if (source.Brain.Kind == BrainKind.Levy && IsSieging(source.Team)) damage.Amount *= SiegeStructureMultiplier;
             }
+            if (source != null && target.Brain.Kind == BrainKind.Monster) damage.Amount *= 1f + source.Stats.Get(StatId.MonsterDamage) / 100f;
             damage.Amount *= MitigationMultiplier(target, damage.Type, source);
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].AfterMitigation(ref damage);
 
@@ -95,6 +96,8 @@ namespace HollowCrown.Sim.Combat
                 target.Sentence += healthLost * source.SentenceRatio;
                 target.SentencedAtTick = Tick;
             }
+
+            if (source != null && target.Brain.Kind == BrainKind.Monster) Heal(source, source, healthLost * source.Stats.Get(StatId.MonsterMending) / 100f);
 
             bool killed = healthLost > 0f && target.Health <= 0f;
             if (killed)

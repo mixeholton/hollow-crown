@@ -64,6 +64,8 @@ namespace HollowCrown.Sim.Claimants
     /// <summary>All Claimants. Strict loading against an ability library; every error at once.</summary>
     public sealed class ClaimantCatalogue
     {
+        /// <summary>How many roles there are.</summary>
+        public const int Roles = (int)ClaimantRole.Support + 1;
         public const int SchemaVersion = 1;
         public const int MaxAbilities = 4;
         public const int MaxStrengths = 3;

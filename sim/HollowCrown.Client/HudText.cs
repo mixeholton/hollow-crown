@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Stats;
 
@@ -39,6 +40,19 @@ namespace HollowCrown.Client
             return comma < 0 ? name : name.Substring(0, comma);
         }
 
+        /// <summary>A role as the shop calls it.</summary>
+        public static string Role(ClaimantRole role) => role == ClaimantRole.Jungle ? "Hunter" : role == ClaimantRole.Mid ? "Middle" : role.ToString();
+
+        /// <summary>What one who plays it does.</summary>
+        public static string Duty(ClaimantRole role) => role switch
+        {
+            ClaimantRole.Solo => "Holds the Moat, the long upper road, alone.",
+            ClaimantRole.Jungle => "Clears the camps of the Hollows between the roads. The hunt's Regalia is sold to you alone.",
+            ClaimantRole.Mid => "Holds the king's road, the shortest, and helps on either side.",
+            ClaimantRole.Carry => "Gathers gold on the Orchard road and hits hardest late.",
+            _ => "Keeps the carry alive on the Orchard road, and gives sight.",
+        };
+
         /// <summary>A stat's name inside a line: "max health".</summary>
         public static string Stat(StatId stat)
         {
@@ -64,10 +78,18 @@ namespace HollowCrown.Client
             var text = new StringBuilder();
             for (int i = 0; i < regalia.FlatStats.Length; i++) Line(regalia.FlatValues[i], "", regalia.FlatStats[i]);
             for (int i = 0; i < regalia.PercentStats.Length; i++) Line(regalia.PercentValues[i] * 100f, "%", regalia.PercentStats[i]);
+            if (regalia.MonsterBounty > 0f) text.Append("\nmonsters are worth ").Append(Number(regalia.MonsterBounty * 100f, "0.#")).Append("% more gold and experience to you");
             return text.ToString();
 
             void Line(float value, string unit, StatId stat)
             {
+                if (stat == StatId.MonsterDamage || stat == StatId.MonsterMending)
+                {
+                    if (text.Length > 0) text.Append('\n');
+                    string share = value.ToString("0.##", CultureInfo.InvariantCulture);
+                    text.Append(stat == StatId.MonsterDamage ? $"+{share}% damage to monsters" : $"{share}% of it back as health");
+                    return;
+                }
                 if (stat == StatId.ArmorPierce || stat == StatId.ResistPierce)
                 {
                     if (text.Length > 0) text.Append('\n');
@@ -91,6 +113,7 @@ namespace HollowCrown.Client
             text.Append(regalia.Grows switch
             {
                 GrowsWith.Blows => " with every Levy or monster you strike down",
+                GrowsWith.Camps => " with every camp you clear or help to clear",
                 GrowsWith.Falls => " with every enemy Claimant you fell or help to fell",
                 _ => " every minute you hold it",
             }).Append(", up to ").Append(regalia.GrowsMost).Append(" times.");

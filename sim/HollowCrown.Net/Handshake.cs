@@ -25,8 +25,9 @@ namespace HollowCrown.Net
         /// 16: the draught it is under and how long it still works, what it pierces, and what everybody was last seen carrying.
         /// 19: which Levies and monsters were killed just now, for showing them fall.
         /// 20: which spells an own Claimant has chosen, and choosing them.
+        /// 21: an own Claimant's role, and taking one; what it does to monsters.
         /// </summary>
-        public const uint Version = 20;
+        public const uint Version = 21;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

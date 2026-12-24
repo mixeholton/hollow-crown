@@ -109,6 +109,26 @@ public class RegaliaTests
         Assert.That(all, Does.Contain("sparkle"));
     }
 
+    [Test]
+    public void Bad_content_of_the_hunt_reports_every_error()
+    {
+        const string json = """
+        { "schema": 2, "shop": { "range": 5, "sellRefund": 0.5 },
+          "regalia": [
+            { "id": "a", "cost": 100, "monsterBounty": 0.5, "stats": { "armor": 1 } },
+            { "id": "b", "cost": 100, "kind": "hunt", "monsterBounty": -0.5, "stats": { "armor": 1 } },
+            { "id": "c", "cost": 100, "kind": "hunt", "monsterBounty": 0.5, "stats": { "armor": 1 } }
+          ],
+          "hunts": { "mage": "a", "tank": "nothing", "juggler": "c", "healer": "c" } }
+        """;
+        string[] all = Assert.Throws<ContentException>(() => RegaliaCatalogue.Load(json))!.Errors.ToArray();
+        Assert.That(all.Count(e => e.Contains("monsterBounty is a share, and only for a piece of the hunt")), Is.EqualTo(2), "one beyond the hunt, one below nothing");
+        Assert.That(all, Has.One.Contain("mage: 'a' is no piece of the hunt"));
+        Assert.That(all, Has.One.Contain("tank: 'nothing' is no piece of the hunt"));
+        Assert.That(all, Has.One.Contain("\"juggler\" is no strength"));
+        Assert.That(string.Join(" ", all), Does.Not.Contain("healer"));
+    }
+
     /// <summary>
     /// What a piece gives for its price, by what the parts cost: no finished piece is worth less than its price in parts
     /// (or nobody would build it), and none half as much again (or everybody would).
@@ -121,6 +141,7 @@ public class RegaliaTests
             [StatId.AttackDamage] = 40f, [StatId.AttackSpeed] = 2500f, [StatId.AbilityPower] = 21.75f, [StatId.Armor] = 20f, [StatId.Resist] = 22.5f,
             [StatId.MaxHealth] = 2.67f, [StatId.MoveSpeed] = 750f, [StatId.MaxResource] = 2f, [StatId.ResourceRegen] = 250f, [StatId.HealthRegen] = 167f,
             [StatId.AbilityHaste] = 35f, [StatId.ArmorPierce] = 40f, [StatId.ResistPierce] = 40f,
+            [StatId.MonsterDamage] = 8f, [StatId.MonsterMending] = 10f,
         };
         for (int i = 0; i < _regalia.Count; i++)
         {

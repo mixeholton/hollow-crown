@@ -62,7 +62,7 @@ public class OwnHudTests
     /// Every tick of a Medium 5v5, every Claimant: an ability is ready exactly when the server would let its cast
     /// start, may be levelled exactly when the server would let it, and the rest is the live unit's.
     /// </summary>
-    [TestCase(9_000, 4UL)]
+    [TestCase(12_000, 4UL)]
     [TestCase(36_000, 5UL, Category = "FullMatch")]
     public void It_says_what_the_server_would_answer(int ticks, ulong seed)
     {

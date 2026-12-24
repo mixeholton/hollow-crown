@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Client;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
 using UnityEngine;
 
@@ -94,10 +95,11 @@ namespace HollowCrown.View
 
         private bool ClickSpell(PlayerControls controls, OwnHud model, Vector2 at)
         {
-            int place = _shop.Spells.PlaceAt(at), spell = _shop.Spells.SpellAt(at);
+            int place = _shop.Spells.PlaceAt(at), spell = _shop.Spells.SpellAt(at), role = _shop.Spells.RoleAt(at);
+            if (role >= 0 && model.Spells.MayServe && model.Spells.Role != (ClaimantRole)role) controls.Serve((ClaimantRole)role);
             if (place >= 0) model.Spells.Pick(place);
             else if (spell >= 0 && model.Shop.IsOpen && model.Spells.Held(model.Spells.Place) != spell) controls.Choose(spell, model.Spells.Place);
-            return place >= 0 || spell >= 0;
+            return place >= 0 || spell >= 0 || role >= 0;
         }
     }
 }

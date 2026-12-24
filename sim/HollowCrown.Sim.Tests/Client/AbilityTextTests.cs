@@ -199,7 +199,7 @@ public class AbilityTextTests
             Assert.That(StatsText.Names[column].Split('\n').Length, Is.EqualTo(StatsText.Values(column, Stats).Split('\n').Length), "a name to every value");
         Assert.That(StatsText.Meaning(Stats), Is.EqualTo(
             "Attack and speed: 80 physical damage, 0.75 times a second: 60 a second\nPower: 40, what abilities add a share of\n" +
-            "Armor: 33% less physical damage\nResist: 20% more magic damage\nHaste: abilities are ready 20% sooner"));
+            "Armor: 33% less physical damage\nResist: 20% more magic damage\nHaste: abilities are ready 20% sooner\nMonsters: 3% more damage, 3% of it back as health"));
         Assert.That(StatsText.Meaning(_ => -5f), Does.EndWith("ready 0% sooner"));
         Assert.That(StatsText.Meaning(s => s == StatId.ArmorPierce ? 30f : s == StatId.ResistPierce ? 95f : 0f),
             Does.EndWith("sooner\nPiercing: ignores 30% of their armor\nPiercing: ignores 60% of their resist"), "no more than the most there is");

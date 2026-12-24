@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using HollowCrown.Client;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Spells;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,21 +11,24 @@ using UnityEngine.UIElements;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// The shop's middle window, drawn from <see cref="OwnSpells"/>: the two places for spells with their keys, the one the
+    /// The shop's middle window, drawn from <see cref="OwnSpells"/>: the five roles, the player's own edged in gold, and under
+    /// them the shelf of the hunt, which is sold to one of them alone; the two places for spells with their keys, the one the
     /// next goes to in candlelight; every spell there is, those held edged in gold and those that suit the player's role
-    /// marked; and at its foot what the one under the pointer does. They cost nothing and are changed only where the shop is
+    /// marked; and at its foot what the one under the pointer does. Roles and spells cost nothing and are changed only where the shop is
     /// open. Part of <see cref="ShopView"/>; clicks are <see cref="HudInput"/>'s.
     /// </summary>
     public sealed class SpellsView
     {
         public const int Columns = 2;
-        private const float CardWidth = 158f, CardHeight = 46f, Gap = 6f, PictureSize = 40f;
+        private const float CardWidth = 158f, CardHeight = 46f, Gap = 6f, PictureSize = 40f, RoleWidth = 61f;
+        private const int ToldRole = 1000;
 
         private readonly VisualElement[] _cards;
         private readonly Label[] _marks;
         private readonly VisualElement[] _places = new VisualElement[SpellCatalogue.Places];
         private readonly PictureElement[] _pictures = new PictureElement[SpellCatalogue.Places];
         private readonly Label[] _names = new Label[SpellCatalogue.Places];
+        private readonly VisualElement[] _roles = new VisualElement[ClaimantCatalogue.Roles];
         private int _shown = int.MinValue, _shownOpen = -1, _told = -1, _toldVersion = -1;
 
         internal SpellsView(VisualElement screen, OwnSpells spells, InputActionMap keys, float left)
@@ -38,6 +42,22 @@ namespace HollowCrown.View
             Window.style.display = DisplayStyle.None;
             screen.Add(Window);
 
+            Window.Add(Line("Your role", 20, OwnHudView.Gold, bold: true));
+            VisualElement roles = Row();
+            roles.style.marginTop = 4;
+            Window.Add(roles);
+            for (int r = 0; r < _roles.Length; r++)
+            {
+                Label role = OwnHudView.Box(Line(HudText.Role((ClaimantRole)r), 13, OwnHudView.Text), OwnHudView.Slot, OwnHudView.Trim);
+                role.style.width = RoleWidth;
+                role.style.height = 28;
+                role.style.marginRight = 4;
+                role.style.unityTextAlign = TextAnchor.MiddleCenter;
+                roles.Add(_roles[r] = role);
+            }
+            Window.Add(Hunt = new VisualElement());
+            Hunt.style.marginTop = 4;
+            Hunt.style.marginBottom = 4;
             Window.Add(Line("Spells", 20, OwnHudView.Gold, bold: true));
             Window.Add(Note = Line("", 14, OwnHudView.Text));
             VisualElement places = Row();
@@ -81,6 +101,9 @@ namespace HollowCrown.View
         }
 
         public VisualElement Window { get; }
+        /// <summary>Where the shelf of the hunt stands; <see cref="ShopView"/> fills it.</summary>
+        internal VisualElement Hunt { get; }
+        public VisualElement Role(ClaimantRole role) => _roles[(int)role];
         public Label Note { get; }
         /// <summary>The spell the pointer rested on last, and what it does.</summary>
         public Label Title { get; }
@@ -99,6 +122,9 @@ namespace HollowCrown.View
         /// <summary>Which of the two places is at this place of the panel, or −1.</summary>
         internal int PlaceAt(Vector2 at) => Find(_places, at);
 
+        /// <summary>The role at this place of the panel, or −1.</summary>
+        internal int RoleAt(Vector2 at) => Find(_roles, at);
+
         private static int Find(VisualElement[] among, Vector2 at)
         {
             for (int i = 0; i < among.Length; i++) if (among[i].worldBound.Contains(at)) return i;
@@ -110,6 +136,16 @@ namespace HollowCrown.View
             int spell = SpellAt(at), place = spell >= 0 ? -1 : PlaceAt(at);
             if (place >= 0) spell = hud.Spells.Held(place);
             if (spell >= 0) Tell(spell, hud);
+            else if (RoleAt(at) is int role && role >= 0) TellRole((ClaimantRole)role, hud);
+        }
+
+        private void TellRole(ClaimantRole role, OwnHud hud)
+        {
+            int version = hud.Shop.HoldsHunt ? 1 : 0;
+            if (_told == ToldRole + (int)role && version == _toldVersion) return;
+            (_told, _toldVersion) = (ToldRole + (int)role, version);
+            Title.text = HudText.Role(role);
+            Words.text = HudText.Duty(role) + "\nAny of a team may take it, two as well as one." + (version == 0 ? "" : "\nTo take another role, sell what you hold of the hunt first.");
         }
 
         private void Tell(int spell, OwnHud hud)
@@ -134,6 +170,12 @@ namespace HollowCrown.View
             if (_told < 0 && hud.IsShown && spells.Count > 0) Tell(Math.Max(0, FirstAdvised(spells)), hud);
             if (spells.Version == _shown) return;
             _shown = spells.Version;
+            for (int r = 0; r < _roles.Length; r++)
+            {
+                bool own = spells.Role == (ClaimantRole)r;
+                OwnHudView.Border(_roles[r], own ? OwnHudView.Gold : OwnHudView.Trim);
+                _roles[r].style.opacity = own || spells.MayServe ? 1f : 0.45f;
+            }
             for (int p = 0; p < _places.Length; p++)
             {
                 int held = spells.Held(p);

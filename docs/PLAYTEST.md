@@ -89,6 +89,9 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 11. **Spells:** press P at the start and choose two in the middle window (free; "for your role" marks the two advised). Which did you
     take, which was never worth it? Four minutes is long: too long? Changing them later wins no time back, on purpose.
 
+12. **The hunter:** press P, take the role "Hunter" in the middle window, buy the Skinning Knife (450) and live in the camps between
+    the roads from 1:30 on. A bot on your team hunts too: two may. Is it fun, or lonely? Were you as strong as the lanes at ten minutes?
+
 Not in yet, so no need to write them down: the new map, more effects.
 
 ## The first round: what to look at

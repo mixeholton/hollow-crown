@@ -124,6 +124,20 @@ public class DeltaTests
         }
     }
 
+    /// <summary>Protocol 21: a role taken at the shop, and nothing else with it.</summary>
+    [Test]
+    public void A_role_changed_alone_is_told()
+    {
+        var (world, a, _) = Pair();
+        var (before, after) = BeforeAndAfter(world, () => typeof(Unit).GetProperty(nameof(Unit.Calling))!.SetValue(a, HollowCrown.Sim.Claimants.ClaimantRole.Support));
+        Assert.That(before.ContentEquals(after), Is.False);
+        Assert.That(RoundTrip(before, after, out Snapshot back, out _), Is.True);
+        Assert.That((back.ContentEquals(after), back.Private(0).Calling), Is.EqualTo((true, HollowCrown.Sim.Claimants.ClaimantRole.Support)));
+        (before, after) = BeforeAndAfter(world, () => typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(a, 777));
+        Assert.That(RoundTrip(before, after, out back, out _), Is.True);
+        Assert.That((back.Private(0).Gold, back.Private(0).Calling), Is.EqualTo((777, HollowCrown.Sim.Claimants.ClaimantRole.Support)), "kept when it is not told again");
+    }
+
     [Test]
     public void A_delta_is_a_small_part_of_a_full_snapshot()
     {
@@ -175,10 +189,11 @@ public class DeltaTests
     private static (Snapshot Before, Snapshot After) BeforeAndAfter(World world, Action change)
     {
         var match = new Match(world, Array.Empty<ISimSystem>());
-        while (world.Tick < 10) match.Step();
+        long from = Math.Max(world.Tick, 10);
+        while (world.Tick < from) match.Step();
         Snapshot before = Snap(world);
         change();
-        while (world.Tick < 13) match.Step();
+        while (world.Tick < from + 3) match.Step();
         return (before, Snap(world));
     }
 
@@ -422,7 +437,7 @@ public class DeltaTests
             var (before, after) = BeforeAndAfter(world, () => a.Stats.SetBase(stat, stat == StatId.Armor ? -20.25f : 31.254f));
             Assert.That((before.Private(0).Stats[i] != after.Private(0).Stats[i], after.Private(0).Stats[i]), Is.EqualTo((true, stat == StatId.Armor ? -2025 : 3125)), stat.ToString());
             Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
-            Assert.That(bytes, Is.LessThanOrEqualTo(21), "17 for no news; nine bits to say which one, and that one");
+            Assert.That(bytes, Is.LessThanOrEqualTo(22), "17 for no news; thirteen bits to say which one, and that one");
             Assert.That(back.ContentEquals(after), Is.True, stat.ToString());
             Assert.That(back.Private(0).Stats, Is.EqualTo(after.Private(0).Stats));
             Assert.That(back.Private(1).Stats, Is.EqualTo(before.Private(1).Stats).And.Contain(1200), "nobody else's");

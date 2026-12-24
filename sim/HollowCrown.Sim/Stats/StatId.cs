@@ -25,5 +25,9 @@ namespace HollowCrown.Sim.Stats
         ArmorPierce,
         /// <summary>The percent of a target's resist its magic damage ignores.</summary>
         ResistPierce,
+        /// <summary>The percent more damage it does to monsters, however it is dealt.</summary>
+        MonsterDamage,
+        /// <summary>The percent of what it takes from a monster that comes back to it as health.</summary>
+        MonsterMending,
     }
 }

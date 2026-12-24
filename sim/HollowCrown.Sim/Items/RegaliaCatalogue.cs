@@ -19,13 +19,15 @@ namespace HollowCrown.Sim.Items
         private readonly RegaliaDefinition[] _all;
         private readonly Dictionary<string, RegaliaDefinition> _byId;
         private readonly Dictionary<ClaimantStrength, RegaliaDefinition[]> _builds;
+        private readonly Dictionary<ClaimantStrength, RegaliaDefinition> _hunts;
 
         /// <summary>The pieces to buy against what the enemies do.</summary>
         public RegaliaAnswers Answers { get; }
 
         private RegaliaCatalogue(RegaliaDefinition[] all, Dictionary<string, RegaliaDefinition> byId,
-            Dictionary<ClaimantStrength, RegaliaDefinition[]> builds, RegaliaAnswers answers, float shopRange, float sellRefund)
+            Dictionary<ClaimantStrength, RegaliaDefinition[]> builds, Dictionary<ClaimantStrength, RegaliaDefinition> hunts, RegaliaAnswers answers, float shopRange, float sellRefund)
         {
+            _hunts = hunts;
             Answers = answers;
             _builds = builds;
             _all = all;
@@ -53,6 +55,14 @@ namespace HollowCrown.Sim.Items
             for (int i = 0; i < strengths.Count; i++)
                 if (_builds.TryGetValue(strengths[i], out RegaliaDefinition[]? build)) return build;
             return Array.Empty<RegaliaDefinition>();
+        }
+
+        /// <summary>The piece of the hunt that suits a hunter with these strengths, by the first that has one; null if none has.</summary>
+        public RegaliaDefinition? HuntFor(IReadOnlyList<ClaimantStrength> strengths)
+        {
+            for (int i = 0; i < strengths.Count; i++)
+                if (_hunts.TryGetValue(strengths[i], out RegaliaDefinition? piece)) return piece;
+            return null;
         }
 
         /// <summary>
@@ -123,6 +133,8 @@ namespace HollowCrown.Sim.Items
                 ReadGrowth(e, d);
                 ReadDraught(e, d);
                 ReadDevice(e, d);
+                d.MonsterBounty = e.OptionalFloat("monsterBounty", 0f);
+                if (d.MonsterBounty < 0f || (d.MonsterBounty > 0f && d.Kind != RegaliaKind.Hunt)) e.Error("monsterBounty is a share, and only for a piece of the hunt");
                 e.ReportUnknownProperties();
 
                 if (d.Id.Length == 0) continue;
@@ -136,10 +148,11 @@ namespace HollowCrown.Sim.Items
                 byId.Add(d.Id, d);
             }
             Dictionary<ClaimantStrength, RegaliaDefinition[]> builds = ReadBuilds(r, byId);
+            Dictionary<ClaimantStrength, RegaliaDefinition> hunts = ReadHunts(r, byId);
             RegaliaAnswers answers = ReadAnswers(r, byId);
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
-            return new RegaliaCatalogue(all.ToArray(), byId, builds, answers, range, refund);
+            return new RegaliaCatalogue(all.ToArray(), byId, builds, hunts, answers, range, refund);
         }
 
         private static void ReadDraught(ObjectReader e, RegaliaDefinition d)
@@ -199,7 +212,7 @@ namespace HollowCrown.Sim.Items
                 {
                     string id = list[i].Kind == JsonKind.String ? list[i].AsString() : "";
                     if (!byId.TryGetValue(id, out RegaliaDefinition? piece)) block.Error($"{name}: no regalia '{id}'");
-                    else if (build.Exists(b => piece.Excludes(b) || b.Kind == RegaliaKind.Draught) || piece.Kind == RegaliaKind.Device) block.Error($"{name}: '{id}' cannot be held with those before it");
+                    else if (build.Exists(b => piece.Excludes(b) || b.Kind == RegaliaKind.Draught) || piece.Kind == RegaliaKind.Device || piece.Kind == RegaliaKind.Hunt) block.Error($"{name}: '{id}' cannot be held with those before it");
                     else build.Add(piece);
                 }
                 int holds = build.FindAll(b => b.Kind != RegaliaKind.Draught).Count;
@@ -207,6 +220,21 @@ namespace HollowCrown.Sim.Items
                 builds[strength] = build.ToArray();
             }
             return builds;
+        }
+
+        private static Dictionary<ClaimantStrength, RegaliaDefinition> ReadHunts(ObjectReader r, Dictionary<string, RegaliaDefinition> byId)
+        {
+            var hunts = new Dictionary<ClaimantStrength, RegaliaDefinition>();
+            ObjectReader? block = r.OptionalObject("hunts");
+            if (block == null) return hunts;
+            foreach (string name in block.PropertyNames)
+            {
+                string id = block.RequireString(name);
+                if (!TryName(name, out ClaimantStrength strength)) block.Error($"\"{name}\" is no strength");
+                if (!byId.TryGetValue(id, out RegaliaDefinition? piece) || piece.Kind != RegaliaKind.Hunt) block.Error($"{name}: '{id}' is no piece of the hunt");
+                else hunts[strength] = piece;
+            }
+            return hunts;
         }
 
         private static RegaliaAnswers ReadAnswers(ObjectReader r, Dictionary<string, RegaliaDefinition> byId)

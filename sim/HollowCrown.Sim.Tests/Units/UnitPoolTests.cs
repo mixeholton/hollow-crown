@@ -54,9 +54,12 @@ public class UnitPoolTests
     {
         var pool = NewPool(capacity: 1);
         Unit first = pool.Spawn(TeamId.Team1, new Vec2(9, 9), 2f);
+        typeof(Unit).GetProperty(nameof(Unit.Calling))!.SetValue(first, HollowCrown.Sim.Claimants.ClaimantRole.Support);
         pool.Despawn(first.Id);
 
         Unit second = pool.Spawn(TeamId.Neutral, new Vec2(1, 1), 0.25f);
+
+        Assert.That(second.Calling, Is.EqualTo(default(HollowCrown.Sim.Claimants.ClaimantRole)));
 
         Assert.That(second.Team, Is.EqualTo(TeamId.Neutral));
         Assert.That(second.Position, Is.EqualTo(new Vec2(1, 1)));

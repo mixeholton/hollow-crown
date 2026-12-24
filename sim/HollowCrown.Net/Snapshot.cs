@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Areas;
 using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Objectives;
@@ -160,6 +161,8 @@ namespace HollowCrown.Net
         /// <summary>Ticks until respawn; 0 while alive.</summary>
         public int RespawnTicks;
         public readonly int[] Ranks = new int[AbilitySlots.Count];
+        /// <summary>The role it plays.</summary>
+        public ClaimantRole Calling;
         /// <summary>The spells it has chosen, by <see cref="WireContent.SpellIndex"/>; 0 for none.</summary>
         public readonly int[] Spells = new int[SpellCatalogue.Places];
         /// <summary>Ticks until each ability is ready; 0 when it is.</summary>
@@ -390,6 +393,7 @@ namespace HollowCrown.Net
                         p.Ranks[a] = Math.Min(MaxRank, slot.Rank);
                         p.CooldownTicks[a] = (int)Math.Min(int.MaxValue, Math.Max(0, slot.ReadyAtTick - tick));
                     }
+                    p.Calling = u.Calling;
                     for (int s = 0; s < p.Spells.Length; s++) p.Spells[s] = content.SpellIndex(u.Abilities[SpellCatalogue.FirstSlot + s].Definition);
                     for (int r = 0; r < Inventory.Slots; r++)
                     {
@@ -1104,7 +1108,7 @@ namespace HollowCrown.Net
                 w.WriteRanged(p.Ranks[a], 0, MaxRank);
                 w.WriteVarUInt((uint)p.CooldownTicks[a]);
             }
-            WriteSpells(w, p);
+            WriteChosen(w, p);
             WriteRegalia(w, p);
             WriteDraught(w, p);
             WriteOrder(w, p);
@@ -1141,13 +1145,16 @@ namespace HollowCrown.Net
             return ok;
         }
 
-        private static void WriteSpells(BitWriter w, ClaimantPrivate p)
+        /// <summary>What it has chosen at the shop for nothing: its role and its spells.</summary>
+        private static void WriteChosen(BitWriter w, ClaimantPrivate p)
         {
+            w.WriteRanged((int)p.Calling, 0, ClaimantCatalogue.Roles - 1);
             for (int s = 0; s < p.Spells.Length; s++) w.WriteRanged(p.Spells[s], 0, SpellCatalogue.MostSpells);
         }
 
-        private static bool ReadSpells(BitReader r, WireContent content, ClaimantPrivate p)
+        private static bool ReadChosen(BitReader r, WireContent content, ClaimantPrivate p)
         {
+            p.Calling = (ClaimantRole)r.ReadRanged(0, ClaimantCatalogue.Roles - 1);
             for (int s = 0; s < p.Spells.Length; s++)
             {
                 p.Spells[s] = r.ReadRanged(0, SpellCatalogue.MostSpells);
@@ -1204,7 +1211,7 @@ namespace HollowCrown.Net
                 p.Ranks[a] = r.ReadRanged(0, MaxRank);
                 if (!ReadInt(r, out p.CooldownTicks[a])) return false;
             }
-            if (!ReadSpells(r, content, p) || !ReadRegalia(r, content, p) || !ReadDraught(r, content, p)) return false;
+            if (!ReadChosen(r, content, p) || !ReadRegalia(r, content, p) || !ReadDraught(r, content, p)) return false;
             if (!ReadOrder(r, p) || !ReadHit(r, out p.HitTicksAgo) || !ReadMotion(r, p)) return false;
             p.AimedAtBy = ReadOptionalId(r);
             return OwnStats.Read(r, p.Stats);
