@@ -35,7 +35,7 @@ namespace HollowCrown.Editor
             panel.referenceResolution = new Vector2Int(1920, 1080);
             panel.match = 1f;
             EditorUtility.SetDirty(panel);
-            foreach (string name in new[] { AimView.MaterialName, FieldView.MissileMaterial, FieldView.AreaMaterial, CastGroundView.MaterialName })
+            foreach (string name in new[] { AimView.MaterialName, FieldView.MissileMaterial, FieldView.AreaMaterial, CastGroundView.MaterialName, MoteView.MaterialName })
             {
                 string path = $"{Folder}/{name}.mat"; // in Resources, or a build would leave its shader out
                 if (AssetDatabase.LoadAssetAtPath<Material>(path) == null) AssetDatabase.CreateAsset(new Material(Shader.Find("HollowCrown/" + name)), path);

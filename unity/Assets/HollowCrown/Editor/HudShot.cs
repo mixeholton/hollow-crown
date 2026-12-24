@@ -135,6 +135,7 @@ namespace HollowCrown.Editor
             var field = new FieldScene(effects);
             var casts = new CastScene(effects);
             var hits = new HitScene();
+            var motes = new MoteScene(effects);
             for (int t = 0; t < 600; t++)
             {
                 snapshot = history.Capture(session.World, me.Team, wire);
@@ -144,6 +145,7 @@ namespace HollowCrown.Editor
                 field.Update(interpolator, scene, snapshot);
                 casts.Update(interpolator, scene, snapshot);
                 hits.Update(interpolator, scene, snapshot, me.Id);
+                motes.Update(interpolator, scene, field, casts, hits, me.Position);
                 if (board || hits.PopCount > 1 && casts.Count > 1 && hits.Pop(hits.PopCount - 1).Age > 0f) break;
                 driver.Think();
                 session.Match.Step();
@@ -163,6 +165,7 @@ namespace HollowCrown.Editor
             using (var views = new UnitViews(root.transform, materials))
             using (var ground = new FieldView(root.transform, materials))
             using (var landing = new CastGroundView(root.transform, materials, effects))
+            using (var flying = new MoteView(root.transform))
             using (var structures = new StructuresView(root.transform, materials, looks))
             {
                 var drawn = new UnitScene(looks); // the views follow who appeared since the last frame: everybody, in their first
@@ -172,6 +175,7 @@ namespace HollowCrown.Editor
                 dark.Apply(0);
                 ground.Apply(field);
                 landing.Apply(casts);
+                flying.Apply(motes);
                 PlayerCamera.Look(camera, me.Position);
                 shoot(target =>
                 {

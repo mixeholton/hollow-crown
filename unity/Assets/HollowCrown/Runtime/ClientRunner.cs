@@ -37,6 +37,8 @@ namespace HollowCrown.View
         public FieldView? Field { get; private set; }
         public CastGroundView? Casts { get; private set; }
         public HitNumbersView? Numbers { get; private set; }
+        public MoteView? Motes { get; private set; }
+        private MoteScene? _motes;
         public ClientControls? Controls { get; private set; }
         public ClickMarkerView? Marker { get; private set; }
         public AimView? Aim { get; private set; }
@@ -84,6 +86,8 @@ namespace HollowCrown.View
             Structures = new StructuresView(transform, materials, Connection.Scene.Looks);
             Field = new FieldView(transform, materials);
             Casts = new CastGroundView(transform, materials, Connection.Looks);
+            _motes = new MoteScene(Connection.Looks);
+            Motes = new MoteView(transform);
             _map = ControlBindings.CreateDefault();
             _map.Enable();
             Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
@@ -138,6 +142,8 @@ namespace HollowCrown.View
             Structures?.Apply(Connection.Link.View, now, Connection.Hits);
             Field?.Apply(Connection.Field);
             Casts?.Apply(Connection.Casts);
+            _motes?.Update(Connection.Link.Interpolator, Connection.Scene, Connection.Field, Connection.Casts, Connection.Hits, View?.Rig.Focus ?? Vec2.Zero);
+            if (_motes != null) Motes?.Apply(_motes);
             Towers?.Apply(Connection.Towers, now);
             Grey?.Apply(Connection.Link.Hud.IsShown && Connection.Link.Hud.IsDead, now);
             Dark?.Apply(now);
@@ -206,6 +212,9 @@ namespace HollowCrown.View
             _map?.Disable();
             _map?.Dispose();
             _map = null;
+            Motes?.Dispose();
+            Motes = null;
+            _motes = null;
             Casts?.Dispose();
             Casts = null;
             Field?.Dispose();

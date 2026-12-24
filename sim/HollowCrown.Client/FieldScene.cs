@@ -10,6 +10,8 @@ namespace HollowCrown.Client
     /// <summary>One missile in the air as the view draws it this frame.</summary>
     public struct SceneShot
     {
+        /// <summary>Its place in the server's list, by which it is known from frame to frame; they come in this order.</summary>
+        public int Slot;
         public ProjectileKind Kind;
         public TeamId Team;
         public EffectLook Look;
@@ -125,6 +127,7 @@ namespace HollowCrown.Client
                 EffectLook look = _looks[a.Ability];
                 bool line = a.Kind == ProjectileKind.Line;
                 ref SceneShot s = ref _shots[ShotCount++];
+                s.Slot = a.Slot;
                 s.Kind = a.Kind;
                 s.Team = a.Team;
                 s.Look = look;

@@ -13,12 +13,16 @@ namespace HollowCrown.Client
         {
             Ability = ability;
             Colour = colour;
+            MatterLook.Of(ability, out Matter matter);
+            Matter = matter;
         }
 
         /// <summary>The ability's id; "" for an auto-attack.</summary>
         public string Ability { get; }
         /// <summary>0xRRGGBB, its caster's own (docs/THEME.md §4): never blue or red, which say whose side it is on.</summary>
         public int Colour { get; }
+        /// <summary>What it throws about.</summary>
+        public Matter Matter { get; }
         /// <summary>Metres a second of what it launches, by rank; 0 if it launches nothing.</summary>
         internal RankedValue Speed;
         /// <summary>Full width in metres of what it launches, as it hits.</summary>
