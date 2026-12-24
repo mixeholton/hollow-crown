@@ -41,7 +41,8 @@ does nothing until it is full. The small ring under a flying spell is where it r
 
 A circle that fills outwards is a **warning**: the blow falls when it is full, so leave it. A flash in the spell's own
 colour is where one just went off. Whoever is hurt turns white for a moment. The numbers are what *you* hit for, big ones
-larger; `+21` under one is the gold you got for a kill. Stone with a coloured top is a wall that Brakka raised: nobody walks
+larger; `+21` under one is the gold you got for a kill. A Levy or monster with a **white rim round its bar** dies of your
+next blow: strike now and the gold is yours. Who is killed falls over and lies there a few seconds. Stone with a coloured top is a wall that Brakka raised: nobody walks
 or shoots through it, whoever raised it, for four seconds.
 
 ## The palace
@@ -76,8 +77,10 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 6. **Vesper:** weaker than last time on purpose (Q and R). Still fun?
 7. **Accidents:** did she ever attack when you only meant to walk past? Is the ring round a Bulwark too faint, or too strong?
 
-Not in yet, so no need to write them down: sound and music, the new map, the fallen falling over instead of vanishing, a
-mark on a Levy your next blow would kill, more effects.
+8. **Last hits:** does the white rim come early enough to strike? Is it easy enough now?
+9. **The fallen:** do they lie about too long, or in the way of your eyes in a fight?
+
+Not in yet, so no need to write them down: sound and music, the new map, more effects.
 
 ## The first round: what to look at
 

@@ -93,6 +93,7 @@ namespace HollowCrown.Sim.Combat
                 world.Combat.Deal(source, target, DamageType.True, 1f); // so many blows, whoever strikes them
                 return;
             }
+            if (source != null && source.Role == UnitRole.Claimant) damage += target.ClaimantAttackBonus;
             world.Combat.Deal(source, target, DamageType.Physical, damage);
             if (source != null && source.TetherLimit > 0)
                 target.AddTether(source, world.Tick);

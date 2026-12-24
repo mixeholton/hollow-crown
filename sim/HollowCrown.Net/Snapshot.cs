@@ -415,6 +415,7 @@ namespace HollowCrown.Net
             CaptureWalls(world, team);
             CaptureStrikes(world.Combat.Hits, team, tick);
             CaptureCasts(world, team, content, tick);
+            CaptureFallen(world.Fallen, team, tick);
             _score.Capture(world, team, content);
             MatchNews source = t_source ??= new MatchNews();
             source.Update(world);
@@ -613,6 +614,7 @@ namespace HollowCrown.Net
             WriteState(w);
             _news.Write(w);
             _score.Write(w);
+            WriteFallen(w, 0);
             WriteLanterns(w);
             WriteWalls(w);
             WriteStrikes(w, 0);
@@ -645,6 +647,8 @@ namespace HollowCrown.Net
             if (!ReadState(r, tick)) return false;
             _readNews.Read(r); // a bad read shows in the reader, checked as the message ends
             if (!_readScore.Read(r, content)) return false;
+            _readFallenCount = 0;
+            if (!ReadFallen(r, tick)) return false;
             if (!ReadLanterns(r) || !ReadWalls(r, tick)) return false;
             _readStrikeCount = 0;
             _readCastCount = 0;
@@ -687,7 +691,7 @@ namespace HollowCrown.Net
         private void Invalidate()
         {
             IsValid = false;
-            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = WallCount = StrikeCount = CastCount = 0;
+            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = WallCount = StrikeCount = CastCount = FallenCount = 0;
         }
 
         // The fields read before the lists are kept here until the whole message has been read and checked.
@@ -758,6 +762,7 @@ namespace HollowCrown.Net
             WallCount = _readWallCount;
             StrikeCount = _readStrikeCount;
             CastCount = _readCastCount;
+            FallenCount = _readFallenCount;
             IsValid = true;
             return true;
         }

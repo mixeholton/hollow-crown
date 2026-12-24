@@ -123,6 +123,48 @@ namespace HollowCrown.Tests
             Assert.That(_view.Screen.IndexOf(_bars.Layer), Is.Zero);
         }
 
+        /// <summary>A Levy wounded to just what the player's blow does is marked, one with a little more is not, nor any with no player.</summary>
+        [Test]
+        public void Whom_the_next_blow_kills_is_marked()
+        {
+            Play(2520); // the first waves are at each other
+            var hud = new OwnHud(Content, Wire);
+            var snapshot = new Snapshot();
+            snapshot.Capture(_session.World, TeamId.Team1, Wire);
+            hud.Update(snapshot, _me.Id);
+            float blow = hud.Stat(HollowCrown.Sim.Stats.StatId.AttackDamage) + 15f;
+            Unit? weak = null, strong = null, own = null;
+            foreach (Unit u in _session.World.Units)
+            {
+                if (u.Archetype != "levy.footman" || u.Health < 200f || !_session.World.CanSee(TeamId.Team1, u)) continue;
+                if (u.Team == TeamId.Team1) own ??= u;
+                else if (weak == null) weak = u;
+                else strong ??= u;
+            }
+            void Wound(Unit u, float left) => _session.World.Combat.Deal(null, u, HollowCrown.Sim.Combat.DamageType.True, u.Health - left);
+            Wound(weak!, Mathf.Floor(blow));
+            Wound(strong!, Mathf.Floor(blow) + 1f);
+            Wound(own!, 1f);
+            _history = new SnapshotHistory();
+            _history.Capture(_session.World, TeamId.Team1, Wire);
+            _interpolator.Update(_history, (uint)_session.World.Tick, _session.World.Tick);
+            _scene.Update(_interpolator);
+            RuntimePanels.Layout();
+            int seen = 0;
+            foreach ((Unit unit, bool marked) in new[] { (weak!, true), (strong!, false), (own!, false) })
+            {
+                PlayerCamera.Look(_camera, unit.Position);
+                _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1, hud);
+                int bar = BarOf(unit.Id);
+                Assert.That(bar, Is.Not.Negative, $"{unit.Team}'s has a bar");
+                seen++;
+                Assert.That(_bars.MarkedAt(bar), Is.EqualTo(marked), $"{unit.Team} with {unit.Health} against {blow}");
+                _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1);
+                Assert.That(_bars.MarkedAt(BarOf(unit.Id)), Is.False);
+            }
+            Assert.That(seen, Is.EqualTo(3));
+        }
+
         [Test]
         public void Every_living_unit_on_screen_has_its_bar_over_its_head()
         {

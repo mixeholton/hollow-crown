@@ -22,7 +22,8 @@ namespace HollowCrown.View
         public static readonly Color32
             Frame = new Color32(10, 9, 14, 225), ShieldColour = new Color32(222, 224, 236, 255), ResourceColour = new Color32(46, 80, 196, 255),
             OwnColour = new Color32(92, 200, 92, 255), AllyColour = new Color32(104, 188, 255, 255), EnemyColour = new Color32(214, 62, 54, 255),
-            NeutralColour = new Color32(226, 158, 62, 255), ProtectedColour = new Color32(140, 140, 148, 255);
+            NeutralColour = new Color32(226, 158, 62, 255), ProtectedColour = new Color32(140, 140, 148, 255),
+            MarkColour = new Color32(250, 250, 255, 255), MarkedColour = new Color32(255, 116, 96, 255);
 
         /// <summary>
         /// How far over a unit's head its bar is, as the camera sees it: past the far rim of its top. Over a Claimant's
@@ -30,6 +31,8 @@ namespace HollowCrown.View
         /// </summary>
         public const float Lift = 0.2f, ClaimantLift = 0.75f;
         private static readonly float RimRise = Mathf.Tan(PlayerCamera.Pitch * Mathf.Deg2Rad);
+        /// <summary>How wide the bright rim is round the bar of one the player's next blow kills (<see cref="LastHit"/>).</summary>
+        public const float Rim = 2f;
         /// <summary>The frame round a bar, and between health and resource.</summary>
         public const float Line = 2f;
         public const float ResourceHeight = 4f, LevelWidth = 22f;
@@ -42,9 +45,11 @@ namespace HollowCrown.View
         private int _rectCount;
         private readonly UnitId[] _ids = new UnitId[Snapshot.MaxUnits];
         private readonly Rect[] _frames = new Rect[Snapshot.MaxUnits];
+        private readonly bool[] _marked = new bool[Snapshot.MaxUnits];
         private readonly Label[] _levels = new Label[MostClaimants];
         private readonly int[] _shownLevels = new int[MostClaimants];
         private int _levelCount, _shownCount;
+        private OwnHud? _mine;
 
         /// <param name="screen">The HUD's screen (<see cref="OwnHudView.Screen"/>); the bars go under what it holds.</param>
         public UnitBarsView(VisualElement screen)
@@ -78,6 +83,8 @@ namespace HollowCrown.View
         public int Count { get; private set; }
         public UnitId UnitAt(int bar) => _ids[bar];
         public Rect FrameAt(int bar) => _frames[bar];
+        /// <summary>Whether it is marked: the player's next blow kills that one.</summary>
+        public bool MarkedAt(int bar) => _marked[bar];
         /// <summary>The level shown on the i-th Claimant's bar.</summary>
         public Label Level(int claimant) => _levels[claimant];
         public int LevelCount => _levelCount;
@@ -110,11 +117,13 @@ namespace HollowCrown.View
             _ => ProtectedColour,
         };
 
-        public void Apply(UnitScene scene, Camera camera, UnitId me, TeamId team)
+        /// <param name="mine">The player's Claimant, for marking whom its next blow kills; null marks nobody.</param>
+        public void Apply(UnitScene scene, Camera camera, UnitId me, TeamId team, OwnHud? mine = null)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
             if (camera == null) throw new ArgumentNullException(nameof(camera));
             Count = 0;
+            _mine = mine != null && mine.IsShown && !mine.IsDead ? mine : null;
             _rectCount = 0;
             _levelCount = 0;
             Rect whole = Layer.contentRect;
@@ -150,7 +159,9 @@ namespace HollowCrown.View
             if (frame.xMax <= 0f || frame.x >= whole.width || frame.yMax <= 0f || frame.y >= whole.height) return;
 
             _ids[Count] = u.Id;
+            bool marked = _marked[Count] = _mine != null && u.Team != team && LastHit.Kills(in u, in looks[u.Archetype], _mine.Stats);
             _frames[Count++] = frame;
+            if (marked) Put(new Rect(frame.x - Rim, frame.y - Rim, frame.width + 2 * Rim, frame.height + 2 * Rim), MarkColour);
             Put(frame, Frame);
             float left = frame.x + Line, width = frame.width - 2 * Line, height = frame.height - 2 * Line;
             if (u.Kind == UnitKind.Claimant)
@@ -166,7 +177,7 @@ namespace HollowCrown.View
                     _levels[at].style.translate = new Translate(frame.x, frame.y);
                 }
             }
-            Put(new Rect(left, frame.y + Line, width * bar.Health, height), Colour(bar.Side));
+            Put(new Rect(left, frame.y + Line, width * bar.Health, height), marked ? MarkedColour : Colour(bar.Side));
             Put(new Rect(left + width * bar.Health, frame.y + Line, width * bar.Shield, height), ShieldColour);
         }
 

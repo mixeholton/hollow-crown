@@ -67,6 +67,7 @@ public class LevyWaveTests
         const string json = """
         {
           "schema": 1,
+          "claimantAttackBonus": -1,
           "levies": [ { "id": "a", "radius": 0, "health": 10, "healthPerMinute": 0, "damage": 1, "damagePerMinute": 0,
                         "attackSpeed": 1, "attackRange": 1, "moveSpeed": 1, "gold": 1, "goldPerMinute": 0, "experience": 1, "colour": "red" } ],
           "waves": { "firstWave": 10, "interval": 2, "spacing": 1, "front": ["a", "a", "a"], "back": ["ghost"], "siege": "a" }
@@ -77,6 +78,7 @@ public class LevyWaveTests
         string all = string.Join("\n", errors);
 
         Assert.That(all, Does.Contain("radius must be positive"));
+        Assert.That(all, Does.Contain("claimantAttackBonus must not be negative"));
         Assert.That(all, Does.Contain("colour"), "unknown properties are errors");
         Assert.That(all, Does.Contain("unknown Levy 'ghost'"));
         Assert.That(all, Does.Contain("siegeEvery"));

@@ -81,6 +81,8 @@ namespace HollowCrown.Client
         public float Weight;
         /// <summary>False once a fallen one has lain long enough: it is taken away until it returns.</summary>
         public bool Shown;
+        /// <summary>How much of a fallen one has gone into the ground, 0 to 1 (<see cref="Topple.Sunk"/>).</summary>
+        public float Sunk;
     }
 
     /// <summary>
@@ -96,8 +98,6 @@ namespace HollowCrown.Client
         public const float FadeSeconds = 0.1f;
         /// <summary>Seconds a cast that went off at once is seen on somebody walking.</summary>
         public const float WalkingCastSeconds = 0.25f;
-        /// <summary>Seconds a fallen Claimant lies there after its last clip.</summary>
-        public const float LiesSeconds = 1.5f;
         /// <summary>Metres a second above which it runs, and below which it stands again.</summary>
         public const float RunsAbove = 0.8f, StandsBelow = 0.4f;
         /// <summary>Seconds over which its speed is evened out: positions come 30 times a second, frames oftener.</summary>
@@ -163,7 +163,8 @@ namespace HollowCrown.Client
             }
             t.Pose.Time = time;
             t.Pose.Weight = (float)Math.Min(1, (now - t.ChangedAt) / FadeSeconds);
-            t.Pose.Shown = !u.Dead || now - t.DeadSince < set[Clip.Death].Length + LiesSeconds;
+            t.Pose.Shown = !u.Dead || Topple.Shown(now - t.DeadSince, set[Clip.Death].Length);
+            t.Pose.Sunk = u.Dead ? Topple.Sunk(now - t.DeadSince, set[Clip.Death].Length) : 0f;
             return ref t.Pose;
         }
 

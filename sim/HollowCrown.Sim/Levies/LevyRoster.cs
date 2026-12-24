@@ -30,6 +30,8 @@ namespace HollowCrown.Sim.Levies
         public float StructureDamage = 1f;
         /// <summary>Fog-of-war sight range in metres.</summary>
         public float Sight;
+        /// <summary>What a Claimant's basic attack does more to it, before armor: the roster's, the same for every kind.</summary>
+        public float ClaimantAttackBonus;
     }
 
     /// <summary>When waves leave each base and what is in them.</summary>
@@ -87,11 +89,15 @@ namespace HollowCrown.Sim.Levies
             int schema = r.OptionalInt("schema", -1);
             if (schema != SchemaVersion) r.Error($"schema must be {SchemaVersion} (found {schema})");
 
+            float bonus = r.OptionalFloat("claimantAttackBonus", 0f);
+            if (!(bonus >= 0f)) r.Error("claimantAttackBonus must not be negative");
+
             var levies = new Dictionary<string, LevyDefinition>();
             IReadOnlyList<JsonValue> list = r.RequireArray("levies");
             for (int i = 0; i < list.Count; i++)
             {
                 LevyDefinition d = ReadLevy(r.Child(list[i], $"levies[{i}]"));
+                d.ClaimantAttackBonus = bonus;
                 if (d.Id.Length == 0) continue;
                 if (levies.ContainsKey(d.Id)) r.Error($"duplicate Levy id '{d.Id}'");
                 else levies.Add(d.Id, d);

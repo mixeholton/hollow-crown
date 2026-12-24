@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "claimantAttackBonus": 15,
   "levies": [
     {
       "id": "levy.footman", "radius": 0.45,

@@ -656,6 +656,7 @@ public class DeltaTests
         w.WriteBool(false);
         w.WriteBool(false); // the news as it was
         w.WriteBool(false); // the score as well
+        w.WriteBool(false); // nobody fell
         w.WriteBool(false); // the lanterns too
         w.WriteBool(false); // and the walls
         w.WriteBool(false); // no new strikes

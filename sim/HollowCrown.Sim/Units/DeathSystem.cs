@@ -28,7 +28,10 @@ namespace HollowCrown.Sim.Units
                     if (unit.Role == UnitRole.Claimant)
                         unit.RespawnAtTick = tick + SimInfo.SecondsToTicks(Progression.RespawnSeconds(unit.Stats.Level));
                     else if (unit.Role == UnitRole.Expendable || unit.Role == UnitRole.Device)
+                    {
+                        if (unit.Role == UnitRole.Expendable) world.Fallen.Add(world, unit);
                         world.Units.Despawn(unit.Id); // safe: the enumerator only reads slot flags
+                    }
                     continue;
                 }
 

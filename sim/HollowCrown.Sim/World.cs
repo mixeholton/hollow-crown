@@ -117,6 +117,9 @@ namespace HollowCrown.Sim
         /// <summary>The single path for damage; see <see cref="CombatService"/>.</summary>
         public CombatService Combat { get; }
 
+        /// <summary>The latest Levies and monsters to be killed, for showing them fall.</summary>
+        public FallenLog Fallen { get; } = new FallenLog();
+
         /// <summary>The latest casts, for showing them.</summary>
         public Abilities.CastLog Casts { get; } = new Abilities.CastLog();
 

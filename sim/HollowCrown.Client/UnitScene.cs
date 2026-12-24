@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HollowCrown.Net;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Levies;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Devices;
@@ -37,8 +38,13 @@ namespace HollowCrown.Client
         /// <summary>How high it is drawn, in metres.</summary>
         public readonly float Height;
 
-        public UnitLook(UnitKind kind, float radius, string id, float sight = 0f)
+        /// <summary>A Levy's or a monster's armor, and what a Claimant's basic attack does more to it; 0 for any other.</summary>
+        public readonly float Armor, AttackBonus;
+
+        public UnitLook(UnitKind kind, float radius, string id, float sight = 0f, float armor = 0f, float attackBonus = 0f)
         {
+            Armor = armor;
+            AttackBonus = attackBonus;
             Height = UnitLooks.HeightOf(id);
             Kind = kind;
             Radius = radius;
@@ -90,13 +96,15 @@ namespace HollowCrown.Client
             {
                 string id = wire.Archetype(i);
                 if (claimants.TryGetValue(id, out float radius)) _looks[i] = new UnitLook(UnitKind.Claimant, radius, id, sights[id]);
-                else if (levies.Contains(id)) _looks[i] = new UnitLook(UnitKind.Levy, content.Levies.Get(id).Radius, id, content.Levies.Get(id).Sight);
+                else if (levies.Contains(id)) _looks[i] = LevyLook(content.Levies.Get(id));
                 else if (content.Structures.TryGet(id, out var structure)) _looks[i] = new UnitLook(UnitKind.Structure, structure!.Radius, id, structure.Sight);
-                else if (monsters.Contains(id)) _looks[i] = new UnitLook(UnitKind.Monster, content.Monsters.Monster(id).Radius, id);
+                else if (monsters.Contains(id)) _looks[i] = new UnitLook(UnitKind.Monster, content.Monsters.Monster(id).Radius, id, armor: content.Monsters.Monster(id).Armor);
                 else if (content.Devices.Find(id) is DeviceDefinition device) _looks[i] = new UnitLook(UnitKind.Device, device.Radius, id, device.Sight);
                 else _looks[i] = new UnitLook(UnitKind.Unknown, UnknownRadius, id);
             }
         }
+
+        private static UnitLook LevyLook(LevyDefinition d) => new UnitLook(UnitKind.Levy, d.Radius, d.Id, d.Sight, d.Armor, d.ClaimantAttackBonus);
 
         public int Count => _looks.Length;
 
@@ -118,6 +126,8 @@ namespace HollowCrown.Client
         public float Facing;
         /// <summary>Health over max health, 0 to 1 (0 when it has none).</summary>
         public float Health;
+        /// <summary>Health and shield together, as the wire carries them: rounded up.</summary>
+        public int Life;
         /// <summary>Shield over max health: more than 1 when it is the larger.</summary>
         public float Shield;
         /// <summary>Resource over max resource, and the level; 0 for every unit but a Claimant.</summary>
@@ -161,6 +171,7 @@ namespace HollowCrown.Client
         private readonly bool[] _drawn = new bool[Snapshot.MaxUnits];
         private readonly UnitId[] _appeared = new UnitId[Snapshot.MaxUnits];
         private readonly UnitId[] _gone = new UnitId[2 * Snapshot.MaxUnits];
+        private readonly bool[] _fell = new bool[2 * Snapshot.MaxUnits];
 
         public UnitScene(UnitLooks looks)
         {
@@ -203,6 +214,13 @@ namespace HollowCrown.Client
             return _gone[index];
         }
 
+        /// <summary>Whether that one was killed; if not it is only out of sight (or its fall was never heard of).</summary>
+        public bool GoneFell(int index)
+        {
+            if ((uint)index >= (uint)GoneCount) throw new ArgumentOutOfRangeException(nameof(index));
+            return _fell[index];
+        }
+
         /// <param name="interpolator">Every unit's place and facing this frame.</param>
         /// <param name="own">The player's own Claimant's instead, once it has one.</param>
         public void Update(SnapshotInterpolator interpolator, OwnMotion? own = null)
@@ -227,6 +245,7 @@ namespace HollowCrown.Client
                 u.Position = i.Position;
                 u.Facing = i.Facing;
                 u.Health = v.MaxHealth > 0 ? (float)v.Health / v.MaxHealth : 0f;
+                u.Life = v.Health + v.Shield;
                 u.Shield = v.MaxHealth > 0 ? (float)v.Shield / v.MaxHealth : 0f;
                 u.Resource = v.MaxResource > 0 ? (float)v.Resource / v.MaxResource : 0f;
                 u.Level = v.Level;
@@ -263,6 +282,7 @@ namespace HollowCrown.Client
                     _shown[slot] = UnitId.None;
                 }
             }
+            for (int i = 0; i < GoneCount; i++) _fell[i] = from != null && from.Fell(_gone[i]);
         }
     }
 }

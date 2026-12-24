@@ -135,7 +135,7 @@ namespace HollowCrown.View
             Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground, lean) ?? default);
             Hud.Apply(Connection.Link.Hud, now);
             Danger?.Apply(Connection.Link.Hud);
-            if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team);
+            if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team, Connection.Link.Hud);
             if (_camera != null) Numbers?.Apply(Connection.Hits, _camera);
             Shop.Apply(Connection.Link.Hud);
             Map?.Apply(_camera);

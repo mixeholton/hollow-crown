@@ -24,6 +24,7 @@ public class SnapshotNewsTests
     {
         WriteEmptyNews(w);
         w.WriteRanged(0, 0, MatchScore.MaxSeats);
+        w.WriteVarBits(0, 4); // nobody fell
     }
 
     /// <summary>The news part alone, for a message whose score is written after it.</summary>
@@ -196,6 +197,7 @@ public class SnapshotNewsTests
         w.WriteBool(false);
         WriteNews(w, change);
         w.WriteRanged(0, 0, MatchScore.MaxSeats);
+        w.WriteVarBits(0, 4); // nobody fell
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxWalls);
         w.WriteVarBits(0, 4); // no strikes

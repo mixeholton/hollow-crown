@@ -240,12 +240,16 @@ public class UnitClipsTests
         Assert.That(Run(0.5).Time, Is.EqualTo(0.5f).Within(1e-3));
         ClipPose down = Run(1);
         Assert.That((down.Time, down.Shown), Is.EqualTo((Set[Clip.Death].Length, true)), "it stays down");
-        Assert.That(Run(1.2).Shown, Is.True);
-        Assert.That(Run(0.2).Shown, Is.False);
+        ClipPose lain = Run(Topple.LiesSeconds - 0.3); // 1.5 s are over, 1.3 of them its clip
+        Assert.That((lain.Sunk, lain.Shown), Is.EqualTo((0f, true)));
+        ClipPose sinks = Run(0.1 + Topple.SinksSeconds / 2);
+        Assert.That(sinks.Sunk, Is.EqualTo(0.5f).Within(0.05f), "into the ground");
+        Assert.That(sinks.Shown, Is.True);
+        Assert.That(Run(Topple.SinksSeconds / 2 + 0.1).Shown, Is.False);
         Assert.That(Run(20).Shown, Is.False);
         _unit.Dead = false;
         ClipPose back = Next();
-        Assert.That((back.Clip, back.Weight, back.Shown), Is.EqualTo((Clip.Idle, 1f, true)), "no rising from the ground");
+        Assert.That((back.Clip, back.Weight, back.Shown, back.Sunk), Is.EqualTo((Clip.Idle, 1f, true, 0f)), "no rising from the ground");
         _unit.Dead = true;
         Assert.That(Next().Time, Is.EqualTo(0f), "and can fall again");
     }

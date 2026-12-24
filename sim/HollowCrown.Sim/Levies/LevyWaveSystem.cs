@@ -93,6 +93,7 @@ namespace HollowCrown.Sim.Levies
             u.GoldBounty = (int)System.Math.Round(d.Gold + d.GoldPerMinute * minutes);
             u.ExperienceBounty = d.Experience;
             u.StructureDamageMultiplier = d.StructureDamage;
+            u.ClaimantAttackBonus = d.ClaimantAttackBonus;
             u.SightRange = d.Sight;
             u.Brain.AssignLevy(lane, team, world.Tick + 1);
         }

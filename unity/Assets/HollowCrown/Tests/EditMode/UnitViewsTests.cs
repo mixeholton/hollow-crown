@@ -83,19 +83,20 @@ namespace HollowCrown.Tests
             var match = new Match(new MatchConfig { Seed = 3, Team1 = new[] { "claimant.brakka" }, Team2 = new[] { "claimant.vesper" } });
             int frames = 0, peak = 0, nonFacing = 0;
             var kinds = new Dictionary<UnitKind, int>();
-            int deadClaimants = 0, rubble = 0, models = 0, lying = 0, walking = 0, striking = 0;
+            int mostDown = 0, deadClaimants = 0, rubble = 0, models = 0, lying = 0, walking = 0, striking = 0;
             Material? material = null;
             void Check()
             {
                 frames++;
                 UnitScene scene = match.Scene;
                 Assert.That(_views.Live, Is.EqualTo(scene.Count), $"frame {frames}");
-                Assert.That(_views.Live + _views.Pooled, Is.EqualTo(_views.Created), "every object made is in use or put away");
+                Assert.That(_views.Live + _views.Pooled + _views.Down, Is.EqualTo(_views.Created), "every object made is in use, lies fallen or is put away");
+                mostDown = Math.Max(mostDown, _views.Down);
                 int active = 0;
                 foreach (Transform child in _root.transform)
                     if (child.gameObject.activeSelf) active++;
-                Assert.That(active, Is.EqualTo(scene.Count), "only the drawn ones are active");
-                peak = Math.Max(peak, scene.Count);
+                Assert.That(active, Is.EqualTo(scene.Count + _views.Down), "only the drawn ones and the fallen are active");
+                peak = Math.Max(peak, scene.Count + _views.Down);
                 for (int i = 0; i < scene.Count; i++)
                 {
                     SceneUnit u = scene[i];
@@ -121,7 +122,9 @@ namespace HollowCrown.Tests
                         continue;
                     }
                     Assert.That(scene.Looks[u.Archetype].Id, Is.Not.EqualTo("claimant.vesper"));
-                    Assert.That(view.Body.enabled, Is.EqualTo(!u.Dead && !structure), $"{u.Id} {u.Kind} dead {u.Dead}: structures are StructuresView's");
+                    if (structure || !u.Dead) Assert.That(view.Body.enabled, Is.EqualTo(!structure), $"{u.Id} {u.Kind}: structures are StructuresView's");
+                    float turned = Quaternion.Angle(view.Body.transform.localRotation, Quaternion.identity);
+                    if (!u.Dead) Assert.That((turned, view.Body.transform.localPosition), Is.EqualTo((0f, Vector3.zero)), "who lives stands");
                     if (!structure)
                     {
                         Assert.That(view.BodyMesh.sharedMesh, Is.SameAs(_views.Body(scene.Looks[u.Archetype].Id, u.Team)));
@@ -149,6 +152,7 @@ namespace HollowCrown.Tests
             Assert.That(deadClaimants, Is.GreaterThan(0));
             Assert.That(Get(UnitKind.Levy), Is.GreaterThan(0));
             Assert.That(Get(UnitKind.Structure), Is.GreaterThan(0));
+            Assert.That(mostDown, Is.GreaterThan(2), "Levies lie about");
             Assert.That(walking, Is.GreaterThan(1000));
             Assert.That(striking, Is.GreaterThan(100), "blows are seen to land");
             Assert.That(_views.Created, Is.LessThanOrEqualTo(peak + 1), "objects are reused: no more made than ever drawn at once");
@@ -219,7 +223,75 @@ namespace HollowCrown.Tests
 
             match.Scene.Update(new SnapshotInterpolator());
             _views.Apply(match.Scene, 1000, hits);
+            Assert.That(_views.Down, Is.Zero);
             foreach (MeshRenderer r in _root.GetComponentsInChildren<MeshRenderer>(true)) Assert.That(r.GetShaderUserValue(), Is.Zero, "put away as it was made");
+        }
+
+        /// <summary>One of each kind, killed in sight: on the ground, no more than its thickness high, and gone after a while.</summary>
+        [Test]
+        public void Whoever_is_killed_falls_lies_there_and_sinks([Values("levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.gaoler", "claimant.brakka", "claimant.wren")] string id)
+        {
+            var world = new HollowCrown.Sim.World(8, 1);
+            Unit unit = world.Units.Spawn(TeamId.Team2, new Vec2(20f, 30f), 0.45f), other = world.Units.Spawn(TeamId.Team2, new Vec2(24f, 30f), 0.45f);
+            foreach (Unit u in new[] { unit, other })
+            {
+                u.Archetype = id;
+                u.Role = id.StartsWith("claimant.", StringComparison.Ordinal) ? UnitRole.Claimant : UnitRole.Expendable;
+                u.Stats.SetBase(HollowCrown.Sim.Stats.StatId.MaxHealth, 100);
+                u.RestoreFullHealth();
+            }
+            UnitId fallen = unit.Id;
+            var wire = new WireContent(Content);
+            var match = new HollowCrown.Sim.Match(world, new HollowCrown.Sim.ISimSystem[] { new DeathSystem() });
+            var history = new SnapshotHistory();
+            var now = new SnapshotInterpolator();
+            var scene = new UnitScene(new UnitLooks(Content, wire));
+            void Draw(double at)
+            {
+                match.Step();
+                history.Capture(world, TeamId.Team1, wire);
+                now.Update(history, (uint)world.Tick, world.Tick);
+                scene.Update(now);
+                _views.Apply(scene, at);
+            }
+            Draw(10);
+            Assert.That(_views.TryGet(fallen, out UnitObject view), Is.True);
+            Bounds Box() // of the body itself, where it is
+            {
+                Vector3[] all = view.BodyMesh.sharedMesh.vertices;
+                var box = new Bounds(view.Body.transform.TransformPoint(all[0]), Vector3.zero);
+                foreach (Vector3 v in all) box.Encapsulate(view.Body.transform.TransformPoint(v));
+                return box;
+            }
+            float height = Box().size.y;
+            Assert.That(height, Is.GreaterThan(0.8f));
+            world.Combat.Deal(null, unit, HollowCrown.Sim.Combat.DamageType.True, 1e6f);
+            Draw(10.02);
+            Draw(10.02 + Topple.TopplesSeconds / 2);
+            Assert.That(Quaternion.Angle(view.Body.transform.localRotation, Quaternion.identity), Is.InRange(5f, 60f), "on its way down");
+            Draw(12);
+            Assert.That((view.Root.activeSelf, view.Body.enabled), Is.EqualTo((true, true)));
+            Bounds lain = Box();
+            Debug.Log($"{id}: {height:F2} m high, lies {lain.size.y:F2} m high from {lain.min.y:F2}");
+            Assert.That(Quaternion.Angle(view.Body.transform.localRotation, Quaternion.identity), Is.EqualTo(90f).Within(0.1f));
+            Assert.That(lain.min.y, Is.InRange(-0.8f, 0.05f), "on the ground, the stout ones a little in it");
+            Draw(10.02 + Topple.TopplesSeconds + Topple.LiesSeconds + Topple.SinksSeconds - 0.02);
+            Assert.That(Box().max.y, Is.LessThan(0.1f), "in the ground");
+            Draw(20);
+            Assert.That(view.Root.activeSelf && view.Body.enabled, Is.False);
+            Assert.That((_views.Down, _views.TryGet(other.Id, out _)), Is.EqualTo((0, true)));
+        }
+
+        [Test]
+        public void Who_only_went_out_of_sight_does_not_fall()
+        {
+            var match = new Match(MatchConfig.Standard(1, 3));
+            for (int tick = 0; tick < 2500; tick++) match.Tick(_views, () => { });
+            int live = _views.Live, down = _views.Down;
+            Assert.That(live, Is.GreaterThan(5));
+            match.Scene.Update(new SnapshotInterpolator());
+            _views.Apply(match.Scene, 2500 / 30.0);
+            Assert.That((_views.Live, _views.Down <= down), Is.EqualTo((0, true)));
         }
 
         [Test]
@@ -232,12 +304,12 @@ namespace HollowCrown.Tests
 
             var empty = new SnapshotInterpolator();
             match.Scene.Update(empty);
-            _views.Apply(match.Scene, 241);
+            _views.Apply(match.Scene, 260); // the last to fall have sunk away
             Assert.That((_views.Live, _views.Pooled, _views.Created), Is.EqualTo((0, created, created)), "all put away");
             foreach (Transform child in _root.transform) Assert.That(child.gameObject.activeSelf, Is.False);
 
             match.Scene.Update(match.Interpolator);
-            _views.Apply(match.Scene, 242);
+            _views.Apply(match.Scene, 261);
             Assert.That(_views.Live, Is.EqualTo(match.Scene.Count));
             Assert.That(_views.Created, Is.EqualTo(created), "and taken out again: none made");
         }

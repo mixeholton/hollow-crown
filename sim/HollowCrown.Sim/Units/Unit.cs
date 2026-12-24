@@ -41,6 +41,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Multiplies all damage this unit deals to structures (Levies: below 1; siege Levies: above 1).</summary>
         public float StructureDamageMultiplier { get; set; } = 1f;
 
+        /// <summary>What a Claimant's basic attack does more to this unit, before armor (Levies: easier last hits).</summary>
+        public float ClaimantAttackBonus { get; set; }
+
         /// <summary>How far this unit reveals the fog of war for its team, in metres. 0 reveals nothing.</summary>
         public float SightRange { get; set; }
 
@@ -345,6 +348,7 @@ namespace HollowCrown.Sim.Units
             Brain.Clear();
             IsInvulnerable = false;
             StructureDamageMultiplier = 1f;
+            ClaimantAttackBonus = 0f;
             SightRange = 0f;
             VisibleMask = 0;
             Gold = 0;
