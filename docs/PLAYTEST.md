@@ -32,6 +32,7 @@ Enter ends it.
 | P | shop, at home or dead |
 | Tab | scoreboard, while held |
 | Space / Y | hold Space: the camera is on you. Y: it stays on you, on and off. Otherwise it is free: the pointer at the screen's edge moves it, and it comes along when you go home or return from the dead |
+| F9, F10, F11 | the music off and on; everything quieter; everything louder. Remembered for the next game. Only the window in front is heard |
 
 ## What you see on the ground and in the air
 
@@ -80,7 +81,10 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 8. **Last hits:** does the white rim come early enough to strike? Is it easy enough now?
 9. **The fallen:** do they lie about too long, or in the way of your eyes in a fight?
 
-Not in yet, so no need to write them down: sound and music, the new map, more effects.
+10. **Sound:** nobody has heard it before you: it was made by script and measured, not listened to. Which sound annoyed you first?
+    Which did you not understand? In a big fight, could you still hear that you were in danger? Is the music too loud, too dull?
+
+Not in yet, so no need to write them down: the new map, more effects.
 
 ## The first round: what to look at
 
@@ -101,5 +105,5 @@ again exactly.
 ## Known, no need to write down
 
 Only Vesper has her finished model; the other nine are simple stand-ins that walk and strike but have no clips of their own for
-their abilities. No sound. No settings and no menu. A bush or a tower can hide the
+their abilities. No settings and no menu. A bush or a tower can hide the
 ground behind it. Selling in the shop is one click and cannot be undone.

@@ -7,13 +7,15 @@ namespace HollowCrown.View
     /// place; a player's own keys go on top as binding overrides (rebinding, M10). Mouse: right button orders (move or
     /// attack), left button confirms an aim. Keyboard: Q W E R the four abilities, D F the two spare slots, A
     /// attack-move, S stop, Escape cancels, Alt held casts on oneself, Ctrl held levels an ability up instead of casting
-    /// it, B recalls, P opens the shop, Tab held shows the scoreboard; Space held centres the camera, Y locks it.
+    /// it, B recalls, P opens the shop, Tab held shows the scoreboard; Space held centres the camera, Y locks it; F9 turns the
+    /// music off and on, F10 and F11 make everything quieter and louder.
     /// </summary>
     public static class ControlBindings
     {
         public const string MapName = "Player";
         public const string Point = "Point", Order = "Order", Confirm = "Confirm", AttackMove = "AttackMove", Stop = "Stop",
-            Cancel = "Cancel", SelfCast = "SelfCast", LevelUp = "LevelUp", Recall = "Recall", Shop = "Shop", Score = "Score", CameraCentre = "CameraCentre", CameraLock = "CameraLock";
+            Cancel = "Cancel", SelfCast = "SelfCast", LevelUp = "LevelUp", Recall = "Recall", Shop = "Shop", Score = "Score", CameraCentre = "CameraCentre", CameraLock = "CameraLock",
+            Music = "Music", Quieter = "Quieter", Louder = "Louder";
 
         /// <summary>Default keys of ability slots 0 to 5.</summary>
         public static readonly string[] AbilityKeys = { "<Keyboard>/q", "<Keyboard>/w", "<Keyboard>/e", "<Keyboard>/r", "<Keyboard>/d", "<Keyboard>/f" };
@@ -39,6 +41,9 @@ namespace HollowCrown.View
             map.AddAction(Score, InputActionType.Button, "<Keyboard>/tab");
             map.AddAction(CameraCentre, InputActionType.Button, "<Keyboard>/space");
             map.AddAction(CameraLock, InputActionType.Button, "<Keyboard>/y");
+            map.AddAction(Music, InputActionType.Button, "<Keyboard>/f9");
+            map.AddAction(Quieter, InputActionType.Button, "<Keyboard>/f10");
+            map.AddAction(Louder, InputActionType.Button, "<Keyboard>/f11");
             for (int slot = 0; slot < AbilityKeys.Length; slot++) map.AddAction(Ability(slot), InputActionType.Button, AbilityKeys[slot]);
             return map;
         }

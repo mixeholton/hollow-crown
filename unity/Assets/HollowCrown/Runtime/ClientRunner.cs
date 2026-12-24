@@ -1,3 +1,5 @@
+using HollowCrown.Client;
+using HollowCrown.Net;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
@@ -50,6 +52,9 @@ namespace HollowCrown.View
         public ScoreView? Score { get; private set; }
         public EventsView? Events { get; private set; }
         public NoticeView? Notice { get; private set; }
+        public SoundView? Sound { get; private set; }
+        private SoundScene? _sounds;
+        private readonly MusicScene _music = new MusicScene();
         private HudInput? _hudInput;
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
@@ -100,12 +105,15 @@ namespace HollowCrown.View
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
             _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score);
+            _sounds = new SoundScene(new SoundBook(content, new WireContent(content)), Connection.Looks);
+            Sound = new SoundView(transform, _sounds.Book, _map);
             Cursor.lockState = CursorLockMode.Confined;
         }
 
         private void OnApplicationFocus(bool focused)
         {
             if (focused) Cursor.lockState = CursorLockMode.Confined;
+            if (Sound != null) Sound.Focused = focused;
         }
 
         private void Update()
@@ -142,13 +150,32 @@ namespace HollowCrown.View
             Score?.Apply(Connection.Link.Score);
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
             Notice?.Apply(Connection.Notice);
+            Listen();
         }
+
+        /// <summary>What is heard: things on the map from where the camera looks.</summary>
+        private void Listen()
+        {
+            if (Connection == null || _sounds == null || Sound == null) return;
+            ClientLink link = Connection.Link;
+            _sounds.Update(link.Interpolator, Connection.Scene, Connection.Session.Latest, Connection.Hits, link.Hud, link.Events, View?.Rig.Focus ?? Vec2.Zero);
+            BarSide crown = Wearer(link);
+            float seconds = Mathf.Min(0.1f, Time.unscaledDeltaTime);
+            _music.Update(seconds, link.Hud.IsShown, link.Hud.IsDead, link.Hud.MatchSeconds, _sounds.Fight, crown);
+            Sound.Apply(_sounds, _music, seconds);
+        }
+
+        private static BarSide Wearer(ClientLink link) =>
+            link.View.News.CrownStatus != Sim.Objectives.CrownStatus.Carried ? BarSide.Neutral : link.View.News.CrownHolder == link.View.Team ? BarSide.Ally : BarSide.Enemy;
 
         private void OnDestroy()
         {
             Cursor.lockState = CursorLockMode.None;
             View = null;
             _hudInput = null;
+            Sound?.Dispose();
+            Sound = null;
+            _sounds = null;
             Bars = null;
             Numbers = null;
             Map?.Dispose();
