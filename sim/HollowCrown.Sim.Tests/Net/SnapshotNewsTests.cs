@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Setup;
@@ -99,6 +100,7 @@ public class SnapshotNewsTests
         while (match.World.Tick < ticks && !match.World.IsOver)
         {
             match.Step();
+            if (match.World.Tick == 36_000) TakeWhatNobodyTook(match.World, news, sieges > 0);
             news.Update(match.World);
             long tick = match.World.Tick;
             for (int t = 0; t < 2; t++)
@@ -136,6 +138,19 @@ public class SnapshotNewsTests
         if (ticks >= 40_000)
             Assert.That((fallen > 0, news.HasCrown, sieges > 0, news.Loyalty(TeamId.Team1) + news.Loyalty(TeamId.Team2) > 0), Is.EqualTo((true, true, true, true)),
                 "Bulwarks fell, the Crown is on the timers, and both monsters were taken");
+    }
+
+    /// <summary>At 20 minutes a Claimant fells the great monsters no team has: whether bots do is not this test's concern.</summary>
+    private static void TakeWhatNobodyTook(World world, MatchNews news, bool sieged)
+    {
+        Unit? hand = null;
+        foreach (Unit u in world.Units) if (hand == null && u.Role == UnitRole.Claimant && !u.IsDead) hand = u;
+        for (int i = 0; i < news.PitCount; i++)
+        {
+            MonsterPit pit = news.Pit(i);
+            bool taken = pit.Kind == GreatMonster.Gaoler ? sieged : news.Loyalty(TeamId.Team1) + news.Loyalty(TeamId.Team2) > 0;
+            if (!taken && world.Units.TryGet(pit.Monster, out Unit? monster)) world.Combat.Deal(hand, monster!, DamageType.True, 1e6f);
+        }
     }
 
     /// <summary>A news section by hand: every field set, <paramref name="change"/> picks one to set otherwise.</summary>

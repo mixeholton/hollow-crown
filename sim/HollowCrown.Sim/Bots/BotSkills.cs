@@ -109,7 +109,7 @@ namespace HollowCrown.Sim.Bots
                 switch (def.Targeting.Type)
                 {
                     case TargetingType.Self:
-                        if (distance > 6f) continue;
+                        if (distance > SelfReach(def, ability.Rank)) continue;
                         commands.Enqueue(Command.Cast(me.Id, slot, me.Position, me.Id));
                         return true;
                     case TargetingType.Unit:
@@ -131,6 +131,26 @@ namespace HollowCrown.Sim.Bots
                 }
             }
             return false;
+        }
+
+        /// <summary>How near an enemy must be for what a bot casts on itself: a fight has begun.</summary>
+        private const float FightRange = 6f;
+
+        /// <summary>
+        /// The same for one ability: where it strikes around the caster, no further than it reaches. Bots cast Solar Wind
+        /// (3 m) and the like at 6 m, on nobody, and the Claimants who have them lost for it (playtest i).
+        /// </summary>
+        public static float SelfReach(AbilityDefinition def, int rank)
+        {
+            float reach = 0f;
+            for (int i = 0; i < def.Effects.Count; i++)
+                reach = Math.Max(reach, def.Effects[i] switch
+                {
+                    DamageEffect e when e.Affects != Affects.Allies && e.Area.Shape == AreaShape.Circle => e.Area.Radius,
+                    SpawnAreaEffect e when e.Affects != Affects.Allies => e.Radius.At(rank),
+                    _ => 0f,
+                });
+            return reach > 0f ? Math.Min(FightRange, reach) : FightRange;
         }
 
         /// <summary>

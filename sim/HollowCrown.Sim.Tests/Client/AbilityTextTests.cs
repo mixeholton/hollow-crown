@@ -66,8 +66,8 @@ public class AbilityTextTests
         Assert.That(unlearned, Does.Not.Contain("Next rank"));
         Assert.That(AbilityText.Of(Ability("brakka.chisel_strike"), 5, Stats), Does.Not.Contain("Next rank"), "none after the last");
         Assert.That(AbilityText.Of(Ability("vesper.wick_bolt"), 1), Is.EqualTo(
-            "Rank 1 of 5\nCosts 45, again after 6 s, reaches 9 m\n\nThe first enemy it hits takes 70 (70 + 75% ability power) magic damage.\n\n" +
-            "Next rank: damage 70 to 110, cooldown 6 to 5.5 s, cost 45 to 50"), "without stats, its own amounts");
+            "Rank 1 of 5\nCosts 45, again after 6 s, reaches 9 m\n\nThe first enemy it hits takes 70 (70 + 65% ability power) magic damage.\n\n" +
+            "Next rank: damage 70 to 105, cooldown 6 to 5.5 s, cost 45 to 50"), "without stats, its own amounts");
     }
 
     // One of each kind of effect, circle, target and side, reckoned by hand.
@@ -83,7 +83,7 @@ public class AbilityTextTests
     [TestCase("quill.glyph_of_binding", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it are slowed by 35%. Written over your other glyph, both are gone and enemies within 3 m of the middle take 110 (90 + 50% ability power) magic damage and are stunned for 0.75 s.")]
     [TestCase("vesper.lantern", 1, "Your side sees everything within 7 m of the spot for 6 s, in bushes and behind walls too. Enemy candles and traps within 7 m of the spot are gone at once. Enemies within 7 m of the spot are slowed by 20% for 1.25 s.")]
     [TestCase("vesper.snuff", 1, "A circle of 3.5 m lasts for 4 s: enemies in it see 70% less far and take 26 (20 + 16% ability power) magic damage a second.")]
-    [TestCase("vesper.lights_out", 1, "A circle of 8 m around you lasts for 4 s: enemies in it see 90% less far and are slowed by 20%. Enemies within 8 m take 232 (200 + 80% ability power) magic damage.")]
+    [TestCase("vesper.lights_out", 1, "A circle of 8 m around you lasts for 4 s: enemies in it see 90% less far and are slowed by 20%. Enemies within 8 m take 186 (160 + 65% ability power) magic damage.")]
     [TestCase("ilse.piercing_arrow", 1, "The first 3 enemies it hits take 128 (60 + 85% attack damage) physical damage.")]
     [TestCase("ilse.slip_the_line", 1, "With 3 threads on the target you leap 5 m away from it, and the threads are spent. With fewer, the target is slowed by 20% for 1 s.")]
     [TestCase("ilse.reel_in", 1, "With 3 threads on the target it is hauled 5 m toward you, and the threads are spent. With fewer, the target takes 72 (40 + 40% attack damage) physical damage.")]
@@ -100,7 +100,7 @@ public class AbilityTextTests
     [TestCase("linnet.stiletto", 1, "If the enemy does not see you, or has for less than 1.5 s, the target takes 173 (85 + 110% attack damage) physical damage and cannot use abilities for 0.75 s. Otherwise the target takes 114 (50 + 80% attack damage) physical damage.")]
     [TestCase("linnet.word_in_the_dark", 1, "You dash up to 5 m to the target. If the enemy does not see you, or has for less than 1.5 s, the target takes 372 (260 + 140% attack damage) physical damage. Otherwise the target takes 250 (170 + 100% attack damage) physical damage.")]
     [TestCase("ysolt.foretell", 1, "You foretell that the target loses 15% of its max health within 4 s. Come true: the target takes 120 (90 + 75% ability power) magic damage and is stunned for 1 s. If not: the target is slowed by 25% for 1 s.")]
-    [TestCase("ysolt.conjunction", 1, "After 0.4 s, 3 times 0.6 s apart, enemies within 3.5 m of the spot take 143 (125 + 45% ability power) magic damage.")]
+    [TestCase("ysolt.conjunction", 1, "After 0.4 s, 3 times 0.6 s apart, enemies within 3.5 m of the spot take 160 (140 + 50% ability power) magic damage.")]
     [TestCase("gawen.arrow_storm", 1, "After 0.6 s, a circle of 4 m lasts for 2.9 s: enemies in it take 120 (80 + 50% attack damage) physical damage a second and are slowed by 25%.")]
     [TestCase("blaise.standard", 1, "A circle of 4 m lasts for 6 s: allies in it have +8% attack damage and +8 armor. It works only while no more enemy Claimants than your own stand in it, and falls to enemies alone in it.")]
     [TestCase("blaise.to_me", 1, "You and allies within 6 m gain a shield of 64 (50 + 35% ability power) and have +15% move speed for 2.5 s.")]

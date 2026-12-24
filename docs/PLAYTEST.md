@@ -23,6 +23,7 @@ Enter ends it.
 |---|---|
 | Right mouse button | walk, or attack what you point at |
 | Q W E R | aim an ability, then the **left mouse button** casts it there; right button calls it off. Drawn on the ground while you aim: the thin ring is how far it reaches, the filled shape what it hits. White: it goes off. Orange: too far, you walk there first. Grey: not now |
+| D, F | set down a Watch Candle (sight) or a Rusty Shackle (a hidden trap); buy them in the shop first |
 | Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
 | A, then left button | walk there and attack what you meet |
 | S | stop |
@@ -51,6 +52,32 @@ and you walk through it. Tall grass hides whoever stands in it. The towers with 
 their side's colour. As you come near one, a faint ring shows how far it shoots; a beating line from it to your feet, and
 the words under the clock, mean that it shoots at **you**: go. It does so when nothing else is in reach, and at once when
 you hurt somebody of its side under it. When one falls it sinks and leaves a heap you can walk over. The empty chair is the **Throne**.
+
+## What comes in a match
+
+The strip under the clock counts down to all three, and a message says when one comes and who took it.
+
+| When | What | What it gives |
+|---|---|---|
+| 5:00, then 4 minutes after it falls | **The King's Hound**, in the pit by the Orchard (the lower road) | 5 % power and health for the whole team, for the rest of the match; five times at most |
+| 10:00, then 5 minutes after he falls | **The Gaoler**, in the pit by the Moat (the upper road) | battering rams for your Levies for 3 minutes |
+| 20:00 | **The Hollow Crown**, on the dais in the middle | 10 % power for the whole team and faster Levies while one of you wears it; the wearer walks slower and everybody sees them. Right click on it, then stand still for 3 seconds |
+
+Bots go for them with three or four and leave the rest in the lanes. Two **guards** stand before each Throne: they and the
+Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne not until both guards are down.
+
+## The second round: what to look at
+
+1. **Events:** did you know when to go, and where? Did the bots come along, and was the Hound worth the walk?
+2. **The end:** are two guards enough, or was the Throne still too easy to take?
+3. **Levies:** do they still stand in one another anywhere?
+4. **Candles and traps:** did you use D and F, and did a trap ever catch somebody?
+5. **Shop:** did the advice help you choose? Was there something worth buying with six slots full?
+6. **Vesper:** weaker than last time on purpose (Q and R). Still fun?
+7. **Accidents:** did she ever attack when you only meant to walk past? Is the ring round a Bulwark too faint, or too strong?
+
+Not in yet, so no need to write them down: sound and music, the new map, the fallen falling over instead of vanishing, a
+mark on a Levy your next blow would kill, more effects.
 
 ## The first round: what to look at
 

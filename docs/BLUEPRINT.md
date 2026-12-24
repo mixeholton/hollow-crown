@@ -489,6 +489,14 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   with the crown too 13 of 24. So the old finding, that objectives lose games, was about whole teams leaving their lanes.
   A match has some 4.5 Hounds and 2.2 Gaolers, the crown is put on about twice, in all of 24 matches. Hard beat Medium
   15 of 24, Medium beat Easy 23 of 24.
+  *Casting on oneself (playtest i):* what strikes around the caster is cast only on somebody it reaches
+  (`BotSkills.SelfReach`). Bots had cast everything of the kind at 6 m, so Solar Wind (3 m), Stave (2.5 m), Toll (3.5 m) and
+  Last Bell (5 m) mostly met nobody. **[Certain]** The same 200 matches before and after: Ysolt 38 % to 45 %. Still open: bots
+  aim what lands late (Falling Star, Conjunction) at where a walking enemy is, not where it will be, so Ysolt is worth
+  more in a person's hands than her 41 % says **[Likely]**.
+  **Reading a balance run:** a Claimant's rate is against the others of its role, so a weak one lifts the rest: look at the
+  pairs. And 200 matches are few: the left side won 86, 89 and 84 of 200 in three runs, 210 of 400 in the next; and in
+  900 matches cut at 8 minutes it was 0.04 +- 0.10 kills ahead.
   **Finding of M4, about whole teams going:** the crown, the Gaoler, the jungle and grouping are all built,
   tested and measured, and none makes Hard win more: every one takes bots out of lanes they then lose. Whatever
   makes Hard stronger has to come from fighting (focus, kiting, dodging, wave and tower judgement), not from
