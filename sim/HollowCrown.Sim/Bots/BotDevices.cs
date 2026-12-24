@@ -47,7 +47,7 @@ namespace HollowCrown.Sim.Bots
         {
             BotSelf me = context.Me;
             if (me.Casting || !me.CanCast || me.Order.Type == OrderType.Cast) return false;
-            for (int slot = DeviceCatalogue.FirstSlot; slot < AbilitySlots.Count; slot++)
+            for (int slot = DeviceCatalogue.FirstSlot; slot < DeviceCatalogue.FirstSlot + DeviceCatalogue.MostDevices; slot++)
             {
                 BotAbility carried = me.Abilities[slot];
                 if (!carried.IsLearned || !carried.IsReady(context.Tick)) continue;

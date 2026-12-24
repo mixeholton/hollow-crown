@@ -32,7 +32,7 @@ namespace HollowCrown.Client
             for (int i = 0; i < scene.Count; i++)
             {
                 ref readonly SceneUnit u = ref scene[i];
-                if (u.Dead || !Fits(filter, u.Team == team)) continue;
+                if (u.Dead || !Fits(filter, u.Team == team, u.Kind)) continue;
                 bool claimant = u.Kind == UnitKind.Claimant;
                 float off = Off(in u, ground, lean);
                 if (off > (claimant ? ClaimantMargin : Margin)) continue;
@@ -45,10 +45,12 @@ namespace HollowCrown.Client
             return best;
         }
 
-        public static bool Fits(TargetFilter filter, bool own) => filter switch
+        public static bool Fits(TargetFilter filter, bool own, UnitKind kind) => filter switch
         {
             TargetFilter.Enemy => !own,
             TargetFilter.Ally => own,
+            TargetFilter.Rival => !own && kind == UnitKind.Claimant,
+            TargetFilter.Beast => !own && (kind == UnitKind.Levy || kind == UnitKind.Monster),
             _ => true,
         };
 

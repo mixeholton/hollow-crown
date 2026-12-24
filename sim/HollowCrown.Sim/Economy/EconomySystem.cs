@@ -134,6 +134,7 @@ namespace HollowCrown.Sim.Economy
             float oldMaxResource = unit.Stats.Get(StatId.MaxResource);
             unit.Stats.Level++;
             unit.SkillPoints++;
+            Spells.SpellCatalogue.Grow(unit);
             // Growth fills in: levelling up never lowers the share of health or resource a unit has.
             unit.Health += System.Math.Max(0f, unit.Stats.Get(StatId.MaxHealth) - oldMaxHealth);
             unit.AddResource(System.Math.Max(0f, unit.Stats.Get(StatId.MaxResource) - oldMaxResource));

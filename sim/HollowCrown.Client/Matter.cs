@@ -74,6 +74,13 @@ namespace HollowCrown.Client
                 "quill.glyph_of_fire" => Matter.Ember,
                 "quill.final_edict" => Matter.Ember,
                 "device.watch_candle" => Matter.Ember,
+                "spell.candle_step" => Matter.Ember,
+                "spell.kings_brand" => Matter.Ember,
+                "spell.servants_door" => Matter.Splinter,
+                "spell.fallen_stones" => Matter.Stone,
+                "spell.riders_haste" => Matter.Petal,
+                "spell.gaolers_grip" => Matter.Iron,
+                "spell.headsmans_due" => Matter.Iron,
                 "tobias.clapper" => Matter.Iron,
                 "kesh.knife_flurry" => Matter.Iron,
                 _ => ability.Substring(0, Math.Max(0, ability.IndexOf('.'))) switch
@@ -94,6 +101,7 @@ namespace HollowCrown.Client
                     "gawen" => Matter.Splinter,
                     "blaise" => Matter.Petal,
                     "device" => Matter.Iron,
+                    "spell" => Matter.Light,
                     _ => null,
                 },
             };

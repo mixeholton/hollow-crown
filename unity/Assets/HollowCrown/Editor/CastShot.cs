@@ -8,8 +8,10 @@ using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Movement;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Terrain;
@@ -22,7 +24,8 @@ namespace HollowCrown.Editor
 {
     /// <summary>
     /// Where casts land (tools/unity.sh shot, casts.png): the back row's still wind up, the front row's have just gone
-    /// off, the walls stand; the left half is Team 1's, the right half Team 2's, seen by Team 1.
+    /// off, the walls stand; the left half is Team 1's, the right half Team 2's, seen by Team 1. casts-spells.png has the
+    /// spells of one's choice the same way.
     /// </summary>
     public static class CastShot
     {
@@ -37,7 +40,26 @@ namespace HollowCrown.Editor
             ("claimant.brakka", "brakka.raise_wall", 16f, 3f, 1f, 3f, 3),
         };
 
+        private static readonly (string Claimant, string Ability, float X, float Y, float AimX, float AimY, int At)[] Spells =
+        {
+            ("claimant.grael", "spell.funeral_bells", 14f, 7f, 0f, 1f, 8),
+            ("claimant.grael", "spell.fallen_stones", 9f, 7f, 1f, 2f, 6),
+            ("claimant.grael", "spell.kings_brand", 4f, 7f, 1.4f, 0f, 6),
+            ("claimant.grael", "spell.gaolers_grip", 14f, 2f, 1.4f, 0f, 4),
+            ("claimant.vesper", "spell.mending_prayer", 9f, 1f, 0f, 1f, 7),
+            ("claimant.vesper", "spell.second_skin", 3f, 2f, 0f, 1f, 8),
+            ("claimant.vesper", "spell.candle_step", 14f, -3f, -4f, 0f, 9),
+            ("claimant.vesper", "spell.riders_haste", 5f, -3f, 0f, 1f, 8),
+        };
+
         public static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
+        {
+            Draw(content, camera, materials, shoot, Casts, "casts.png");
+            Draw(content, camera, materials, shoot, Spells, "casts-spells.png");
+        }
+
+        private static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot,
+            (string Claimant, string Ability, float X, float Y, float AimX, float AimY, int At)[] given, string name)
         {
             var world = new World(64, seed: 1);
             var match = new Match(world, new ISimSystem[]
@@ -45,20 +67,32 @@ namespace HollowCrown.Editor
                 new StatusSystem(), new CommandSystem(), new CastingSystem(), new MovementSystem(), new ProjectileSystem(), new AreaSystem(), new TerrainSystem(),
             });
             var wire = new WireContent(content);
+            var shop = new Shop(content.Map, content.Regalia, content.Spells);
             var history = new SnapshotHistory();
-            var ready = new (Unit Caster, int Slot, Vec2 Aim, UnitId Target, int At)[Casts.Length * 2];
+            var ready = new (Unit Caster, int Slot, Vec2 Aim, UnitId Target, int At)[given.Length * 2];
             int made = 0;
             foreach (int side in new[] { -1, 1 })
-                foreach (var (claimant, ability, x, y, aimX, aimY, at) in Casts)
+                foreach (var (claimant, ability, x, y, aimX, aimY, at) in given)
                 {
                     TeamId team = side < 0 ? TeamId.Team1 : TeamId.Team2;
                     ClaimantDefinition who = content.Claimants.Get(claimant);
                     Unit caster = Spawn(world, who, team, new Vec2(110f + side * x, 61f + y));
                     Vec2 aim = caster.Position + new Vec2(side * aimX, aimY);
                     int slot = 0;
-                    while (who.Abilities[slot].Id != ability) slot++;
+                    while (slot < who.Abilities.Length && who.Abilities[slot].Id != ability) slot++;
+                    if (slot == who.Abilities.Length)
+                    {
+                        int spell = 0;
+                        while (content.Spells[spell].Id != ability) spell++;
+                        Vec2 at_ = caster.Position;
+                        caster.Position = shop.ShopOf(team);
+                        shop.TryChoose(caster, SpellCatalogue.Code(spell, 0));
+                        caster.Position = at_;
+                        slot = SpellCatalogue.FirstSlot;
+                    }
+                    AbilityDefinition cast = caster.Abilities[slot].Definition!;
                     UnitId target = UnitId.None;
-                    if (who.Abilities[slot].Targeting.Type == TargetingType.Unit)
+                    if (cast.Targeting.Type == TargetingType.Unit)
                         target = Spawn(world, content.Claimants.Get("claimant.grael"), team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1, aim).Id;
                     ready[made++] = (caster, slot, aim, target, at);
                 }
@@ -91,7 +125,7 @@ namespace HollowCrown.Editor
                 ground.Apply(field);
                 landing.Apply(casts);
                 PlayerCamera.Look(camera, new Vec2(110f, 63f));
-                shoot(1920, 1080, "casts.png");
+                shoot(1920, 1080, name);
             }
             Object.DestroyImmediate(root);
         }

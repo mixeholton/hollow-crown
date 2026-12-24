@@ -184,7 +184,7 @@ namespace HollowCrown.Tests
             int snapshots = link.Snapshots, frames = 0;
             var times = new List<float>();
             var garbage = new List<long>();
-            int missiles = 0, casts = 0, hurt = 0;
+            int missiles = 0, casts = 0, hurt = 0, bars = 0;
             using var allocated = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame");
 
             void Check()
@@ -198,6 +198,7 @@ namespace HollowCrown.Tests
                 missiles = Math.Max(missiles, runner.Field.Missiles);
                 Assert.That((runner.Casts!.Count, runner.Field.Blocks), Is.EqualTo((runner.Connection.Casts.Count, runner.Connection.Field.WallCount)), "and every cast and raised wall");
                 casts = Math.Max(casts, runner.Casts.Count);
+                bars = Math.Max(bars, runner.Bars!.Count); // at the end she may just have fallen, and nobody be near
                 for (int i = 0; i < runner.Connection.Scene.Count; i++)
                     if (runner.Connection.Hits.Flash(runner.Connection.Scene[i].Id) > 0f) hurt++;
                 Assert.That(runner.Hud!.Shown, Is.True);
@@ -295,7 +296,7 @@ namespace HollowCrown.Tests
                       $"garbage a frame, the test's own included: p50 {garbage[garbage.Count / 2]} B, p99 {garbage[(int)(garbage.Count * 0.99)]} B");
             Assert.That((link.Snapshots - snapshots) / seconds, Is.InRange(28, 31), "thirty snapshots a second");
             Assert.That(link.Hud.MatchSeconds, Is.GreaterThan(58));
-            Assert.That(runner.Bars!.Count, Is.GreaterThan(0));
+            Assert.That(bars, Is.GreaterThan(0));
             Assert.That(missiles, Is.GreaterThan(0), "somebody shot in a minute, and it was seen");
             Assert.That(hurt, Is.GreaterThan(0), "and somebody was hurt");
             Assert.That(_warnings, Is.Empty);

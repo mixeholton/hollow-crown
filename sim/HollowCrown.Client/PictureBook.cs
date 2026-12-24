@@ -210,6 +210,17 @@ namespace HollowCrown.Client
             ["regalia.watch_candle"] = WatchCandle,
             ["regalia.rusty_shackle"] = RustyShackle,
             ["device.watch_candle"] = WatchCandle,
+            // The spells of one's choice
+            ["spell.servants_door"] = "deep M20 95 L20 36 Q22 6 50 6 Q78 6 80 36 L80 95 Z|dark M28 95 L28 38 Q30 14 50 14 Q70 14 72 38 L72 95 Z|fire @flame 50 60 34 0|own M28 95 L28 38 Q29 26 36 20 L46 34 L46 95 Z|pale O 41 62 3|own5 M10 95 L90 95",
+            ["spell.candle_step"] = "pale3 M8 88 Q26 60 44 74|own @foot 32 66 40 40|own @foot 60 38 40 40|fire @flame 82 18 28 0|pale3 M40 92 Q58 78 70 60|pale3 M14 70 L22 58",
+            ["spell.kings_brand"] = "deep7 M50 60 L50 98|own O 50 38 32|dark O 50 38 25|fire @crown 50 38 40 0|fire4 M12 60 L4 70|fire4 M88 60 L96 70|fire4 M20 8 L14 0|fire4 M80 8 L86 0",
+            ["spell.mending_prayer"] = "own M46 92 L22 92 L20 62 Q34 44 44 14 Q50 10 50 20 L49 92 Z|own M54 92 L78 92 L80 62 Q66 44 56 14 Q50 10 50 20 L51 92 Z|deep M18 84 L48 84 L48 98 L18 98 Z|deep M52 84 L82 84 L82 98 L52 98 Z|pale3 M26 26 L16 14|pale3 M74 26 L84 14|pale3 M18 44 L6 38|pale3 M82 44 L94 38",
+            ["spell.funeral_bells"] = "deep @bell 28 40 50 -18|deep @bell 72 40 50 18|own @bell 50 58 74 0|pale4 M12 80 Q4 68 8 56|pale4 M88 80 Q96 68 92 56|dark M36 62 L64 62 L65 67 L35 67 Z",
+            ["spell.gaolers_grip"] = "deep M34 98 L34 68 L68 68 L68 98 Z|own M26 72 L26 34 Q26 26 33 26 Q38 26 38 34 L38 24 Q39 16 45 16 Q51 16 51 24 L51 22 Q52 15 58 15 Q64 16 64 24 L64 32 Q65 26 70 26 Q76 27 76 34 L76 60 Q74 72 66 76 L36 76 Z|dark M38 34 L38 52 L41 52 L41 34 Z|dark M51 26 L51 50 L54 50 L54 26 Z|dark M64 34 L64 52 L67 52 L67 34 Z|pale5 M28 84 L74 84|pale5 O 84 84 8",
+            ["spell.fallen_stones"] = "own M6 92 L10 60 L38 56 L42 92 Z|deep M36 92 L40 48 L70 52 L68 92 Z|own M64 92 L68 62 L92 64 L95 92 Z|own M28 54 L34 28 L62 30 L62 50 Z|pale4 M22 8 L26 26|pale4 M50 4 L50 20|pale4 M78 14 L74 38",
+            ["spell.riders_haste"] = "own M66 6 L82 6 Q90 40 80 66 Q66 92 40 84 Q24 78 26 58 L40 56 Q40 70 52 70 Q64 66 67 46 Q70 26 66 6 Z|dark O 75 20 3|dark O 76 38 3|dark O 69 58 3|dark O 54 77 3|pale4 M6 30 L44 30|pale4 M2 44 L36 44|pale4 M10 94 L34 94",
+            ["spell.second_skin"] = "deep @cloak 50 52 96 0|own @cloak 50 54 76 0|pale @shield 50 60 40 0|deep3 M50 44 L50 78|deep3 M36 56 L64 56",
+            ["spell.headsmans_due"] = "deep M46 4 L56 4 L56 98 L46 98 Z|own M54 12 Q84 4 94 26 Q98 46 88 64 Q76 48 54 50 Z|pale M94 26 Q98 46 88 64 Q90 44 86 24 Z|own M46 20 L28 26 L28 38 L46 42 Z|fire3 M66 74 L76 84|fire3 M72 66 L86 72",
             ["device.rusty_shackle"] = RustyShackle,
         };
     }

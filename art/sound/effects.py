@@ -476,3 +476,27 @@ def _(rg): return mix((0, 1, wood(rg, 160, 0.1)), (0, 1.1, thud(rg, 55, 0.7, 0.4
 def _(rg): return mix((0, 0.8, wood(rg, 340, 0.04)), (0.08, 1, flame(rg, 0.5, 900)), (0.1, 0.4, glass(rg, D6, 0.4)))
 @ability("device.rusty_shackle", loud=-19)
 def _(rg): return mix((0, 0.8, scrape(rg, 0.25, 1100)), (0.2, 1, keys(rg, 4)), (0.24, 0.7, clunk(rg, 260)))
+
+
+# ---------------------------------------------------------------- The spells of one's choice
+
+@ability("spell.servants_door", loud=-16, wet=0.3)
+def _(rg): return mix((0, 0.8, keys(rg, 3)), (0.12, 0.9, scrape(rg, 0.5, 300)), (0.55, 1.1, thud(rg, 85, 0.35, 0.6)), (0.56, 0.6, wood(rg, 210, 0.06)))
+@ability("spell.candle_step", loud=-17)
+def _(rg): return mix((0, 0.9, gone_dark(rg, 0.2, 3200)), (0.16, 1, flame(rg, 0.4, 1300)), (0.18, 0.5, glass(rg, D6, 0.35)))
+@ability("spell.kings_brand")
+def _(rg): return mix((0, 1, steel(rg, 800, 0.2)), (0.03, 1, flame(rg, 0.9, 1500, curve(0.9, (0, 1), (0.25, 0.6), (0.9, 0)))), (0.1, 0.5, embers(rg, 0.8)))
+@ability("spell.mending_prayer", loud=-17, wet=0.35, hall=1.6)
+def _(rg): return mix((0, 1, chord(rg, lambda r, f, s: hum(r, f, s, 0.15, 0.8, 5), (D3, A3, D4), 0.08, 1.4)), (0.1, 0.4, glass(rg, A5, 0.8)))
+@ability("spell.funeral_bells", loud=-15, wet=0.35, hall=1.8)
+def _(rg): return mix((0, 1, bell(rg, D3, 2.2, 0.5)), (0.22, 0.8, bell(rg, A3, 1.8, 0.4)), (0.44, 0.6, bell(rg, D3, 1.6, 0.6)))
+@ability("spell.gaolers_grip")
+def _(rg): return mix((0, 0.9, keys(rg, 5)), (0.1, 1, clunk(rg, 150)), (0.1, 0.8, steel(rg, 900, 0.3)))
+@ability("spell.fallen_stones", loud=-14)
+def _(rg): return mix((0, 0.7, scrape(rg, 0.3, 240)), (0.22, 1.2, thud(rg, 58, 0.6, 0.8)), (0.24, 0.9, stone(rg, 230, 0.06)), (0.36, 0.7, stone(rg, 310, 0.05)), (0.5, 0.5, stone(rg, 390, 0.04)))
+@ability("spell.riders_haste", loud=-17)
+def _(rg): return mix(*[(0.13 * i, 0.9 - 0.12 * i, mix((0, 1, thud(rg, 100 + 14 * (i % 2), 0.1, 0.7)), (0, 0.5, wood(rg, 300, 0.03)))) for i in range(5)], (0, 0.6, breath(rg, 0.6, True)))
+@ability("spell.second_skin", loud=-18)
+def _(rg): return mix((0, 0.9, cloth(rg, 0.35)), (0.08, 0.9, hum(rg, A3, 0.8, 0.15, 0.5, 4)), (0.1, 0.4, steel(rg, 620, 0.25)))
+@ability("spell.headsmans_due", loud=-14)
+def _(rg): return mix((0, 0.8, slash(rg, 600, 0.22)), (0.14, 1.2, thud(rg, 66, 0.45, 0.6)), (0.14, 0.9, split(rg)), (0.15, 0.5, steel(rg, 1000, 0.3)))

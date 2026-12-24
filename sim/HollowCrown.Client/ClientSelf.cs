@@ -69,9 +69,8 @@ namespace HollowCrown.Client
             self.Casting = v.CastingSlot(tick) >= 0;
             self.CanCast = (v.Statuses & _blocking) == 0;
             self.DraughtTicks = p.DraughtTicks;
-            AbilityDefinition?[]? kit = _kits[v.Archetype];
             for (int s = 0; s < AbilitySlots.Count; s++)
-                self.Abilities[s] = new BotAbility { Definition = kit?[s], Rank = p.Ranks[s], ReadyAtTick = tick + p.CooldownTicks[s] };
+                self.Abilities[s] = new BotAbility { Definition = _kits.At(v.Archetype, s, p), Rank = p.Ranks[s], ReadyAtTick = tick + p.CooldownTicks[s] };
             for (int s = 0; s < Inventory.Slots; s++) self.Regalia[s] = p.Regalia[s] == 0 ? null : _regalia[p.Regalia[s] - 1];
         }
 

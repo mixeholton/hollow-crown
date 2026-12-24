@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "advice": {
+    "Solo": ["spell.candle_step", "spell.servants_door"],
+    "Jungle": ["spell.headsmans_due", "spell.candle_step"],
+    "Mid": ["spell.candle_step", "spell.kings_brand"],
+    "Carry": ["spell.candle_step", "spell.mending_prayer"],
+    "Support": ["spell.candle_step", "spell.gaolers_grip"]
+  },
+  "spells": [
+    {"id": "spell.servants_door", "targeting": {"type": "Point", "range": 400}, "castTime": 3, "cooldown": 240, "effects": [{"type": "ToBulwark"}]},
+    {"id": "spell.candle_step", "targeting": {"type": "Direction", "range": 4.5}, "cooldown": 240, "effects": [{"type": "Step", "distance": 4.5}]},
+    {"id": "spell.kings_brand", "targeting": {"type": "Unit", "range": 6, "filter": "Rival"}, "cooldown": 180, "effects": [{"type": "ApplyStatus", "status": "DamageOverTime", "duration": 4, "magnitude": [20, 45, 70, 100], "damageType": "True", "interval": 1}]},
+    {"id": "spell.mending_prayer", "targeting": {"type": "Self"}, "cooldown": 210, "effects": [{"type": "Heal", "amount": [90, 160, 230, 310], "area": {"shape": "Circle", "radius": 6}, "affects": "Allies"}]},
+    {"id": "spell.funeral_bells", "targeting": {"type": "Point", "range": 7}, "cooldown": 180, "effects": [{"type": "ApplyStatus", "status": "Slow", "magnitude": 0.4, "duration": 2.5, "area": {"shape": "Circle", "radius": 2.5}}]},
+    {"id": "spell.gaolers_grip", "targeting": {"type": "Unit", "range": 5, "filter": "Rival"}, "castTime": 0.2, "cooldown": 210, "effects": [{"type": "ApplyStatus", "status": "Stun", "duration": [0.8, 0.9, 1, 1.1]}]},
+    {"id": "spell.fallen_stones", "targeting": {"type": "Point", "range": 6}, "cooldown": 150, "effects": [{"type": "RaiseWall", "length": 3, "thickness": 0.8, "duration": 3}]},
+    {"id": "spell.riders_haste", "targeting": {"type": "Self"}, "cooldown": 180, "effects": [{"type": "ModifyStat", "stat": "moveSpeed", "kind": "PercentAdd", "value": 0.3, "duration": 6, "affects": "Allies"}]},
+    {"id": "spell.second_skin", "targeting": {"type": "Self"}, "cooldown": 180, "effects": [{"type": "Shield", "amount": [110, 200, 290, 390], "duration": 2.5, "affects": "Allies"}]},
+    {"id": "spell.headsmans_due", "targeting": {"type": "Unit", "range": 4, "filter": "Beast"}, "cooldown": 75, "effects": [{"type": "Damage", "damageType": "True", "amount": [350, 550, 750, 950]}]}
+  ]
+}

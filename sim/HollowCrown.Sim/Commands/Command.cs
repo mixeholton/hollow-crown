@@ -53,6 +53,10 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Sell the Regalia in inventory slot <paramref name="slot"/> (in base, or while dead).</summary>
         public static Command Sell(UnitId unit, int slot) => new Command(CommandType.Sell, unit, Vec2.Zero, UnitId.None, slot);
 
+        /// <summary>Have this spell (its place in the catalogue) in the first or second of the slots for them (in base, or while dead).</summary>
+        public static Command Choose(UnitId unit, int spell, int place) =>
+            new Command(CommandType.Choose, unit, Vec2.Zero, UnitId.None, Spells.SpellCatalogue.Code(spell, place));
+
         /// <summary>Channel, then return to base.</summary>
         public static Command Recall(UnitId unit) => new Command(CommandType.Recall, unit, Vec2.Zero, UnitId.None, 0);
 

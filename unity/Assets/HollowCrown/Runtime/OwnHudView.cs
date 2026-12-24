@@ -5,6 +5,7 @@ using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Items;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Units;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -23,7 +24,7 @@ namespace HollowCrown.View
     {
         /// <summary>In Resources.</summary>
         public const string PanelName = "HudPanel";
-        public const float ButtonSize = 70f, CarriedSize = 52f, BarWidth = 420f;
+        public const float ButtonSize = 70f, CarriedSize = 52f, BarWidth = 536f;
 
         public static readonly Color Back = new Color(0.07f, 0.06f, 0.09f, 0.88f), Slot = new Color(0.14f, 0.12f, 0.17f),
             Gold = new Color(0.93f, 0.78f, 0.36f), Trim = new Color(0.42f, 0.35f, 0.21f), Text = new Color(0.93f, 0.91f, 0.86f),
@@ -110,7 +111,7 @@ namespace HollowCrown.View
             middle.Add(row);
             row.style.alignItems = Align.FlexEnd;
             for (int s = 0; s < _abilities.Length; s++)
-                row.Add((_abilities[s] = new AbilityButton(keys.FindAction(ControlBindings.Ability(s), true), s < DeviceCatalogue.FirstSlot ? ButtonSize : CarriedSize)).Root);
+                row.Add((_abilities[s] = new AbilityButton(keys.FindAction(ControlBindings.Ability(s), true), s < DeviceCatalogue.FirstSlot ? ButtonSize : CarriedSize, s >= SpellCatalogue.FirstSlot)).Root);
 
             VisualElement health = Bar(24, 5);
             HealthFill = Fill(health, HealthColour);
@@ -218,7 +219,13 @@ namespace HollowCrown.View
             {
                 for (int s = 0; s < _abilities.Length; s++)
                 {
-                    if (!(hud.Ability(s).Definition is AbilityDefinition ability) || !_abilities[s].Root.worldBound.Contains(at)) continue;
+                    if (!_abilities[s].Root.worldBound.Contains(at)) continue;
+                    if (!(hud.Ability(s).Definition is AbilityDefinition ability))
+                    {
+                        if (s < SpellCatalogue.FirstSlot) continue;
+                        if (!Hint.Says(_abilities[s], 0)) Hint.Say(_abilities[s], 0, "No spell yet", "Choose one in the shop, at your fountain. It is free.", _abilities[s].Root);
+                        return;
+                    }
                     int rank = hud.Ability(s).Rank, version = hud.StatsVersion * 16 + rank;
                     if (!Hint.Says(ability, version)) Hint.Say(ability, version, HudText.Name(ability.Id), AbilityText.Of(ability, rank, hud.Stats), _abilities[s].Root);
                     return;

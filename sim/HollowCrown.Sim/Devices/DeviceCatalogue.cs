@@ -8,14 +8,14 @@ namespace HollowCrown.Sim.Devices
 {
     /// <summary>
     /// Every device and the rules they share: how far one is set down, how many a Claimant carries of each and has
-    /// standing. As many as there are spare ability slots. Strict loading, every error at once.
+    /// standing. At most as many as have an ability slot of their own. Strict loading, every error at once.
     /// </summary>
     public sealed class DeviceCatalogue
     {
         public const int SchemaVersion = 1;
         /// <summary>The first ability slot after a Claimant's own four.</summary>
         public const int FirstSlot = AbilitySlots.Ultimate + 1;
-        public const int MostDevices = AbilitySlots.Count - FirstSlot;
+        public const int MostDevices = 2;
 
         private readonly DeviceDefinition[] _all;
 
@@ -67,7 +67,7 @@ namespace HollowCrown.Sim.Devices
             if (standing < 1 || bounty < 0) r.Error("standing must be positive and bounty not negative");
 
             IReadOnlyList<JsonValue> list = r.RequireArray("devices");
-            if (list.Count > MostDevices) r.Error($"no more than {MostDevices} devices: one for each spare ability slot");
+            if (list.Count > MostDevices) r.Error($"no more than {MostDevices} devices: one for each ability slot of theirs");
             var all = new List<DeviceDefinition>();
             for (int i = 0; i < list.Count; i++)
             {

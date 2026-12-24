@@ -8,7 +8,7 @@ namespace HollowCrown.Sim.Bots
     /// What a bot buys: what the <see cref="BuildAdvisor"/> says is best for its Claimant in this match, one after the other. While it
     /// cannot pay for the next whole it buys the dearest part of it that it can; with nothing of it in reach it saves.
     /// It holds to the build however rich it is, and hands in only what is no part of it; when it has it all it drinks
-    /// the draught at the build's end whenever it can. One purchase each time it thinks.
+    /// the draught at the build's end whenever it can. The spells for its role it chooses first (<see cref="BotSpells"/>). One purchase each time it thinks.
     /// </summary>
     public static class BotShopping
     {
@@ -18,6 +18,8 @@ namespace HollowCrown.Sim.Bots
             Shop? shop = context.Shop;
             BotSelf me = context.Me;
             if (shop == null || seat.Advisor == null || !shop.CanShop(me.Role, me.Team, me.Position, me.IsDead)) return;
+            int choice = BotSpells.ToChoose(shop.Spells, seat, me);
+            if (choice >= 0) context.Commands.Enqueue(Command.FromParts(CommandType.Choose, me.Id, Core.Vec2.Zero, Units.UnitId.None, choice));
             seat.Advisor.Advise(seat.Claimant, me.Id, me.Team, me.Level, me.Regalia, context.News.Muster, advice);
             int piece = Next(shop.Catalogue, me.Regalia, me.Gold, me.Level, me.DraughtTicks, advice);
             if (piece < 0) piece = BotDevices.ToBuy(shop.Catalogue, me);

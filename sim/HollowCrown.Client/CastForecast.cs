@@ -27,7 +27,7 @@ namespace HollowCrown.Client
         private readonly int _blocking;
         private readonly int[] _ranks = new int[AbilitySlots.Count];
         private readonly long[] _readyAt = new long[AbilitySlots.Count];
-        private AbilityDefinition?[]? _kit;
+        private readonly AbilityDefinition?[] _kit = new AbilityDefinition?[AbilitySlots.Count];
         private int _resource;
         private bool _canCast;
 
@@ -45,11 +45,11 @@ namespace HollowCrown.Client
                 ClaimantPrivate p = snapshot.Private(i);
                 ref readonly UnitView v = ref snapshot[p.View];
                 if (v.Id != claimant) continue;
-                _kit = _kits[v.Archetype];
                 _resource = v.Resource;
                 _canCast = (v.Statuses & _blocking) == 0 && !p.Displaced;
                 for (int s = 0; s < AbilitySlots.Count; s++)
                 {
+                    _kit[s] = _kits.At(v.Archetype, s, p);
                     _ranks[s] = p.Ranks[s];
                     _readyAt[s] = snapshot.Tick + p.CooldownTicks[s];
                 }
@@ -63,7 +63,7 @@ namespace HollowCrown.Client
         /// </summary>
         public int StandTicks(in Command command, long tick, Vec2 from)
         {
-            AbilityDefinition? ability = _kit != null && AbilitySlots.IsValidSlot(command.Slot) ? _kit[command.Slot] : null;
+            AbilityDefinition? ability = AbilitySlots.IsValidSlot(command.Slot) ? _kit[command.Slot] : null;
             if (ability == null || !_canCast) return 0;
             int rank = _ranks[command.Slot];
             if (rank == 0 || _resource < ability.Cost.At(rank) || _readyAt[command.Slot] > tick + HeldCast.WaitTicks) return 0;
@@ -75,7 +75,7 @@ namespace HollowCrown.Client
             for (int i = 0; i < ability.Effects.Count; i++)
             {
                 IEffect effect = ability.Effects[i];
-                if (effect is DashEffect || effect is DeployEffect || effect is HideInLevyEffect || effect is ReelEffect) return Unknown;
+                if (effect is DashEffect || effect is StepEffect || effect is ToBulwarkEffect || effect is DeployEffect || effect is HideInLevyEffect || effect is ReelEffect) return Unknown;
             }
             return (int)SimInfo.SecondsToTicks(ability.CastTime);
         }

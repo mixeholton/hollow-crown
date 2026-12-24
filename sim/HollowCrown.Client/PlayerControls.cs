@@ -3,6 +3,7 @@ using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
@@ -31,12 +32,13 @@ namespace HollowCrown.Client
         private readonly ClaimantKits _kits;
         private readonly Command[] _commands = new Command[MaxCommands];
         private AbilityDefinition?[]? _kit;
+        private readonly AbilityDefinition?[] _spells = new AbilityDefinition?[SpellCatalogue.Places];
         private int _archetype;
         private Vec2 _self;
         private bool _onGround;
         private Vec2 _ground;
-        /// <summary>Whom an attack would hit, and whom a kindness.</summary>
-        private Pointed _foe, _friend;
+        /// <summary>Whom an attack would hit, whom a kindness, and whom a spell for Claimants or for beasts alone.</summary>
+        private Pointed _foe, _friend, _rival, _beast;
         private Vec2? _crown;
         private Pointed _deny; // an own Levy that may be denied
         private bool _dies; // and the next blow kills it
@@ -87,6 +89,7 @@ namespace HollowCrown.Client
         {
             _foe = pointed.Team != Team ? pointed : Pointed.None;
             _friend = pointed.Team == Team ? pointed : Pointed.None;
+            _rival = _beast = _foe;
             _deny = Pointed.None;
             _dies = false;
             _archetype = archetype;
@@ -113,6 +116,8 @@ namespace HollowCrown.Client
             if (!_onGround) return;
             _foe = Under(TargetFilter.Enemy);
             _friend = Under(TargetFilter.Ally);
+            _rival = Under(TargetFilter.Rival);
+            _beast = Under(TargetFilter.Beast);
             int denied = _foe.IsUnit ? -1 : Deniable(scene, ground, lean);
             if (denied >= 0)
             {
@@ -173,8 +178,7 @@ namespace HollowCrown.Client
         /// </summary>
         public void Secondary()
         {
-            Aiming = -1;
-            AimingAttackMove = false;
+            Cancel();
             if (AttackPointed(deny: _dies) || !_onGround) return;
             if (_crown is Vec2 crown && Vec2.DistanceSquared(crown, _ground) <= CrownPickRadius * CrownPickRadius)
             {
@@ -190,19 +194,24 @@ namespace HollowCrown.Client
         public void MapOrder(Vec2 ground)
         {
             if (!ground.IsFinite) return;
-            Aiming = -1;
-            AimingAttackMove = false;
+            Cancel();
             Send(Sim.Commands.Command.Move(Me, ground));
             Mark(ground, MarkerKind.Move, UnitId.None);
         }
 
         /// <summary>
-        /// A left click on the minimap: sends an attack-move being aimed there. False when none is, and the click is
-        /// the camera's; an ability being aimed waits.
+        /// A left click on the minimap: sends an attack-move being aimed there, or a cast that reaches across the map.
+        /// False when neither is, and the click is the camera's; any other ability being aimed waits.
         /// </summary>
         public bool MapConfirm(Vec2 ground)
         {
-            if (!AimingAttackMove || !ground.IsFinite) return false;
+            if (!ground.IsFinite) return false;
+            if (Ability(Aiming)?.Targeting is Targeting far && far.Type == TargetingType.Point && far.Range >= HudText.AcrossTheMap)
+            {
+                if (Send(Sim.Commands.Command.Cast(Me, Aiming, ground))) Aiming = -1;
+                return true;
+            }
+            if (!AimingAttackMove) return false;
             AimingAttackMove = false;
             Send(Sim.Commands.Command.AttackMove(Me, ground));
             Mark(ground, MarkerKind.AttackMove, UnitId.None);
@@ -223,29 +232,41 @@ namespace HollowCrown.Client
 
         public void Stop()
         {
-            Aiming = -1;
-            AimingAttackMove = false;
+            Cancel();
             Send(Sim.Commands.Command.Stop(Me));
         }
 
         /// <summary>Channel the way home; drops any aim, as any order but a level-up.</summary>
         public void Recall()
         {
-            Aiming = -1;
-            AimingAttackMove = false;
+            Cancel();
             Send(Sim.Commands.Command.Recall(Me));
         }
 
         /// <summary>Asks for a skill point on this ability; an aim goes on, and the fallen may too.</summary>
         public void LevelUp(int slot)
         {
-            if (Ability(slot) is AbilityDefinition ability && !ability.IsCarried) Send(Sim.Commands.Command.LevelUp(Me, slot));
+            if (Ability(slot) is AbilityDefinition ability && !ability.IsCarried && !ability.IsSpell) Send(Sim.Commands.Command.LevelUp(Me, slot));
         }
 
         /// <summary>Asks for this piece of Regalia (its place in the catalogue); an aim goes on, and the fallen may too.</summary>
         public void Buy(int regalia)
         {
             if (regalia >= 0) Send(Sim.Commands.Command.Buy(Me, regalia));
+        }
+
+        /// <summary>Asks for this spell (its place in the catalogue) in the first or second of the slots for them.</summary>
+        public void Choose(int spell, int place)
+        {
+            if (spell >= 0 && (uint)place < SpellCatalogue.Places) Send(Sim.Commands.Command.Choose(Me, spell, place));
+        }
+
+        /// <summary>Which spell is in this place now, as the own panel has it; one that changes while it is aimed is aimed no more.</summary>
+        public void Hold(int place, AbilityDefinition? spell)
+        {
+            if (_spells[place] == spell) return;
+            _spells[place] = spell;
+            if (Aiming == SpellCatalogue.FirstSlot + place) Aiming = -1;
         }
 
         /// <summary>Asks to sell what this inventory slot holds.</summary>
@@ -255,11 +276,7 @@ namespace HollowCrown.Client
         }
 
         /// <summary>Escape: drops any aim, sends nothing.</summary>
-        public void Cancel()
-        {
-            Aiming = -1;
-            AimingAttackMove = false;
-        }
+        public void Cancel() => (Aiming, AimingAttackMove) = (-1, false);
 
         public void AbilityDown(int slot, bool selfCast)
         {
@@ -273,7 +290,7 @@ namespace HollowCrown.Client
                 Send(Sim.Commands.Command.Cast(Me, slot, _self));
                 return;
             }
-            if (selfCast && targeting.Type == TargetingType.Unit && targeting.Filter != TargetFilter.Enemy)
+            if (selfCast && targeting.Type == TargetingType.Unit && (targeting.Filter == TargetFilter.Ally || targeting.Filter == TargetFilter.Any))
             {
                 Aiming = -1;
                 Send(Sim.Commands.Command.Cast(Me, slot, _self, Me));
@@ -324,7 +341,9 @@ namespace HollowCrown.Client
             return picture;
         }
 
-        private AbilityDefinition? Ability(int slot) => _kit != null && (uint)slot < (uint)_kit.Length ? _kit[slot] : null;
+        private AbilityDefinition? Ability(int slot) =>
+            slot >= SpellCatalogue.FirstSlot && slot < AbilitySlots.Count ? _spells[slot - SpellCatalogue.FirstSlot]
+            : _kit != null && (uint)slot < (uint)_kit.Length ? _kit[slot] : null;
 
         /// <summary>Casts the slot at what the cursor shows, if that fits the ability's aim.</summary>
         private bool TryCast(int slot)
@@ -334,7 +353,13 @@ namespace HollowCrown.Client
             Targeting targeting = ability.Targeting;
             if (targeting.Type == TargetingType.Unit)
             {
-                Pointed at = targeting.Filter == TargetFilter.Ally || (targeting.Filter == TargetFilter.Any && !_foe.IsUnit) ? _friend : _foe;
+                Pointed at = targeting.Filter switch
+                {
+                    TargetFilter.Rival => _rival,
+                    TargetFilter.Beast => _beast,
+                    TargetFilter.Enemy => _foe,
+                    _ => targeting.Filter == TargetFilter.Any && _foe.IsUnit ? _foe : _friend,
+                };
                 return at.IsUnit && Send(Sim.Commands.Command.Cast(Me, slot, at.Position, at.Id));
             }
             if (!_onGround) return false;

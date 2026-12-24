@@ -11,6 +11,7 @@ using HollowCrown.Sim.Jungle;
 using HollowCrown.Sim.Levies;
 using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Objectives;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Structures;
 
 namespace HollowCrown.Sim.Setup
@@ -33,6 +34,7 @@ namespace HollowCrown.Sim.Setup
         public EffectRegistry Effects { get; private set; } = null!;
         public AbilityLibrary Abilities { get; private set; } = null!;
         public DeviceCatalogue Devices { get; private set; } = null!;
+        public Spells.SpellCatalogue Spells { get; private set; } = null!;
         public ClaimantCatalogue Claimants { get; private set; } = null!;
 
         private GameContent() { }
@@ -71,10 +73,12 @@ namespace HollowCrown.Sim.Setup
             c.Abilities = Read(errors, read, "abilities/claimants.json", json => AbilityLibrary.Load(json, c.Effects))!;
             c.Devices = Read(errors, read, "devices/devices.json", json => DeviceCatalogue.Load(json, c.Effects))!;
             if (c.Devices != null && c.Regalia != null) c.Regalia.Know(c.Devices, errors, "regalia/regalia.json: ");
+            c.Spells = Read(errors, read, "spells/spells.json", json => SpellCatalogue.Load(json, c.Effects))!;
             if (c.Abilities != null)
                 c.Claimants = Read(errors, read, "claimants/claimants.json", json => ClaimantCatalogue.Load(json, c.Abilities))!;
             if (errors.Count > 0) throw new ContentException(errors);
             for (int i = 0; i < c.Devices!.Count; i++) c.Abilities!.Add(c.Devices[i].Ability);
+            for (int i = 0; i < c.Spells!.Count; i++) c.Abilities!.Add(c.Spells[i]);
             return c;
         }
 

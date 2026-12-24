@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Devices;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
@@ -24,7 +25,8 @@ namespace HollowCrown.Client
             string does = words.Whole();
             string text = HudText.Casting(ability, rank, stats?.Invoke(StatId.AbilityHaste) ?? 0f) + "\n\n" + does;
             string next = words.Next();
-            return next.Length == 0 ? text : text + "\n\nNext rank: " + next;
+            if (next.Length == 0) return text;
+            return text + (ability.IsSpell ? $"\n\nFrom level {SpellCatalogue.RankLevels[rank]}: " : "\n\nNext rank: ") + next;
         }
 
         /// <summary>What setting a device down does.</summary>
@@ -78,7 +80,13 @@ namespace HollowCrown.Client
             Place place = aim.Type switch
             {
                 TargetingType.Self => new Place("you", true, ""),
-                TargetingType.Unit => new Place(aim.Filter == TargetFilter.Ally ? "the ally" : "the target", false, aim.Filter == TargetFilter.Ally ? " of the ally" : " of the target"),
+                TargetingType.Unit => new Place(aim.Filter switch
+                    {
+                        TargetFilter.Ally => "the ally",
+                        TargetFilter.Rival => "the enemy Claimant",
+                        TargetFilter.Beast => "the monster or Levy",
+                        _ => "the target",
+                    }, false, aim.Filter == TargetFilter.Ally ? " of the ally" : " of the target"),
                 _ => new Place("you", true, " of the spot"),
             };
             return Sentence(All(_ability.Effects, place));
@@ -88,7 +96,7 @@ namespace HollowCrown.Client
         public string Next()
         {
             if (!_hasNext) return "";
-            float haste = Math.Max(0f, _stats?.Invoke(StatId.AbilityHaste) ?? 0f);
+            float haste = _ability.IsSpell ? 0f : Math.Max(0f, _stats?.Invoke(StatId.AbilityHaste) ?? 0f);
             float sooner = 100f / (100f + haste);
             Note("cooldown", HudText.Number(_ability.Cooldown.At(_rank) * sooner, "0.#"), HudText.Number(_ability.Cooldown.At(_rank + 1) * sooner, "0.#"), " s");
             Changes("cost", _ability.Cost, "");
@@ -179,6 +187,8 @@ namespace HollowCrown.Client
                 case GlyphEffect e: return Glyph(e);
                 case DashEffect e:
                     return $"you dash {(e.Mode == DashMode.Full ? "" : "up to ")}{Plain(e.Distance, "dash", " m")}{(_ability.Targeting.Type == TargetingType.Unit ? " to " + at.Who : "")}";
+                case StepEffect e: return $"you are at once up to {Plain(e.Distance, "step", " m")} further, through walls and bodies";
+                case ToBulwarkEffect _: return $"after {Number(_ability.CastTime)} s you come out beside the Bulwark of your side nearest to the spot, however far. Being stunned or silenced breaks it, and so does standing still on purpose (S). It costs you nothing then";
                 case RaiseWallEffect e:
                     return $"a wall {Plain(e.Length, "wall", " m")} long stands across the way for {Plain(e.Duration, "lasts", " s")}";
                 case RevealEffect e:

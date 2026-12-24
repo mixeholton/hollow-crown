@@ -3,6 +3,7 @@ using HollowCrown.Net;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
@@ -15,11 +16,13 @@ namespace HollowCrown.Client
     {
         private readonly AbilityDefinition?[]?[] _kits;
         private readonly ClaimantDefinition?[] _claimants;
+        private readonly SpellCatalogue _spells;
 
         public ClaimantKits(GameContent content, WireContent wire)
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (wire == null) throw new ArgumentNullException(nameof(wire));
+            _spells = content.Spells;
             _kits = new AbilityDefinition?[wire.ArchetypeCount][];
             _claimants = new ClaimantDefinition?[wire.ArchetypeCount];
             for (int a = 1; a < wire.ArchetypeCount; a++)
@@ -40,6 +43,17 @@ namespace HollowCrown.Client
 
         /// <summary>The kit of a Claimant archetype, or null (another kind, unknown, out of range).</summary>
         public AbilityDefinition?[]? this[int archetype] => (uint)archetype < (uint)_kits.Length ? _kits[archetype] : null;
+
+        /// <summary>
+        /// What is in this slot of an own Claimant: its kit's, or in the last two the spells it has chosen
+        /// (<see cref="ClaimantPrivate.Spells"/>). Null for an empty slot.
+        /// </summary>
+        public AbilityDefinition? At(int archetype, int slot, ClaimantPrivate own)
+        {
+            if (slot < SpellCatalogue.FirstSlot) return this[archetype]?[slot];
+            int spell = own.Spells[slot - SpellCatalogue.FirstSlot];
+            return spell == 0 ? null : _spells[spell - 1];
+        }
 
         /// <summary>Who a Claimant archetype is, or null as above.</summary>
         public ClaimantDefinition? Claimant(int archetype) => (uint)archetype < (uint)_claimants.Length ? _claimants[archetype] : null;

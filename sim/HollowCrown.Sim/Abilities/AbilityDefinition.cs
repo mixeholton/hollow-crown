@@ -35,6 +35,9 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>What it casts is carried and bought, not learned: its rank is how many are left (<see cref="Devices.DeviceDefinition"/>).</summary>
         public bool IsCarried { get; internal set; }
 
+        /// <summary>One chosen in the shop (<see cref="Spells.SpellCatalogue"/>): it grows by itself and takes no haste.</summary>
+        public bool IsSpell { get; internal set; }
+
         /// <summary>How many of its effects deal physical and how many magic damage: what it says of its nature.</summary>
         public int PhysicalHits { get; internal set; }
         public int MagicHits { get; internal set; }

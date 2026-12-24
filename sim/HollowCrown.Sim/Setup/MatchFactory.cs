@@ -144,7 +144,7 @@ namespace HollowCrown.Sim.Setup
                 Navigation = NavGrid.Build(map),
                 Vision = VisionGrid.Build(map),
                 MapWalls = MapWalls.Build(map),
-                Shop = new Shop(map, content.Regalia),
+                Shop = new Shop(map, content.Regalia, content.Spells),
                 Passages = map.Passages,
             };
             StructureSetup.SpawnAll(world, map, content.Structures);

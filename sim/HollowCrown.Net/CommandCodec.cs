@@ -22,7 +22,7 @@ namespace HollowCrown.Net
 
         public static void Write(BitWriter writer, in Command command)
         {
-            if (command.Type == CommandType.None || command.Type > CommandType.Claim)
+            if (command.Type == CommandType.None || command.Type > CommandType.Last)
                 throw new ArgumentException($"no wire form for {command.Type}", nameof(command));
             writer.WriteBits((uint)command.Type, TypeBits);
             switch (command.Type)
@@ -44,6 +44,7 @@ namespace HollowCrown.Net
                 case CommandType.Buy:
                 case CommandType.Sell:
                 case CommandType.LevelUp:
+                case CommandType.Choose:
                     if (command.Slot < 0) throw new ArgumentException("negative slot", nameof(command));
                     writer.WriteVarUInt((uint)command.Slot);
                     break;
@@ -80,6 +81,7 @@ namespace HollowCrown.Net
                 case CommandType.Buy:
                 case CommandType.Sell:
                 case CommandType.LevelUp:
+                case CommandType.Choose:
                     uint raw = reader.ReadVarUInt();
                     if (raw > int.MaxValue) return false;
                     slot = (int)raw;

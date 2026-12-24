@@ -61,11 +61,11 @@ namespace HollowCrown.Sim.Abilities
             }
         }
 
-        /// <summary>Cooldown in ticks after ability haste: seconds × 100 / (100 + haste). Negative haste counts as 0.</summary>
+        /// <summary>Cooldown in ticks after ability haste: seconds × 100 / (100 + haste). Negative haste counts as 0, any for a spell.</summary>
         public static long CooldownTicks(AbilityDefinition ability, int rank, UnitStats stats)
         {
             float haste = stats.Get(StatId.AbilityHaste);
-            if (haste < 0f) haste = 0f;
+            if (haste < 0f || ability.IsSpell) haste = 0f;
             return SimInfo.SecondsToTicks(ability.Cooldown.At(rank) * 100f / (100f + haste));
         }
 
@@ -75,6 +75,8 @@ namespace HollowCrown.Sim.Abilities
             {
                 case TargetFilter.Enemy: return target.Team != caster.Team;
                 case TargetFilter.Ally: return target.Team == caster.Team;
+                case TargetFilter.Rival: return target.Team != caster.Team && target.Role == UnitRole.Claimant;
+                case TargetFilter.Beast: return target.Team != caster.Team && target.Role == UnitRole.Expendable;
                 default: return true;
             }
         }

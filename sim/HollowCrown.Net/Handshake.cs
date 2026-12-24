@@ -24,8 +24,9 @@ namespace HollowCrown.Net
         /// 14: an own Claimant's stats. 15: how often each piece of its Regalia has grown.
         /// 16: the draught it is under and how long it still works, what it pierces, and what everybody was last seen carrying.
         /// 19: which Levies and monsters were killed just now, for showing them fall.
+        /// 20: which spells an own Claimant has chosen, and choosing them.
         /// </summary>
-        public const uint Version = 19;
+        public const uint Version = 20;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

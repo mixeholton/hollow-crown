@@ -17,5 +17,9 @@ namespace HollowCrown.Sim.Commands
         Ping,
         /// <summary>Walk to the Hollow Crown and channel to take it.</summary>
         Claim,
+        /// <summary>Put a spell in one of the two slots for them, at the shop.</summary>
+        Choose,
+        /// <summary>The last there is; all from <see cref="Move"/> to here travel and are recorded.</summary>
+        Last = Choose,
     }
 }

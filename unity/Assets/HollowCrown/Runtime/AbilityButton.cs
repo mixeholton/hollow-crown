@@ -26,14 +26,18 @@ namespace HollowCrown.View
         private double _readyAt = double.NegativeInfinity;
         private float _flash, _beat = 1f;
 
+        private readonly bool _always;
+
         /// <param name="size">Its side: less for what is carried than for an ability.</param>
-        internal AbilityButton(InputAction key, float size)
+        /// <param name="always">Its empty frame shows too: something may be chosen for it.</param>
+        internal AbilityButton(InputAction key, float size, bool always = false)
         {
+            _always = always;
             OwnHudView.Box(Root, OwnHudView.Slot, OwnHudView.Trim);
             Root.style.width = Root.style.height = size;
             Root.style.marginLeft = Root.style.marginRight = 3;
             Root.style.marginTop = 24;
-            Root.style.display = DisplayStyle.None;
+            Root.style.display = always ? DisplayStyle.Flex : DisplayStyle.None;
             foreach (VisualElement layer in new VisualElement[] { Picture, Veil, Sweep, Flash, Seconds })
             {
                 OwnHudView.Cover(layer);
@@ -64,7 +68,7 @@ namespace HollowCrown.View
             ref HudAbility was = ref Shown;
             if (!ReferenceEquals(a.Definition, was.Definition))
             {
-                Root.style.display = a.Definition == null ? DisplayStyle.None : DisplayStyle.Flex;
+                Root.style.display = a.Definition == null && !_always ? DisplayStyle.None : DisplayStyle.Flex;
                 Picture.Picture = a.Definition == null ? null : Client.Picture.Of(a.Definition.Id);
                 for (int i = 0; i < Pips.Length; i++)
                     Pips[i].style.display = a.Definition != null && i < a.Definition.MaxRank ? DisplayStyle.Flex : DisplayStyle.None;

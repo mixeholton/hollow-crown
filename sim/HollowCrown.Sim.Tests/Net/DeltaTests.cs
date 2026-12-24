@@ -101,6 +101,29 @@ public class DeltaTests
         }
     }
 
+    /// <summary>One spell for another at the same rank: nothing else of the player's changes with it.</summary>
+    [Test]
+    public void A_spell_changed_alone_is_told()
+    {
+        MatchSession s = MatchFactory.Create(Content, MatchConfig.Standard(1, 3));
+        var server = new SnapshotHistory();
+        var client = new SnapshotHistory();
+        var buffer = new byte[64 * 1024];
+        var writer = new BitWriter(buffer);
+        foreach (int spell in new[] { 0, 1, 2, 2 })
+        {
+            uint before = (uint)s.World.Tick;
+            s.World.Commands.Enqueue(Command.Choose(s.Team1[0].Id, spell, 1));
+            s.Match.Step();
+            Snapshot sent = server.Capture(s.World, TeamId.Team1, Wire);
+            writer.Reset();
+            Assert.That(server.Write(writer, sent.Tick, spell == 0 ? 0 : before, out bool delta), Is.True);
+            Assert.That(delta, Is.EqualTo(spell != 0));
+            Assert.That(client.TryReceive(buffer, writer.ByteCount, Wire, out Snapshot? got), Is.True);
+            Assert.That(got!.Private(0).Spells, Is.EqualTo(new[] { 0, spell + 1 }));
+        }
+    }
+
     [Test]
     public void A_delta_is_a_small_part_of_a_full_snapshot()
     {

@@ -8,6 +8,7 @@ using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 using HollowCrown.View;
@@ -109,8 +110,8 @@ namespace HollowCrown.Tests
             Assert.That(_view.Clock.text, Is.EqualTo("0:00"));
             Assert.That(_view.HealthFill.style.scale.value.value.x, Is.EqualTo(1f));
             Assert.That(Displayed(_view.Channel), Is.False);
-            string[] keys = { "Q", "W", "E", "R", "D", "F" };
-            for (int s = 0; s < AbilitySlots.Count; s++)
+            string[] keys = { "Q", "W", "E", "R", "D", "F", "1", "2" };
+            for (int s = 0; s < SpellCatalogue.FirstSlot; s++)
             {
                 AbilityButton b = _view.Ability(s);
                 Assert.That(b.Key.text, Is.EqualTo(keys[s]));
@@ -121,6 +122,25 @@ namespace HollowCrown.Tests
                 for (int i = 0; i < b.Pips.Length; i++)
                     Assert.That(Displayed(b.Pips[i]), Is.EqualTo(i < _me.Abilities[s].Definition!.MaxRank), $"slot {s}, rank {i + 1}");
             }
+        }
+
+        [Test]
+        public void The_places_for_spells_stand_empty_until_one_is_chosen_and_say_where_to_get_it()
+        {
+            int first = SpellCatalogue.FirstSlot;
+            Show();
+            for (int s = first; s < AbilitySlots.Count; s++)
+            {
+                Assert.That((Displayed(_view.Ability(s).Root), _view.Ability(s).Key.text, Plus(_view.Ability(s))), Is.EqualTo((true, (s - first + 1).ToString(), false)));
+                Assert.That(_view.Ability(s).Picture.Picture, Is.Null);
+            }
+            RuntimePanels.Layout();
+            _view.Point(_view.Ability(first).Root.worldBound.center, _hud);
+            Assert.That(_view.Hint.Body.text, Does.Contain("shop"));
+            Assert.That(_session.World.Shop!.TryChoose(_me, SpellCatalogue.Code(1, 1)), Is.True);
+            Show();
+            Assert.That(_view.Ability(first + 1).Picture.Picture, Is.Not.Null.And.SameAs(Picture.Of(Content.Spells[1].Id)));
+            Assert.That(Displayed(_view.Ability(first).Root), Is.True);
         }
 
         [Test]
@@ -241,9 +261,9 @@ namespace HollowCrown.Tests
             Assert.That(screen.width, Is.EqualTo(1080f * width / height).Within(2f));
             Assert.That(panel.yMax, Is.EqualTo(screen.yMax).Within(1f));
             Assert.That(panel.center.x, Is.EqualTo(screen.center.x).Within(1f));
-            Assert.That(panel.width, Is.InRange(900f, 1000f));
+            Assert.That(panel.width, Is.InRange(1000f, 1150f));
             Assert.That(panel.height, Is.InRange(130f, 200f), "at most a fifth of the screen");
-            foreach (VisualElement part in new VisualElement[] { _view.LevelText, _view.HealthText, _view.ResourceText, _view.GoldText, _view.Regalia(5), _view.Ability(0).Root, _view.Ability(3).Root })
+            foreach (VisualElement part in new VisualElement[] { _view.LevelText, _view.HealthText, _view.ResourceText, _view.GoldText, _view.Regalia(5), _view.Ability(0).Root, _view.Ability(3).Root, _view.Ability(7).Root })
             {
                 Rect r = part.worldBound;
                 Assert.That(r.xMin >= panel.xMin && r.xMax <= panel.xMax && r.yMin >= panel.yMin && r.yMax <= panel.yMax, Is.True, $"{r} in {panel}");

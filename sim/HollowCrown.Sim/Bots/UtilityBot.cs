@@ -68,6 +68,7 @@ namespace HollowCrown.Sim.Bots
             }
             // Channelling a recall: leave it alone unless something is about to break it anyway.
             if (me.Order.Type == OrderType.Recall && !UnderThreat(context)) return;
+            if (BotSpells.TryUse(context, _seat)) return;
             if (BotDevices.TrySetDown(context, _seat, _reasoner.Current?.Name == "retreat")) return;
             _reasoner.Think(context);
         }

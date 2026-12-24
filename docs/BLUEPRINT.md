@@ -1014,6 +1014,40 @@ Claimants ran from 28% to 72% at first, since those who scale with ability power
 of tuning, 40% to 61% and 101 matches to 99 between the sides (seed 31337). Still out: Tobias 61, Linnet 59, Kesh and
 Brakka 40. **[Certain]** A run of 200 puts a Claimant some 4 points off by luck alone; finer tuning waits for the new map.
 
+### Spells of one's choice (sim: `Spells/SpellCatalogue`, content in `content/spells/spells.json`)
+
+Asked for by the owner after the third playtest: a portal, burn, heal, slow, stun, a small wall, speed, a heavy blow at
+monsters and some more, two at a time, chosen in the shop, with long cooldowns that no choosing wins back. They are free,
+cost no resource, take no skill point and no haste; what has ranks gets them at levels 1, 6, 11 and 16. Keys 1 and 2.
+**[Guessing]** All numbers.
+
+| Spell | What it does | Again after |
+|---|---|---|
+| Servant's Door | 3 s standing still, then beside the own Bulwark nearest to the spot aimed at, anywhere on the map | 240 s |
+| Candle Step | at once 4.5 m away, through walls and bodies, rooted or not | 240 s |
+| King's Brand | an enemy Claimant burns: 80, 180, 280 or 400 true damage in 4 s | 180 s |
+| Mending Prayer | heals 90 to 310, oneself and allies within 6 m | 210 s |
+| Funeral Bells | slows by 40 % for 2.5 s, 2.5 m round | 180 s |
+| Gaoler's Grip | stuns one enemy Claimant for 0.8 to 1.1 s | 210 s |
+| Fallen Stones | a wall 3 m long for 3 s | 150 s |
+| Rider's Haste | 30 % faster for 6 s | 180 s |
+| Second Skin | a shield of 110 to 390 for 2.5 s | 180 s |
+| Headsman's Due | 350 to 950 true damage to a monster or a Levy, never to a Claimant | 75 s |
+
+*How it is made:* two more ability slots (6 and 7), so aiming, casting, prediction, HUD and wire are an ability's.
+`Command.Choose` carries spell and place in one number and is good where the shop is. A new spell waits out what the old
+one in its place had left; one that changes places takes its own time along, so the sum of what is left never shrinks,
+whatever is chosen. A cast asked for with the spell put away goes with it. Protocol 20: a Claimant's own team is told
+which two it has. A left click on the minimap casts an aimed spell that reaches across the map.
+
+*Bots* (`Bots/BotSpells`) take the two advised for their role and keep each for its moment: step, haste or stones when
+an enemy is near and they have 30 % health left; shield and prayer at 45 %; brand, grip and bells on an enemy at half his
+health; the blow when it fells the monster; the door back to a lane 50 m off once healed. Hard bots with spells against
+Hard bots without: 32 of 64, so they gain bots nothing yet; Hard against Medium, both with them: 36 of 64, was 46
+before the spells and before denying and the Levies' new targets. As many fights and falls as without (24 line-ups, 20
+minutes each: 14.6 falls to 14.8). **[Certain]** The counts; **[Guessing]** that it is the steps out of danger that save
+the worse side more often.
+
 **Gold income and recall** (`Economy/IncomeSystem`, `Economy/RecallSystem`, `content/economy/economy.json`):
 Claimants in the match on tick 1 get 500 starting gold, then 2 gold every whole second from 1:30, alive or dead.
 `Recall` channels 8 s standing still, then puts the Claimant on its respawn point. It breaks like the crown channel:

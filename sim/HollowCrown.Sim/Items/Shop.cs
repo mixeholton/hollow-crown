@@ -1,3 +1,4 @@
+using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Stats;
@@ -21,13 +22,16 @@ namespace HollowCrown.Sim.Items
         private readonly RegaliaDefinition?[] _trial = new RegaliaDefinition?[Inventory.Slots];
         private readonly int[] _parts = new int[MostParts];
 
-        public Shop(MapDefinition map, RegaliaCatalogue catalogue)
+        public Shop(MapDefinition map, RegaliaCatalogue catalogue, Spells.SpellCatalogue? spells = null)
         {
             Catalogue = catalogue;
+            Spells = spells;
             for (int i = 0; i < map.Spawns.Count; i++) _shopOf[(int)map.Spawns[i].Team] = map.Spawns[i].Position;
         }
 
         public RegaliaCatalogue Catalogue { get; }
+        /// <summary>The spells to choose from; null in a world without.</summary>
+        public Spells.SpellCatalogue? Spells { get; }
 
         public Vec2 ShopOf(TeamId team) => _shopOf[(int)team];
 
@@ -162,6 +166,9 @@ namespace HollowCrown.Sim.Items
             Add(world, unit, target, regalia);
             return true;
         }
+
+        /// <summary>Puts a spell in one of the two slots for them; <paramref name="code"/> as <see cref="Command.Choose"/> has it.</summary>
+        public bool TryChoose(Unit unit, int code) => Spells != null && CanShop(unit) && Spells.Choose(unit, code);
 
         public bool TrySell(Unit unit, int slot)
         {

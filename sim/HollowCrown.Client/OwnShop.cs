@@ -42,7 +42,7 @@ namespace HollowCrown.Client
 
         internal OwnShop(GameContent content)
         {
-            _shop = new Shop(content.Map, content.Regalia);
+            _shop = new Shop(content.Map, content.Regalia, content.Spells);
             _offers = new ShopOffer[content.Regalia.Count];
             for (int i = 0; i < _offers.Length; i++) _offers[i].Definition = content.Regalia[i];
             Close();

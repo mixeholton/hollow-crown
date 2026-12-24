@@ -125,7 +125,7 @@ public class OwnHudTests
             }
         }
         TestContext.Progress.WriteLine($"{string.Join(", ", Enum.GetValues<AbilityState>().Select(s => $"{s} {seen[(int)s]}"))}, casting {casting}, may level {levels}, dead {dead}, recalling {recalls}, at a door {doors}");
-        Assert.That(seen[(int)AbilityState.Empty], Is.Zero, "whoever plays has six");
+        Assert.That(seen[(int)AbilityState.Empty], Is.AtMost(100), "whoever plays has eight, from the first visit to the shop");
         Assert.That(seen.Skip(1), Has.All.GreaterThan(0), "every other state came up");
         Assert.That(new[] { casting, levels, dead, recalls, doors }, Has.All.GreaterThan(0));
     }
@@ -393,7 +393,7 @@ public class OwnHudTests
         Assert.That(rig.Hud.Ability(0).CooldownShare, Is.EqualTo(30 / whole).Within(1e-4f), "nothing kept of the old sweep");
         Assert.That(rig.Hud.Update(rig.Snapshot, UnitId.None), Is.False);
         Assert.Throws<ArgumentNullException>(() => rig.Hud.Update(null!, rig.Me.Id));
-        Assert.Throws<IndexOutOfRangeException>(() => rig.Hud.Ability(6));
+        Assert.Throws<IndexOutOfRangeException>(() => rig.Hud.Ability(AbilitySlots.Count));
     }
 
     [Test]

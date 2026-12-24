@@ -24,6 +24,7 @@ Enter ends it.
 | Right mouse button | walk, or attack what you point at |
 | Q W E R | aim an ability, then the **left mouse button** casts it there; right button calls it off. Drawn on the ground while you aim: the thin ring is how far it reaches, the filled shape what it hits. White: it goes off. Orange: too far, you walk there first. Grey: not now |
 | D, F | set down a Watch Candle (sight) or a Rusty Shackle (a hidden trap); buy them in the shop first |
+| 1, 2 | the two **spells** you chose in the shop, aimed and cast like an ability. The Servant's Door reaches the whole map: press its key, then click on the **minimap** |
 | Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
 | A, then left button | walk there and attack what you meet |
 | Right button on a Levy of **your own** whose bar has a white rim | deny it: the enemy gets no gold for it and half the experience. A, then left button, does it from half its health down |
@@ -84,6 +85,9 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 
 10. **Sound:** nobody has heard it before you: it was made by script and measured, not listened to. Which sound annoyed you first?
     Which did you not understand? In a big fight, could you still hear that you were in danger? Is the music too loud, too dull?
+
+11. **Spells:** press P at the start and choose two in the middle window (free; "for your role" marks the two advised). Which did you
+    take, which was never worth it? Four minutes is long: too long? Changing them later wins no time back, on purpose.
 
 Not in yet, so no need to write them down: the new map, more effects.
 

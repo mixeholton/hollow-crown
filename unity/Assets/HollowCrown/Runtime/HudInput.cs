@@ -7,7 +7,7 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// The pointer on the HUD (M6 HUD c). Each frame, before the orders: the shop key opens and closes the shop, Escape
-    /// closes it, and a click on the HUD, with either button, buys the piece under it, sells the piece held, or spends a
+    /// closes it, and a click on the HUD, with either button, buys the piece under it, sells the piece held, chooses a spell, or spends a
     /// skill point on the ability whose + it hits. It asks only for what the HUD shows as possible; the server decides.
     /// The scoreboard is up while its key is held; orders go through it to the ground, but no click reaches the shop
     /// behind it (M6 HUD f). On the minimap the left button looks there while held and the right one walks there (M6 HUD e).
@@ -87,8 +87,17 @@ namespace HollowCrown.View
                 if (model.Shop.IsOpen && model.Shop.SellPrice(held) > 0) controls.Sell(held);
                 return;
             }
+            if (_shop.Shown && ClickSpell(controls, model, at)) return;
             int slot = _hud.LevelAt(at);
             if (slot >= 0) controls.LevelUp(slot);
+        }
+
+        private bool ClickSpell(PlayerControls controls, OwnHud model, Vector2 at)
+        {
+            int place = _shop.Spells.PlaceAt(at), spell = _shop.Spells.SpellAt(at);
+            if (place >= 0) model.Spells.Pick(place);
+            else if (spell >= 0 && model.Shop.IsOpen && model.Spells.Held(model.Spells.Place) != spell) controls.Choose(spell, model.Spells.Place);
+            return place >= 0 || spell >= 0;
         }
     }
 }

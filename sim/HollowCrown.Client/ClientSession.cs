@@ -307,8 +307,8 @@ namespace HollowCrown.Client
         /// </summary>
         public bool Queue(in Command command)
         {
-            if (command.Type == CommandType.None || command.Type > CommandType.Claim) return false;
-            if ((command.Type == CommandType.Buy || command.Type == CommandType.Sell || command.Type == CommandType.LevelUp) && command.Slot < 0)
+            if (command.Type == CommandType.None || command.Type > CommandType.Last) return false;
+            if ((command.Type == CommandType.Buy || command.Type == CommandType.Sell || command.Type == CommandType.LevelUp || command.Type == CommandType.Choose) && command.Slot < 0)
                 return false;
             if (_openCount == _open.Length) return false;
             _open[_openCount++] = command;

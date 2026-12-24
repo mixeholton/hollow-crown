@@ -39,7 +39,7 @@ namespace HollowCrown.Client
             _history = new PerceptionHistory(team, Snapshot.MaxUnits, bot.ReactionTicks);
             _self = new ClientSelf(content, wire);
             _brain = new TeamBrain(team, Snapshot.MaxUnits);
-            _shop = new Shop(content.Map, content.Regalia);
+            _shop = new Shop(content.Map, content.Regalia, content.Spells);
         }
 
         public IBot Bot => _bot;

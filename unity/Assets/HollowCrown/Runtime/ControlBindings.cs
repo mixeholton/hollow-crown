@@ -5,7 +5,7 @@ namespace HollowCrown.View
     /// <summary>
     /// The player's actions and their default keys (M6 input c), built in code so the defaults live in one readable
     /// place; a player's own keys go on top as binding overrides (rebinding, M10). Mouse: right button orders (move or
-    /// attack), left button confirms an aim. Keyboard: Q W E R the four abilities, D F the two spare slots, A
+    /// attack), left button confirms an aim. Keyboard: Q W E R the four abilities, D F the two spare slots, 1 2 the two spells of one's choice, A
     /// attack-move, S stop, Escape cancels, Alt held casts on oneself, Ctrl held levels an ability up instead of casting
     /// it, B recalls, P opens the shop, Tab held shows the scoreboard; Space held centres the camera, Y locks it; F9 turns the
     /// music off and on, F10 and F11 make everything quieter and louder.
@@ -17,8 +17,8 @@ namespace HollowCrown.View
             Cancel = "Cancel", SelfCast = "SelfCast", LevelUp = "LevelUp", Recall = "Recall", Shop = "Shop", Score = "Score", CameraCentre = "CameraCentre", CameraLock = "CameraLock",
             Music = "Music", Quieter = "Quieter", Louder = "Louder";
 
-        /// <summary>Default keys of ability slots 0 to 5.</summary>
-        public static readonly string[] AbilityKeys = { "<Keyboard>/q", "<Keyboard>/w", "<Keyboard>/e", "<Keyboard>/r", "<Keyboard>/d", "<Keyboard>/f" };
+        /// <summary>Default keys of ability slots 0 to 7.</summary>
+        public static readonly string[] AbilityKeys = { "<Keyboard>/q", "<Keyboard>/w", "<Keyboard>/e", "<Keyboard>/r", "<Keyboard>/d", "<Keyboard>/f", "<Keyboard>/1", "<Keyboard>/2" };
 
         public static string Ability(int slot) => "Ability" + slot;
 

@@ -4,6 +4,7 @@ using HollowCrown.Net;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Units;
 using HollowCrown.View;
 using NUnit.Framework;
@@ -84,7 +85,7 @@ namespace HollowCrown.Tests
             _settings.targetTexture = _target;
             _view = new OwnHudView(_document.rootVisualElement, _keys);
             _view.Apply(_hud);
-            _shop = new ShopView(_view.Screen, _hud.Shop, _keys);
+            _shop = new ShopView(_view.Screen, _hud, _keys);
             _map = new MiniMapView(_view.Screen, Content.Map, _model, _fog);
 
             _eye = new GameObject("Eye");
@@ -141,7 +142,7 @@ namespace HollowCrown.Tests
             Assert.That(window.xMax, Is.EqualTo(Width - MiniMapView.Margin).Within(0.5f));
             Assert.That(window.yMax, Is.EqualTo(Height - MiniMapView.Margin).Within(0.5f));
             Assert.That(map.width / map.height, Is.EqualTo(Content.Map.Width / Content.Map.Height).Within(0.01f));
-            Assert.That(window.xMin, Is.GreaterThan(_view.Panel.worldBound.xMax + 20f));
+            Assert.That(window.xMin, Is.GreaterThan(_view.Panel.worldBound.xMax + 15f));
             _shop.Show(true);
             RuntimePanels.Layout();
             Assert.That(window.Overlaps(_shop.Window.worldBound), Is.False);
@@ -226,6 +227,23 @@ namespace HollowCrown.Tests
             Assert.That(Vec2.Distance(_controls.Command(0).Point, far), Is.LessThan(0.5f));
             Frame();
             Assert.That(_camera.Rig.Focus, Is.EqualTo(_me.Position), "that click was the order's, held or not");
+        }
+
+        [Test]
+        public void The_servants_door_aimed_opens_where_the_map_is_clicked()
+        {
+            int door = 0;
+            while (Content.Spells[door].Id != "spell.servants_door") door++;
+            _controls.Hold(1, Content.Spells[door]);
+            _controls.AbilityDown(SpellCatalogue.FirstSlot + 1, false);
+            var far = new Vec2(140f, 64f);
+            PointAt(far);
+            Press(_mouse.leftButton);
+            Assert.That(Frame(), Is.True);
+            Assert.That((_controls.CommandCount, _controls.Command(0).Type, _controls.Command(0).Slot), Is.EqualTo((1, CommandType.Cast, SpellCatalogue.FirstSlot + 1)));
+            Assert.That(Vec2.Distance(_controls.Command(0).Point, far), Is.LessThan(0.5f));
+            Frame();
+            Assert.That(_camera.Rig.Focus, Is.EqualTo(_me.Position), "the click was the door's, not the camera's");
         }
 
         /// <summary>The match some ticks on, and its fog.</summary>

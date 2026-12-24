@@ -500,6 +500,9 @@ public class SnapshotTests
         Assert.That(Rewritten(s, w => w.SwapFirstTwo = true), Is.False, "units out of order");
         Assert.That(Rewritten(s, w => w.Archetype = Wire.ArchetypeCount), Is.False, "unknown archetype");
         Assert.That(Rewritten(s, w => w.Regalia = Wire.RegaliaCount + 1), Is.False, "unknown Regalia");
+        Assert.That(Rewritten(s, w => w.Spell = Wire.SpellCount, out Snapshot taught) && taught.Private(0).Spells[1] == Wire.SpellCount, Is.True, "the last spell there is");
+        Assert.That(Rewritten(s, w => w.Spell = 1, out Snapshot untaught) && !untaught.ContentEquals(taught), Is.True, "another spell is another snapshot");
+        Assert.That(Rewritten(s, w => w.Spell = Wire.SpellCount + 1), Is.False, "a spell that does not exist");
         Assert.That(Rewritten(s, w => w.Lane = Wire.LaneCount), Is.True, "the last lane there is");
         Assert.That(Rewritten(s, w => w.Lane = Wire.LaneCount + 1), Is.False, "a lane the map does not have");
         Assert.That(Rewritten(s, w => w.DuplicatePrivate = true), Is.False, "the same Claimant twice");
@@ -552,7 +555,7 @@ public class SnapshotTests
 
     private sealed class Lie
     {
-        public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1;
+        public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1, Spell = -1;
         public int Speed = -1, Dim = -1, OtherStat = -1;
         public int? LastStat;
         public uint? LanternRadius;
@@ -641,6 +644,8 @@ public class SnapshotTests
                 w.WriteRanged(p.Ranks[a], 0, Snapshot.MaxRank);
                 w.WriteVarUInt((uint)p.CooldownTicks[a]);
             }
+            for (int c = 0; c < p.Spells.Length; c++)
+                w.WriteRanged(i == 0 && c == 1 && l.Spell >= 0 ? l.Spell : p.Spells[c], 0, HollowCrown.Sim.Spells.SpellCatalogue.MostSpells);
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)
                 w.WriteVarUInt((uint)(i == 0 && r == 0 && l.Regalia >= 0 ? l.Regalia : p.Regalia[r]) << 1); // none of them has grown
             w.WriteBool(false); // nor is anyone under a draught

@@ -5,6 +5,7 @@ using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Objectives;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Abilities;
@@ -159,6 +160,8 @@ namespace HollowCrown.Net
         /// <summary>Ticks until respawn; 0 while alive.</summary>
         public int RespawnTicks;
         public readonly int[] Ranks = new int[AbilitySlots.Count];
+        /// <summary>The spells it has chosen, by <see cref="WireContent.SpellIndex"/>; 0 for none.</summary>
+        public readonly int[] Spells = new int[SpellCatalogue.Places];
         /// <summary>Ticks until each ability is ready; 0 when it is.</summary>
         public readonly int[] CooldownTicks = new int[AbilitySlots.Count];
         /// <summary>Each inventory slot's Regalia as catalogue index + 1; 0 for empty.</summary>
@@ -387,6 +390,7 @@ namespace HollowCrown.Net
                         p.Ranks[a] = Math.Min(MaxRank, slot.Rank);
                         p.CooldownTicks[a] = (int)Math.Min(int.MaxValue, Math.Max(0, slot.ReadyAtTick - tick));
                     }
+                    for (int s = 0; s < p.Spells.Length; s++) p.Spells[s] = content.SpellIndex(u.Abilities[SpellCatalogue.FirstSlot + s].Definition);
                     for (int r = 0; r < Inventory.Slots; r++)
                     {
                         RegaliaDefinition? item = u.Regalia[r];
@@ -1100,6 +1104,7 @@ namespace HollowCrown.Net
                 w.WriteRanged(p.Ranks[a], 0, MaxRank);
                 w.WriteVarUInt((uint)p.CooldownTicks[a]);
             }
+            WriteSpells(w, p);
             WriteRegalia(w, p);
             WriteDraught(w, p);
             WriteOrder(w, p);
@@ -1134,6 +1139,21 @@ namespace HollowCrown.Net
             bool ok = ReadInt(r, out int raw);
             ticksAgo = raw - 1;
             return ok;
+        }
+
+        private static void WriteSpells(BitWriter w, ClaimantPrivate p)
+        {
+            for (int s = 0; s < p.Spells.Length; s++) w.WriteRanged(p.Spells[s], 0, SpellCatalogue.MostSpells);
+        }
+
+        private static bool ReadSpells(BitReader r, WireContent content, ClaimantPrivate p)
+        {
+            for (int s = 0; s < p.Spells.Length; s++)
+            {
+                p.Spells[s] = r.ReadRanged(0, SpellCatalogue.MostSpells);
+                if (p.Spells[s] > content.SpellCount) return false;
+            }
+            return !r.IsBad;
         }
 
         /// <summary>Each slot's piece, doubled, and one more if it has grown: then how often follows.</summary>
@@ -1184,7 +1204,7 @@ namespace HollowCrown.Net
                 p.Ranks[a] = r.ReadRanged(0, MaxRank);
                 if (!ReadInt(r, out p.CooldownTicks[a])) return false;
             }
-            if (!ReadRegalia(r, content, p) || !ReadDraught(r, content, p)) return false;
+            if (!ReadSpells(r, content, p) || !ReadRegalia(r, content, p) || !ReadDraught(r, content, p)) return false;
             if (!ReadOrder(r, p) || !ReadHit(r, out p.HitTicksAgo) || !ReadMotion(r, p)) return false;
             p.AimedAtBy = ReadOptionalId(r);
             return OwnStats.Read(r, p.Stats);

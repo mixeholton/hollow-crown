@@ -100,7 +100,7 @@ public class PlayerControlsTests
         Assert.That(grael, Is.Not.Null);
         Assert.That(grael!.Length, Is.EqualTo(AbilitySlots.Count));
         Assert.That(grael.Take(4).Select(d => d!.Id), Is.EqualTo(Content.Claimants.Get("claimant.grael").Abilities.Select(d => d.Id)));
-        Assert.That(grael.Skip(4), Is.EqualTo(new[] { Content.Devices[0].Ability, Content.Devices[1].Ability }), "and what everybody can carry");
+        Assert.That(grael.Skip(4), Is.EqualTo(new[] { Content.Devices[0].Ability, Content.Devices[1].Ability, null, null }), "and what everybody can carry; the spells are its own choice");
         Assert.That(Kits[0], Is.Null, "the unknown archetype");
         Assert.That(Kits[Archetype(Content.Levies.Ids.First())], Is.Null, "a Levy has no kit");
         Assert.That(Kits[-1], Is.Null);

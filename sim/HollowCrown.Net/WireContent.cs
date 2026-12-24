@@ -18,6 +18,7 @@ namespace HollowCrown.Net
         private readonly Dictionary<string, int> _abilityIndex;
         private readonly Lane[] _lanes;
         private readonly int[] _growsMost, _lasts;
+        private readonly Sim.Spells.SpellCatalogue _spells;
 
         public WireContent(GameContent content)
         {
@@ -30,6 +31,7 @@ namespace HollowCrown.Net
             for (int i = 0; i < content.Devices.Count; i++) ids.Add(content.Devices[i].Id);
             (_archetypes, _archetypeIndex) = Number(ids, "archetype");
             (_abilities, _abilityIndex) = Number(new List<string>(content.Abilities.Ids), "ability");
+            _spells = content.Spells;
             RegaliaCount = content.Regalia.Count;
             _growsMost = new int[RegaliaCount + 1];
             _lasts = new int[RegaliaCount + 1];
@@ -63,6 +65,10 @@ namespace HollowCrown.Net
         public int GrowsMost(int regalia) => _growsMost[regalia];
         /// <summary>How many ticks the draught of this wire number works; 0 for what is no draught.</summary>
         public int Lasts(int regalia) => _lasts[regalia];
+
+        /// <summary>Spells on the wire: their place in the catalogue + 1, 0 for none.</summary>
+        public int SpellCount => _spells.Count;
+        public int SpellIndex(Sim.Abilities.AbilityDefinition? spell) => _spells.IndexOf(spell) + 1;
 
         public string Archetype(int index) => _archetypes[index];
 

@@ -10,6 +10,7 @@ using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Jungle;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Units;
 using HollowCrown.View;
 using UnityEngine;
@@ -40,6 +41,8 @@ namespace HollowCrown.Editor
             session.World.Shop!.TryBuy(session.World, me, content.Regalia.Get("regalia.pilgrim_boots").Index);
             EconomySystem.GrantExperience(me, (Progression.TotalExperienceFor(7) + Progression.TotalExperienceFor(8)) / 2);
             foreach (int slot in new[] { 0, 1, 2, 0, 3, 4 }) me.Abilities.Learn(slot);
+            session.World.Shop!.TryChoose(me, SpellCatalogue.Code(content.Spells.Advised(content.Claimants.Get(me.Archetype).Role, 0), 0));
+            if (!shop) session.World.Shop!.TryChoose(me, SpellCatalogue.Code(content.Spells.Advised(content.Claimants.Get(me.Archetype).Role, 1), 1));
             for (int t = 0; t < (shop ? 400 : 95) * 30; t++) session.Match.Step();
             if (shop) session.World.Shop!.TryBuy(session.World, me, content.Regalia.Get("regalia.kingsbane").Index);
             if (!shop) session.World.Commands.Enqueue(Command.Recall(me.Id));
@@ -63,7 +66,7 @@ namespace HollowCrown.Editor
             }
             Overlay(target, hud, (view, keys) =>
             {
-                var window = new ShopView(view.Screen, hud.Shop, keys);
+                var window = new ShopView(view.Screen, hud, keys);
                 window.Show(shop);
                 window.Apply(hud);
                 if (shop)
@@ -95,11 +98,11 @@ namespace HollowCrown.Editor
         /// Claimants or more near one of Team 1's, two of each side at least; the units as drawn and the bars over them.
         /// Then on, for a moment, until one of the player's own hits has just landed.
         /// </summary>
-        /// <param name="board">With the scoreboard up instead, at the first moment with two deaths in the kill feed.</param>
+        /// <param name="board">With the scoreboard up instead, once somebody has fallen; the next is felled for the picture, to have two in the kill feed.</param>
         /// <param name="shoot">Takes the picture and calls back with it, to draw the HUD over it.</param>
-        public static void Fight(GameContent content, Camera camera, GreyboxMaterials materials, bool board, Action<Action<RenderTexture>> shoot, ulong seed = 9)
+        public static void Fight(GameContent content, Camera camera, GreyboxMaterials materials, bool board, Action<Action<RenderTexture>> shoot)
         {
-            MatchConfig config = MatchConfig.Standard(5, seed);
+            MatchConfig config = MatchConfig.Standard(5, 9);
             MatchSession session = MatchFactory.Create(content, config);
             var driver = new BotDriver(session.World, BotMatch.Utilities(session, content, config));
             var wire = new WireContent(content);
@@ -119,14 +122,11 @@ namespace HollowCrown.Editor
                 events.Update(known);
                 if (session.World.Tick < 3 * 60 * 30) continue;
                 score.Update(snapshot, UnitId.None);
+                if (board && score.FeedCount == 1 && session.Team2.FirstOrDefault(u => !u.IsDead) is Unit next)
+                    session.World.Combat.Deal(session.Team1.FirstOrDefault(u => !u.IsDead), next, DamageType.True, 1e6f);
                 me = !board ? InAFight(session) : score.FeedCount >= 2 ? session.Team1.FirstOrDefault(u => !u.IsDead) : null;
             }
-            if (me == null)
-            {
-                if (seed >= 14) throw new InvalidOperationException("no such moment in six matches of twenty minutes");
-                Fight(content, camera, materials, board, shoot, seed + 1);
-                return;
-            }
+            if (me == null) throw new InvalidOperationException("no such moment in a match of twenty minutes");
 
             var history = new SnapshotHistory();
             var interpolator = new SnapshotInterpolator();

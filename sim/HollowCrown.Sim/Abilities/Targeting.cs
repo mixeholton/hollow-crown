@@ -19,6 +19,10 @@ namespace HollowCrown.Sim.Abilities
         Enemy,
         Ally,
         Any,
+        /// <summary>An enemy Claimant.</summary>
+        Rival,
+        /// <summary>A monster or an enemy Levy.</summary>
+        Beast,
     }
 
     /// <summary>Aiming rules of an ability.</summary>

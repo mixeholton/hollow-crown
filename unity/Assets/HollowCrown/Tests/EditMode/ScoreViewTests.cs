@@ -67,7 +67,7 @@ namespace HollowCrown.Tests
             _target = new RenderTexture(Width, Height, 0);
             _settings.targetTexture = _target;
             _panel = new OwnHudView(_document.rootVisualElement, _keys);
-            _shop = new ShopView(_panel.Screen, _hud.Shop, _keys);
+            _shop = new ShopView(_panel.Screen, _hud, _keys);
             _view = new ScoreView(_panel.Screen);
             _input = new HudInput(_panel, _shop, score: _view);
             Step();

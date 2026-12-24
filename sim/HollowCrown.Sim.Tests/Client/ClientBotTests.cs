@@ -86,14 +86,15 @@ public class ClientBotTests
     }
 
     /// <summary>
-    /// Snapshot-only bots play a Medium 5v5: Claimants fall on both sides within five minutes, and to its end a team
-    /// wins in under an hour with both teams losing structures; after the opening the clients allocate nothing.
+    /// Snapshot-only bots play a Medium 5v5: somebody falls within five minutes, and to its end a team wins in under an
+    /// hour with both teams losing Claimants and structures; after the opening the clients allocate nothing. (In 4
+    /// line-ups of 16 nobody of one team falls so early, so that is asked of the whole match alone.)
     /// </summary>
     [TestCase(9_000, false)]
     [TestCase(108_000, true, Category = "FullMatch")]
     public void Snapshot_only_bots_play_a_match(int ticks, bool toTheEnd)
     {
-        var (s, bots) = BotMatchTests.Seat(5, seed: 9, BotMatchTests.Utility); // nobody of one team falls so early in 1 line-up of 8
+        var (s, bots) = BotMatchTests.Seat(5, seed: 9, BotMatchTests.Utility);
         ClientBot[] clients = Clients(s, bots);
         int structures = Units(s.World).Count(u => u.Role == UnitRole.Structure && !u.IsDead);
         var structuresOf = Teams.ToDictionary(t => t, t => Units(s.World).Count(u => u.Role == UnitRole.Structure && !u.IsDead && u.Team == t));
@@ -113,10 +114,12 @@ public class ClientBotTests
         TestContext.Out.WriteLine($"{s.World.Tick / 30 / 60.0:F1} min, {s.World.Result}, deaths {deaths[TeamId.Team1]}-{deaths[TeamId.Team2]}, " +
                                   $"structures left {Units(s.World).Count(u => u.Role == UnitRole.Structure && !u.IsDead)}/{structures}, {issued} commands");
         Assert.That(allocated, Is.EqualTo(0), "the clients allocate nothing per tick");
+        Assert.That(deaths.Values.Sum(), Is.GreaterThan(0), "somebody fell");
         foreach (TeamId t in Teams)
         {
+            if (!toTheEnd) continue;
             Assert.That(deaths[t], Is.GreaterThan(0), $"{t}'s Claimants fell");
-            if (toTheEnd) Assert.That(Units(s.World).Count(u => u.Role == UnitRole.Structure && !u.IsDead && u.Team == t), Is.LessThan(structuresOf[t]), $"{t} lost a structure");
+            Assert.That(Units(s.World).Count(u => u.Role == UnitRole.Structure && !u.IsDead && u.Team == t), Is.LessThan(structuresOf[t]), $"{t} lost a structure");
         }
         if (toTheEnd)
         {

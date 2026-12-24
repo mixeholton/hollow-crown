@@ -53,7 +53,7 @@ namespace HollowCrown.Client
             var p = new AimPicture { State = AimState.Ready, From = self, Centre = ground };
             if (targeting.Type == TargetingType.Point)
             {
-                p.Reach = targeting.Range;
+                p.Reach = targeting.Range < HudText.AcrossTheMap ? targeting.Range : 0f;
                 if (far > targeting.Range + CastRules.RangeTolerance) p.State = AimState.TooFar;
             }
             if (far <= 0f) return p; // on the very spot: which way it goes is the server's to say
@@ -71,6 +71,11 @@ namespace HollowCrown.Client
                     case RaiseWallEffect e:
                         Vec2 half = new Vec2(-way.Y, way.X) * (e.Length.At(rank) * 0.5f);
                         p.Bar(ground - half, ground + half, e.Thickness.At(rank), false);
+                        break;
+                    case StepEffect e: // no bar: nothing is run through, it is only where it ends
+                        p.Reach = e.Distance.At(rank);
+                        p.Centre = far <= p.Reach ? ground : self + way * p.Reach;
+                        p.Circle(body);
                         break;
                     case DashEffect e:
                         // Beyond its reach the Claimant walks there first: then it starts from the edge of it.

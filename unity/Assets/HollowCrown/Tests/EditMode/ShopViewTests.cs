@@ -7,6 +7,7 @@ using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 using HollowCrown.View;
@@ -71,7 +72,7 @@ namespace HollowCrown.Tests
             _target = new RenderTexture(Width, Height, 0);
             _settings.targetTexture = _target;
             _view = new OwnHudView(_document.rootVisualElement, _keys);
-            _shop = new ShopView(_view.Screen, _hud.Shop, _keys);
+            _shop = new ShopView(_view.Screen, _hud, _keys);
             _input = new HudInput(_view, _shop);
             Step();
         }
@@ -121,6 +122,63 @@ namespace HollowCrown.Tests
         {
             Vector2 c = element.worldBound.center;
             Move(_mouse.position, new Vector2(c.x, Height - c.y));
+        }
+
+        /// <summary>A click on the shelf of spells, and what the match made of it.</summary>
+        private (string?, string?) Chosen(VisualElement element)
+        {
+            Asked(element);
+            Step();
+            return (_me.Abilities[SpellCatalogue.FirstSlot].Definition?.Id, _me.Abilities[SpellCatalogue.FirstSlot + 1].Definition?.Id);
+        }
+
+        [Test]
+        public void A_click_on_a_place_and_one_on_a_spell_put_it_there()
+        {
+            Open();
+            SpellsView spells = _shop.Spells;
+            string Id(int i) => Content.Spells[i].Id;
+            Assert.That(Chosen(spells.Card(2)), Is.EqualTo((Id(2), (string?)null)));
+            Assert.That(Chosen(spells.Card(5)), Is.EqualTo((Id(2), Id(5))), "on to the empty place");
+            Assert.That(spells.Card(2).style.borderTopColor.value, Is.EqualTo(OwnHudView.Gold));
+            Assert.That(spells.Card(3).style.borderTopColor.value, Is.EqualTo(OwnHudView.Trim));
+            Assert.That((spells.NameAt(0).text, spells.NameAt(1).text), Is.EqualTo((HudText.Name(Id(2)), HudText.Name(Id(5)))));
+            Assert.That(Chosen(spells.Place(0)), Is.EqualTo((Id(2), Id(5))), "that only picks the place");
+            Assert.That(spells.Place(0).style.borderTopColor.value, Is.EqualTo(ShopView.Begins));
+            Assert.That(Chosen(spells.Card(8)), Is.EqualTo((Id(8), Id(5))));
+            Assert.That(Asked(spells.Card(8)), Is.Zero, "it is there");
+        }
+
+        [Test]
+        public void The_spell_under_the_pointer_is_explained_and_away_from_the_shop_none_is_chosen()
+        {
+            Open();
+            SpellsView spells = _shop.Spells;
+            for (int i = 0; i < Content.Spells.Count; i++)
+            {
+                PointAt(spells.Card(i));
+                Assert.That(Frame(), Is.True, "no order goes through it");
+                Assert.That(spells.Title.text, Is.EqualTo(HudText.Name(Content.Spells[i].Id)));
+                Assert.That(spells.Words.text, Is.EqualTo(AbilityText.Of(Content.Spells[i], 1, _hud.Stats)));
+                RuntimePanels.Layout();
+                Assert.That(spells.Words.MeasureTextSize(spells.Words.text, spells.Words.resolvedStyle.width, VisualElement.MeasureMode.Exactly, 0, VisualElement.MeasureMode.Undefined).y,
+                    Is.LessThanOrEqualTo(spells.Words.resolvedStyle.height + 1f), $"{spells.Title.text}: it all fits");
+            }
+            string open = spells.Note.text;
+            _me.Position = new Vec2(60, 64);
+            Step();
+            Assert.That(spells.Note.text, Is.Not.EqualTo(open));
+            Assert.That(Asked(spells.Card(0)), Is.Zero);
+        }
+
+        [Test]
+        public void The_three_windows_of_the_shop_stand_side_by_side()
+        {
+            Open();
+            Rect left = _shop.Window.worldBound, middle = _shop.Spells.Window.worldBound, right = _shop.Advice.Window.worldBound;
+            Assert.That(left.xMax, Is.LessThan(middle.xMin));
+            Assert.That(middle.xMax, Is.LessThan(right.xMin));
+            Assert.That(middle.yMax, Is.LessThan(_view.Panel.worldBound.yMin));
         }
 
         private int Asked(VisualElement element, bool right = false)
@@ -430,7 +488,7 @@ namespace HollowCrown.Tests
         public void Off_the_HUD_the_pointer_is_the_Claimants_and_before_a_match_there_is_no_HUD()
         {
             Open();
-            Move(_mouse.position, new Vector2(Width / 2f, Height / 2f));
+            Move(_mouse.position, new Vector2(Width / 2f, Height * 0.25f)); // between the shop and the panel
             Press(_mouse.leftButton);
             Assert.That(Frame(), Is.False);
             Assert.That(_controls.CommandCount, Is.Zero);

@@ -9,6 +9,8 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("Heal", HealEffect.Read);
             registry.Register("Shield", ShieldEffect.Read);
             registry.Register("Dash", DashEffect.Read);
+            registry.Register("Step", StepEffect.Read);
+            registry.Register("ToBulwark", ToBulwarkEffect.Read);
             registry.Register("Knockback", KnockbackEffect.Read);
             registry.Register("ApplyStatus", ApplyStatusEffect.Read);
             registry.Register("ModifyStat", ModifyStatEffect.Read);

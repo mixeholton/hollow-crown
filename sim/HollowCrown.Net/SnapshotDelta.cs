@@ -578,6 +578,7 @@ namespace HollowCrown.Net
                 if (now.Ranks[a] != was.Ranks[a]) m |= 1 << PRanks;
                 if (now.CooldownTicks[a] != CountDown(was.CooldownTicks[a], gap)) m |= 1 << PCooldowns;
             }
+            for (int s = 0; s < now.Spells.Length; s++) if (now.Spells[s] != was.Spells[s]) m |= 1 << PRanks;
             for (int s = 0; s < Inventory.Slots; s++)
                 if (now.Regalia[s] != was.Regalia[s] || now.Grown[s] != was.Grown[s]) m |= 1 << PRegalia;
             if (now.Order != was.Order || now.OrderSlot != was.OrderSlot || now.OrderTarget != was.OrderTarget ||
@@ -611,7 +612,10 @@ namespace HollowCrown.Net
                 if ((mask & 1 << PSkillPoints) != 0) w.WriteVarUInt((uint)p.SkillPoints);
                 if ((mask & 1 << PRespawn) != 0) w.WriteVarUInt((uint)p.RespawnTicks);
                 if ((mask & 1 << PRanks) != 0)
+                {
                     for (int a = 0; a < AbilitySlots.Count; a++) w.WriteRanged(p.Ranks[a], 0, MaxRank);
+                    WriteSpells(w, p);
+                }
                 if ((mask & 1 << PCooldowns) != 0)
                 {
                     int which = 0;
@@ -653,6 +657,8 @@ namespace HollowCrown.Net
                 if (!((mask & 1 << PRespawn) != 0 ? ReadInt(r, out p.RespawnTicks) : Keep(CountDown(was.RespawnTicks, gap), out p.RespawnTicks))) return false;
                 for (int a = 0; a < AbilitySlots.Count; a++)
                     p.Ranks[a] = (mask & 1 << PRanks) != 0 ? r.ReadRanged(0, MaxRank) : was.Ranks[a];
+                if ((mask & 1 << PRanks) == 0) Array.Copy(was.Spells, p.Spells, p.Spells.Length);
+                else if (!ReadSpells(r, content, p)) return false;
                 int which = (mask & 1 << PCooldowns) != 0 ? (int)r.ReadBits(AbilitySlots.Count) : 0;
                 for (int a = 0; a < AbilitySlots.Count; a++)
                 {
@@ -767,6 +773,7 @@ namespace HollowCrown.Net
                 a.Draught != b.Draught || a.DraughtTicks != b.DraughtTicks) return false;
             for (int i = 0; i < AbilitySlots.Count; i++)
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
+            for (int i = 0; i < a.Spells.Length; i++) if (a.Spells[i] != b.Spells[i]) return false;
             for (int i = 0; i < Inventory.Slots; i++)
                 if (a.Regalia[i] != b.Regalia[i] || a.Grown[i] != b.Grown[i]) return false;
             return OwnStats.Same(a.Stats, b.Stats);

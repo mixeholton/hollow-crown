@@ -87,6 +87,7 @@ namespace HollowCrown.Client
             _kits = new ClaimantKits(content, wire);
             _catalogue = content.Regalia;
             Shop = new OwnShop(content);
+            Spells = new OwnSpells(content.Spells);
             Advice = new OwnAdvice(content, wire);
             Stats = Stat;
             _recallTicks = (int)SimInfo.SecondsToTicks(content.Economy.RecallSeconds);
@@ -159,6 +160,8 @@ namespace HollowCrown.Client
         /// <summary>How long that still works.</summary>
         public float DraughtSeconds { get; private set; }
         public OwnShop Shop { get; }
+        /// <summary>The two spells of its choice, and the shelf they come from.</summary>
+        public OwnSpells Spells { get; }
 
         /// <summary>How many of a device the Claimant carries.</summary>
         public int Carried(DeviceDefinition device) => _abilities[device.Slot].Rank;
@@ -195,6 +198,7 @@ namespace HollowCrown.Client
             Draught = null;
             DraughtSeconds = 0f;
             Shop.Close();
+            Spells.Clear();
             Advice.Clear();
             return false;
         }
@@ -217,13 +221,13 @@ namespace HollowCrown.Client
             bool blocked = v.IsDead || (v.Statuses & _blocking) != 0 || p.Displaced;
             Claimant = _kits.Claimant(v.Archetype);
             TakeStats(p);
-            AbilityDefinition?[]? kit = _kits[v.Archetype];
-            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, kit?[s], p, afresh, blocked, casting == s);
+            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, _kits.At(v.Archetype, s, p), p, afresh, blocked, casting == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
             Array.Copy(p.Grown, _grown, _grown.Length);
             Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
             DraughtSeconds = p.DraughtTicks / (float)SimInfo.TicksPerSecond;
             Shop.Update(in v, _regalia, Gold, p.DraughtTicks, p.Ranks);
+            Spells.Update(Claimant, p);
         }
 
         private void TakeStats(ClaimantPrivate p)

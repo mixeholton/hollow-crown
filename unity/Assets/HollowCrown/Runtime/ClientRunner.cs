@@ -102,7 +102,7 @@ namespace HollowCrown.View
             Passages = new PassagesView(transform, materials, content.Map);
             VisualElement root = OwnHudView.CreateDocument(transform).rootVisualElement;
             Hud = new OwnHudView(root, _map);
-            Shop = new ShopView(Hud.Screen, Connection.Link.Hud.Shop, _map);
+            Shop = new ShopView(Hud.Screen, Connection.Link.Hud, _map);
             Bars = new UnitBarsView(Hud.Screen);
             Numbers = new HitNumbersView(Hud.Screen);
             Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map, Connection.Link.Fog);
@@ -131,7 +131,7 @@ namespace HollowCrown.View
             Vec2 ground = Vec2.Zero, lean = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             bool clicks = !_hudInput.Frame(Controls.Driver, Controls.Controls, Connection.Link.Hud, Screen.width, Screen.height);
-            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean, Connection.Link.Hud.Stats);
+            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean, Connection.Link.Hud.Stats, Connection.Link.Hud);
             Connection.Frame(now);
             if (View != null) View.Shake = Connection.Hits.Shake;
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);

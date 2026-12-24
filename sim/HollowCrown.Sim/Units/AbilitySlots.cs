@@ -27,6 +27,30 @@ namespace HollowCrown.Sim.Units
             ReadyAtTick = 0;
         }
 
+        /// <summary>Another spell in the same slot: the cooldown that runs in it runs on.</summary>
+        internal void Replace(AbilityDefinition definition, int rank)
+        {
+            long ready = ReadyAtTick;
+            Assign(definition);
+            GrowTo(rank);
+            ReadyAtTick = ready;
+        }
+
+        /// <summary>Changes what is in the two slots about, cooldowns and all.</summary>
+        internal void Exchange(AbilitySlot other)
+        {
+            (Definition, other.Definition) = (other.Definition, Definition);
+            (IdHash, other.IdHash) = (other.IdHash, IdHash);
+            (Rank, other.Rank) = (other.Rank, Rank);
+            (ReadyAtTick, other.ReadyAtTick) = (other.ReadyAtTick, ReadyAtTick);
+        }
+
+        /// <summary>What grows by itself has this rank, or its last.</summary>
+        internal void GrowTo(int rank)
+        {
+            if (Definition != null) Rank = System.Math.Min(rank, Definition.MaxRank);
+        }
+
         internal bool Learn()
         {
             if (Definition == null || Rank >= Definition.MaxRank) return false;
@@ -44,11 +68,12 @@ namespace HollowCrown.Sim.Units
 
     /// <summary>
     /// A unit's abilities: slots 0–3 are a Claimant's four abilities, 4–5 what it carries to set down
-    /// (<see cref="Devices.DeviceDefinition"/>), whose rank is how many. Empty slots are allowed.
+    /// (<see cref="Devices.DeviceDefinition"/>), whose rank is how many, and 6–7 the spells it chose
+    /// (<see cref="Spells.SpellCatalogue"/>). Empty slots are allowed.
     /// </summary>
     public sealed class AbilitySlots
     {
-        public const int Count = 6;
+        public const int Count = 8;
 
         /// <summary>The ultimate's slot; its ranks unlock at levels 6, 11 and 16.</summary>
         public const int Ultimate = 3;

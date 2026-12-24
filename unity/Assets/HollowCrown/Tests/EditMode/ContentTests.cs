@@ -62,7 +62,7 @@ namespace HollowCrown.Tests
                 var hud = new OwnHud(Content, Wire);
                 var score = new ScoreView(view.Screen);
                 score.Show(true);
-                var shop = new ShopView(view.Screen, hud.Shop, keys);
+                var shop = new ShopView(view.Screen, hud, keys);
                 shop.Show(true);
                 var lines = new ScoreHud(Content, Wire);
                 // Each Claimant in turn at a 1v1's first seat: its panel as the player would have it.

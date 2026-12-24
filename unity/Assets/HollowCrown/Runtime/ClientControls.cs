@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Client;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
@@ -68,14 +69,16 @@ namespace HollowCrown.View
         /// pointer meets the ground, if it does, and the Crown where it lies (<see cref="ClientLink.CrownOnGround"/>).
         /// Without <paramref name="clicks"/> (the pointer is on the HUD) only the keys count. Nothing counts before the
         /// first snapshot: while the match waits for its players there is nothing to order. With <paramref name="mine"/>, the
-        /// own Claimant's stats, a right click denies an own Levy that the next blow kills.
+        /// own Claimant's stats, a right click denies an own Levy that the next blow kills; with <paramref name="own"/>, its
+        /// panel, its keys cast the two spells it holds.
         /// </summary>
-        public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, bool clicks = true, Vec2 lean = default, Func<StatId, float>? mine = null)
+        public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, bool clicks = true, Vec2 lean = default, Func<StatId, float>? mine = null, OwnHud? own = null)
         {
             if (session == null) throw new ArgumentNullException(nameof(session));
             if (session.State != ClientState.Joined || session.Latest == null) return;
             PlayerControls? controls = Ready(session.Claimant, session.Team);
             if (controls == null) return;
+            for (int p = 0; own != null && p < SpellCatalogue.Places; p++) controls.Hold(p, own.Ability(SpellCatalogue.FirstSlot + p).Definition);
             controls.Frame(scene, onGround, ground, crown, lean, mine);
             Driver.Apply(controls, clicks);
             for (int i = 0; i < controls.CommandCount; i++)

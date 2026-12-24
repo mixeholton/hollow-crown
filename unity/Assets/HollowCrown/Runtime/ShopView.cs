@@ -23,7 +23,7 @@ namespace HollowCrown.View
     /// The shop's window (M6 HUD c), drawn from <see cref="OwnShop"/>: every piece of Regalia on the shelf of its kind
     /// with its price now (parts owned taken off), gold-edged when it can be bought this moment, in candlelight with what can
     /// be paid of it when a press only begins it, and numbered when it is advised, and a row of the pieces held with what each sells for. Beside it, on the right, the
-    /// <see cref="AdviceView"/>. It may be opened anywhere, to plan; it sells only where the server does. Built once
+    /// <see cref="AdviceView"/>, and between them the <see cref="SpellsView"/>. It may be opened anywhere, to plan; it sells only where the server does. Built once
     /// in code on the <see cref="OwnHudView"/>'s screen; <see cref="Apply"/> writes only what changed. Clicks are
     /// <see cref="HudInput"/>'s.
     /// </summary>
@@ -44,11 +44,12 @@ namespace HollowCrown.View
         private readonly RegaliaDefinition?[] _shownHeld = new RegaliaDefinition?[Inventory.Slots];
         private int _shownAdvice = -1, _shownOpen = -1, _handedIn = -1;
 
-        public ShopView(VisualElement screen, OwnShop shop, InputActionMap keys)
+        public ShopView(VisualElement screen, OwnHud hud, InputActionMap keys)
         {
             if (screen == null) throw new ArgumentNullException(nameof(screen));
-            if (shop == null) throw new ArgumentNullException(nameof(shop));
+            if (hud == null) throw new ArgumentNullException(nameof(hud));
             if (keys == null) throw new ArgumentNullException(nameof(keys));
+            OwnShop shop = hud.Shop;
             Window = HudOrnaments.Plate(new VisualElement { name = "shop" }, OwnHudView.Trim);
             Window.style.position = Position.Absolute;
             Window.style.left = 24;
@@ -113,6 +114,7 @@ namespace HollowCrown.View
                 held.Add(_held[s] = slot);
             }
             Advice = new AdviceView(screen);
+            Spells = new SpellsView(screen, hud.Spells, keys, 24f + Columns * (CardWidth + Gap) + 32f + 12f);
         }
 
         public VisualElement Window { get; }
@@ -122,6 +124,8 @@ namespace HollowCrown.View
         public IReadOnlyList<Label> Shelves => _shelves;
         /// <summary>What is best to buy, and all about the piece the pointer rests on.</summary>
         public AdviceView Advice { get; }
+        /// <summary>The spells of one's choice.</summary>
+        public SpellsView Spells { get; }
         public Label Held(int slot) => _held[slot];
         public PictureElement PictureHeld(int slot) => _heldPictures[slot];
         public bool Shown { get; private set; }
@@ -132,10 +136,11 @@ namespace HollowCrown.View
             Shown = shown;
             Window.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
             Advice.Show(shown);
+            Spells.Show(shown);
         }
 
-        /// <summary>Whether this place of the panel is on one of its two windows.</summary>
-        public bool Covers(Vector2 place) => Shown && (Window.worldBound.Contains(place) || Advice.Window.worldBound.Contains(place));
+        /// <summary>Whether this place of the panel is on one of its three windows.</summary>
+        public bool Covers(Vector2 place) => Shown && (Window.worldBound.Contains(place) || Advice.Window.worldBound.Contains(place) || Spells.Window.worldBound.Contains(place));
 
         /// <summary>The piece on offer at this place of the panel, in either window, or −1.</summary>
         public int PieceAt(Vector2 place)
@@ -156,6 +161,7 @@ namespace HollowCrown.View
         {
             if (hud == null) throw new ArgumentNullException(nameof(hud));
             if (!Shown || !hud.IsShown || !(place is Vector2 at)) return;
+            Spells.Point(at, hud);
             int piece = PieceAt(at), slot = piece >= 0 ? -1 : HeldAt(at);
             RegaliaDefinition? subject = piece >= 0 ? hud.Shop[piece].Definition : slot >= 0 ? hud.Regalia(slot) : null;
             HandIn(piece < 0 ? -1 : hud.Shop[piece].HandedIn);
@@ -193,6 +199,7 @@ namespace HollowCrown.View
                 }
             }
             Advice.Apply(hud);
+            Spells.Apply(hud);
             for (int s = 0; s < _held.Length; s++)
             {
                 RegaliaDefinition? piece = hud.Regalia(s);
