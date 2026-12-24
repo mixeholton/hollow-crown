@@ -355,6 +355,7 @@ namespace HollowCrown.View
             }
             foreach (ObjectivePlacement o in _map.Objectives)
                 if (o.Kind == ObjectiveKind.Crown) PalacePlaces.Dais(At(_things, o.Position), o.Position);
+                else if (o.Kind == ObjectiveKind.Hound) PalacePlaces.Lair(At(_things, o.Position), o.Position);
                 else PalacePlaces.Pit(At(_things, o.Position), o.Position);
         }
 

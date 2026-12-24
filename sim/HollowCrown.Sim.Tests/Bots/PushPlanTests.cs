@@ -222,9 +222,9 @@ public class PushPlanTests
         rig.World.Combat.Deal(null, rig.Session.Team2[4], DamageType.True, 1e6f); // ahead, as the Gaoler plan wants
         rig.RunTo(20 * Second + 2);
         one = rig.Driver.Brain(TeamId.Team1);
-        Assert.That(one.GaolerPit, Is.GreaterThanOrEqualTo(0));
+        Assert.That(one.MonsterPit, Is.GreaterThanOrEqualTo(0));
         for (int tier = 1; tier <= 3; tier++) rig.Fell(TeamId.Team2, 1, tier);
-        Assert.That((one.Finishing, one.GaolerPit), Is.EqualTo((true, -1)));
+        Assert.That((one.Finishing, one.MonsterPit), Is.EqualTo((true, -1)));
     }
 
     [Test]
@@ -306,8 +306,10 @@ public class PushPlanTests
         Assert.That(rig.DutyOf(rig.Session.Team1[0]), Is.EqualTo(Duty.Push));
         long gather = rig.Driver.News.CrownSpawnTick - TeamBrain.GatherLeadTicks;
         rig.RunTo(gather + 1);
-        Assert.That(rig.Session.Team1.Where(u => u.IsAlive).All(u => rig.DutyOf(u) == Duty.Contest), "the crown first");
+        Assert.That(rig.Session.Team1.Select(rig.DutyOf).OrderBy(d => d), Is.EqualTo(new[] { Duty.Lane, Duty.Contest, Duty.Contest, Duty.Contest, Duty.Contest }), "the crown first");
         Assert.That(rig.Driver.Brain(TeamId.Team1).PushLane, Is.EqualTo(-1));
+        for (int tier = 1; tier <= 3; tier++) rig.Fell(TeamId.Team2, 1, tier);
+        Assert.That((rig.Driver.Brain(TeamId.Team1).Finishing, rig.Driver.Brain(TeamId.Team1).Gathering), Is.EqualTo((true, false)), "but not before an open lane");
     }
 
     [Test]
@@ -319,10 +321,9 @@ public class PushPlanTests
         rig.Fell(TeamId.Team2, 0, 1);
         rig.Fell(TeamId.Team2, 2, 1);
         Assert.That(rig.DutyOf(rig.Session.Team1[0]), Is.EqualTo(Duty.Push));
-        rig.World.Combat.Deal(null, rig.Session.Team2[4], DamageType.True, 1e6f); // ahead, as the Gaoler plan wants
         rig.RunTo(20 * Second + 2);
-        Assert.That(rig.Driver.Brain(TeamId.Team1).GaolerPit, Is.GreaterThanOrEqualTo(0));
-        Assert.That(rig.Session.Team1.All(u => rig.DutyOf(u) == Duty.Gaoler), "the Gaoler first");
+        Assert.That(rig.Driver.Brain(TeamId.Team1).MonsterPit, Is.GreaterThanOrEqualTo(0));
+        Assert.That(rig.Session.Team1.Count(u => rig.DutyOf(u) == Duty.Monster), Is.EqualTo(4), "the Gaoler first");
         Assert.That(rig.Driver.Brain(TeamId.Team1).PushLane, Is.EqualTo(-1));
     }
 

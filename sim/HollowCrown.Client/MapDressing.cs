@@ -247,7 +247,8 @@ namespace HollowCrown.Client
             foreach (ObjectivePlacement place in _map.Objectives)
             {
                 bool crown = place.Kind == ObjectiveKind.Crown;
-                Ring(crown ? DressingKind.VigilCandle : DressingKind.Chain, place.Position, crown ? 3.2f : 3.6f, crown ? 18 : 10, 0.15f, chance);
+                DressingKind round = crown ? DressingKind.VigilCandle : place.Kind == ObjectiveKind.Gaoler ? DressingKind.Chain : DressingKind.Bones;
+                Ring(round, place.Position, crown ? 3.2f : 3.6f, crown ? 18 : 10, 0.15f, chance);
             }
             foreach (CampPlacement camp in _map.Camps) Ring(DressingKind.Bones, camp.Position, 2.9f, 7, 0.5f, chance);
         }

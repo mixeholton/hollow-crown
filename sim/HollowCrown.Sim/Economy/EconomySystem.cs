@@ -78,6 +78,7 @@ namespace HollowCrown.Sim.Economy
                 if (victim.Role == UnitRole.Expendable) RegaliaGrowth.Count(killer, GrowsWith.Blows);
             }
             if (victim.SiegeBountyTicks > 0) world.GrantSiege(killer.Team, victim.SiegeBountyTicks);
+            if (victim.LoyaltyBounty > 0) world.Loyalty?.Grant(world, killer.Team, victim.LoyaltyBounty);
             ShareExperience(world, victim, killer, victim.ExperienceBounty);
         }
 

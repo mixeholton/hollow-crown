@@ -34,6 +34,7 @@ namespace HollowCrown.View
                 case "monster.stone_golem": Golem(mesh); break;
                 case "monster.raven": Raven(mesh); break;
                 case "monster.bog_boar": Boar(mesh); break;
+                case "monster.hound": Hound(mesh); break;
                 case "monster.gaoler": Gaoler(mesh); break;
                 case "device.watch_candle": WatchCandle(mesh, side); break;
                 case "device.rusty_shackle": RustyShackle(mesh, side); break;
@@ -287,6 +288,73 @@ namespace HollowCrown.View
                 float z = -0.62f + 0.125f * s, x = 0.13f * (s % 3 - 1);
                 mesh.Bar(V(x, 1.02f, z), V(x * 1.6f, 1.32f, z - 0.12f), 0.06f, 0f, 4);
             }
+            mesh.Still();
+        }
+
+        /// <summary>
+        /// The dead king's dog, grown with waiting: a cage of ribs with one candle left burning in it, a long grey head, and
+        /// a collar whose chain has snapped.
+        /// </summary>
+        private static void Hound(PaintedMesh mesh)
+        {
+            Color hide = PalaceProps.Hex(0x4B4754), grey = PalaceProps.Hex(0x8B8790);
+            for (int i = 0; i < 4; i++) // haunches and shoulders go with the legs
+            {
+                float x = i % 2 == 0 ? -0.36f : 0.36f, z = i < 2 ? -0.82f : 0.66f;
+                Leg(mesh, x, z, 1.05f, 0.2f, i == 0 || i == 3 ? 0f : 0.5f, hide * 0.8f, 0.5f);
+                mesh.Colour = hide * 0.95f;
+                mesh.Box(V(x, 0f, z + 0.12f), 0.28f, 0.12f, 0.44f); // paws
+            }
+            mesh.Colour = hide;
+            mesh.Bar(V(0f, 1.12f, -1.05f), V(0f, 1.2f, -0.55f), 0.34f, 0.4f, 9);
+            mesh.Bar(V(0f, 1.3f, 0.42f), V(0f, 1.42f, 0.95f), 0.5f, 0.42f, 9);
+            mesh.Colour = hide * 1.15f; // the spine
+            mesh.Bar(V(0f, 1.52f, -0.65f), V(0f, 1.72f, 0.55f), 0.12f, 0.16f, 6);
+            for (int r = 0; r < 5; r++) // the ribs, open, a light behind them
+            {
+                float z = -0.48f + 0.23f * r, top = 1.54f + 0.035f * r, wide = 0.42f + 0.03f * r;
+                mesh.Colour = PalaceProps.Bone * (0.72f + 0.04f * r);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    mesh.Bar(V(0.08f * s, top, z), V(wide * s, 1.28f, z + 0.03f), 0.05f, 0.05f, 5);
+                    mesh.Bar(V(wide * s, 1.28f, z + 0.03f), V(0.16f * s, 0.88f, z + 0.06f), 0.05f, 0.035f, 5);
+                }
+            }
+            PalaceProps.Candle(mesh, V(0f, 0.92f, -0.02f), 0.13f, 0.22f, 0.3f);
+            Shine(mesh, Ember * 0.7f, () => mesh.Bar(V(0f, 0.9f, -0.5f), V(0f, 0.92f, 0.5f), 0.1f, 0.12f, 6)); // what it lights inside
+            mesh.Moving(PaintedMotion.Wind, 0.06f, 1.3f);
+            for (int t = 0; t < 14; t++) // a mane of what is left of its coat
+            {
+                float side = 0.11f * (t % 5 - 2), z = 0.78f - 0.1f * (t / 2);
+                mesh.Colour = hide * (t % 2 == 0 ? 1.3f : 0.95f);
+                mesh.Bar(V(side, 1.66f, z), V(side * 2f, 2f - 0.02f * t, z - 0.24f), 0.09f, 0f, 4);
+            }
+            mesh.Still();
+            mesh.Colour = hide * 1.05f;
+            mesh.Bar(V(0f, 1.48f, 0.85f), V(0f, 1.78f, 1.2f), 0.36f, 0.27f, 8);
+            mesh.Colour = Iron * 1.4f; // the collar and its last links
+            mesh.Bar(V(0f, 1.52f, 0.95f), V(0f, 1.62f, 1.06f), 0.4f, 0.37f, 10);
+            for (int l = 0; l < 4; l++) mesh.Box(V(0.03f * (l % 2 * 2 - 1), 1.1f - 0.13f * l, 1.18f), l % 2 == 0 ? 0.15f : 0.06f, 0.13f, l % 2 == 0 ? 0.06f : 0.15f);
+            mesh.Colour = grey;
+            mesh.Bar(V(0f, 1.82f, 1.05f), V(0f, 1.8f, 1.42f), 0.27f, 0.23f, 8);
+            mesh.Bar(V(0f, 1.8f, 1.4f), V(0f, 1.66f, 1.85f), 0.19f, 0.11f, 7);
+            mesh.Colour = grey * 0.7f; // the jaw, hanging
+            mesh.Bar(V(0f, 1.64f, 1.32f), V(0f, 1.45f, 1.75f), 0.12f, 0.07f, 6);
+            mesh.Colour = PalaceProps.Feather;
+            mesh.Box(V(0f, 1.66f, 1.86f), 0.13f, 0.1f, 0.08f);
+            mesh.Colour = PalaceProps.Bone;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                mesh.Bar(V(0.08f * s, 1.64f, 1.74f), V(0.08f * s, 1.48f, 1.78f), 0.03f, 0f, 4);
+                mesh.Bar(V(0.1f * s, 1.65f, 1.55f), V(0.1f * s, 1.54f, 1.57f), 0.025f, 0f, 4);
+            }
+            mesh.Colour = hide * 0.9f; // ears, laid back
+            for (int s = -1; s <= 1; s += 2) mesh.Bar(V(0.18f * s, 2f, 1.12f), V(0.3f * s, 2.16f, 0.82f), 0.11f, 0f, 5);
+            Eyes(mesh, 0.15f, 1.88f, 1.4f, 0.085f);
+            mesh.Moving(PaintedMotion.Wind, 0.25f, 1.1f);
+            mesh.Colour = hide * 1.1f;
+            mesh.Bar(V(0f, 1.2f, -1.02f), V(0f, 0.85f, -1.5f), 0.11f, 0.07f, 6);
+            mesh.Bar(V(0f, 0.85f, -1.5f), V(0f, 0.75f, -1.85f), 0.07f, 0f, 6);
             mesh.Still();
         }
 

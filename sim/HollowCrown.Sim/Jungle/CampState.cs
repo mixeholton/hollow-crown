@@ -3,12 +3,16 @@ using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Jungle
 {
+    /// <summary>The monsters a whole team goes for. Each has pits of its own on the map.</summary>
+    public enum GreatMonster : byte { None, Gaoler, Hound }
+
     /// <summary>One camp on the map during a match: where it is, what spawns there, when, and who is alive. Hashed.</summary>
     public sealed class CampState
     {
         internal CampState(string id, CampDefinition definition, Vec2 position, bool mirrored, long firstSpawnTick, long respawnTicks,
-                           bool reflected = false)
+                           bool reflected = false, GreatMonster great = GreatMonster.None)
         {
+            Great = great;
             _reflected = reflected;
             Id = id;
             IdHash = Fnv1a.Hash(id);
@@ -22,6 +26,8 @@ namespace HollowCrown.Sim.Jungle
 
         public string Id { get; }
         public int IdHash { get; }
+        /// <summary>Which great monster's pit this is; <see cref="GreatMonster.None"/> for an ordinary camp.</summary>
+        public GreatMonster Great { get; }
         public CampDefinition Definition { get; }
         public Vec2 Position { get; }
         /// <summary>

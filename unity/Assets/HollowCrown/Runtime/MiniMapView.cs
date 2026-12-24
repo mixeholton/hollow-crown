@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Jungle;
 using HollowCrown.Sim.Maps;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -20,14 +21,14 @@ namespace HollowCrown.View
         /// <summary>HUD units (1080 to the screen's height) to a metre of map.</summary>
         public const float Scale = 2.2f;
         public const float Margin = 12f;
-        public const float ClaimantRadius = 7f, LevyRadius = 2.2f, MonsterRadius = 3.6f, DeviceRadius = 3f, StructureRadius = 3.6f, CrownRadius = 4.5f, Outline = 1.6f;
+        public const float ClaimantRadius = 7f, LevyRadius = 2.2f, MonsterRadius = 3.6f, GreatRadius = 6f, DeviceRadius = 3f, StructureRadius = 3.6f, CrownRadius = 4.5f, Outline = 1.6f;
         /// <summary>How much of its colour the mark of an enemy last seen keeps.</summary>
         public const float RememberedAlpha = 0.45f;
 
         public static readonly Color32
             GroundColour = new Color32(74, 88, 76, 255), LaneColour = new Color32(140, 128, 98, 255), BrushColour = new Color32(44, 122, 56, 255),
             WallColour = new Color32(20, 19, 25, 255), OutlineColour = new Color32(8, 8, 12, 255), OwnOutline = new Color32(245, 245, 250, 255),
-            CrownColour = new Color32(244, 206, 84, 255), EyeColour = new Color32(240, 240, 245, 220),
+            CrownColour = new Color32(244, 206, 84, 255), GreatColour = PalaceProps.Candlelight, EyeColour = new Color32(240, 240, 245, 220),
             FogColour = new Color32(6, 6, 12, 165), ClearColour = new Color32(6, 6, 12, 0);
 
         private static readonly Vector2[] Square = Polygon(4, Mathf.PI / 4f, Mathf.Sqrt(2f)), Diamond = Polygon(4, 0f, 1.25f), Disc = Polygon(14, 0f, 1f);
@@ -178,6 +179,10 @@ namespace HollowCrown.View
                     float radius = Mathf.Max(StructureRadius, dot.Radius * Scale);
                     Shape(Square, at, radius + Outline, OutlineColour);
                     Shape(Square, at, radius, colour);
+                    break;
+                case UnitKind.Monster when dot.Great != GreatMonster.None:
+                    Shape(Diamond, at, GreatRadius + Outline, OutlineColour);
+                    Shape(Diamond, at, GreatRadius, GreatColour);
                     break;
                 case UnitKind.Monster:
                     Shape(Diamond, at, MonsterRadius, colour);

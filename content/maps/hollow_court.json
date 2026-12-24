@@ -78,6 +78,6 @@
   "objectives": [
     {"kind": "Crown", "position": [80, 55]},
     {"kind": "Gaoler", "position": [80, 82]},
-    {"kind": "Gaoler", "position": [80, 28]}
+    {"kind": "Hound", "position": [80, 28]}
   ]
 }

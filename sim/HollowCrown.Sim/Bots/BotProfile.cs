@@ -20,16 +20,12 @@ namespace HollowCrown.Sim.Bots
         // as they must be to lose the ladder. All retreat at 30%: since Levies let go of a Claimant (Ai/LevySystem) and
         // count in the odds, Hard beat Medium 23 of 32 at 30%, 15 at 40% and 13 at 20%.
 
-        /// <summary>1200 ms; does not last-hit, six seconds between casts. Loses 4 in 5 to Medium and 2 in 3 to Hard.</summary>
-        public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 36, 6f, 0.3f, 0f, followsPlan: false);
+        /// <summary>1200 ms; does not last-hit, six seconds between casts. Loses 23 in 24 to Medium.</summary>
+        public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 36, 6f, 0.3f, 0f);
         /// <summary>500 ms; some last-hitting, 2.5 s between casts.</summary>
-        public static readonly BotProfile Medium = new BotProfile(BotTier.Medium, 15, 2.5f, 0.3f, 0.35f, followsPlan: false);
-        /// <summary>
-        /// 167 ms (150 rounded up to whole ticks); chains casts, goes hardest for the most wounded, and
-        /// takes its team brain's duties (none of which it acts on yet: every objective
-        /// measured as a loss).
-        /// </summary>
-        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.7f, followsPlan: true);
+        public static readonly BotProfile Medium = new BotProfile(BotTier.Medium, 15, 2.5f, 0.3f, 0.35f);
+        /// <summary>167 ms (150 rounded up to whole ticks); chains casts, goes hardest for the most wounded.</summary>
+        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.7f);
 
         public static BotProfile For(BotTier tier) =>
             tier == BotTier.Easy ? Easy : tier == BotTier.Medium ? Medium : Hard;
@@ -46,33 +42,25 @@ namespace HollowCrown.Sim.Bots
         /// higher focuses the team on whatever is lowest.
         /// </summary>
         public float Focus { get; }
-        /// <summary>Whether it takes its team brain's duties (objectives, docs/BLUEPRINT.md §6.2: Hard's).</summary>
-        public bool FollowsPlan { get; }
         /// <summary>
-        /// Whether, following the plan, it also goes for the Gaoler. No tier does yet: measured over 64 matches, Hard
-        /// taking it when ahead beat Medium 18 times and Hard leaving it 25 (docs/BLUEPRINT.md §6.1).
+        /// Whether it takes its team brain's duties at the Hollow Crown and the great monsters: every tier does. While whole
+        /// teams went, it cost them games (Hard won 21 of 64 against Medium, and 41 leaving the crown alone); since only a
+        /// party goes and the rest hold the lanes it costs nothing, and every match has its events (docs/BLUEPRINT.md §6.1).
         /// </summary>
-        public bool TakesGaoler { get; }
+        public bool TakesObjectives { get; }
         /// <summary>
         /// Whether its jungler clears its side's camps between fights (docs/BLUEPRINT.md §6.1). No tier does yet: over
         /// 64 matches against Medium, Hard won 29 laning and 24 jungling, and Medium jungling won 28.
         /// </summary>
         public bool Jungles { get; }
         /// <summary>
-        /// Whether, following the plan, it groups and pushes with its team after the laning phase. No tier does yet:
-        /// over 64 matches against Medium, Hard won 29 holding lanes and 19 grouping (14 grouping whenever the laning
-        /// phase was over, ahead or not).
+        /// Whether it groups and pushes with its team after the laning phase. No tier does yet: over 64 matches against
+        /// Medium, Hard won 29 holding lanes and 19 grouping (14 grouping whenever the laning phase was over, ahead or not).
         /// </summary>
         public bool Groups { get; }
-        /// <summary>
-        /// Whether, following the plan, it gathers for the Hollow Crown and claims it. No tier does yet: over 64 matches
-        /// against Medium (balanced content), Hard won 41 leaving it and 21 going for it; Medium going for it won 26.
-        /// </summary>
-        public bool ContestsCrown { get; }
 
-        public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus, bool followsPlan = false,
-                          bool takesGaoler = false, bool jungles = false, bool groups = false,
-                          bool contestsCrown = false)
+        public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus,
+                          bool takesObjectives = true, bool jungles = false, bool groups = false)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -84,28 +72,22 @@ namespace HollowCrown.Sim.Bots
             ComboGapSeconds = comboGapSeconds;
             RetreatAt = retreatAt;
             Focus = focus;
-            FollowsPlan = followsPlan;
-            TakesGaoler = takesGaoler;
+            TakesObjectives = takesObjectives;
             Jungles = jungles;
             Groups = groups;
-            ContestsCrown = contestsCrown;
         }
 
-        /// <summary>This profile, also taking the Gaoler when its team brain calls for it.</summary>
-        public BotProfile TakingTheGaoler() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, takesGaoler: true, Jungles, Groups, ContestsCrown);
+        /// <summary>This profile, holding its lane whatever appears: for measuring what the objectives are worth.</summary>
+        public BotProfile LeavingObjectives() =>
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, takesObjectives: false, Jungles, Groups);
 
         /// <summary>This profile, its jungler clearing camps.</summary>
         public BotProfile Jungling() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, TakesGaoler, jungles: true, Groups, ContestsCrown);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: true, Groups);
 
         /// <summary>This profile, grouping and pushing with its team after the laning phase.</summary>
         public BotProfile Grouping() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, TakesGaoler, Jungles, groups: true, ContestsCrown);
-
-        /// <summary>This profile, gathering for the Hollow Crown and claiming it when its team brain calls for it.</summary>
-        public BotProfile ContestingTheCrown() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, FollowsPlan, TakesGaoler, Jungles, Groups, contestsCrown: true);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, Jungles, groups: true);
 
         public override string ToString() => Tier.ToString();
     }

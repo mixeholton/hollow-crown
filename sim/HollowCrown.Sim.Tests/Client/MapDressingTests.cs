@@ -184,7 +184,9 @@ public class MapDressingTests
             Assert.That(Map.Walls.Any(w => Geometry.Contains(w, d.Position)), Is.False, $"{d.Kind} stuck in a wall at {d.Position}");
         foreach (Dressing d in Of(DressingKind.VigilCandle)) Assert.That(ToObjective(d.Position, ObjectiveKind.Crown), Is.InRange(3f, 3.5f));
         foreach (Dressing d in Of(DressingKind.Chain)) Assert.That(ToObjective(d.Position, ObjectiveKind.Gaoler), Is.InRange(3.3f, 3.9f));
-        foreach (Dressing d in Of(DressingKind.Bones)) Assert.That(Map.Camps.Min(c => Vec2.Distance(c.Position, d.Position)), Is.InRange(2.4f, 3.4f));
+        foreach (Dressing d in Of(DressingKind.Bones))
+            Assert.That(ToObjective(d.Position, ObjectiveKind.Hound) < 5f ? 3f : Map.Camps.Min(c => Vec2.Distance(c.Position, d.Position)), Is.InRange(2.4f, 3.4f));
+        Assert.That(Of(DressingKind.Bones).Count(d => ToObjective(d.Position, ObjectiveKind.Hound) is > 3.3f and < 3.9f), Is.GreaterThan(5), "what the Hound has gnawed");
         Assert.That(Of(DressingKind.Tree).All(d => d.Position.Y < Map.Centre.Y) && Of(DressingKind.Arch).All(d => d.Position.Y > Map.Centre.Y), Is.True, "the orchard is in the south, the halls in the north");
         int teeth = Map.Walls.Sum(w => Enumerable.Range(0, w.Length).Sum(i => (int)(Vec2.Distance(w[i], w[(i + 1) % w.Length]) / 1.3f)));
         Assert.That(Of(DressingKind.Merlon).Count() / (float)teeth, Is.InRange(0.65f, 0.9f), "some have fallen");

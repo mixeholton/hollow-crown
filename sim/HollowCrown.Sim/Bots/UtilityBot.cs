@@ -51,7 +51,7 @@ namespace HollowCrown.Sim.Bots
             Profile = profile ?? BotProfile.Medium;
             _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
-                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(this), new Claim(Profile), new TakeGaoler(Profile),
+                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(this), new Claim(Profile), new TakeMonster(Profile),
                 new ClearCamp(this, seat, Profile), new PushTogether(seat, Profile), new Hold(seat));
         }
 
@@ -194,9 +194,8 @@ namespace HollowCrown.Sim.Bots
 
         /// <summary>1 if the profile takes team duties and the team brain gives this Claimant <paramref name="duty"/> (or, for
         /// <see cref="Duty.Contest"/>, the claim, which is contesting too).</summary>
-        private static float Has(BotContext c, BotProfile profile, Duty duty)
+        private static float Has(BotContext c, Duty duty)
         {
-            if (!profile.FollowsPlan) return 0f;
             Duty mine = c.Team.DutyOf(c.Me.Id);
             return mine == duty || (duty == Duty.Contest && mine == Duty.Claim) ? 1f : 0f;
         }
@@ -216,7 +215,7 @@ namespace HollowCrown.Sim.Bots
             private readonly UtilityBot _bot;
 
             public Contest(UtilityBot bot) : base("contest the crown", 0.45f,
-                new Consideration("told to", (c, t) => bot.Profile.ContestsCrown ? Has(c, bot.Profile, Duty.Contest) : 0f, ResponseCurve.Linear()))
+                new Consideration("told to", (c, t) => bot.Profile.TakesObjectives ? Has(c, Duty.Contest) : 0f, ResponseCurve.Linear()))
             {
                 _bot = bot;
             }
@@ -236,7 +235,7 @@ namespace HollowCrown.Sim.Bots
         private sealed class Claim : UtilityAction
         {
             public Claim(BotProfile profile) : base("claim the crown", 0.9f,
-                new Consideration("told to", (c, t) => profile.ContestsCrown && c.News.CrownStatus == Objectives.CrownStatus.OnGround ? Has(c, profile, Duty.Claim) : 0f, ResponseCurve.Linear()),
+                new Consideration("told to", (c, t) => profile.TakesObjectives && c.News.CrownStatus == Objectives.CrownStatus.OnGround ? Has(c, Duty.Claim) : 0f, ResponseCurve.Linear()),
                 new Consideration("room to channel", ClosestEnemyClaimant, ResponseCurve.Logistic(12f, 0.5f)),
                 new Consideration("my health", MyHealth, ResponseCurve.Logistic(12f, 0.3f)))
             {
@@ -256,28 +255,28 @@ namespace HollowCrown.Sim.Bots
         }
 
         /// <summary>
-        /// Goes to the team's Gaoler pit and fights the Gaoler when the team brain says so (0.5: enemy Claimants it
-        /// meets still come first). The Gaoler is a neutral monster, so the ordinary fight never picks it.
+        /// Goes to the pit the team has chosen and fights the great monster there when the team brain says so (0.5: enemy
+        /// Claimants it meets still come first). It is a neutral monster, so the ordinary fight never picks it.
         /// </summary>
-        private sealed class TakeGaoler : UtilityAction
+        private sealed class TakeMonster : UtilityAction
         {
-            public TakeGaoler(BotProfile profile) : base("take the Gaoler", 0.5f,
-                new Consideration("told to", (c, t) => profile.TakesGaoler && c.Team.GaolerPit >= 0 ? Has(c, profile, Duty.Gaoler) : 0f, ResponseCurve.Linear()))
+            public TakeMonster(BotProfile profile) : base("take the monster", 0.5f,
+                new Consideration("told to", (c, t) => profile.TakesObjectives && c.Team.MonsterPit >= 0 && c.Team.DutyOf(c.Me.Id) == Duty.Monster ? 1f : 0f, ResponseCurve.Linear()))
             {
             }
 
-            /// <summary>Allied Claimants (itself included) it needs at the pit before it starts on an unhurt Gaoler.</summary>
+            /// <summary>Allied Claimants (itself included) it needs at the pit before it starts on an unhurt monster.</summary>
             public const int StartWith = 3;
             /// <summary>How far from the pit an ally counts as there, and where it waits (monsters wait to be hit).</summary>
             public const float PitRadius = 10f;
 
             public override void Execute(BotContext context, int target)
             {
-                GaolerPit pit = context.News.Pit(context.Team.GaolerPit);
+                MonsterPit pit = context.News.Pit(context.Team.MonsterPit);
                 TeamPerception seen = context.Perception;
                 int gaoler = -1;
                 for (int i = 0; i < seen.Count; i++)
-                    if (!pit.Gaoler.IsNone && seen[i].Id == pit.Gaoler && seen[i].Visible) gaoler = i;
+                    if (!pit.Monster.IsNone && seen[i].Id == pit.Monster && seen[i].Visible) gaoler = i;
                 if (gaoler >= 0)
                 {
                     bool started = seen[gaoler].Health < seen[gaoler].MaxHealth;
@@ -385,7 +384,7 @@ namespace HollowCrown.Sim.Bots
             private readonly LaneSeat _seat;
 
             public PushTogether(LaneSeat seat, BotProfile profile) : base("push together", 0.35f,
-                new Consideration("told to", (c, t) => c.Team.PushLane < 0 ? 0f : c.Team.Finishing ? c.Team.DutyOf(c.Me.Id) == Duty.Push ? 1f : 0f : profile.Groups ? Has(c, profile, Duty.Push) : 0f, ResponseCurve.Linear()))
+                new Consideration("told to", (c, t) => c.Team.PushLane < 0 ? 0f : c.Team.Finishing ? c.Team.DutyOf(c.Me.Id) == Duty.Push ? 1f : 0f : profile.Groups ? Has(c, Duty.Push) : 0f, ResponseCurve.Linear()))
             {
                 _seat = seat;
             }

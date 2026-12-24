@@ -159,8 +159,8 @@ public class BotMatchTests
     }
 
     /// <summary>
-    /// A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard"), optionally with "+jungle", "+group" or
-    /// "+gaoler" for a behaviour no tier has yet.
+    /// A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard"), optionally with "+jungle", "+group" for a
+    /// behaviour no tier has yet, or "+lanes" for one that leaves the objectives alone.
     /// </summary>
     internal static BotMatch.Factory Brain(string name)
     {
@@ -168,16 +168,15 @@ public class BotMatchTests
         string[] parts = name.Split('+');
         BotProfile profile = BotProfile.For((BotTier)Enum.Parse(typeof(BotTier), parts[0], ignoreCase: true));
         foreach (string extra in parts.Skip(1))
-            profile = extra == "jungle" ? profile.Jungling() : extra == "gaoler" ? profile.TakingTheGaoler() : extra == "group" ? profile.Grouping()
-                : extra == "crown" ? profile.ContestingTheCrown()
-                : extra == "plan" || extra == "noplan" || extra.Contains('=') ? Knob(profile, extra)
+            profile = extra == "jungle" ? profile.Jungling() : extra == "lanes" ? profile.LeavingObjectives() : extra == "group" ? profile.Grouping()
+                : extra.Contains('=') ? Knob(profile, extra)
                 : throw new ArgumentException($"unknown extra '{extra}'", nameof(name));
         return (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
     }
 
     /// <summary>
     /// One of the profile's numbers changed, to tell which of a tier's differences wins it games: "react=15" (ticks),
-    /// "gap=2.5" (seconds), "focus=0.35", "retreat=0.3", "plan" or "noplan".
+    /// "gap=2.5" (seconds), "focus=0.35" or "retreat=0.3".
     /// </summary>
     private static BotProfile Knob(BotProfile p, string knob)
     {
@@ -187,10 +186,9 @@ public class BotMatchTests
         float gap = kv[0] == "gap" ? v : p.ComboGapSeconds;
         float focus = kv[0] == "focus" ? v : p.Focus;
         float retreat = kv[0] == "retreat" ? v : p.RetreatAt;
-        bool plan = knob == "plan" || (knob != "noplan" && p.FollowsPlan);
         if (kv.Length == 2 && kv[0] != "react" && kv[0] != "gap" && kv[0] != "focus" && kv[0] != "retreat")
             throw new ArgumentException($"unknown knob '{knob}'", nameof(knob));
-        return new BotProfile(p.Tier, react, gap, retreat, focus, plan, p.TakesGaoler, p.Jungles, p.Groups, p.ContestsCrown);
+        return new BotProfile(p.Tier, react, gap, retreat, focus, p.TakesObjectives, p.Jungles, p.Groups);
     }
 
     /// <summary>
@@ -259,7 +257,7 @@ public class BotMatchTests
     [Explicit("64 full matches; run by name when a twelve-match ladder is too close to call")]
     [TestCase("hard", "medium", TestName = "Wide_ladder_hard_v_medium")]
     [TestCase("medium", "medium", TestName = "Wide_ladder_medium_v_medium")]
-    [TestCase("hard+crown", "medium", TestName = "Wide_ladder_hard_contesting_v_medium")]
+    [TestCase("hard+lanes", "medium", TestName = "Wide_ladder_hard_leaving_the_objectives_v_medium")]
     [TestCase("hard", "easy", TestName = "Wide_ladder_hard_v_easy")]
     [TestCase("medium", "easy", TestName = "Wide_ladder_medium_v_easy")]
     [TestCase("hard+jungle", "medium", TestName = "Wide_ladder_hard_jungling_v_medium")]
@@ -267,18 +265,13 @@ public class BotMatchTests
     [TestCase("hard+group", "medium", TestName = "Wide_ladder_hard_grouping_v_medium")]
     [TestCase("medium+group", "medium", TestName = "Wide_ladder_medium_grouping_v_medium")]
     [TestCase("hard+group+jungle", "medium", TestName = "Wide_ladder_hard_grouping_jungling_v_medium")]
-    [TestCase("hard+group+gaoler", "medium", TestName = "Wide_ladder_hard_grouping_gaoler_v_medium")]
     [TestCase("hard+react=15", "medium", TestName = "Wide_ladder_hard_slow_v_medium")]
     [TestCase("hard+gap=2.5", "medium", TestName = "Wide_ladder_hard_gapped_v_medium")]
     [TestCase("hard+focus=0.35", "medium", TestName = "Wide_ladder_hard_unfocused_v_medium")]
-    [TestCase("hard+noplan", "medium", TestName = "Wide_ladder_hard_planless_v_medium")]
     [TestCase("medium+react=5", "medium", TestName = "Wide_ladder_medium_quick_v_medium")]
     [TestCase("medium+gap=0", "medium", TestName = "Wide_ladder_medium_chaining_v_medium")]
     [TestCase("medium+focus=0.7", "medium", TestName = "Wide_ladder_medium_focused_v_medium")]
-    [TestCase("medium+plan", "medium", TestName = "Wide_ladder_medium_planning_v_medium")]
     [TestCase("hard+retreat=0.4", "medium", TestName = "Wide_ladder_hard_cautious_v_medium")]
-    [TestCase("hard+noplan+retreat=0.4", "medium", TestName = "Wide_ladder_hard_planless_cautious_v_medium")]
-    [TestCase("hard+noplan+focus=1", "medium", TestName = "Wide_ladder_hard_planless_fullfocus_v_medium")]
     public void Wide_ladder_over_every_split(string first, string second)
     {
         var (wins, games) = Ladder(first, second, AllSplits);

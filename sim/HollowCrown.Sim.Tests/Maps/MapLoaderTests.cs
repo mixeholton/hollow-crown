@@ -61,7 +61,7 @@ public class MapLoaderTests
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Throne), Is.EqualTo(2));
         Assert.That(map.Camps, Has.Count.EqualTo(8));
         Assert.That(map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position, Is.EqualTo(map.Centre), "the dais is in the centre");
-        Assert.That(map.Objectives.Count(o => o.Kind == ObjectiveKind.Gaoler), Is.EqualTo(2), "a mirrored pair of pits");
+        Assert.That((map.Objectives.Count(o => o.Kind == ObjectiveKind.Gaoler), map.Objectives.Count(o => o.Kind == ObjectiveKind.Hound)), Is.EqualTo((1, 1)), "a pit each, on the centre line");
     }
 
     [Test]

@@ -8,6 +8,7 @@ using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Jungle;
 using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Bots;
@@ -72,7 +73,7 @@ public class MiniMapTests
     {
         var match = new Match(Content, Lineups.Draw(5, 9), TeamId.Team2);
         var lastSeen = new Dictionary<UnitId, (long Tick, Vec2 At)>();
-        int remembered = 0, forgotten = 0, monsters = 0, levies = 0, hiddenEnemies = 0;
+        int remembered = 0, forgotten = 0, monsters = 0, levies = 0, hiddenEnemies = 0, inTheFog = 0;
         while (match.World.Tick < 8 * 60 * 30)
         {
             match.Step();
@@ -91,7 +92,8 @@ public class MiniMapTests
                 }
                 bool memory = enemyClaimant && !sees && lastSeen.TryGetValue(u.Id, out (long Tick, Vec2 At) seen) && tick - seen.Tick <= MiniMap.RememberTicks;
                 if (enemyClaimant && !sees && !memory && lastSeen.ContainsKey(u.Id)) forgotten++;
-                bool shown = memory || (!u.IsDead && (sees || u.Role == UnitRole.Structure));
+                CampState? pit = match.World.Camps.Find(c => c.Great != GreatMonster.None && c.Members[0] == u.Id);
+                bool shown = memory || (!u.IsDead && (sees || u.Role == UnitRole.Structure || pit != null));
                 Assert.That(dots.ContainsKey(u.Id), Is.EqualTo(shown), $"tick {tick}: {u.Id} {u.Archetype}, sees {sees}, dead {u.IsDead}");
                 if (!shown)
                 {
@@ -101,11 +103,13 @@ public class MiniMapTests
                 expected++;
                 MapDot d = dots[u.Id];
                 Assert.That(d.Remembered, Is.EqualTo(memory));
-                Assert.That(d.Position, Is.EqualTo(memory ? lastSeen[u.Id].At : Quantize.Point(u.Position)));
+                Assert.That(d.Great, Is.EqualTo(pit?.Great ?? GreatMonster.None));
+                if (pit != null && !sees) inTheFog++;
+                Assert.That(d.Position, Is.EqualTo(pit != null && !sees ? pit.Position : memory ? lastSeen[u.Id].At : Quantize.Point(u.Position)));
                 Assert.That(d.Side, Is.EqualTo(u == match.Me ? BarSide.Own : u.Team == TeamId.Team2 ? BarSide.Ally : u.Team == TeamId.Neutral ? BarSide.Neutral : BarSide.Enemy));
                 Assert.That(d.Kind, Is.EqualTo(u.Role == UnitRole.Claimant ? UnitKind.Claimant : u.Role == UnitRole.Structure ? UnitKind.Structure : u.Role == UnitRole.Device ? UnitKind.Device
                     : u.Team == TeamId.Neutral ? UnitKind.Monster : UnitKind.Levy));
-                Assert.That(d.Radius, Is.EqualTo(u.Radius).Within(1e-6f), u.Archetype);
+                Assert.That(d.Radius, Is.EqualTo(pit != null ? MiniMap.GreatRadius : u.Radius).Within(1e-6f), u.Archetype);
                 if (memory) remembered++;
                 if (d.Kind == UnitKind.Monster) monsters++;
                 if (d.Kind == UnitKind.Levy) levies++;
@@ -121,7 +125,7 @@ public class MiniMapTests
             }
         }
         TestContext.Progress.WriteLine($"remembered {remembered}, forgotten {forgotten}, monsters {monsters}, levies {levies}, enemies not shown {hiddenEnemies}");
-        Assert.That(new[] { remembered, forgotten, monsters, levies, hiddenEnemies }, Has.All.GreaterThan(20));
+        Assert.That(new[] { remembered, forgotten, monsters, levies, hiddenEnemies, inTheFog }, Has.All.GreaterThan(20));
     }
 
     [Test]

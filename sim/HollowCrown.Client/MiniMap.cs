@@ -1,7 +1,9 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Jungle;
 using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Units;
@@ -21,19 +23,23 @@ namespace HollowCrown.Client
         public float Radius;
         /// <summary>An enemy Claimant out of sight, where it was last seen.</summary>
         public bool Remembered;
+        /// <summary>The Gaoler or the King's Hound: everybody knows when one is up, seen or not.</summary>
+        public GreatMonster Great;
     }
 
     /// <summary>
     /// What the minimap shows (M6 HUD e), from the match as the player's team knows it: every living unit in sight, both
     /// sides' standing structures (one that fell in the fog is told by the news), an enemy Claimant for
     /// <see cref="RememberTicks"/> after it was last seen, and the Crown while it lies or is worn. In drawing order, so
-    /// the ones that matter lie on top: structures, monsters, Levies and devices, the remembered, Claimants, the player's own. It
+    /// the ones that matter lie on top: structures, great monsters, monsters, Levies and devices, the remembered, Claimants, the player's own. It
     /// also turns ground into places on the map and back. Fixed arrays: updating allocates nothing.
     /// </summary>
     public sealed class MiniMap
     {
         public const int RememberTicks = 6 * SimInfo.TicksPerSecond;
         private const int Orders = 6;
+        /// <summary>What a great monster counts as, in metres.</summary>
+        public const float GreatRadius = 1.5f;
 
         private readonly UnitLooks _looks;
         private readonly float _width, _height;
@@ -79,17 +85,35 @@ namespace HollowCrown.Client
                 ref readonly UnitView s = ref view.Structure(i);
                 Add(in s, UnitKind.Structure, view.Team, me, false);
             }
+            for (int p = 0; p < view.News.PitCount; p++) AddGreat(view, view.News.Pit(p));
             for (int order = 1; order < Orders; order++)
                 for (int i = 0; i < view.Count; i++)
                 {
                     ref readonly KnownUnit k = ref view[i];
                     UnitKind kind = _looks[k.View.Archetype].Kind;
-                    if (kind == UnitKind.Structure || k.View.IsDead || Order(in k, kind, me) != order) continue;
+                    if (kind == UnitKind.Structure || k.View.IsDead || IsGreat(view.News, k.View.Id) || Order(in k, kind, me) != order) continue;
                     if (!k.Visible && view.Tick - k.SeenAtTick > RememberTicks) continue;
                     Add(in k.View, kind, view.Team, me, !k.Visible);
                 }
             CrownStatus crown = view.News.CrownStatus;
             Crown = crown == CrownStatus.OnGround || (crown == CrownStatus.Carried && !view.News.CrownCarrier.IsNone) ? view.News.CrownPosition : (Vec2?)null;
+        }
+
+        /// <summary>Where it is seen, or else in its pit.</summary>
+        private void AddGreat(ClientMatchView view, in MonsterPit pit)
+        {
+            if (!pit.Up) return;
+            ref MapDot d = ref _dots[Count++];
+            d = new MapDot { Id = pit.Monster, Kind = UnitKind.Monster, Side = BarSide.Neutral, Position = pit.Position, Radius = GreatRadius, Great = pit.Kind };
+            for (int i = 0; i < view.Count; i++)
+                if (view[i].View.Id == pit.Monster && view[i].Visible) d.Position = view[i].View.Position;
+        }
+
+        private static bool IsGreat(MatchNews news, UnitId unit)
+        {
+            for (int p = 0; p < news.PitCount; p++)
+                if (news.Pit(p).Up && news.Pit(p).Monster == unit) return true;
+            return false;
         }
 
         private static int Order(in KnownUnit k, UnitKind kind, UnitId me) => kind switch
@@ -108,6 +132,7 @@ namespace HollowCrown.Client
             d.Position = v.Position;
             d.Radius = _looks[v.Archetype].Radius;
             d.Remembered = remembered;
+            d.Great = GreatMonster.None;
         }
     }
 }

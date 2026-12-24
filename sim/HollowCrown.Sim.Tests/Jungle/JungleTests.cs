@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using HollowCrown.Net;
 using HollowCrown.Sim.Ai;
 using HollowCrown.Sim.Combat;
@@ -65,9 +66,9 @@ public class JungleTests
         return u!;
     }
 
-    private Unit Hero(Vec2 at, float damage = 40f)
+    private Unit Hero(Vec2 at, float damage = 40f, TeamId team = TeamId.Team1)
     {
-        Unit u = _world.Units.Spawn(TeamId.Team1, at, 0.5f);
+        Unit u = _world.Units.Spawn(team, at, 0.5f);
         u.Role = UnitRole.Claimant;
         u.Stats.SetBase(StatId.MaxHealth, 5000);
         u.Stats.SetBase(StatId.MoveSpeed, 6);
@@ -376,49 +377,43 @@ public class JungleTests
         { "schema": 1,
           "monsters": [ { "id": "m", "radius": 1, "health": 5, "damage": 1, "attackSpeed": 1, "attackRange": 1, "moveSpeed": 1, "siegeSeconds": -1 } ],
           "camps": [ { "id": "c", "members": [ { "monster": "m", "offset": [0, 0] } ] } ],
-          "gaoler": { "camp": "nowhere", "firstSpawn": 480, "respawn": 0 } }
+          "gaoler": { "camp": "nowhere", "firstSpawn": 600, "respawn": 0 } }
         """;
         string all = string.Join("\n", Assert.Throws<ContentException>(() => MonsterCatalogue.Load(json))!.Errors);
 
-        Assert.That(all, Does.Contain("siegeSeconds must not be negative"));
+        Assert.That(all, Does.Contain("siegeSeconds and loyalty must not be negative"));
         Assert.That(all, Does.Contain("unknown camp 'nowhere'"));
         Assert.That(all, Does.Contain("respawn must be positive"));
     }
 
-    [Test]
-    public void The_Gaoler_spawns_in_both_pits_at_eight_minutes_and_returns_five_minutes_after_dying()
+    [TestCase(ObjectiveKind.Hound, GreatMonster.Hound, "hound.0", 300, 240, 2200f + 130f * 5)]
+    [TestCase(ObjectiveKind.Gaoler, GreatMonster.Gaoler, "gaoler.0", 600, 300, 5500f + 140f * 10)]
+    public void Each_great_monster_has_its_pit_its_time_and_its_return(ObjectiveKind kind, GreatMonster great, string id, int first, int respawn, float health)
     {
-        MapDefinition map = Map();
-        RunTo(Ticks(480) - 1);
-        Assert.That(CampSystem.AnyAlive(_world, Pit(0)) || CampSystem.AnyAlive(_world, Pit(1)), Is.False);
+        CampState pit = Camp(id);
+        Assert.That((pit.Great, Camp("west_wolves").Great), Is.EqualTo((great, GreatMonster.None)));
+        RunTo(Ticks(first) - 1);
+        Assert.That(CampSystem.AnyAlive(_world, pit), Is.False);
         _match.Step();
+        Unit monster = Member(pit, 0);
+        Assert.That(monster.Position, Is.EqualTo(Map().Objectives.Single(o => o.Kind == kind).Position));
+        Assert.That(monster.Team, Is.EqualTo(TeamId.Neutral));
+        Assert.That(monster.Stats.Get(StatId.MaxHealth), Is.EqualTo(health));
+        Assert.That(_world.Navigation!.IsOpen(monster.Position), Is.True, "the pit is walkable");
 
-        int pits = 0;
-        for (int i = 0; i < map.Objectives.Count; i++)
-        {
-            if (map.Objectives[i].Kind != ObjectiveKind.Gaoler) continue;
-            Unit gaoler = Member(Pit(pits++), 0);
-            Assert.That(gaoler.Position, Is.EqualTo(map.Objectives[i].Position));
-            Assert.That(gaoler.Team, Is.EqualTo(TeamId.Neutral));
-            Assert.That(gaoler.Stats.Get(StatId.MaxHealth), Is.EqualTo(5500f + 140f * 8));
-            Assert.That(_world.Navigation!.IsOpen(gaoler.Position), Is.True, "the pit is walkable");
-        }
-        Assert.That(pits, Is.EqualTo(2));
-
-        _world.Combat.Deal(null, Member(Pit(0), 0), DamageType.True, 1e6f);
+        _world.Combat.Deal(null, monster, DamageType.True, 1e6f);
         _match.Step();
         long died = _world.Tick;
-        RunTo(died + Ticks(300) - 1);
-        Assert.That(CampSystem.AnyAlive(_world, Pit(0)), Is.False);
-        Assert.That(CampSystem.AnyAlive(_world, Pit(1)), Is.True, "the other pit is untouched");
+        RunTo(died + Ticks(respawn) - 1);
+        Assert.That(CampSystem.AnyAlive(_world, pit), Is.False);
         _match.Step();
-        Assert.That(CampSystem.AnyAlive(_world, Pit(0)), Is.True);
+        Assert.That(CampSystem.AnyAlive(_world, pit), Is.True);
     }
 
     [Test]
     public void Killing_the_Gaoler_gives_the_killers_team_three_minutes_of_siege()
     {
-        RunTo(Ticks(480));
+        RunTo(Ticks(600));
         Unit gaoler = Member(Pit(0), 0);
         Unit hero = Hero(gaoler.Position + V(-3f, 0));
         Assert.That(_world.IsSieging(TeamId.Team1) || _world.IsSieging(TeamId.Team2), Is.False);
@@ -430,15 +425,12 @@ public class JungleTests
         Assert.That(_world.SiegeUntilTick(TeamId.Team1), Is.EqualTo(killed + Ticks(180)));
         Assert.That(_world.IsSieging(TeamId.Team1), Is.True);
         Assert.That(_world.IsSieging(TeamId.Team2), Is.False);
+        Assert.That(_world.Loyalty!.Of(TeamId.Team1), Is.EqualTo(0), "that is the Hound's");
         Assert.That(hero.Gold, Is.EqualTo(300));
         PublicNews told = Net.SnapshotNewsTests.Told(_world, TeamId.Team2); // public news: the enemy is told too
         Assert.That((told.SiegeUntilTick(TeamId.Team1), told.SiegeUntilTick(TeamId.Team2)), Is.EqualTo((killed + Ticks(180), 0L)));
-        Assert.That((told.Pit(0).Up, told.Pit(0).Gaoler, told.Pit(1).Up, told.Pit(1).Gaoler), Is.EqualTo((false, UnitId.None, true, Member(Pit(1), 0).Id)));
-
-        _world.Combat.Deal(null, Member(Pit(1), 0), DamageType.True, 1e6f); // no killer: no siege for anyone
-        _match.Step();
-        Assert.That(_world.SiegeUntilTick(TeamId.Team2), Is.EqualTo(0));
-        Assert.That(_world.SiegeUntilTick(TeamId.Team1), Is.EqualTo(killed + Ticks(180)), "and Team1's is not changed");
+        Unit hound = Member(Camp("hound.0"), 0);
+        Assert.That((told.Pit(0).Up, told.Pit(0).Monster, told.Pit(1).Up, told.Pit(1).Monster), Is.EqualTo((false, UnitId.None, true, hound.Id)));
 
         RunTo(killed + Ticks(180));
         Assert.That(_world.IsSieging(TeamId.Team1), Is.True, "lasts through its last tick");
@@ -447,9 +439,104 @@ public class JungleTests
     }
 
     [Test]
+    public void A_great_monster_that_nobody_killed_gives_nobody_anything()
+    {
+        RunTo(Ticks(600));
+        _world.Combat.Deal(null, Member(Pit(0), 0), DamageType.True, 1e6f);
+        _world.Combat.Deal(null, Member(Camp("hound.0"), 0), DamageType.True, 1e6f);
+        _match.Step();
+        foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
+            Assert.That((_world.SiegeUntilTick(team), _world.Loyalty!.Of(team)), Is.EqualTo((0L, 0)));
+    }
+
+    // ---------------- The King's Hound ----------------
+
+    private void FellTheHound(Unit by)
+    {
+        CampState pit = Camp("hound.0");
+        while (!CampSystem.AnyAlive(_world, pit)) _match.Step();
+        _world.Combat.Deal(by, Member(pit, 0), DamageType.True, 1e6f);
+        _match.Step();
+    }
+
+    private static (float Damage, float Power, float Health) Of(Unit u) =>
+        (u.Stats.Get(StatId.AttackDamage), u.Stats.Get(StatId.AbilityPower), u.Stats.Get(StatId.MaxHealth));
+
+    [Test]
+    public void The_Hound_makes_every_Claimant_of_its_killers_team_stronger_for_the_rest_of_the_match_living_or_dead()
+    {
+        Unit killer = Hero(V(10, 55)), friend = Hero(V(12, 55)), dead = Hero(V(14, 55)), foe = Hero(V(150, 55), team: TeamId.Team2);
+        foreach (Unit u in new[] { killer, friend, dead, foe })
+        {
+            u.Stats.SetBase(StatId.AttackDamage, 100f);
+            u.Stats.SetBase(StatId.AbilityPower, 50f);
+            u.Stats.SetBase(StatId.MaxHealth, 1000f);
+            u.RestoreFullHealth();
+        }
+        _world.Combat.Deal(null, friend, DamageType.True, 600f);
+        while (_world.Tick < Ticks(300)) _match.Step();
+        _world.Combat.Deal(null, dead, DamageType.True, 1e6f);
+        _match.Step();
+        float health = friend.Health;
+        FellTheHound(killer);
+        Assert.That((_world.Loyalty!.Of(TeamId.Team1), _world.Loyalty.Of(TeamId.Team2)), Is.EqualTo((1, 0)));
+        foreach (Unit u in new[] { killer, friend, dead })
+        {
+            var (damage, power, max) = Of(u);
+            Assert.That(damage, Is.EqualTo(105f).Within(0.01f));
+            Assert.That(power, Is.EqualTo(52.5f).Within(0.01f));
+            Assert.That(max, Is.EqualTo(1050f).Within(0.01f));
+        }
+        Assert.That(friend.Health - health, Is.EqualTo(50f).Within(1f), "what it gains is full");
+        Assert.That(dead.IsDead && dead.Health <= 0f, Is.True, "and wakes nobody");
+        Assert.That(Of(foe), Is.EqualTo((100f, 50f, 1000f)));
+        PublicNews told = Net.SnapshotNewsTests.Told(_world, TeamId.Team2);
+        Assert.That((told.Loyalty(TeamId.Team1), told.Loyalty(TeamId.Team2)), Is.EqualTo((1, 0)), "the enemy is told");
+
+        FellTheHound(killer);
+        Assert.That(Of(killer).Damage, Is.EqualTo(110f).Within(0.01f), "the second adds to the first and does not multiply it");
+        for (int i = 0; i < 4; i++) FellTheHound(killer);
+        Assert.That(_world.Loyalty.Of(TeamId.Team1), Is.EqualTo(6), "all are counted");
+        Assert.That(Of(killer).Damage, Is.EqualTo(125f).Within(0.01f), "five count");
+    }
+
+    [Test]
+    public void The_state_hash_knows_the_loyalties()
+    {
+        ulong Hash(bool one)
+        {
+            var world = new World(400, seed: 2);
+            CampSystem.Setup(world, Map(), Catalogue());
+            Unit killer = world.Units.Spawn(TeamId.Team2, V(10, 55), 0.5f), victim = world.Units.Spawn(TeamId.Neutral, V(80, 28), 0.5f);
+            foreach (Unit u in new[] { killer, victim })
+            {
+                u.Stats.SetBase(StatId.MaxHealth, 100f);
+                u.RestoreFullHealth();
+            }
+            victim.LoyaltyBounty = one ? 1 : 0;
+            world.Combat.Deal(killer, victim, DamageType.True, 1e6f);
+            new EconomySystem().Tick(world);
+            victim.LoyaltyBounty = 0; // told apart by the team's gifts alone
+            return new StateHasher().Hash(world);
+        }
+        Assert.That(Hash(true), Is.Not.EqualTo(Hash(false)));
+    }
+
+    [TestCase("", "says what it is worth", false)]
+    [TestCase(", \"loyalty\": { \"power\": 0.05, \"health\": 0.05, \"most\": 0 }", "most must be 1 to 15", true)]
+    [TestCase(", \"loyalty\": { \"power\": -1, \"health\": 0.05, \"most\": 3 }", "must not be negative", true)]
+    public void Loyalty_content_errors_are_reported(string rules, string error, bool named)
+    {
+        string json = "{ \"schema\": 1, \"monsters\": [ { \"id\": \"m\", \"radius\": 1, \"health\": 5, \"damage\": 1, \"attackSpeed\": 1, \"attackRange\": 1, " +
+                      "\"moveSpeed\": 1, \"loyalty\": 1 } ], \"camps\": []" + rules + " }";
+        string all = string.Join("\n", Assert.Throws<ContentException>(() => MonsterCatalogue.Load(json))!.Errors);
+        Assert.That(all, Does.Contain(named ? error : "gives loyalty, but there is no"));
+    }
+
+    [Test]
     public void A_besieging_teams_Levies_deal_double_damage_to_structures_and_nothing_else_changes()
     {
-        RunTo(Ticks(480));
+        RunTo(Ticks(600));
         Unit ownLevy = Levy(TeamId.Team1, V(20, 20));
         Unit enemyLevy = Levy(TeamId.Team2, V(22, 20));
         Unit hero = Hero(V(20, 22));

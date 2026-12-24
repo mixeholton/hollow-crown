@@ -41,10 +41,13 @@ public class TierTests
     [Test]
     public void The_copy_helpers_keep_every_flag_they_do_not_set()
     {
-        BotProfile all = BotProfile.Hard.ContestingTheCrown().TakingTheGaoler().Jungling().Grouping();
-        Assert.That(all.ContestsCrown && all.TakesGaoler && all.Jungles && all.Groups, Is.True);
+        BotProfile all = BotProfile.Hard.Jungling().Grouping();
+        Assert.That(all.TakesObjectives && all.Jungles && all.Groups, Is.True);
+        BotProfile lanes = all.LeavingObjectives();
+        Assert.That((lanes.TakesObjectives, lanes.Jungles, lanes.Groups), Is.EqualTo((false, true, true)));
+        Assert.That((lanes.Jungling().TakesObjectives, lanes.Grouping().TakesObjectives), Is.EqualTo((false, false)));
         Assert.That(all.RetreatAt, Is.EqualTo(BotProfile.Hard.RetreatAt));
-        Assert.That(BotProfile.Hard.Grouping().ContestsCrown, Is.False);
+        Assert.That(BotProfile.Hard.Grouping().Jungles, Is.False);
     }
 
     private sealed class Rig

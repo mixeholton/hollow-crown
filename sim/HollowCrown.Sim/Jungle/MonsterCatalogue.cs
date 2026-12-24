@@ -23,6 +23,8 @@ namespace HollowCrown.Sim.Jungle
         public float Experience;
         /// <summary>Seconds of siege the killer's team earns (docs/BLUEPRINT.md §13, the Gaoler); 0 for ordinary monsters.</summary>
         public float SiegeSeconds;
+        /// <summary>How often over its fall gives the killer's team <see cref="LoyaltyRules"/>' gift (the King's Hound); 0 for ordinary monsters.</summary>
+        public int Loyalty;
     }
 
     public readonly struct CampMember
@@ -45,12 +47,23 @@ namespace HollowCrown.Sim.Jungle
         public CampMember[] Members = System.Array.Empty<CampMember>();
     }
 
-    /// <summary>What spawns in the map's Gaoler pits, and when (seconds).</summary>
-    public sealed class GaolerRules
+    /// <summary>What spawns in the map's pits of one great monster, and when (seconds).</summary>
+    public sealed class PitRules
     {
         public string Camp = "";
         public float FirstSpawnSeconds;
         public float RespawnSeconds;
+    }
+
+    /// <summary>What one gift of the Hound's loyalty is worth to each Claimant of the team, for the rest of the match.</summary>
+    public sealed class LoyaltyRules
+    {
+        /// <summary>Share added to attack damage and ability power.</summary>
+        public float Power;
+        /// <summary>Share added to max health.</summary>
+        public float Health;
+        /// <summary>How many gifts count.</summary>
+        public int Most;
     }
 
     /// <summary>All monsters and camp kinds. Strict loading; every error reported at once.</summary>
@@ -61,15 +74,20 @@ namespace HollowCrown.Sim.Jungle
         private readonly Dictionary<string, MonsterDefinition> _monsters;
         private readonly Dictionary<string, CampDefinition> _camps;
 
-        private MonsterCatalogue(Dictionary<string, MonsterDefinition> monsters, Dictionary<string, CampDefinition> camps, GaolerRules gaoler)
+        private MonsterCatalogue(Dictionary<string, MonsterDefinition> monsters, Dictionary<string, CampDefinition> camps, PitRules gaoler, PitRules hound, LoyaltyRules loyalty)
         {
             _monsters = monsters;
             _camps = camps;
             Gaoler = gaoler;
+            Hound = hound;
+            Loyalty = loyalty;
         }
 
         /// <summary>The camp kind and timing used for every Gaoler objective on a map.</summary>
-        public GaolerRules Gaoler { get; }
+        public PitRules Gaoler { get; }
+        /// <summary>The camp kind and timing used for every Hound objective on a map.</summary>
+        public PitRules Hound { get; }
+        public LoyaltyRules Loyalty { get; }
 
         public MonsterDefinition Monster(string id) =>
             _monsters.TryGetValue(id, out MonsterDefinition? d) ? d : throw new KeyNotFoundException($"no monster '{id}'");
@@ -118,11 +136,12 @@ namespace HollowCrown.Sim.Jungle
                     Gold = m.OptionalInt("gold", 0),
                     Experience = m.OptionalFloat("experience", 0f),
                     SiegeSeconds = m.OptionalFloat("siegeSeconds", 0f),
+                    Loyalty = m.OptionalInt("loyalty", 0),
                 };
                 if (!(d.Radius > 0f) || !(d.MaxHealth > 0f) || !(d.AttackDamage > 0f) || !(d.AttackSpeed > 0f) || !(d.AttackRange > 0f) || !(d.MoveSpeed > 0f))
                     m.Error("radius, health, damage, attackSpeed, attackRange and moveSpeed must be positive");
-                if (d.HealthPerMinute < 0f || d.DamagePerMinute < 0f || d.ProjectileSpeed < 0f || d.Gold < 0 || d.Experience < 0f || d.SiegeSeconds < 0f)
-                    m.Error("growth, projectileSpeed, gold, experience and siegeSeconds must not be negative");
+                if (d.HealthPerMinute < 0f || d.DamagePerMinute < 0f || d.ProjectileSpeed < 0f || d.Gold < 0 || d.Experience < 0f || d.SiegeSeconds < 0f || d.Loyalty < 0)
+                    m.Error("growth, projectileSpeed, gold, experience, siegeSeconds and loyalty must not be negative");
                 m.ReportUnknownProperties();
                 if (d.Id.Length == 0) continue;
                 if (monsters.ContainsKey(d.Id)) m.Error($"duplicate monster id '{d.Id}'");
@@ -157,20 +176,44 @@ namespace HollowCrown.Sim.Jungle
                 if (camps.ContainsKey(camp.Id)) c.Error($"duplicate camp id '{camp.Id}'");
                 else camps.Add(camp.Id, camp);
             }
-            var gaoler = new GaolerRules();
-            ObjectReader? g = r.OptionalObject("gaoler");
-            if (g != null)
-            {
-                gaoler.Camp = g.RequireString("camp");
-                gaoler.FirstSpawnSeconds = g.RequireFloat("firstSpawn");
-                gaoler.RespawnSeconds = g.RequireFloat("respawn");
-                if (!(gaoler.FirstSpawnSeconds >= 0f) || !(gaoler.RespawnSeconds > 0f)) g.Error("firstSpawn must not be negative and respawn must be positive");
-                if (gaoler.Camp.Length > 0 && !camps.ContainsKey(gaoler.Camp)) g.Error($"unknown camp '{gaoler.Camp}'");
-                g.ReportUnknownProperties();
-            }
+            PitRules gaoler = ReadPit(r, "gaoler", camps), hound = ReadPit(r, "hound", camps);
+            LoyaltyRules loyalty = ReadLoyalty(r, monsters);
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
-            return new MonsterCatalogue(monsters, camps, gaoler);
+            return new MonsterCatalogue(monsters, camps, gaoler, hound, loyalty);
+        }
+
+        private static PitRules ReadPit(ObjectReader r, string name, Dictionary<string, CampDefinition> camps)
+        {
+            var pit = new PitRules();
+            ObjectReader? g = r.OptionalObject(name);
+            if (g == null) return pit;
+            pit.Camp = g.RequireString("camp");
+            pit.FirstSpawnSeconds = g.RequireFloat("firstSpawn");
+            pit.RespawnSeconds = g.RequireFloat("respawn");
+            if (!(pit.FirstSpawnSeconds >= 0f) || !(pit.RespawnSeconds > 0f)) g.Error("firstSpawn must not be negative and respawn must be positive");
+            if (pit.Camp.Length > 0 && !camps.ContainsKey(pit.Camp)) g.Error($"unknown camp '{pit.Camp}'");
+            g.ReportUnknownProperties();
+            return pit;
+        }
+
+        private static LoyaltyRules ReadLoyalty(ObjectReader r, Dictionary<string, MonsterDefinition> monsters)
+        {
+            var loyalty = new LoyaltyRules();
+            ObjectReader? l = r.OptionalObject("loyalty");
+            if (l == null)
+            {
+                foreach (MonsterDefinition m in monsters.Values)
+                    if (m.Loyalty > 0) r.Error($"'{m.Id}' gives loyalty, but there is no \"loyalty\" to say what it is worth");
+                return loyalty;
+            }
+            loyalty.Power = l.RequireFloat("power");
+            loyalty.Health = l.RequireFloat("health");
+            loyalty.Most = l.OptionalInt("most", 0);
+            if (!(loyalty.Power >= 0f) || !(loyalty.Health >= 0f) || loyalty.Most < 1 || loyalty.Most > Jungle.Loyalty.MostCounted)
+                l.Error($"power and health must not be negative and most must be 1 to {Jungle.Loyalty.MostCounted}");
+            l.ReportUnknownProperties();
+            return loyalty;
         }
     }
 }

@@ -46,7 +46,7 @@ public class TeamBrainTests
             MatchConfig config = MatchConfig.Standard(5, 3);
             Session = MatchFactory.Create(content, config);
             World = Session.World;
-            Bots = bots ? BotMatch.Seat(Session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase, profile ?? Contesting)) : Array.Empty<IBot>();
+            Bots = bots ? BotMatch.Seat(Session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase, profile ?? BotProfile.Hard)) : Array.Empty<IBot>();
             if (only >= 0) Bots = Bots.Where(b => b.Unit == Session.Team1[only].Id).ToArray();
             Driver = new BotDriver(World, Bots);
         }
@@ -121,6 +121,48 @@ public class TeamBrainTests
     }
 
     [Test]
+    public void The_four_nearest_go_and_whoever_is_farthest_holds_the_lanes_until_it_is_much_nearer()
+    {
+        var rig = new Rig(bots: false);
+        Vec2 dais = rig.World.Crown!.Dais;
+        rig.RunTo(CrownAt - TeamBrain.GatherLeadTicks - 1);
+        for (int i = 0; i < 5; i++) rig.Session.Team1[i].Position = dais + new Vec2(-10 - 2 * i, 0);
+        rig.RunTo(CrownAt - TeamBrain.GatherLeadTicks + 1);
+        Assert.That(rig.Session.Team1.Select(u => DutyOf(rig, u)), Is.EqualTo(new[] { Duty.Contest, Duty.Contest, Duty.Contest, Duty.Contest, Duty.Lane }));
+        rig.Session.Team1[4].Position = dais + new Vec2(-9, 0); // nearer now, but the others are on their way
+        rig.Step();
+        Assert.That(DutyOf(rig, rig.Session.Team1[4]), Is.EqualTo(Duty.Lane));
+        rig.Session.Team1[3].Position = dais + new Vec2(-60, 0);
+        rig.Step();
+        Assert.That((DutyOf(rig, rig.Session.Team1[3]), DutyOf(rig, rig.Session.Team1[4])), Is.EqualTo((Duty.Lane, Duty.Contest)), "this far apart they change places");
+    }
+
+    [Test]
+    public void A_team_that_is_a_Claimant_short_stays_home_but_one_already_there_stays_until_two_are_missing()
+    {
+        var rig = new Rig(bots: false);
+        rig.RunTo(CrownAt - TeamBrain.GatherLeadTicks - 2);
+        rig.World.Combat.Deal(null, rig.Session.Team1[0], DamageType.True, 1e6f);
+        rig.Step();
+        rig.Step();
+        rig.Step();
+        Assert.That((rig.Brain1.Gathering, rig.Driver.Brain(TeamId.Team2).Gathering), Is.EqualTo((false, true)), "four against five");
+
+        rig = new Rig(bots: false);
+        rig.RunTo(CrownAt - TeamBrain.GatherLeadTicks + 1);
+        Assert.That(rig.Brain1.Gathering, Is.True);
+        rig.World.Combat.Deal(null, rig.Session.Team1[0], DamageType.True, 1e6f);
+        rig.Step();
+        rig.Step();
+        Assert.That(rig.Brain1.Gathering, Is.True, "one missing: they stay");
+        rig.World.Combat.Deal(null, rig.Session.Team1[1], DamageType.True, 1e6f);
+        rig.Step();
+        rig.Step();
+        Assert.That(rig.Brain1.Gathering, Is.False, "two missing: home");
+        foreach (Unit u in rig.Session.Team1) Assert.That(DutyOf(rig, u), Is.EqualTo(Duty.Lane));
+    }
+
+    [Test]
     public void Once_it_is_on_the_ground_the_nearest_healthy_one_claims_and_keeps_the_job()
     {
         var rig = new Rig(bots: false);
@@ -137,6 +179,11 @@ public class TeamBrainTests
         other.Position = dais + new Vec2(-1, 0); // now nearer: the job does not hop
         rig.Step();
         Assert.That(DutyOf(rig, near), Is.EqualTo(Duty.Claim), "no dithering over who claims");
+        foreach (int i in new[] { 0, 2, 4 }) rig.Session.Team1[i].Position = dais + new Vec2(-8 - i, 0);
+        near.Position = dais + new Vec2(-25, 0); // thrown back, farther than any other
+        rig.Step();
+        Assert.That(DutyOf(rig, near), Is.EqualTo(Duty.Claim), "still the claimer");
+        Assert.That(rig.Session.Team1.Count(u => DutyOf(rig, u) is Duty.Claim or Duty.Contest), Is.EqualTo(TeamBrain.CrownParty), "and one of the four, not a fifth");
 
         rig.World.Combat.Deal(null, near, DamageType.True, near.Health - near.Stats.Get(StatId.MaxHealth) * 0.3f);
         rig.Step();
@@ -157,6 +204,7 @@ public class TeamBrainTests
         rig.RunTo(CrownAt + 2);
         Assert.That(DutyOf(rig, person), Is.EqualTo(Duty.Lane), "no duty for someone no bot plays");
         Assert.That(DutyOf(rig, bot), Is.EqualTo(Duty.Claim), "the nearest the brain commands claims");
+        Assert.That(rig.Session.Team1.Count(u => DutyOf(rig, u) is Duty.Claim or Duty.Contest), Is.EqualTo(4), "all four bots go: the person counts as one more");
 
         rig.Driver.SetHeld(person.Id, false); // the person left: a bot plays the seat again
         rig.World.Combat.Deal(null, bot, DamageType.True, 1e6f);
@@ -206,22 +254,25 @@ public class TeamBrainTests
 
     // ---------------- Bots that follow the plan ----------------
 
-    [Test]
-    public void Hard_bots_that_contest_the_crown_go_and_take_it()
+    [TestCase(BotTier.Easy)]
+    [TestCase(BotTier.Medium)]
+    [TestCase(BotTier.Hard)]
+    public void Bots_of_every_tier_go_and_take_it(BotTier tier)
     {
-        var rig = new Rig(Contesting);
+        var rig = new Rig(BotProfile.For(tier));
         rig.RunTo(CrownAt);
         float gathered = rig.Session.Team1.Concat(rig.Session.Team2).Count(u => Vec2.Distance(u.Position, rig.World.Crown!.Dais) < 15f);
         Assert.That(gathered, Is.GreaterThanOrEqualTo(4), "they gathered for it");
         rig.RunTo(CrownAt + 60 * Second);
         Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.Carried), "someone took it within a minute");
+        Assert.That(rig.Session.Team1.Any(u => rig.Brain1.DutyOf(u.Id) is Duty.Contest or Duty.Claim), Is.False, "and the lanes have their people again");
     }
 
     [Test]
     public void A_contesting_bot_attacks_an_enemy_Claimant_on_the_dais_even_at_full_health()
     {
         // A focused bot's ordinary fight thinks little of an unhurt enemy; clearing the dais must not depend on it.
-        var rig = new Rig(Contesting, only: 0);
+        var rig = new Rig(only: 0);
         Unit me = rig.Session.Team1[0], foe = rig.Session.Team2[0];
         Vec2 dais = rig.World.Crown!.Dais;
         rig.RunTo(CrownAt - 2 * Second);
@@ -238,7 +289,7 @@ public class TeamBrainTests
     [Test]
     public void The_claimer_does_not_channel_with_an_enemy_Claimant_beside_it_and_does_once_it_is_gone()
     {
-        var rig = new Rig(Contesting, only: 0);
+        var rig = new Rig(only: 0);
         Unit me = rig.Session.Team1[0], foe = rig.Session.Team2[0];
         Vec2 dais = rig.World.Crown!.Dais;
         rig.RunTo(CrownAt - 2 * Second);
@@ -256,34 +307,17 @@ public class TeamBrainTests
     }
 
     [Test]
-    public void Bots_that_do_not_follow_the_plan_leave_it_lying()
-    {
-        Assert.That(BotProfile.Hard.FollowsPlan, Is.True);
-        Assert.That(BotProfile.Medium.FollowsPlan, Is.False, "objective timers are Hard's (§6.2)");
-        var rig = new Rig(BotProfile.Medium.ContestingTheCrown());
-        rig.RunTo(CrownAt + 60 * Second);
-        Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.OnGround));
-    }
-
-    [Test]
-    public void No_tier_contests_the_crown_yet_so_Hard_leaves_it_lying_too()
+    public void Bots_told_to_leave_the_objectives_leave_it_lying()
     {
         foreach (BotTier tier in new[] { BotTier.Easy, BotTier.Medium, BotTier.Hard })
-            Assert.That(BotProfile.For(tier).ContestsCrown, Is.False, $"{tier}: measured, leaving it wins more (§6.1)");
-        var rig = new Rig(BotProfile.Hard);
-        rig.RunTo(CrownAt);
-        int gathered = rig.Session.Team1.Count(u => Vec2.Distance(u.Position, rig.World.Crown!.Dais) < 5f);
-        Assert.That(gathered, Is.LessThanOrEqualTo(1), "nobody but the mid laner, whose lane crosses the dais");
+            Assert.That(BotProfile.For(tier).TakesObjectives, Is.True, tier.ToString());
+        var rig = new Rig(BotProfile.Hard.LeavingObjectives());
         while (rig.World.Tick < CrownAt + 60 * Second)
         {
-            rig.RunTo(rig.World.Tick + 1);
+            rig.Step();
             Assert.That(rig.Session.Team1.Any(u => u.Order.Type == OrderType.Claim), Is.False, "nobody goes for it");
         }
         Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.OnGround));
-        Assert.That(rig.Session.Team1.Any(u => rig.Brain1.DutyOf(u.Id) == Duty.Contest || rig.Brain1.DutyOf(u.Id) == Duty.Claim), Is.True,
-            "the brain still calls for it: the bots decline");
+        Assert.That(rig.Session.Team1.Any(u => rig.Brain1.DutyOf(u.Id) is Duty.Contest or Duty.Claim), Is.True, "the brain calls for it: the bots decline");
     }
-
-    /// <summary>Hard, also contesting the crown: what the plan's crown tests are about.</summary>
-    private static readonly BotProfile Contesting = BotProfile.Hard.ContestingTheCrown();
 }

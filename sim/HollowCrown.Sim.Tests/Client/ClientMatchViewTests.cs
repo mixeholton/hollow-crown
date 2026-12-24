@@ -44,8 +44,8 @@ public class ClientMatchViewTests
         Assert.That(client.PitCount, Is.EqualTo(server.PitCount), what);
         for (int i = 0; i < server.PitCount; i++)
         {
-            GaolerPit c = client.Pit(i), s = server.Pit(i);
-            Assert.That((c.Position, c.Up, c.NextSpawnTick, c.Gaoler), Is.EqualTo((s.Position, s.Up, s.NextSpawnTick, s.Gaoler)), $"{what}: pit {i}");
+            MonsterPit c = client.Pit(i), s = server.Pit(i);
+            Assert.That((c.Position, c.Up, c.NextSpawnTick, c.Monster), Is.EqualTo((s.Position, s.Up, s.NextSpawnTick, s.Monster)), $"{what}: pit {i}");
         }
         Assert.That(client.CampCount, Is.EqualTo(server.CampCount), what);
         int own = 0;
@@ -270,7 +270,7 @@ public class ClientMatchViewTests
         Assert.That(views[1].News.CrownPosition, Is.EqualTo(Quantize.Point(hero.Position)), "the enemy sees the Crowned one walk");
 
         int pit = -1;
-        while (pit < 0 && world.Tick < 20_000) // the Gaoler appears at 8:00
+        while (pit < 0 && world.Tick < 20_000) // the Gaoler appears at 10:00
         {
             session.Match.Step();
             for (int c = 0; c < world.Camps.Count; c++)

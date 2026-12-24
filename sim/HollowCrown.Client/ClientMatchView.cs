@@ -172,7 +172,7 @@ namespace HollowCrown.Client
             for (int i = 0; i < n.PitCount; i++)
             {
                 ref readonly TimerView p = ref n.Pit(i);
-                News.SetPit(i, p.Up, p.NextSpawnTick, p.Gaoler);
+                News.SetPit(i, p.Up, p.NextSpawnTick, p.Monster);
             }
             int own = 0;
             for (int i = 0; i < News.CampCount; i++)
@@ -183,7 +183,8 @@ namespace HollowCrown.Client
             }
             for (int i = 0; i < n.BulwarkCount; i++) News.SetBulwark(i, n.Standing(i));
             News.EndBulwarks();
-            News.SetTeams(n.Alive(TeamId.Team1), n.Alive(TeamId.Team2), n.SiegeUntilTick(TeamId.Team1), n.SiegeUntilTick(TeamId.Team2));
+            News.SetTeams(n.Alive(TeamId.Team1), n.Alive(TeamId.Team2), n.SiegeUntilTick(TeamId.Team1), n.SiegeUntilTick(TeamId.Team2),
+                n.Loyalty(TeamId.Team1), n.Loyalty(TeamId.Team2));
             CrownStatus status = snapshot.CrownStatus;
             // Not yet up, the Crown is at its dais (the snapshot sends no place for it then); worn, it moves with the
             // Crowned one, whom both teams see.

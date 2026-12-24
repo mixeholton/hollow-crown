@@ -32,6 +32,7 @@ Tone: dark court fantasy with a gothic edge and dry wit. Masks, banners, wax, so
 | Oaths and debts | Grael's oaths, Mordaunt's Sentence, Wren's vows | Anything binding is drawn as thread, wax or chain between two people |
 | Conscripts | The Levies each house raises | Plain, patched, helmets too big. They did not ask to be here |
 | The Gaoler | A giant in the dungeons | **(new)** Nobody told him the king is dead; he still guards empty cells |
+| The King's Hound | A great monster by the Orchard | **(new)** It waits for a master who does not come back. Ribs with nothing behind them but a candle, a collar with a snapped chain, a bed trodden round in dead grass and gnawed bones. Whoever puts it down is followed: loyalty, not a trophy |
 
 ## 3. Shape and colour
 

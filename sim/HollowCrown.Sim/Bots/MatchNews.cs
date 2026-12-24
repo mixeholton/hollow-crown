@@ -6,24 +6,26 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Bots
 {
     /// <summary>
-    /// A Gaoler pit as the timers show it. **[Guessing]** Whether a Gaoler is up, and its respawn timer, are public
+    /// A great monster's pit as the clock shows it. **[Guessing]** Whether it is up, and when it returns, are public
     /// here, as big-objective timers are in most games of the genre; revisit if fog should hide them.
     /// </summary>
-    public readonly struct GaolerPit
+    public readonly struct MonsterPit
     {
+        public readonly Jungle.GreatMonster Kind;
         public readonly Vec2 Position;
         public readonly bool Up;
         /// <summary>When it next appears; 0 while it is up.</summary>
         public readonly long NextSpawnTick;
-        /// <summary>The Gaoler itself while up.</summary>
-        public readonly UnitId Gaoler;
+        /// <summary>The monster itself while up.</summary>
+        public readonly UnitId Monster;
 
-        public GaolerPit(Vec2 position, bool up, long nextSpawnTick, UnitId gaoler)
+        public MonsterPit(Jungle.GreatMonster kind, Vec2 position, bool up, long nextSpawnTick, UnitId monster)
         {
+            Kind = kind;
             Position = position;
             Up = up;
             NextSpawnTick = nextSpawnTick;
-            Gaoler = gaoler;
+            Monster = monster;
         }
     }
 
@@ -73,18 +75,18 @@ namespace HollowCrown.Sim.Bots
     /// <summary>
     /// What every player knows without seeing it, from the timers and announcements on screen (docs/BLUEPRINT.md
     /// §6.1): when and where the Hollow Crown appears, whether it lies on the ground, and who wears it (the Crowned
-    /// one is seen by both teams, so its position is public too); the Gaoler pits' timers; each team's siege; how
+    /// one is seen by both teams, so its position is public too); the great monsters' timers; each team's siege and loyalty; how
     /// many Claimants each team has alive. The same for both teams; copied, never referenced. Allocates nothing.
     /// </summary>
     public sealed class MatchNews
     {
-        /// <summary>The most Gaoler pits it tracks.</summary>
+        /// <summary>The most pits of great monsters it tracks.</summary>
         public const int MaxPits = 4;
 
         /// <summary>The most jungle camps it tracks.</summary>
         public const int MaxCamps = 16;
 
-        private readonly GaolerPit[] _pits = new GaolerPit[MaxPits];
+        private readonly MonsterPit[] _pits = new MonsterPit[MaxPits];
         private readonly JungleCamp[] _camps = new JungleCamp[MaxCamps];
         /// <summary>The most Bulwarks and lanes it tracks.</summary>
         public const int MaxBulwarks = 48, MaxLanes = 8;
@@ -93,10 +95,11 @@ namespace HollowCrown.Sim.Bots
         private readonly int[] _fallen = new int[3 * MaxLanes];
         private readonly int[] _alive = new int[3];
         private readonly long[] _siegeUntil = new long[3];
+        private readonly int[] _loyalty = new int[3];
 
         public int PitCount { get; private set; }
-        public GaolerPit Pit(int index) => _pits[index];
-        /// <summary>Jungle camps (not the Gaoler), both halves: a bot reads only its own side's (see <see cref="JungleCamp"/>).</summary>
+        public MonsterPit Pit(int index) => _pits[index];
+        /// <summary>Jungle camps (not the great monsters), both halves: a bot reads only its own side's (see <see cref="JungleCamp"/>).</summary>
         public int CampCount { get; private set; }
         public JungleCamp Camp(int index) => _camps[index];
         /// <summary>Every Bulwark of both teams (a fall is announced), in a fixed order.</summary>
@@ -157,6 +160,8 @@ namespace HollowCrown.Sim.Bots
         public int Alive(TeamId team) => _alive[(int)team];
         /// <summary>The last tick of <paramref name="team"/>'s siege (0 if it never had one): it is announced.</summary>
         public long SiegeUntilTick(TeamId team) => _siegeUntil[(int)team];
+        /// <summary>How many gifts of the King's Hound <paramref name="team"/> has: announced too.</summary>
+        public int Loyalty(TeamId team) => _loyalty[(int)team];
 
         public bool HasCrown { get; private set; }
         public CrownStatus CrownStatus { get; private set; }
@@ -178,9 +183,9 @@ namespace HollowCrown.Sim.Bots
             {
                 Jungle.CampState camp = world.Camps[c];
                 bool up = Jungle.CampSystem.AnyAlive(world, camp);
-                if (camp.Id.StartsWith("gaoler.", System.StringComparison.Ordinal))
+                if (camp.Great != Jungle.GreatMonster.None)
                 {
-                    if (PitCount < MaxPits) _pits[PitCount++] = new GaolerPit(camp.Position, up, camp.NextSpawnTick, up ? camp.Members[0] : UnitId.None);
+                    if (PitCount < MaxPits) _pits[PitCount++] = new MonsterPit(camp.Great, camp.Position, up, camp.NextSpawnTick, up ? camp.Members[0] : UnitId.None);
                 }
                 else if (CampCount < MaxCamps)
                     _camps[CampCount++] = new JungleCamp(camp.Position, camp.Mirrored ? TeamId.Team2 : TeamId.Team1, up, camp.NextSpawnTick);
@@ -191,6 +196,8 @@ namespace HollowCrown.Sim.Bots
                 if (u.Role == UnitRole.Claimant && !u.IsDead) _alive[(int)u.Team]++;
             _siegeUntil[(int)TeamId.Team1] = world.SiegeUntilTick(TeamId.Team1);
             _siegeUntil[(int)TeamId.Team2] = world.SiegeUntilTick(TeamId.Team2);
+            _loyalty[(int)TeamId.Team1] = world.Loyalty?.Of(TeamId.Team1) ?? 0;
+            _loyalty[(int)TeamId.Team2] = world.Loyalty?.Of(TeamId.Team2) ?? 0;
 
             CrownState? crown = world.Crown;
             HasCrown = crown != null;
@@ -249,11 +256,11 @@ namespace HollowCrown.Sim.Bots
         // the map's layout (structures, camps and the Crown spawned the way the server spawns them, so the same ids
         // and order), then, from each snapshot, everything that changes. Nothing here is called on the server.
 
-        /// <summary>Gaoler pit <paramref name="index"/> as the wire tells it.</summary>
-        public void SetPit(int index, bool up, long nextSpawnTick, UnitId gaoler)
+        /// <summary>Pit <paramref name="index"/> as the wire tells it.</summary>
+        public void SetPit(int index, bool up, long nextSpawnTick, UnitId monster)
         {
-            GaolerPit p = _pits[Check(index, PitCount)];
-            _pits[index] = new GaolerPit(p.Position, up, nextSpawnTick, gaoler);
+            MonsterPit p = _pits[Check(index, PitCount)];
+            _pits[index] = new MonsterPit(p.Kind, p.Position, up, nextSpawnTick, monster);
         }
 
         /// <summary>Camp <paramref name="index"/> (of <see cref="Camp"/>) as the wire tells it: a client hears only its own half.</summary>
@@ -269,9 +276,11 @@ namespace HollowCrown.Sim.Bots
         /// <summary>Recounts <see cref="Fallen"/> and <see cref="OuterFallen"/> after <see cref="SetBulwark"/>.</summary>
         public void EndBulwarks() => Recount();
 
-        /// <summary>The scoreboard and the sieges, as the wire tells them.</summary>
-        public void SetTeams(int alive1, int alive2, long siegeUntil1, long siegeUntil2)
+        /// <summary>The scoreboard, the sieges and the loyalties, as the wire tells them.</summary>
+        public void SetTeams(int alive1, int alive2, long siegeUntil1, long siegeUntil2, int loyalty1, int loyalty2)
         {
+            _loyalty[(int)TeamId.Team1] = loyalty1;
+            _loyalty[(int)TeamId.Team2] = loyalty2;
             _alive[(int)TeamId.Team1] = alive1;
             _alive[(int)TeamId.Team2] = alive2;
             _siegeUntil[(int)TeamId.Team1] = siegeUntil1;

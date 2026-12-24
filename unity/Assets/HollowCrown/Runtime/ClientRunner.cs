@@ -48,6 +48,7 @@ namespace HollowCrown.View
         public UnitBarsView? Bars { get; private set; }
         public MiniMapView? Map { get; private set; }
         public ScoreView? Score { get; private set; }
+        public EventsView? Events { get; private set; }
         public NoticeView? Notice { get; private set; }
         private HudInput? _hudInput;
         /// <summary>Null without a camera in the scene.</summary>
@@ -94,6 +95,7 @@ namespace HollowCrown.View
             Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map, Connection.Link.Fog);
             Danger = new DangerView(Hud.Screen);
             Score = new ScoreView(Hud.Screen);
+            Events = new EventsView(Hud.Screen);
             Notice = new NoticeView(root);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
@@ -138,6 +140,7 @@ namespace HollowCrown.View
             Shop.Apply(Connection.Link.Hud);
             Map?.Apply(_camera);
             Score?.Apply(Connection.Link.Score);
+            Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
             Notice?.Apply(Connection.Notice);
         }
 
@@ -151,6 +154,7 @@ namespace HollowCrown.View
             Map?.Dispose();
             Map = null;
             Score = null;
+            Events = null;
             Danger = null;
             Notice = null;
             Shop = null;

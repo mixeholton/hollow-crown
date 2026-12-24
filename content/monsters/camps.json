@@ -13,7 +13,10 @@
       "damage": 30, "damagePerMinute": 1.2, "attackSpeed": 0.7, "attackRange": 1.0, "moveSpeed": 3.5, "gold": 80, "experience": 150 },
     { "id": "monster.gaoler", "radius": 1.6, "health": 5500, "healthPerMinute": 140, "armor": 40, "resist": 30,
       "damage": 110, "damagePerMinute": 4, "attackSpeed": 0.6, "attackRange": 1.8, "moveSpeed": 3.2, "gold": 300, "experience": 500,
-      "siegeSeconds": 180 }
+      "siegeSeconds": 180 },
+    { "id": "monster.hound", "radius": 1.4, "health": 2200, "healthPerMinute": 130, "armor": 25, "resist": 25,
+      "damage": 50, "damagePerMinute": 3.5, "attackSpeed": 0.8, "attackRange": 1.4, "moveSpeed": 3.8, "gold": 150, "experience": 350,
+      "loyalty": 1 }
   ],
   "camps": [
     { "id": "hollow.wolf_pack", "members": [
@@ -27,7 +30,10 @@
       { "monster": "monster.raven", "offset": [1.0, -0.8] },
       { "monster": "monster.raven", "offset": [-0.8, 0] } ] },
     { "id": "hollow.bog_boar", "members": [ { "monster": "monster.bog_boar", "offset": [0, 0] } ] },
-    { "id": "hollow.gaoler", "members": [ { "monster": "monster.gaoler", "offset": [0, 0] } ] }
+    { "id": "hollow.gaoler", "members": [ { "monster": "monster.gaoler", "offset": [0, 0] } ] },
+    { "id": "hollow.hound", "members": [ { "monster": "monster.hound", "offset": [0, 0] } ] }
   ],
-  "gaoler": { "camp": "hollow.gaoler", "firstSpawn": 480, "respawn": 300 }
+  "gaoler": { "camp": "hollow.gaoler", "firstSpawn": 600, "respawn": 300 },
+  "hound": { "camp": "hollow.hound", "firstSpawn": 300, "respawn": 240 },
+  "loyalty": { "power": 0.05, "health": 0.05, "most": 5 }
 }

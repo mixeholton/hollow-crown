@@ -2,10 +2,12 @@ using System;
 using System.Linq;
 using HollowCrown.Client;
 using HollowCrown.Net;
+using HollowCrown.Sim;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Jungle;
 using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
@@ -105,6 +107,7 @@ namespace HollowCrown.Editor
             var snapshot = new Snapshot();
             var known = new ClientMatchView(content, wire, TeamId.Team1); // all along: the minimap remembers
             var score = new ScoreHud(content, wire);
+            var events = new EventsHud(content, wire);
             Unit? me = null;
             while (me == null && session.World.Tick < 20 * 60 * 30)
             {
@@ -113,6 +116,7 @@ namespace HollowCrown.Editor
                 if (session.World.Tick % 15 != 0) continue;
                 snapshot.Capture(session.World, TeamId.Team1, wire);
                 known.Update(snapshot);
+                events.Update(known);
                 if (session.World.Tick < 3 * 60 * 30) continue;
                 score.Update(snapshot, UnitId.None);
                 me = !board ? InAFight(session) : score.FeedCount >= 2 ? session.Team1.FirstOrDefault(u => !u.IsDead) : null;
@@ -179,12 +183,78 @@ namespace HollowCrown.Editor
                         var tally = new ScoreView(view.Screen);
                         tally.Show(board);
                         tally.Apply(score);
+                        new EventsView(view.Screen).Apply(events, board);
                         RuntimePanels.Layout();
                         bars.Apply(scene, camera, id, team);
                         numbers.Apply(hits, camera);
                         miniMap.Apply(camera);
                     });
                     miniMap?.Dispose(); // drawn by now
+                    camera.ResetAspect();
+                });
+            }
+            Object.DestroyImmediate(root);
+        }
+
+        /// <summary>The King's Hound just awake, as the player who stands before its lair sees it: the strip, what is said, the map's mark.</summary>
+        public static void Hound(GameContent content, Camera camera, GreyboxMaterials materials, Action<Action<RenderTexture>> shoot)
+        {
+            MatchSession session = MatchFactory.Create(content, MatchConfig.Standard(5, 3));
+            var wire = new WireContent(content);
+            var looks = new UnitLooks(content, wire);
+            var known = new ClientMatchView(content, wire, TeamId.Team1);
+            var events = new EventsHud(content, wire);
+            var snapshot = new Snapshot();
+            CampState lair = session.World.Camps.Find(c => c.Great == GreatMonster.Hound);
+            Unit me = session.Team1[0];
+            void Run(float seconds, int every)
+            {
+                for (long until = SimInfo.SecondsToTicks(seconds); session.World.Tick < until;)
+                {
+                    session.Match.Step();
+                    if (session.World.Tick % every != 0) continue;
+                    snapshot.Capture(session.World, TeamId.Team1, wire);
+                    known.Update(snapshot);
+                    events.Update(known);
+                }
+            }
+            Run(content.Monsters.Hound.FirstSpawnSeconds - 1f, 30);
+            for (int i = 0; i < 3; i++) session.Team1[i].Position = lair.Position + new Vec2(-5f + 3f * i, 5.5f - 0.5f * i);
+            Run(content.Monsters.Hound.FirstSpawnSeconds + 1f, 1);
+
+            var history = new SnapshotHistory();
+            snapshot = history.Capture(session.World, TeamId.Team1, wire);
+            var interpolator = new SnapshotInterpolator();
+            interpolator.Update(history, (uint)session.World.Tick, session.World.Tick);
+            var scene = new UnitScene(looks);
+            scene.Update(interpolator);
+            var hud = new OwnHud(content, wire);
+            hud.Update(snapshot, me.Id);
+            var map = new MiniMap(content.Map, looks);
+            map.Update(known, me.Id);
+            var fog = new TeamFog(content.Map, looks);
+            fog.Update(snapshot);
+            UnitId id = me.Id;
+            var root = new GameObject("Units");
+            using (var views = new UnitViews(root.transform, materials))
+            {
+                views.Apply(scene, 0, new HitScene());
+                PlayerCamera.Look(camera, lair.Position + new Vec2(0f, 2.5f));
+                shoot(target =>
+                {
+                    camera.aspect = target.width / (float)target.height;
+                    MiniMapView? miniMap = null;
+                    Overlay(target, hud, (view, _) =>
+                    {
+                        var bars = new UnitBarsView(view.Screen);
+                        miniMap = new MiniMapView(view.Screen, content.Map, map, fog);
+                        new ScoreView(view.Screen).Apply(new ScoreHud(content, wire));
+                        new EventsView(view.Screen).Apply(events);
+                        RuntimePanels.Layout();
+                        bars.Apply(scene, camera, id, TeamId.Team1);
+                        miniMap.Apply(camera);
+                    });
+                    miniMap?.Dispose();
                     camera.ResetAspect();
                 });
             }

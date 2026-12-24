@@ -159,7 +159,7 @@ public class ClientBotTests
                 Duty duty = theirs.DutyOf(twins[i].Unit);
                 bottick++;
                 if (duty != Duty.Lane) planned++;
-                if (ours.DutyOf(twins[i].Unit) == duty && ours.PushLane == theirs.PushLane && ours.GaolerPit == theirs.GaolerPit) planSame++;
+                if (ours.DutyOf(twins[i].Unit) == duty && ours.PushLane == theirs.PushLane && ours.MonsterPit == theirs.MonsterPit) planSame++;
                 server.Clear();
                 for (int c = 0; c < queue.Count; c++) if (queue[c].Unit == twins[i].Unit) server.Add(queue[c]);
                 if (server.Count == 0 && mine.Count == 0) continue;

@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Jungle;
 using HollowCrown.Sim.Objectives;
 using HollowCrown.Sim.Units;
 
@@ -14,23 +15,22 @@ namespace HollowCrown.Sim.Bots
         Contest,
         /// <summary>Channel on the Hollow Crown.</summary>
         Claim,
-        /// <summary>Go to the team's Gaoler pit and kill the Gaoler.</summary>
-        Gaoler,
+        /// <summary>Go to the pit the team has chosen and kill the great monster there.</summary>
+        Monster,
         /// <summary>Group on the team's push lane and push it together.</summary>
         Push,
     }
 
     /// <summary>
     /// One per team (docs/BLUEPRINT.md §6.1): reads the public news and its own team's perception, never the enemy's
-    /// fog, and gives each living Claimant a duty. Bots weigh the duty among their own actions; only profiles that
-    /// <see cref="BotProfile.FollowsPlan"/> do. The plan so far: from half a minute before the crown appears, every
-    /// Claimant at half health or more gathers at the dais; once it lies there, the healthy one nearest it claims
-    /// and keeps the job until it drops below 35% health or dies; once anyone wears it, everyone holds the lanes.
-    /// When the crown is not in play: from 15 s before the Gaoler in the pit nearest its people appears, while it is
-    /// up and the team is not sieging, every Claimant at half health or more goes for it, if the team is ahead (more
-    /// living Claimants than the enemy) with four healthy ones averaging level 6 (once committed, it stays while it
-    /// is at most one down and has three healthy). Bots act on that only if their profile
-    /// <see cref="BotProfile.TakesGaoler"/>. Fixed arrays; allocates nothing.
+    /// fog, and gives each living Claimant a duty. Bots weigh the duty among their own actions.
+    /// The plan so far: from half a minute before the crown appears, the
+    /// four at half health or more nearest the dais gather there, if the team can spare them (<see cref="CanSpare"/>);
+    /// once it lies there, the nearest of them claims and keeps the job until it drops below 35% health or dies; once
+    /// anyone wears it, everyone holds the lanes.
+    /// When the crown is not in play: from 15 s before a great monster appears and while it is up, the team sends the
+    /// healthy Claimants nearest its pit, three for the Hound and four for the Gaoler (not while sieging), if it can
+    /// spare them and they are of the level it takes. The others hold the lanes. Fixed arrays; allocates nothing.
     /// </summary>
     public sealed class TeamBrain
     {
@@ -39,12 +39,13 @@ namespace HollowCrown.Sim.Bots
         public const float GatherAbove = 0.5f;
         /// <summary>The claimer keeps the job above this share.</summary>
         public const float KeepClaimAbove = 0.35f;
-        public const long GaolerLeadTicks = 15 * SimInfo.TicksPerSecond;
+        public const long MonsterLeadTicks = 15 * SimInfo.TicksPerSecond;
         /// <summary>
         /// The mean level its healthy Claimants need before it tries the Gaoler. Measured: five level-4 Claimants
         /// never killed it in two minutes; level 6 took 34 s with no deaths, level 8 30 s.
         /// </summary>
         public const float GaolerReadyLevel = 6f;
+        public const float HoundReadyLevel = 4f;
 
         private readonly Duty[] _duty;
         private readonly int[] _generation;
@@ -55,7 +56,7 @@ namespace HollowCrown.Sim.Bots
         public TeamId Team { get; }
         public UnitId Claimer { get; private set; } = UnitId.None;
         /// <summary>The news' index of the pit it is taking, or −1.</summary>
-        public int GaolerPit { get; private set; } = -1;
+        public int MonsterPit { get; private set; } = -1;
 
         public TeamBrain(TeamId team, int unitCapacity)
         {
@@ -95,51 +96,79 @@ namespace HollowCrown.Sim.Bots
             if (Finishing)
             {
                 Claimer = UnitId.None;
-                GaolerPit = -1;
+                MonsterPit = -1;
+                Gathering = false;
                 PlanPush(own, news);
                 return;
             }
 
-            bool gathering = news.HasCrown &&
-                ((news.CrownStatus == CrownStatus.Absent && tick >= news.CrownSpawnTick - GatherLeadTicks) ||
-                 news.CrownStatus == CrownStatus.OnGround);
-            if (!gathering)
+            Gathering = PlanCrown(tick, own, news);
+            if (Gathering)
             {
-                Claimer = UnitId.None;
-                PlanGaoler(tick, own, news);
-                if (GaolerPit < 0) PlanPush(own, news);
-                else PushLane = -1;
+                MonsterPit = -1;
+                PushLane = -1;
                 return;
             }
-            GaolerPit = -1;
-            PushLane = -1;
+            Claimer = UnitId.None;
+            PlanMonster(tick, own, news);
+            if (MonsterPit < 0) PlanPush(own, news);
+            else PushLane = -1;
+        }
 
-            bool claimerFit = false;
+        /// <summary>Whether a party is at the Hollow Crown, or on its way.</summary>
+        public bool Gathering { get; private set; }
+
+        /// <summary>How many it sends to the crown; the rest hold the lanes.</summary>
+        public const int CrownParty = 4;
+
+        /// <summary>
+        /// From half a minute before the crown appears and while it lies there: the nearest healthy ones gather at it, if the
+        /// team can spare them, and the nearest of them claims. The claimer keeps the job while it is fit.
+        /// </summary>
+        private bool PlanCrown(long tick, TeamPerception own, MatchNews news)
+        {
+            bool inPlay = news.HasCrown &&
+                ((news.CrownStatus == CrownStatus.Absent && tick >= news.CrownSpawnTick - GatherLeadTicks) ||
+                 news.CrownStatus == CrownStatus.OnGround);
+            if (!inPlay || !CanSpare(own, news, Gathering)) return false;
+            SendParty(own, news.CrownPosition, CrownParty, Duty.Contest, Gathering);
+            if (news.CrownStatus != CrownStatus.OnGround)
+            {
+                Claimer = UnitId.None;
+                return true;
+            }
             int nearest = -1;
             float nearestDistance = float.MaxValue;
             for (int i = 0; i < own.Count; i++)
             {
                 Sighting u = own[i];
                 if (u.Team != Team || u.Role != UnitRole.Claimant || _held[u.Id.Index]) continue;
-                float health = BotSkills.HealthShare(u);
-                if (u.Id == Claimer && health > KeepClaimAbove) claimerFit = true;
-                if (health < GatherAbove) continue;
-                Set(u.Id, Duty.Contest);
-                float d = Vec2.DistanceSquared(u.Position, news.CrownPosition);
-                if (d < nearestDistance)
+                if (u.Id == Claimer && BotSkills.HealthShare(u) > KeepClaimAbove)
                 {
-                    nearestDistance = d;
-                    nearest = i;
+                    Set(Claimer, Duty.Claim);
+                    return true;
                 }
+                float d = Vec2.DistanceSquared(u.Position, news.CrownPosition);
+                if (DutyOf(u.Id) != Duty.Contest || d >= nearestDistance) continue;
+                nearestDistance = d;
+                nearest = i;
             }
-
-            if (news.CrownStatus != CrownStatus.OnGround)
-            {
-                Claimer = UnitId.None;
-                return;
-            }
-            if (!claimerFit) Claimer = nearest >= 0 ? own[nearest].Id : UnitId.None;
+            Claimer = nearest >= 0 ? own[nearest].Id : UnitId.None;
             if (!Claimer.IsNone) Set(Claimer, Duty.Claim);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the team can send a party off its lanes: nobody missing that the enemy has, and four of them healthy.
+        /// Once they are off, it takes more to call them back: two fewer than the enemy, or only two healthy.
+        /// </summary>
+        private bool CanSpare(TeamPerception own, MatchNews news, bool committed)
+        {
+            int healthy = 0;
+            for (int i = 0; i < own.Count; i++)
+                if (IsFit(own[i])) healthy++;
+            int margin = news.Alive(Team) - news.Alive(Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1);
+            return committed ? margin >= -1 && healthy >= 3 : margin >= 0 && healthy >= 4;
         }
 
         /// <summary>The lane (an index into <see cref="MatchNews.Lane"/>) it pushes together, −1 while each holds its own.</summary>
@@ -202,47 +231,79 @@ namespace HollowCrown.Sim.Bots
             return System.Math.Abs(y - mid);
         }
 
-        private void PlanGaoler(long tick, TeamPerception own, MatchNews news)
-        {
-            int previous = GaolerPit;
-            bool committed = previous >= 0;
-            GaolerPit = -1;
-            if (news.SiegeUntilTick(Team) >= tick) return; // push with the siege instead
-            int pit = ChoosePit(own, news, previous);
-            if (pit < 0) return;
-            GaolerPit pitNews = news.Pit(pit);
-            bool soon = pitNews.Up || (pitNews.NextSpawnTick > 0 && pitNews.NextSpawnTick - tick <= GaolerLeadTicks);
-            if (!soon) return;
+        /// <summary>The mean level its healthy Claimants need before the team tries this monster.</summary>
+        public static float ReadyLevel(GreatMonster monster) => monster == GreatMonster.Hound ? HoundReadyLevel : GaolerReadyLevel;
 
+        /// <summary>How many it sends: the rest hold the lanes meanwhile.</summary>
+        public static int PartyFor(GreatMonster monster) => monster == GreatMonster.Hound ? 3 : 4;
+
+        private void PlanMonster(long tick, TeamPerception own, MatchNews news)
+        {
+            int previous = MonsterPit;
+            MonsterPit = -1;
             int healthy = 0, levels = 0;
             for (int i = 0; i < own.Count; i++)
             {
-                Sighting u = own[i];
-                if (u.Team != Team || u.Role != UnitRole.Claimant || BotSkills.HealthShare(u) < GatherAbove) continue;
+                if (!IsFit(own[i])) continue;
                 healthy++;
-                levels += u.Level;
+                levels += own[i].Level;
             }
-            if (healthy == 0 || (float)levels / healthy < GaolerReadyLevel) return;
-            TeamId enemy = Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
-            int margin = news.Alive(Team) - news.Alive(enemy);
-            bool go = committed ? margin >= -1 && healthy >= 3 : margin >= 1 && healthy >= 4;
-            if (!go) return;
+            if (healthy == 0) return;
+            float level = (float)levels / healthy;
+            if (previous >= 0 && CanSpare(own, news, committed: true) && Worth(news, previous, tick, level)) MonsterPit = previous;
+            else if (CanSpare(own, news, committed: false)) MonsterPit = NearestPit(own, news, tick, level);
+            if (MonsterPit < 0) return;
+            MonsterPit pit = news.Pit(MonsterPit);
+            SendParty(own, pit.Position, PartyFor(pit.Kind), Duty.Monster, previous == MonsterPit);
+        }
 
-            GaolerPit = pit;
-            for (int i = 0; i < own.Count; i++)
+        private bool IsFit(in Sighting u) =>
+            u.Team == Team && u.Role == UnitRole.Claimant && BotSkills.HealthShare(u) >= GatherAbove;
+
+        /// <summary>Whoever a person plays counts towards what the team can do, but goes where the person likes.</summary>
+        private bool CanGo(in Sighting u) => IsFit(u) && !_held[u.Id.Index];
+
+        /// <summary>Whether the monster is up or nearly, the team strong enough for it, and its gift of use now.</summary>
+        private bool Worth(MatchNews news, int index, long tick, float level)
+        {
+            MonsterPit pit = news.Pit(index);
+            if (level < ReadyLevel(pit.Kind)) return false;
+            if (pit.Kind == GreatMonster.Gaoler && news.SiegeUntilTick(Team) >= tick) return false; // push with the siege instead
+            return pit.Up || (pit.NextSpawnTick > 0 && pit.NextSpawnTick - tick <= MonsterLeadTicks);
+        }
+
+        /// <summary>Gives the duty to the healthy Claimants nearest the place, those already on their way before others.</summary>
+        private void SendParty(TeamPerception own, Vec2 to, int party, Duty duty, bool same)
+        {
+            for (int sent = 0; sent < party; sent++)
             {
-                Sighting u = own[i];
-                if (u.Team == Team && u.Role == UnitRole.Claimant && BotSkills.HealthShare(u) >= GatherAbove) Set(u.Id, Duty.Gaoler);
+                int best = -1;
+                float bestDistance = float.MaxValue;
+                for (int i = 0; i < own.Count; i++)
+                {
+                    Sighting u = own[i];
+                    if (!CanGo(u) || DutyOf(u.Id) == duty) continue;
+                    float d = Vec2.Distance(u.Position, to);
+                    if (same && WasSent(u.Id, duty)) d -= OnItsWay;
+                    if (d >= bestDistance) continue;
+                    bestDistance = d;
+                    best = i;
+                }
+                if (best < 0) return;
+                Set(own[best].Id, duty);
             }
         }
 
-        /// <summary>
-        /// The pit to take: while committed, the one it chose; otherwise the pit nearest the mean position of its
-        /// living Claimants (the map's pits are equally far from both Thrones), ties to the lower index. −1 if none.
-        /// </summary>
-        private int ChoosePit(TeamPerception own, MatchNews news, int previous)
+        /// <summary>How much nearer, in metres, another must be to take the place of one already sent.</summary>
+        private const float OnItsWay = 30f;
+
+        private bool WasSent(UnitId unit, Duty duty) =>
+            _generation[unit.Index] == unit.Generation && _stamp[unit.Index] == _plans - 1 &&
+            (_duty[unit.Index] == duty || (duty == Duty.Contest && _duty[unit.Index] == Duty.Claim));
+
+        /// <summary>Of the pits worth going to, the one nearest the mean position of its living Claimants, ties to the lower index; −1 if none.</summary>
+        private int NearestPit(TeamPerception own, MatchNews news, long tick, float level)
         {
-            if (previous >= 0 && previous < news.PitCount) return previous;
             float x = 0f, y = 0f;
             int n = 0;
             for (int i = 0; i < own.Count; i++)
@@ -259,11 +320,9 @@ namespace HollowCrown.Sim.Bots
             for (int p = 0; p < news.PitCount; p++)
             {
                 float d = Vec2.DistanceSquared(news.Pit(p).Position, centre);
-                if (d < bestDistance)
-                {
-                    bestDistance = d;
-                    best = p;
-                }
+                if (d >= bestDistance || !Worth(news, p, tick, level)) continue;
+                bestDistance = d;
+                best = p;
             }
             return best;
         }

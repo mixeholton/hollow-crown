@@ -26,6 +26,8 @@ namespace HollowCrown.Sim.Maps
         Crown,
         /// <summary>A pit the Gaoler, the siege objective, appears in.</summary>
         Gaoler,
+        /// <summary>A pit the King's Hound, whose gift lasts, appears in.</summary>
+        Hound,
     }
 
     /// <summary>A road from Team1's base to Team2's base that Levies walk.</summary>

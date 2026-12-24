@@ -173,8 +173,7 @@ public class ServerFogTests
     [Test, Category(BotMatchTests.FullMatch)]
     public void A_whole_match_through_the_server_shows_each_team_only_what_it_sees()
     {
-        // Hard bots that go for the Crown (by default neither tier does: it lost more than it won), so it is worn.
-        Leaks leaks = Play(60 * 1800, BotProfile.Hard.ContestingTheCrown());
+        Leaks leaks = Play(60 * 1800, BotProfile.Hard);
         Report(leaks);
         Assert.That(leaks.EnemyAreas, Is.GreaterThan(0));
         Assert.That(leaks.CarriedCrowns, Is.GreaterThan(0), "the Crown was worn and its wearer named");

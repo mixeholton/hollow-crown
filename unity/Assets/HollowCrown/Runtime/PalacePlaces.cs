@@ -104,6 +104,30 @@ namespace HollowCrown.View
             mesh.Still();
         }
 
+        /// <summary>The King's Hound's: a hollow it has turned itself round in for years, and the stake it has pulled out of the ground.</summary>
+        public static void Lair(PaintedMesh mesh, Vec2 at)
+        {
+            const int stalks = 90;
+            mesh.Place(at, 0f, new Vec2(0f, -1f), 1f, 0f);
+            mesh.Colour = PalaceProps.Stone * 0.7f;
+            mesh.Ring(new Vector3(0f, 0.03f, 0f), 2.5f, MapGreybox.ObjectiveRadius, 28);
+            mesh.Colour = PalaceProps.Night * 1.3f;
+            mesh.Ring(new Vector3(0f, 0.02f, 0f), 0f, 2.55f, 28);
+            for (int s = 0; s < stalks; s++) // dead grass, laid down round and round
+            {
+                float a = s * 2.399963f, r = 0.9f + 1.5f * (s * 0.7548777f % 1f), b = a + 0.45f;
+                mesh.Colour = PalaceProps.DeadGrass * (0.7f + 0.4f * (s * 0.5698403f % 1f));
+                mesh.Bar(new Vector3(Mathf.Cos(a) * r, 0.05f, Mathf.Sin(a) * r), new Vector3(Mathf.Cos(b) * r, 0.05f, Mathf.Sin(b) * r), 0.06f, 0.02f, 3);
+            }
+            mesh.Colour = PalaceProps.Iron * 1.2f;
+            mesh.Bar(new Vector3(2.72f, 0.09f, 0.1f), new Vector3(2.95f, 0.12f, 1f), 0.1f, 0.07f, 6);
+            for (int l = 0; l < 6; l++) // the chain, broken
+            {
+                mesh.Colour = PalaceProps.Iron * (l % 2 == 0 ? 1.35f : 1.05f);
+                mesh.Box(new Vector3(2.5f - 0.24f * l, 0.03f, 0.4f + 0.09f * l * (l % 3 - 1)), l % 2 == 0 ? 0.24f : 0.1f, 0.05f, l % 2 == 0 ? 0.1f : 0.2f, 14f * (l % 3 - 1));
+            }
+        }
+
         /// <summary>The Gaoler's: an iron grate over the dark, with a light far down.</summary>
         public static void Pit(PaintedMesh mesh, Vec2 at)
         {
