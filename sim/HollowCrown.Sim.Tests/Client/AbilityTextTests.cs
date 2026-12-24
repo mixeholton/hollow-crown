@@ -177,8 +177,8 @@ public class AbilityTextTests
                     string text = AbilityText.Of(ability, rank, me.Stats.Get).Split("\n\n")[1];
                     System.Text.RegularExpressions.Match hurts = Regex.Match(text, @"takes? (\d+(?:\.\d)?) ");
                     if (!hurts.Success || Regex.IsMatch(text, "a second|times|If |if |With|glyph")) continue;
-                    me.Position = new Vec2(78f, 55f);
-                    foe.Position = new Vec2(79.6f, 55f);
+                    me.Position = new Vec2(108f, 64f);
+                    foe.Position = new Vec2(109.6f, 64f);
                     session.Match.Step();
                     session.World.Commands.Enqueue(Command.Cast(me.Id, slot, foe.Position, ability.Targeting.Type == TargetingType.Unit ? foe.Id : UnitId.None));
                     for (int t = 0; t < 60; t++) session.Match.Step();

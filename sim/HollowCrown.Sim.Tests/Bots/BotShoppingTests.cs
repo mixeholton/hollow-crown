@@ -123,7 +123,7 @@ public class BotShoppingTests
         MatchConfig config = Lineups.Draw(5, 11);
         MatchSession s = MatchFactory.Create(Content, config);
         IBot[] bots = BotMatch.Utilities(s, Content, config);
-        BotMatch.Run(s, bots, 12 * 60 * SimInfo.TicksPerSecond);
+        BotMatch.Run(s, bots, 14 * 60 * SimInfo.TicksPerSecond);
         int wholes = 0;
         foreach (var (unit, id) in s.Team1.Zip(config.Team1).Concat(s.Team2.Zip(config.Team2)))
         {

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using HollowCrown.Client;
 using HollowCrown.Net;
+using HollowCrown.Sim.Ai;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
@@ -107,6 +108,34 @@ public class TowerSceneTests
         Assert.That(rig.Hud.AimedAtBy, Is.EqualTo(UnitId.None), "no Claimant, no warning");
         rig.At(tower, reach + 0.1f, 10);
         Assert.That((rig.Towers.Aiming, rig.Hud.AimedAtBy), Is.EqualTo((-1, UnitId.None)), "out again");
+    }
+
+    /// <summary>Its blows grow while one stays (the owner's wish, 2026-12-24): the panel says how much, without being told.</summary>
+    [Test]
+    public void The_panel_knows_how_hard_the_Bulwark_hits_by_now()
+    {
+        var rig = new Rig();
+        Unit tower = rig.Outer(TeamId.Team2);
+        rig.Me.Stats.SetBase(StatId.MaxHealth, 1e6f);
+        rig.Me.RestoreFullHealth();
+        rig.At(tower, 30f, 5);
+        Assert.That(rig.Hud.BulwarkHeat, Is.EqualTo(1f));
+        float plain = tower.Stats.Get(StatId.AttackDamage);
+        float most = 0f;
+        for (int t = 0; t < 240; t++)
+        {
+            rig.At(tower, 5f);
+            if (rig.Hud.AimedAtBy.IsNone) continue;
+            Assert.That(rig.Hud.BulwarkHeat, Is.EqualTo(tower.Stats.Get(StatId.AttackDamage) / plain / BulwarkSystem.ClaimantDamage).Within(0.03f), $"{t}: it looks round every few ticks");
+            most = rig.Hud.BulwarkHeat;
+        }
+        Assert.That(most, Is.EqualTo(BulwarkSystem.MostHeat / BulwarkSystem.ClaimantDamage));
+        rig.At(tower, 30f, 10);
+        Assert.That(rig.Hud.BulwarkHeat, Is.EqualTo(1f), "out of it");
+        rig.At(tower, 5f, 8);
+        Assert.That(rig.Hud.BulwarkHeat, Is.LessThan(1.1f), "and from the beginning");
+        rig.Hud.Update(new Snapshot(), UnitId.None);
+        Assert.That(rig.Hud.BulwarkHeat, Is.EqualTo(1f));
     }
 
     [Test]

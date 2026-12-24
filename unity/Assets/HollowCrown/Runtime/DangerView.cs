@@ -7,8 +7,8 @@ using UnityEngine.UIElements;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// Under the clock, in large letters, what the player must know now: that a Bulwark shoots at it, or that it has
-    /// fallen and how long it takes to come back. Drawn from <see cref="OwnHud"/>. A click goes through it. A frame
+    /// Under the clock, in large letters, what the player must know now: that a Bulwark shoots at it and how much
+    /// harder it hits by now, or that it has fallen and how long it takes to come back. Drawn from <see cref="OwnHud"/>. A click goes through it. A frame
     /// without a change allocates nothing.
     /// </summary>
     public sealed class DangerView
@@ -16,7 +16,7 @@ namespace HollowCrown.View
         public const string Aimed = "A Bulwark aims at you", Fallen = "You have fallen";
         public static readonly Color Warning = new Color(1f, 0.71f, 0.33f); // candlelight: blue and red mean a side
 
-        private int _seconds = -1;
+        private int _seconds = -1, _heat;
 
         /// <param name="screen">The HUD's screen, hidden while there is no match.</param>
         public DangerView(VisualElement screen)
@@ -54,12 +54,13 @@ namespace HollowCrown.View
             {
                 Title.text = title;
                 Box.style.display = title.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                Detail.style.display = dead ? DisplayStyle.Flex : DisplayStyle.None;
             }
-            int seconds = dead ? Mathf.CeilToInt(hud.RespawnSeconds) : -1;
-            if (seconds == _seconds) return;
+            int seconds = dead ? Mathf.CeilToInt(hud.RespawnSeconds) : -1, heat = dead || title.Length == 0 ? 10 : Mathf.FloorToInt(hud.BulwarkHeat * 10f + 0.01f);
+            if (seconds == _seconds && heat == _heat) return;
             _seconds = seconds;
-            Detail.text = dead ? string.Format(CultureInfo.InvariantCulture, "back in {0}", seconds) : "";
+            _heat = heat;
+            Detail.text = dead ? string.Format(CultureInfo.InvariantCulture, "back in {0}", seconds) : heat > 10 ? string.Format(CultureInfo.InvariantCulture, "its blows: {0:0.0} times as hard", heat / 10f) : "";
+            Detail.style.display = dead || heat > 10 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private Label Line(float size)

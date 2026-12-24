@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
@@ -10,11 +12,17 @@ namespace HollowCrown.Sim.Ai
     /// hurt an allied Claimant inside its range in the last 2 s takes over at once ("don't fight under their tower").
     /// Otherwise a new target is, in order: the nearest enemy Levy or other expendable unit, then the nearest enemy
     /// Claimant. Structures and neutral monsters are never targeted. It looks around every <see cref="ScanTicks"/>
-    /// ticks, and at once when its target is gone. Its damage grows with whole minutes of match time.
+    /// ticks, and at once when its target is gone. Its damage grows with whole minutes of match time, and against a
+    /// Claimant with every second he stays (<see cref="HeatPerSecond"/>).
     /// </summary>
     public sealed class BulwarkSystem : ISimSystem
     {
         public const int ScanTicks = 4;
+        /// <summary>
+        /// Against a Claimant it hits harder than against a Levy, and harder still for every second it has been shooting at
+        /// that one without a pause: times this at once, plus this a second, up to this.
+        /// </summary>
+        public const float ClaimantDamage = 1.25f, HeatPerSecond = 0.25f, MostHeat = 2.5f;
 
         private const int RankCallForHelp = 0, RankExpendable = 1, RankClaimant = 2, RankNone = int.MaxValue;
 
@@ -45,14 +53,32 @@ namespace HollowCrown.Sim.Ai
                 if (current == null && !lost && tick < brain.NextScanTick) continue;
                 brain.NextScanTick = tick + ScanTicks;
 
-                float damage = brain.DamageBase + brain.DamagePerMinute * minutes;
+                if (current == null || Rank(world, unit, current, range) != RankCallForHelp)
+                {
+                    Unit? best = FindTarget(world, unit, range, callForHelpOnly: current != null);
+                    if (best != null) unit.Order = UnitOrder.AttackUnit(best.Id);
+                    else if (current == null) unit.Order = UnitOrder.None;
+                    current = best ?? current;
+                }
+                float damage = (brain.DamageBase + brain.DamagePerMinute * minutes) * Heat(brain, current, tick);
                 if (unit.Stats.Get(StatId.AttackDamage) != damage) unit.Stats.SetBase(StatId.AttackDamage, damage);
-
-                if (current != null && Rank(world, unit, current, range) == RankCallForHelp) continue;
-                Unit? best = FindTarget(world, unit, range, callForHelpOnly: current != null);
-                if (best != null) unit.Order = UnitOrder.AttackUnit(best.Id);
-                else if (current == null) unit.Order = UnitOrder.None;
             }
+        }
+
+        private static float Heat(UnitBrain brain, Unit? target, long tick)
+        {
+            if (target == null || target.Role != UnitRole.Claimant)
+            {
+                brain.HeatedBy = UnitId.None;
+                brain.HeatedSinceTick = 0;
+                return 1f;
+            }
+            if (brain.HeatedBy != target.Id)
+            {
+                brain.HeatedBy = target.Id;
+                brain.HeatedSinceTick = tick;
+            }
+            return Math.Min(MostHeat, ClaimantDamage + HeatPerSecond * (tick - brain.HeatedSinceTick) / SimInfo.TicksPerSecond);
         }
 
         private Unit? FindTarget(World world, Unit unit, float range, bool callForHelpOnly)

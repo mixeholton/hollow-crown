@@ -28,9 +28,9 @@ namespace HollowCrown.Tests
             var wire = new WireContent(content);
             MatchSession session = MatchFactory.Create(content, MatchConfig.Standard(1, 3));
             (_me, _foe) = (session.Team1[0], session.Team2[0]);
-            _me.Position = new Vec2(78f, 40f);
-            _foe.Position = new Vec2(82f, 42f);
-            _levy = session.World.Units.Spawn(TeamId.Team2, new Vec2(75f, 43f), content.Levies.Get("levy.footman").Radius);
+            _me.Position = new Vec2(108f, 64f);
+            _foe.Position = new Vec2(112f, 66f);
+            _levy = session.World.Units.Spawn(TeamId.Team2, new Vec2(105f, 67f), content.Levies.Get("levy.footman").Radius);
             _levy.Archetype = "levy.footman";
             _levy.Stats.SetBase(StatId.MaxHealth, 100f);
             _levy.RestoreFullHealth();

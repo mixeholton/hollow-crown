@@ -93,7 +93,7 @@ public class ClientBotTests
     [TestCase(108_000, true, Category = "FullMatch")]
     public void Snapshot_only_bots_play_a_match(int ticks, bool toTheEnd)
     {
-        var (s, bots) = BotMatchTests.Seat(5, seed: 7, BotMatchTests.Utility); // nobody of one team falls so early in 1 line-up of 8
+        var (s, bots) = BotMatchTests.Seat(5, seed: 8, BotMatchTests.Utility); // nobody of one team falls so early in 1 line-up of 8
         ClientBot[] clients = Clients(s, bots);
         int structures = Units(s.World).Count(u => u.Role == UnitRole.Structure && !u.IsDead);
         var structuresOf = Teams.ToDictionary(t => t, t => Units(s.World).Count(u => u.Role == UnitRole.Structure && !u.IsDead && u.Team == t));

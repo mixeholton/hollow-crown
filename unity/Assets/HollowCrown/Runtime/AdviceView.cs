@@ -209,7 +209,7 @@ namespace HollowCrown.View
             if (told == null || tree == null) return;
             if (_slot >= 0 && hud.Regalia(_slot) != told) _slot = -1; // sold or handed in meanwhile
             ref readonly ShopOffer offer = ref hud.Shop[told.Index];
-            int version = hud.Advice.Version * 397 ^ (_slot + 1) ^ (_slot < 0 ? 0 : hud.Grown(_slot) << 3) ^ ((int)offer.Refusal << 20) ^ (offer.HandedIn + 1 << 24);
+            int version = hud.Advice.Version * 397 ^ (_slot + 1) ^ (_slot < 0 ? 0 : hud.Grown(_slot) << 3) ^ ((int)offer.Refusal << 20) ^ (offer.HandedIn + 1 << 24) ^ (offer.PartsPrice == 0 ? 0 : offer.Price - hud.Gold << 8);
             if (!ReferenceEquals(told, _writtenTold) || version != _writtenWords)
             {
                 _writtenTold = told;
@@ -218,7 +218,7 @@ namespace HollowCrown.View
                 Gives.text = HudText.Stats(told);
                 More.text = ShopText.About(hud, told, _slot);
             }
-            int nodes = hud.Advice.Version * 2 + (hud.Shop.IsOpen ? 1 : 0);
+            int nodes = hud.Advice.Version * 2 + (hud.Shop.IsOpen ? 1 : 0) ^ (hud.Shop[tree.Index].PartsPrice << 12);
             if (ReferenceEquals(tree, _writtenTree) && nodes == _writtenNodes) return;
             _writtenTree = tree;
             _writtenNodes = nodes;
@@ -243,9 +243,9 @@ namespace HollowCrown.View
                 card.Picture.Picture = Picture.Of(node.Piece.Id);
                 card.Name.text = HudText.Name(node.Piece.Id);
                 card.Left.text = held ? "yours" : done ? "" : node.Left.ToString(CultureInfo.InvariantCulture);
-                bool buys = !held && !done && hud.Shop[node.Piece.Index].CanBuy;
-                card.Left.style.color = held || buys ? OwnHudView.Gold : hud.Gold >= node.Left ? OwnHudView.Text : ShopView.TooDear;
-                OwnHudView.Border(card.Root, held || buys ? OwnHudView.Gold : OwnHudView.Trim);
+                bool buys = !held && !done && hud.Shop[node.Piece.Index].CanBuy, begins = !held && !done && !buys && hud.Shop[node.Piece.Index].Sells;
+                card.Left.style.color = held || buys ? OwnHudView.Gold : begins ? ShopView.Begins : hud.Gold >= node.Left ? OwnHudView.Text : ShopView.TooDear;
+                OwnHudView.Border(card.Root, held || buys ? OwnHudView.Gold : begins ? ShopView.Begins : OwnHudView.Trim);
                 card.Root.style.opacity = done ? 0.45f : 1f;
                 card.Root.style.left = LeftOf(node);
                 card.Root.style.top = node.Row * RowStep;

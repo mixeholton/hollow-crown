@@ -101,8 +101,8 @@ namespace HollowCrown.Tests
                 while (clock.Elapsed.TotalSeconds < 10 && link.Own.Id.IsNone) Frame();
                 Assert.That(link.Own.Id, Is.EqualTo(connection.Session.Claimant), $"joined: {connection.Session.State}");
                 // A bot had the seat until we joined and may have walked it off: home first, and standing.
-                var home = new Vec2(4, 55);
-                var target = new Vec2(4, 61);
+                var home = new Vec2(5, 64);
+                var target = new Vec2(5, 70);
                 connection.Session.Queue(Command.Move(connection.Session.Claimant, home));
                 Vector3 start = Vector3.zero;
                 double homeBy = clock.Elapsed.TotalSeconds + 10, stoodFrom = clock.Elapsed.TotalSeconds;

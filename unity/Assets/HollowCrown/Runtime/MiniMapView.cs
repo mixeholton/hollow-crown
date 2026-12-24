@@ -19,7 +19,7 @@ namespace HollowCrown.View
     public sealed class MiniMapView : IDisposable
     {
         /// <summary>HUD units (1080 to the screen's height) to a metre of map.</summary>
-        public const float Scale = 2.2f;
+        public const float Scale = 1.6f;
         public const float Margin = 12f;
         public const float ClaimantRadius = 7f, LevyRadius = 2.2f, MonsterRadius = 3.6f, GreatRadius = 6f, DeviceRadius = 3f, StructureRadius = 3.6f, CrownRadius = 4.5f, Outline = 1.6f;
         /// <summary>How much of its colour the mark of an enemy last seen keeps.</summary>

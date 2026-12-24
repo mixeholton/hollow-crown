@@ -31,7 +31,7 @@ namespace HollowCrown.Client
 
         private readonly MapDefinition _map;
         private readonly bool _mirrored;
-        private readonly List<Dressing> _items = new List<Dressing>(6144);
+        private readonly List<Dressing> _items = new List<Dressing>(10240);
 
         private MapDressing(MapDefinition map)
         {
@@ -115,16 +115,24 @@ namespace HollowCrown.Client
                     float length = Vec2.Distance(a, b);
                     if (length < 1f) continue;
                     Vec2 along = (b - a) * (1f / length), outward = new Vec2(along.Y, -along.X) * turn;
-                    Battlement(a, along, outward, length, teeth);
+                    Battlement(wall, a, along, outward, length, teeth);
                     HangOn(a, along, outward, length, hung);
                     LayAtFoot(a, along, outward, length, foot);
                 }
-                Vec2 corner = wall[birds.NextInt(wall.Length)], towards = (Middle(wall) - corner).Normalized;
-                if (birds.NextFloat() < 0.6f) Add(DressingKind.Raven, corner + towards * 1.1f, WallTop, AnyWay(birds), 1f, birds);
+                Vec2 perch = Perch(wall, birds.NextInt(wall.Length), turn);
+                if (birds.NextFloat() < 0.6f && Geometry.Contains(wall, perch)) Add(DressingKind.Raven, perch, WallTop, AnyWay(birds), 1f, birds);
             }
         }
 
-        private void Battlement(Vec2 a, Vec2 along, Vec2 outward, float length, Pcg32 chance)
+        /// <summary>On top of a wall, in from one of its corners. The wall may be bent, so its middle can lie outside it.</summary>
+        private static Vec2 Perch(Vec2[] wall, int corner, float turn)
+        {
+            Vec2 at = wall[corner], before = (at - wall[(corner + wall.Length - 1) % wall.Length]).Normalized, after = (wall[(corner + 1) % wall.Length] - at).Normalized;
+            Vec2 inward = new Vec2(-before.Y - after.Y, before.X + after.X) * turn;
+            return inward.LengthSquared > 0f ? at + inward.Normalized * 0.6f : at; // on the rim, not over the room within
+        }
+
+        private void Battlement(Vec2[] wall, Vec2 a, Vec2 along, Vec2 outward, float length, Pcg32 chance)
         {
             const float step = 1.3f, inset = 0.3f;
             int teeth = Math.Max(1, (int)(length / step));
@@ -133,7 +141,8 @@ namespace HollowCrown.Client
                 bool fallen = chance.NextFloat() < 0.22f;
                 float size = chance.Range(0.55f, 1f);
                 if (fallen) continue;
-                Add(DressingKind.Merlon, a + along * (length * (t + 0.5f) / teeth) - outward * inset, WallTop, outward, size, chance);
+                Vec2 at = a + along * (length * (t + 0.5f) / teeth) - outward * inset;
+                if (Geometry.Contains(wall, at)) Add(DressingKind.Merlon, at, WallTop, outward, size, chance); // a sharp corner has no room for one
             }
         }
 
@@ -159,7 +168,8 @@ namespace HollowCrown.Client
             const float step = 1.6f;
             for (float s = step * 0.5f; s < length; s += step)
             {
-                float what = chance.NextFloat(), size = chance.Range(0.7f, 1f), off = chance.Range(0.2f, 0.32f);
+                // So close that nobody walks there, along a slanted wall either: the grid's cells are square.
+                float what = chance.NextFloat(), size = chance.Range(0.7f, 1f), off = chance.Range(0.18f, 0.24f);
                 Vec2 at = a + along * (s + chance.Range(-0.4f, 0.4f)) + outward * off;
                 if (what > 0.5f || !OnGrounds(at)) continue;
                 Add(what < 0.16f ? DressingKind.Candles : DressingKind.Rubble, at, 0f, outward, size, chance);
@@ -173,7 +183,7 @@ namespace HollowCrown.Client
             Pcg32 chance = Chance(5);
             for (int lane = 0; lane < _map.Lanes.Count; lane++)
             {
-                DressingKind kind = OfRoad(lane);
+                DressingKind kind = RoadOf(_map, _map.Lanes[lane].Waypoints);
                 Vec2[] way = _map.Lanes[lane].Waypoints;
                 float along = kind == DressingKind.Plank ? 0.9f : 1.25f, across = kind == DressingKind.Plank ? 5f : 1.25f;
                 float kept = kind == DressingKind.Petals ? 0.3f : kind == DressingKind.Plank ? 0.55f : 0.7f;
@@ -196,13 +206,12 @@ namespace HollowCrown.Client
         }
 
         /// <summary>What a road is made of: slabs in the middle, planks on the northern one, petals on the southern.</summary>
-        private DressingKind OfRoad(int lane)
+        public static DressingKind RoadOf(MapDefinition map, Vec2[] way)
         {
-            Vec2[] way = _map.Lanes[lane].Waypoints;
-            float y = 0f;
-            foreach (Vec2 p in way) y += p.Y / way.Length;
-            float share = y / _map.Height;
-            return share > 0.6f ? DressingKind.Plank : share < 0.4f ? DressingKind.Petals : DressingKind.Flagstone;
+            float north = -way[0].Y; // of the line between the lane's two ends, which lie by the Thrones
+            foreach (Vec2 p in way) north += p.Y / way.Length;
+            float apart = map.Height * 0.1f;
+            return north > apart ? DressingKind.Plank : north < -apart ? DressingKind.Petals : DressingKind.Flagstone;
         }
 
         private void DressGround()
@@ -223,7 +232,7 @@ namespace HollowCrown.Client
 
         private void DressBrush()
         {
-            const float step = 0.55f, edge = 0.18f;
+            const float step = 0.57f, edge = 0.18f;
             Pcg32 chance = Chance(7);
             foreach (Vec2[] patch in _map.Brush)
             {
@@ -236,8 +245,41 @@ namespace HollowCrown.Client
                         var at = new Vec2(low.X + edge + (high.X - low.X - 2f * edge) * c / columns, low.Y + edge + (high.Y - low.Y - 2f * edge) * r / rows);
                         at += new Vec2(chance.Range(-0.1f, 0.1f), chance.Range(-0.1f, 0.1f));
                         float size = chance.Range(0.75f, 1.05f);
-                        if (Geometry.Contains(patch, at)) Add(DressingKind.TallGrass, at, 0f, AnyWay(chance), size, chance);
+                        if (Geometry.Contains(patch, at) && !BySlant(patch, at)) Add(DressingKind.TallGrass, at, 0f, AnyWay(chance), size, chance);
                     }
+                HedgeSlants(patch, step, edge, chance);
+            }
+        }
+
+        private static bool IsSlanted(Vec2 way) => Math.Min(Math.Abs(way.X), Math.Abs(way.Y)) >= 0.05f * way.Length;
+
+        /// <summary>So near a slanted side that the row along it covers it.</summary>
+        private static bool BySlant(Vec2[] patch, Vec2 at)
+        {
+            for (int i = 0; i < patch.Length; i++)
+            {
+                Vec2 a = patch[i], b = patch[(i + 1) % patch.Length];
+                if (IsSlanted(b - a) && Geometry.DistanceToSegment(at, a, b) < 0.36f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Rows and columns leave gaps along a slanted side: a row of its own there.</summary>
+        private void HedgeSlants(Vec2[] patch, float step, float edge, Pcg32 chance)
+        {
+            float turn = Geometry.SignedArea2(patch) > 0f ? 1f : -1f;
+            for (int i = 0; i < patch.Length; i++)
+            {
+                Vec2 a = patch[i], way = patch[(i + 1) % patch.Length] - a;
+                if (!IsSlanted(way)) continue;
+                Vec2 inward = new Vec2(-way.Y, way.X).Normalized * turn;
+                int clumps = (int)Math.Ceiling(way.Length / (0.8f * step));
+                for (int c = 0; c < clumps; c++)
+                {
+                    Vec2 at = a + way * ((c + 0.5f + chance.Range(-0.1f, 0.1f)) / clumps) + inward * edge;
+                    float size = chance.Range(0.75f, 1.05f);
+                    if (Geometry.Contains(patch, at)) Add(DressingKind.TallGrass, at, 0f, AnyWay(chance), size, chance);
+                }
             }
         }
 
@@ -279,10 +321,27 @@ namespace HollowCrown.Client
                     DressingKind kind = at.Y < _map.Height * 0.5f ? DressingKind.Tree : DressingKind.Arch;
                     if (what > (kind == DressingKind.Tree ? 0.7f : 0.4f)) continue;
                     float hides = HeightOf(kind) * size * HiddenPerMetre;
-                    bool beside = at.X < -gap || at.X > _map.Width + gap, north = at.Y > _map.Height + gap, south = at.Y < -hides - gap;
-                    if (!beside && !north && !south) continue;
+                    if (!StandsBeyond(at, gap, hides)) continue;
                     Add(kind, at, 0f, kind == DressingKind.Arch ? new Vec2(0f, -1f) : AnyWay(chance), size, chance);
                 }
+        }
+
+        /// <summary>Whether something there is off the grounds, near enough to be seen, and hides none of them behind it.</summary>
+        private bool StandsBeyond(Vec2 at, float gap, float hides)
+        {
+            float far = ToEdge(at);
+            if (far < gap || far > Surroundings) return false;
+            for (float up = 0f; up < hides + gap; up += 0.5f)
+                if (Geometry.Contains(_map.Boundary, new Vec2(at.X, at.Y + up))) return false;
+            return true;
+        }
+
+        private float ToEdge(Vec2 at)
+        {
+            Vec2[] edge = _map.Boundary;
+            float best = float.MaxValue;
+            for (int i = 0; i < edge.Length; i++) best = Math.Min(best, Geometry.DistanceToSegment(at, edge[i], edge[(i + 1) % edge.Length]));
+            return best;
         }
 
         // ---- where ----

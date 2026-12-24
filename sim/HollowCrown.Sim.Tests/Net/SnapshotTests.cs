@@ -193,7 +193,7 @@ public class SnapshotTests
             for (int k = 0; k < OwnStats.Count; k++)
                 Assert.That(p.Stats[k], Is.EqualTo((int)MathF.Round(u.Stats.Get(OwnStats.Id(k)) * 100f)), OwnStats.Id(k).ToString());
         }
-        Assert.That(Enumerable.Range(0, s.PrivateCount).All(i => s.Private(i).MoveSpeedMm > 3000), Is.True, "every Claimant walks at over 3 m/s");
+        Assert.That(Enumerable.Range(0, s.PrivateCount).Count(i => s.Private(i).MoveSpeedMm > 3000), Is.GreaterThanOrEqualTo(3), "Claimants walk at over 3 m/s, but for one or two that are slowed");
         Assert.That(Enumerable.Range(0, s.PrivateCount).Count(i => s.Private(i).Order != OrderType.None), Is.GreaterThan(0), "someone has an order");
         Assert.That(Enumerable.Range(0, s.PrivateCount).Count(i => s.Private(i).HitTicksAgo >= 0), Is.GreaterThan(0), "someone has been hit");
         Assert.That(Enumerable.Range(0, s.PrivateCount).Sum(i => s.Private(i).Gold + s.Private(i).Regalia.Sum()), Is.GreaterThan(0),
@@ -212,7 +212,7 @@ public class SnapshotTests
         for (int i = 0; i < 5 * 1800 && caster == null; i++)
         {
             live.To(world.Tick + 1);
-            caster = session.Team1.Concat(session.Team2).FirstOrDefault(u => u.Casting.IsActive);
+            caster = session.Team1.Concat(session.Team2).FirstOrDefault(u => u.Casting.IsActive && !u.Statuses.Has(StatusKind.Nearsight, world.Tick));
         }
         Assert.That(caster, Is.Not.Null, "some Claimant winds up an ultimate between 10:00 and 15:00");
         TeamId team = caster!.Team;

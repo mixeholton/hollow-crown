@@ -39,14 +39,14 @@ namespace HollowCrown.Editor
             foreach (int side in new[] { 1, -1 })
             {
                 TeamId team = side > 0 ? TeamId.Team1 : TeamId.Team2;
-                Unit caster = Spawn(world, team, new Vec2(80f - side * 2f, 47f));
-                Unit friend = Spawn(world, team, new Vec2(80f - side * 3f, 58f));
-                Unit foe = Spawn(world, side > 0 ? TeamId.Team2 : TeamId.Team1, new Vec2(80f - side * 9f, 60f));
+                Unit caster = Spawn(world, team, new Vec2(110f - side * 2f, 60f));
+                Unit friend = Spawn(world, team, new Vec2(110f - side * 3f, 67f));
+                Unit foe = Spawn(world, side > 0 ? TeamId.Team2 : TeamId.Team1, new Vec2(110f - side * 9f, 67f));
                 foreach ((string ability, float x, float y) in Laid)
-                    Cast(content, world, caster, ability, new Vec2(80f - side * x, 45f + y));
+                    Cast(content, world, caster, ability, new Vec2(110f - side * x, 54f + y));
                 for (int i = 0; i < Launched.Length; i++)
                 {
-                    caster.Position = new Vec2(80f - side * (2f + 2.6f * i), 55.5f);
+                    caster.Position = new Vec2(110f - side * (2f + 2.6f * i), 64.5f);
                     Cast(content, world, caster, Launched[i], caster.Position + new Vec2(-side * 0.4f, 1f));
                 }
                 world.Projectiles.SpawnHoming(friend, foe, 14f, DamageType.Physical, 1f);
@@ -67,7 +67,7 @@ namespace HollowCrown.Editor
             using (var view = new FieldView(root.transform, materials))
             {
                 view.Apply(field);
-                PlayerCamera.Look(camera, new Vec2(80f, 54f));
+                PlayerCamera.Look(camera, new Vec2(110f, 63f));
                 shoot(1920, 1080, "field.png");
             }
             Object.DestroyImmediate(root);

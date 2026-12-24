@@ -18,7 +18,8 @@ public class BotDevicesTests
 {
     private static readonly GameContent Content = MatchFactoryTests.Content();
     private static readonly DeviceDefinition Candle = Content.Devices[0], Shackle = Content.Devices[1];
-    private static readonly Vec2 Bush = new Vec2(51, 65);
+    /// <summary>One in the crossing between the lanes, with open ground to the north of it.</summary>
+    private static Vec2 Bush => BotDevices.Hideouts(Content.Map).OrderBy(p => Vec2.Distance(p, new Vec2(107f, 17f))).First();
 
     private World _world = null!;
     private MatchSession _s = null!;

@@ -35,9 +35,9 @@ public class MapDressingTests
         {
             int count = Of(kind).Count();
             TestContext.Out.WriteLine($"{kind}: {count}");
-            Assert.That(count, Is.InRange(4, 2500), kind.ToString());
+            Assert.That(count, Is.InRange(4, 4000), kind.ToString());
         }
-        Assert.That(Dressed.Items.Count, Is.LessThan(6144), "the list never grows");
+        Assert.That(Dressed.Items.Count, Is.LessThan(10240), "the list never grows");
         foreach (Dressing d in Dressed.Items)
         {
             Assert.That(d.Facing.Length, Is.EqualTo(1f).Within(1e-4f), d.Kind.ToString());
@@ -86,6 +86,7 @@ public class MapDressingTests
                 for (float y = low; y <= high; y += 0.1f)
                 {
                     var p = new Vec2(x, y);
+                    if (!Geometry.Contains(patch, p)) continue;
                     float near = clumps.Min(c => Vec2.Distance(c, p));
                     if (near > 0.55f) Assert.Fail($"bare brush at {p}: {near} m to the next clump");
                 }

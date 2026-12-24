@@ -85,7 +85,7 @@ public class UnitBarTests
         }
     }
 
-    /// <summary>Six minutes of a Medium 5v5 as Team 2 sees it: every bar against the live unit it stands over.</summary>
+    /// <summary>Nine minutes of a Medium 5v5 as Team 2 sees it: every bar against the live unit it stands over.</summary>
     [Test]
     public void In_a_match_every_bar_is_the_live_units()
     {
@@ -100,7 +100,9 @@ public class UnitBarTests
         UnitId me = session.Team2[2].Id;
         var sides = new Dictionary<BarSide, int>();
         int shields = 0, levels = 0;
-        while (session.World.Tick < 6 * 60 * 30)
+        // A light by the enemy's Throne: none may touch it yet, and the bots do not get to see it in time.
+        session.World.Lanterns.Add(TeamId.Team2, session.World.Shop!.ShopOf(TeamId.Team1) + new Vec2(4f, 0f), 6f, 9 * 60 * 30);
+        while (session.World.Tick < 9 * 60 * 30)
         {
             driver.Think();
             session.Match.Step();

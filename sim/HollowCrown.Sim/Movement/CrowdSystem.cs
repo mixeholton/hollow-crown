@@ -22,13 +22,15 @@ namespace HollowCrown.Sim.Movement
     /// </summary>
     public sealed class CrowdSystem : ISimSystem
     {
-        /// <summary>How near two bodies may stand, as a part of their radii together: shoulders may touch.</summary>
-        public const float Packing = 0.9f;
+        /// <summary>How near two bodies may stand, as a part of their radii together: a hand's breadth between them, since shields and pikes reach out.</summary>
+        public const float Packing = 1.1f;
         /// <summary>The furthest one is moved in a tick, against what it walks in one: a Levy or monster, a Claimant.</summary>
         public const float MaxPush = 1.2f, MaxClaimantPush = 0.3f;
         /// <summary>What one that walks makes up for of the room shared with one that stands; that one does the rest.</summary>
         public const float WalkersPart = 0.7f;
 
+        /// <summary>The widest body there is, the Throne's: whoever is kept clear of it must be found before he touches it.</summary>
+        private const float Widest = 3f;
         private const float StepSeconds = (float)SimInfo.SecondsPerTick;
 
         private List<Unit>? _near;
@@ -61,7 +63,7 @@ namespace HollowCrown.Sim.Movement
         private Vec2 Push(World world, Unit unit)
         {
             List<Unit> near = _near!;
-            world.Spatial.QueryCircle(unit.Position, unit.Radius, near);
+            world.Spatial.QueryCircle(unit.Position, unit.Radius * Packing + Widest * (Packing - 1f), near);
             bool walks = Walks(world, unit);
             float most = unit.MoveSpeed(world.Tick) * StepSeconds * (unit.Role == UnitRole.Claimant ? MaxClaimantPush : MaxPush);
             Vec2 sum = Vec2.Zero;

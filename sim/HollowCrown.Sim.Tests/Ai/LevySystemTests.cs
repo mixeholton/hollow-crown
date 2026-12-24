@@ -299,6 +299,22 @@ public class LevySystemTests
     }
 
     [Test]
+    public void A_Levy_keeps_to_its_lane_whoever_stands_beside_it()
+    {
+        Unit levy = Levy(TeamId.Team1, V(10, 5f));
+        Unit off = Unit(TeamId.Team2, V(10, LevySystem.LaneReach + 0.5f), role: UnitRole.Claimant);
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That(TargetOf(levy), Is.EqualTo(UnitId.None), "three metres off, but not in the lane");
+        off.Position = V(levy.Position.X, LevySystem.LaneReach - 0.5f);
+        Run(LevySystem.ScanTicks + 1);
+        Assert.That(TargetOf(levy), Is.EqualTo(off.Id));
+        off.Position = V(levy.Position.X, LevySystem.LaneReach + 0.5f);
+        _match.Step();
+        Assert.That(TargetOf(levy), Is.EqualTo(UnitId.None), "let go the moment it has left");
+        Assert.That(levy.Order.Type, Is.EqualTo(OrderType.Move), "and on down the lane");
+    }
+
+    [Test]
     public void After_killing_its_target_a_Levy_takes_the_next_one_at_once_or_walks_on()
     {
         Unit levy = Levy(TeamId.Team1, V(0, 0), damage: 400f);

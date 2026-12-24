@@ -59,9 +59,39 @@ public class MapLoaderTests
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark), Is.EqualTo(22), "3 per lane per team, and 2 that guard each Throne");
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark && s.Lane.Length == 0 && s.Tier == 4), Is.EqualTo(4));
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Throne), Is.EqualTo(2));
-        Assert.That(map.Camps, Has.Count.EqualTo(8));
-        Assert.That(map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position, Is.EqualTo(map.Centre), "the dais is in the centre");
+        Assert.That(map.Camps, Has.Count.EqualTo(10));
+        Assert.That(map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position, Is.EqualTo(new Vec2(map.Width / 2, map.Spawns[0].Position.Y)), "the dais is halfway between the bases");
         Assert.That((map.Objectives.Count(o => o.Kind == ObjectiveKind.Gaoler), map.Objectives.Count(o => o.Kind == ObjectiveKind.Hound)), Is.EqualTo((1, 1)), "a pit each, on the centre line");
+    }
+
+    /// <summary>What the owner asked for after playing: a rhombus, less open space, more bushes, far to the top and near to the bottom.</summary>
+    [Test]
+    public void The_Hollow_Court_is_ways_between_walls_with_a_long_lane_and_a_short_one()
+    {
+        MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
+        float walls = map.Walls.Sum(w => Math.Abs(Geometry.SignedArea2(w)) / 2f);
+        float court = Math.Abs(Geometry.SignedArea2(map.Boundary)) / 2f;
+        Assert.That(walls / court, Is.InRange(0.36f, 0.5f), "ways between walls, not a field with some walls in it");
+
+        Assert.That(court / (map.Width * map.Height), Is.InRange(0.5f, 0.7f), "a rhombus with blunt corners");
+        foreach (StructurePlacement t in map.Structures.Where(s => s.Kind == StructureKind.Throne))
+            Assert.That(Math.Min(t.Position.X, map.Width - t.Position.X), Is.LessThan(20f), "a Throne in either sharp corner");
+
+        Assert.That(map.Brush, Has.Count.GreaterThanOrEqualTo(30));
+        foreach (Vec2[] b in map.Brush)
+        {
+            float wide = b.Max(p => p.X) - b.Min(p => p.X), deep = b.Max(p => p.Y) - b.Min(p => p.Y);
+            Assert.That(Math.Abs(Geometry.SignedArea2(b)) / 2f, Is.GreaterThan(7f), $"room to hide at {b[0]}");
+            Assert.That(Math.Min(wide, deep), Is.GreaterThan(2f), $"no sliver at {b[0]}");
+        }
+
+        float Long(string lane)
+        {
+            Vec2[] way = map.FindLane(lane)!.Waypoints;
+            return Enumerable.Range(1, way.Length - 1).Sum(i => Vec2.Distance(way[i - 1], way[i]));
+        }
+        Assert.That(Long("moat") / Long("orchard"), Is.InRange(1.2f, 1.5f), "far to the top");
+        Assert.That(Long("orchard") / Long("kings_road"), Is.InRange(1.1f, 1.4f), "near to the bottom");
     }
 
     [Test]

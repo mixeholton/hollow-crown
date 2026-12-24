@@ -53,7 +53,7 @@ namespace HollowCrown.Editor
                 {
                     TeamId team = side < 0 ? TeamId.Team1 : TeamId.Team2;
                     ClaimantDefinition who = content.Claimants.Get(claimant);
-                    Unit caster = Spawn(world, who, team, new Vec2(80f + side * x, 52f + y));
+                    Unit caster = Spawn(world, who, team, new Vec2(110f + side * x, 61f + y));
                     Vec2 aim = caster.Position + new Vec2(side * aimX, aimY);
                     int slot = 0;
                     while (who.Abilities[slot].Id != ability) slot++;
@@ -90,7 +90,7 @@ namespace HollowCrown.Editor
                 bodies.Apply(units, 0);
                 ground.Apply(field);
                 landing.Apply(casts);
-                PlayerCamera.Look(camera, new Vec2(80f, 54f));
+                PlayerCamera.Look(camera, new Vec2(110f, 63f));
                 shoot(1920, 1080, "casts.png");
             }
             Object.DestroyImmediate(root);

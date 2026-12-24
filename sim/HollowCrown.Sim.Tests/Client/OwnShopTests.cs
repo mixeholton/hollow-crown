@@ -58,7 +58,7 @@ public class OwnShopTests
     {
         var rig = new Rig();
         var random = new Random(7);
-        int bought = 0, sold = 0, away = 0, poor = 0, full = 0, parts = 0, fallen = 0, twice = 0, shod = 0, young = 0, drunk = 0, handed = 0, draughts = 0, laden = 0, devices = 0;
+        int bought = 0, sold = 0, away = 0, poor = 0, begun = 0, full = 0, parts = 0, fallen = 0, twice = 0, shod = 0, young = 0, drunk = 0, handed = 0, draughts = 0, laden = 0, devices = 0;
         rig.Step();
         for (int round = 0; round < 3_000; round++)
         {
@@ -87,11 +87,13 @@ public class OwnShopTests
             // Now and then one it holds already, which is hardly ever drawn else.
             ShopOffer offer = rig.Shop[random.Next(8) == 0 && rig.Me.Regalia[random.Next(Inventory.Slots)] is RegaliaDefinition mine ? mine.Index : random.Next(rig.Shop.Count)];
             RegaliaDefinition?[] before = Enumerable.Range(0, Inventory.Slots).Select(s => rig.Me.Regalia[s]).ToArray();
+            var begins = rig.Shop.PartsOf(offer.Definition.Index).ToArray();
             bool went = rig.World.Shop.TryBuy(rig.World, rig.Me, offer.Definition.Index);
             string at = $"round {round}: {offer.Definition.Id} for {offer.Price} of {gold}";
-            Assert.That(went, Is.EqualTo(offer.CanBuy), at);
+            Assert.That(went, Is.EqualTo(offer.Sells), at);
+            Assert.That(begins.Length > 0, Is.EqualTo(offer.PartsPrice > 0), at);
             Assert.That(offer.CanBuy, Is.EqualTo(rig.Shop.IsOpen && offer.Affordable && offer.Refusal == ShopRefusal.None), at);
-            Assert.That(gold - rig.Me.Gold, Is.EqualTo(went ? offer.Price : 0), at);
+            Assert.That(gold - rig.Me.Gold, Is.EqualTo(!went ? 0 : offer.CanBuy ? offer.Price : offer.PartsPrice), at);
             if (!offer.Affordable) poor++;
             if (offer.Refusal == ShopRefusal.NoRoom) full++;
             if (offer.Refusal == ShopRefusal.HasIt && offer.Affordable) twice++;
@@ -101,6 +103,12 @@ public class OwnShopTests
             if (offer.Refusal == ShopRefusal.CarriesEnough) laden++;
             if (round % 100 == 0) rig.World.Commands.Enqueue(Command.Cast(rig.Me.Id, DeviceCatalogue.FirstSlot + round / 100 % 2, rig.Me.Position));
             if (!went) continue;
+            if (!offer.CanBuy)
+            {
+                begun++;
+                Assert.That(rig.Me.Regalia.Holds(Rich.Regalia[begins[^1]]), Is.True, at);
+                continue;
+            }
             bought++;
             if (offer.Definition.Kind == RegaliaKind.Draught)
             {
@@ -127,8 +135,8 @@ public class OwnShopTests
             }
             Assert.That(got, Is.EqualTo(1), at);
         }
-        TestContext.Progress.WriteLine($"bought {bought} ({parts} with parts), sold {sold}; away {away}, fallen {fallen}, too dear {poor}, no room {full}, a second of one {twice}, boots {shod}, too young {young}, drunk {drunk}, handed in {handed}, draughts {draughts}");
-        Assert.That(new[] { bought, sold, away, poor, full, parts, fallen, twice, shod, young, drunk, handed }, Has.All.GreaterThan(20));
+        TestContext.Progress.WriteLine($"bought {bought}, begun {begun} ({parts} with parts), sold {sold}; away {away}, fallen {fallen}, too dear {poor}, no room {full}, a second of one {twice}, boots {shod}, too young {young}, drunk {drunk}, handed in {handed}, draughts {draughts}");
+        Assert.That(new[] { bought, begun, sold, away, poor, full, parts, fallen, twice, shod, young, drunk, handed }, Has.All.GreaterThan(20));
         Assert.That((laden > 20, devices > 10), Is.EqualTo((true, true)), $"{laden}, {devices}");
         Assert.That(draughts, Is.GreaterThan(2), "there is time for few");
     }
@@ -231,6 +239,18 @@ public class OwnShopTests
         Assert.That(About("dungeon_plate"), Does.EndWith("Your Iron Band is handed in for 280 gold."));
         Assert.That(About("wrath_cordial"), Does.EndWith("Works for 3 minutes, even if you fall. One at a time.\nSold from level 9."));
         foreach (RegaliaKind kind in Enum.GetValues<RegaliaKind>()) Assert.That(ShopText.Shelf(kind), Does.Contain(": "));
+    }
+
+    [Test]
+    public void It_says_what_a_press_buys_of_a_piece_out_of_reach()
+    {
+        var rig = new Rig();
+        for (int t = 0; t < 60 * 30 && rig.Me.Gold < 740; t++) rig.Step();
+        RegaliaDefinition regicide = Rich.Regalia.Get("regalia.regicide");
+        ShopOffer offer = rig.Shop[regicide.Index];
+        Assert.That((offer.CanBuy, offer.Sells, offer.PartsPrice), Is.EqualTo((false, true, 700)));
+        Assert.That(ShopText.About(rig.Hud, regicide), Does.EndWith($"You are {2900 - rig.Me.Gold} gold short. Press to begin it: Iron Band and Quick Gauntlet for 700."));
+        Assert.That(ShopText.About(rig.Hud, Rich.Regalia.Get("regalia.iron_band")), Does.Not.Contain("Press"), "one that can be had whole");
     }
 
     [Test]

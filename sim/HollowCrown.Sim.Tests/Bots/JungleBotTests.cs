@@ -78,22 +78,22 @@ public class JungleBotTests
         var rig = new Rig(BotProfile.Hard);
         rig.RunTo(1);
         MatchNews news = rig.Driver.News;
-        Assert.That(news.CampCount, Is.EqualTo(8), "the map's eight camps, not the Gaoler pits");
-        Assert.That(Enumerable.Range(0, 8).Count(i => news.Camp(i).Side == TeamId.Team1), Is.EqualTo(4));
-        Assert.That(Enumerable.Range(0, 8).All(i => !news.Camp(i).Up && news.Camp(i).NextSpawnTick == CampsAt));
-        foreach (int i in Enumerable.Range(0, 8))
+        Assert.That(news.CampCount, Is.EqualTo(10), "the map's ten camps, not the Gaoler pits");
+        Assert.That(Enumerable.Range(0, 10).Count(i => news.Camp(i).Side == TeamId.Team1), Is.EqualTo(5));
+        Assert.That(Enumerable.Range(0, 10).All(i => !news.Camp(i).Up && news.Camp(i).NextSpawnTick == CampsAt));
+        foreach (int i in Enumerable.Range(0, 10))
         {
             JungleCamp camp = news.Camp(i);
-            Assert.That(camp.Position.X < 80f, Is.EqualTo(camp.Side == TeamId.Team1), "west is Team1's half");
+            Assert.That(camp.Position.X < 110f, Is.EqualTo(camp.Side == TeamId.Team1), "west is Team1's half");
         }
 
         rig.RunTo(CampsAt + 1);
-        Assert.That(Enumerable.Range(0, 8).All(i => news.Camp(i).Up));
+        Assert.That(Enumerable.Range(0, 10).All(i => news.Camp(i).Up));
         global::HollowCrown.Sim.Jungle.CampState state = rig.World.Camps.First(c => !c.Id.StartsWith("gaoler.", StringComparison.Ordinal));
         foreach (UnitId id in state.Members)
             if (rig.World.Units.TryGet(id, out Unit? m)) rig.World.Combat.Deal(rig.Me, m!, DamageType.True, 1e6f);
         rig.RunTo(rig.World.Tick + 2);
-        int index = Enumerable.Range(0, 8).First(i => news.Camp(i).Position == state.Position);
+        int index = Enumerable.Range(0, 10).First(i => news.Camp(i).Position == state.Position);
         Assert.That(news.Camp(index).Up, Is.False);
         Assert.That(news.Camp(index).NextSpawnTick, Is.GreaterThan(rig.World.Tick), "its respawn timer");
     }

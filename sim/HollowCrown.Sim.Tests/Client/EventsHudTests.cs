@@ -129,13 +129,14 @@ public class EventsHudTests
     public void The_places_named_are_where_the_pits_are()
     {
         // The Moat runs along the north, the Orchard along the south.
-        Vec2 centre = Content.Map.Centre;
+        Vec2[] road = Content.Map.FindLane("kings_road")!.Waypoints;
+        Vec2 middle = (road[0] + road[^1]) * 0.5f;
         foreach (ObjectivePlacement o in Content.Map.Objectives)
         {
             string lane = Content.Map.Lanes.OrderBy(l => Geometry.DistanceToPolyline(o.Position, l.Waypoints)).First(l => l.Id != "kings_road").Id;
             if (o.Kind == ObjectiveKind.Hound) Assert.That(lane, Is.EqualTo("orchard"));
             if (o.Kind == ObjectiveKind.Gaoler) Assert.That(lane, Is.EqualTo("moat"));
-            if (o.Kind == ObjectiveKind.Crown) Assert.That(Vec2.Distance(o.Position, centre), Is.LessThan(1f));
+            if (o.Kind == ObjectiveKind.Crown) Assert.That(Vec2.Distance(o.Position, middle), Is.LessThan(1f));
         }
     }
 

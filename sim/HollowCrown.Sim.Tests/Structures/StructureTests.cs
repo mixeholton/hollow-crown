@@ -317,6 +317,35 @@ public class StructureTests
         Assert.That(a.Bulwark.Stats.Get(StatId.AttackDamage), Is.EqualTo(150f + 4f * 3));
     }
 
+    /// <summary>The owner (2026-12-24): they could hit harder, and harder still while one stays in their zone.</summary>
+    [Test]
+    public void A_Bulwark_hits_a_Claimant_harder_the_longer_he_stays_and_starts_over_when_he_has_left()
+    {
+        var a = new Arena();
+        float Hits() => a.Bulwark.Stats.Get(StatId.AttackDamage) / 150f;
+        Unit claimant = a.Add(TeamId.Team2, V(0, 5), UnitRole.Claimant, health: 50_000);
+        a.Match.Step();
+        Assert.That(Hits(), Is.EqualTo(BulwarkSystem.ClaimantDamage).Within(1e-4f), "at once");
+        for (int i = 0; i < 60; i++) a.Match.Step();
+        Assert.That(Hits(), Is.EqualTo(BulwarkSystem.ClaimantDamage + 2f * BulwarkSystem.HeatPerSecond).Within(0.04f), "two seconds on");
+        for (int i = 0; i < 200; i++) a.Match.Step();
+        Assert.That(Hits(), Is.EqualTo(BulwarkSystem.MostHeat).Within(1e-4f), "and no more than that");
+
+        Vec2 stood = claimant.Position;
+        claimant.Position = V(0, 30);
+        for (int i = 0; i < 6; i++) a.Match.Step();
+        claimant.Position = stood;
+        for (int i = 0; i < 6; i++) a.Match.Step();
+        Assert.That(a.Target, Is.EqualTo(claimant.Id));
+        Assert.That(Hits(), Is.LessThan(BulwarkSystem.ClaimantDamage + 0.1f), "he was gone: from the beginning");
+
+        claimant.Position = V(0, 30);
+        for (int i = 0; i < 6; i++) a.Match.Step();
+        a.Add(TeamId.Team2, V(0, 5), health: 50_000);
+        for (int i = 0; i < 120; i++) a.Match.Step();
+        Assert.That(Hits(), Is.EqualTo(1f).Within(1e-4f), "a Levy takes the same all along");
+    }
+
     [Test]
     public void Levies_deal_their_structure_multiplier_to_structures_only()
     {

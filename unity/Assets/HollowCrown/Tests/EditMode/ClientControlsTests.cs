@@ -21,12 +21,12 @@ namespace HollowCrown.Tests
     public class ClientControlsTests : InputTestFixture
     {
         private const int Port = 47772;
-        private static readonly Vec2 Centre = new Vec2(80, 52);
+        private static readonly Vec2 Centre = new Vec2(110, 61);
         /// <summary>
-        /// 6 m north of Team 1's fountain (4, 55): open ground, which the sim reaches exactly. Not toward the map's
+        /// 9 m north of Team 1's fountain (5, 64): open ground, which the sim reaches exactly. Not toward the map's
         /// centre: 6 m east lies inside a blocked spot, and a move there stops at the nearest reachable point 3.5 m short.
         /// </summary>
-        private static readonly Vec2 Open = new Vec2(4, 61);
+        private static readonly Vec2 Open = new Vec2(5, 73);
 
         private static GameContent? _content;
         private static GameContent Content => _content ??= ContentSource.Load();

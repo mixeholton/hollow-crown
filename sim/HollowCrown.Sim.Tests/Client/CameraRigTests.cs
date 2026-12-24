@@ -269,7 +269,7 @@ public class CameraRigTests
     {
         CameraRig rig = CameraRig.For(MatchFactoryTests.Content().Map);
         Assert.That(rig.Min, Is.EqualTo(Vec2.Zero));
-        Assert.That(rig.Max, Is.EqualTo(new Vec2(160f, 110f)));
+        Assert.That(rig.Max, Is.EqualTo(new Vec2(220f, 165f)));
     }
 
     // ---------------------------------------------------------------- the screen's edges (y up, as Unity's)

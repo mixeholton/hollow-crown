@@ -8,12 +8,18 @@ namespace HollowCrown.Sim.Items
     /// <summary>
     /// Buying and selling Regalia (docs/BLUEPRINT.md §13). A Claimant shops within the catalogue's shop range of its
     /// team's spawn point, or anywhere while dead. Buying uses up owned components of the piece (one slot each) and
-    /// charges the full price minus their prices; with no slot free an old piece is handed in (<see cref="Deal"/>). A
+    /// charges the full price minus their prices; with no slot free an old piece is handed in (<see cref="Deal"/>). What
+    /// the purse does not reach is begun instead: whatever parts of it can be paid, the dearest first. A
     /// draught is drunk on the spot (<see cref="Draughts"/>). Selling pays back the sell refund of the full price. Commands reach these through <see cref="Commands.CommandSystem"/>.
     /// </summary>
     public sealed class Shop
     {
+        /// <summary>The most purchases one press comes to: no piece has more parts, and theirs, than this.</summary>
+        public const int MostParts = 12;
+
         private readonly Vec2[] _shopOf = new Vec2[3];
+        private readonly RegaliaDefinition?[] _trial = new RegaliaDefinition?[Inventory.Slots];
+        private readonly int[] _parts = new int[MostParts];
 
         public Shop(MapDefinition map, RegaliaCatalogue catalogue)
         {
@@ -82,12 +88,65 @@ namespace HollowCrown.Sim.Items
             Deal.For(Catalogue, unit.Regalia.AsSpan(), regalia, unit.Stats.Level, unit.Regalia.DraughtTicks(tick),
                 regalia.Device == null ? 0 : unit.Abilities[regalia.Device.Slot].Rank);
 
+        /// <summary>
+        /// What <paramref name="gold"/> buys towards a piece it is not enough for: the dearest part in reach, and again,
+        /// until none is. Nothing is handed in for a part, so it ends when the slots are full. Their places in the
+        /// catalogue go to <paramref name="into"/> in the order they are bought.
+        /// </summary>
+        /// <returns>How many there are.</returns>
+        public int PartsInReach(System.ReadOnlySpan<RegaliaDefinition?> held, int gold, RegaliaDefinition regalia, int[] into, out int price)
+        {
+            held.CopyTo(_trial);
+            price = 0;
+            int count = 0;
+            while (count < into.Length && DearestPart(Catalogue, _trial, gold - price, regalia) is RegaliaDefinition part)
+            {
+                Deal deal = Deal.For(Catalogue, _trial, part, 0, 0);
+                int at = SlotFor(_trial, deal.UsedSlots);
+                for (int s = 0; s < _trial.Length; s++) if ((deal.UsedSlots & (1 << s)) != 0) _trial[s] = null;
+                _trial[at] = part;
+                price += deal.Price;
+                into[count++] = part.Index;
+            }
+            return count;
+        }
+
+        /// <summary>The dearest part still wanting for a piece that this gold buys without handing anything in; null for none.</summary>
+        public static RegaliaDefinition? DearestPart(RegaliaCatalogue catalogue, System.ReadOnlySpan<RegaliaDefinition?> held, int gold, RegaliaDefinition piece)
+        {
+            RegaliaDefinition? best = null;
+            int taken = 0;
+            DearestPart(catalogue, held, gold, piece, ref taken, ref best);
+            return best;
+        }
+
+        private static void DearestPart(RegaliaCatalogue catalogue, System.ReadOnlySpan<RegaliaDefinition?> held, int gold, RegaliaDefinition piece, ref int taken, ref RegaliaDefinition? best)
+        {
+            for (int c = 0; c < piece.Components.Length; c++)
+            {
+                RegaliaDefinition part = piece.Components[c];
+                if (Take(held, part, ref taken)) continue; // has it
+                Deal deal = Deal.For(catalogue, held, part, 0, 0);
+                if (deal.Refusal == ShopRefusal.None && deal.HandedIn < 0 && gold >= deal.Price && (best == null || part.Cost > best.Cost)) best = part;
+                DearestPart(catalogue, held, gold, part, ref taken, ref best);
+            }
+        }
+
+        /// <summary>Buys the piece, or as much of it as can be paid; false if that is nothing.</summary>
         public bool TryBuy(World world, Unit unit, int regaliaIndex)
         {
             if (regaliaIndex < 0 || regaliaIndex >= Catalogue.Count || !CanShop(unit)) return false;
             RegaliaDefinition regalia = Catalogue[regaliaIndex];
             Deal deal = DealFor(unit, regalia, world.Tick);
-            if (deal.Refusal != ShopRefusal.None || unit.Gold < deal.Price) return false;
+            if (deal.Refusal != ShopRefusal.None) return false;
+            if (unit.Gold >= deal.Price) return Buy(world, unit, regalia, deal);
+            int count = PartsInReach(unit.Regalia.AsSpan(), unit.Gold, regalia, _parts, out _);
+            for (int i = 0; i < count; i++) Buy(world, unit, Catalogue[_parts[i]], DealFor(unit, Catalogue[_parts[i]], world.Tick));
+            return count > 0;
+        }
+
+        private static bool Buy(World world, Unit unit, RegaliaDefinition regalia, in Deal deal)
+        {
             if (regalia.Device != null && (unit.Abilities[regalia.Device.Slot].Definition != regalia.Device.Ability || !unit.Abilities.Learn(regalia.Device.Slot))) return false;
             unit.Gold -= deal.Price;
             if (regalia.Device != null) return true;

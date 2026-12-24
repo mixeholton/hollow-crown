@@ -188,6 +188,13 @@ namespace HollowCrown.Tests
                 {
                     for (int f = 0; f < 20; f++) view.Apply(_hud);
                 }, Is.Not.AllocatingGCMemory());
+                for (int t = 0; t < 45; t++)
+                {
+                    Me.RestoreFullHealth();
+                    At(tower, 6f);
+                }
+                Assert.That(_hud.BulwarkHeat, Is.GreaterThan(1.1f));
+                Whole(DangerView.Aimed, System.FormattableString.Invariant($"its blows: {Mathf.FloorToInt(_hud.BulwarkHeat * 10f + 0.01f) / 10f:0.0} times as hard"));
 
                 _session.World.Combat.Deal(tower, Me, DamageType.True, 1e6f);
                 _session.Match.Step();

@@ -35,7 +35,7 @@ public class CastSceneTests
     /// <summary>One Claimant in the middle of the map with every ability at rank 1, a mate, a Levy of its own and two enemies.</summary>
     private sealed class Rig
     {
-        public static readonly Vec2 Home = new Vec2(80f, 55f);
+        public static readonly Vec2 Home = new Vec2(110f, 64f);
         public readonly World World = new World(64, seed: 3);
         public readonly Match Match;
         public readonly Unit Me, Mate, Levy, Foe, Far;

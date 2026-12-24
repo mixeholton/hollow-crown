@@ -152,7 +152,8 @@ hollow-crown/
   back. Straight behind another a unit passes on its team's side (the mirror image of the other team's). Levies also let
   go of a target not reached yet for a nearer one. Measured over three 25-minute bot matches: a Levy stood in another
   44% of the time before and 0.7% now, a Claimant in a Claimant 12% and 4%; about one Levy in a hundred waits three
-  seconds for room, nearly all of them round a Bulwark.
+  seconds for room, nearly all of them round a Bulwark. That counted deep overlaps only; the owner still saw them
+  (2026-12-24), as 39% had a shoulder in another. Since then bodies keep 1.1 times their radii apart, and 0.8% touch.
 - **Spatial queries:** uniform grid hash (cell ≈ 4 m) for range checks, area effects and target acquisition.
 - **Fog of war:** server-side visibility grid per team (1 m cells), recomputed at 10 Hz (`Vision/VisionGrid`,
   `VisionSystem`). Each living unit reveals the cells within its sight range that an integer Bresenham line from
@@ -853,7 +854,8 @@ enemies within 7 m and picks, in order: **(1)** an enemy Claimant who hurt an al
 2 s (call for help), **(2)** the nearest enemy Levy or other expendable unit, **(3)** the nearest enemy Claimant,
 **(4)** the nearest enemy structure. Ties: nearer body, then the earlier spawn of its team (`Unit.TeamSerial`, never the pool slot: §6.3). It keeps its target until the target dies
 or is more than 10 m away, with two exceptions: a call for help takes over at once, and a Claimant is let go for any
-Levy in reach once the call is over. **[Certain]** Without the second, one trade turned a whole wave on a Claimant
+Levy in reach once the call is over. Levies keep to their lane: nobody more than 7 m from its middle is attacked or
+followed (the owner's second playtest). **[Certain]** Without the second, one trade turned a whole wave on a Claimant
 all the way home (they walk as fast as he does): Levies struck 54% of the killing blows between Medium bots, 24%
 after. A structure is kept: Levies that turn from a Bulwark to an arriving wave made matches 6 minutes longer and
 changed nothing else. Neutral monsters are never targeted. After a
@@ -865,7 +867,8 @@ what makes "don't hit a Claimant inside their Levies" a lesson players learn.
 
 A Bulwark shoots enemies within 8 m (body to body), a Levy before a Claimant, and keeps its target while it stays
 in range. An enemy Claimant who hurts an allied Claimant inside its range takes over at once. Structures and
-neutrals are never targeted; damage grows 4 per minute. Bulwarks fall in order, outermost first (an inner one is
+neutrals are never targeted; damage grows 4 per minute. Against a Claimant it is ×1.25 at once and ×0.25 more for every
+second without a pause, up to ×2.5; whoever leaves its reach starts over. Bulwarks fall in order, outermost first (an inner one is
 invulnerable while an outer one stands on its lane). Two more, the guards, stand before each Throne on no lane (tier
 4: 1800 health, 150 damage, 100 gold; the map loader wants them within 12 m of it). They are invulnerable until one of
 their team's lanes has lost every Bulwark, and the Throne is until then and while a guard stands. Brains never pick invulnerable targets. Structures shut their footprint in the walking
@@ -876,12 +879,13 @@ never differ by more than 30).
 
 ### Jungle rules (sim: `Jungle/CampSystem`, `Ai/MonsterSystem`)
 
-Eight neutral camps (four kinds, mirrored west/east with their layouts turned 180° on the east) first spawn at 1:30
+Ten neutral camps (four kinds, mirrored west/east with their layouts turned 180° on the east) first spawn at 1:30
 and respawn 2 to 2.5 minutes after the last member dies; monsters grow per minute. A camp is peaceful until hurt;
 then every member attacks whoever hurt the camp most recently and sticks to that target while it is valid. Past
 8 m from home a monster walks home taking no damage, heals fully and forgets the fight. When its target gets more than
-12 m from home it turns on whoever else hurt the camp in the last 2 s from within those 12 m, and only with nobody
-there does it walk home (M4 fix: one attacker walking off to heal reset the Gaoler for the four still fighting it).
+12 m from home, or has led it 8 m from there, it turns on whoever else hurt the camp in the last 2 s from within that
+distance (each monster remembers its last eight attackers), and only with nobody there does it walk home (one attacker
+walking off must not reset a great monster for the four still fighting it).
 Levies and Bulwarks never attack monsters; Claimants earn the gold and experience.
 **Jungle viability target (M4, tested in `JungleBotTests`):** from level 3 either jungler (Mordaunt, Kesh) clears
 any of its camps alone in under 35 s and stays above 40% health; at level 1 it clears the ravens. The first camp

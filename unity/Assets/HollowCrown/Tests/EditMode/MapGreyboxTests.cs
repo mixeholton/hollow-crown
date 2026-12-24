@@ -138,11 +138,11 @@ namespace HollowCrown.Tests
             return false;
         }
 
-        /// <summary>Every half metre over the map, off the whole-metre lines the content draws on.</summary>
+        /// <summary>Every half metre over the map, off the quarter-metre points the content draws from.</summary>
         private static IEnumerable<Vec2> Samples()
         {
-            for (float x = 0.25f; x < Map.Width; x += 0.5f)
-            for (float y = 0.25f; y < Map.Height; y += 0.5f)
+            for (float x = 0.231f; x < Map.Width; x += 0.5f)
+            for (float y = 0.293f; y < Map.Height; y += 0.5f)
                 yield return new Vec2(x, y);
         }
 
@@ -153,6 +153,7 @@ namespace HollowCrown.Tests
             int blocked = 0, wrong = 0;
             foreach (Vec2 p in Samples())
             {
+                if (!Geometry.Contains(Map.Boundary, p)) continue; // beyond the grounds there is nothing
                 bool solid = !Map.IsWalkable(p);
                 if (solid) blocked++;
                 if (Covered(tops, p) != solid) wrong++;

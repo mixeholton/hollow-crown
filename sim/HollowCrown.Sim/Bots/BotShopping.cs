@@ -32,24 +32,9 @@ namespace HollowCrown.Sim.Bots
                 if (Holds(held, build[i])) continue;
                 Deal deal = Deal.For(catalogue, held, build[i], level, draughtTicks);
                 if (deal.Refusal == ShopRefusal.None && gold >= deal.Price && (deal.HandedIn < 0 || !Wants(build, held[deal.HandedIn]!))) return build[i].Index;
-                RegaliaDefinition? part = null;
-                int taken = 0;
-                DearestPart(catalogue, held, gold, build[i], ref taken, ref part);
-                return part == null ? -1 : part.Index;
+                return Items.Shop.DearestPart(catalogue, held, gold, build[i])?.Index ?? -1;
             }
             return -1;
-        }
-
-        private static void DearestPart(RegaliaCatalogue catalogue, RegaliaDefinition?[] held, int gold, RegaliaDefinition piece, ref int taken, ref RegaliaDefinition? best)
-        {
-            for (int c = 0; c < piece.Components.Length; c++)
-            {
-                RegaliaDefinition part = piece.Components[c];
-                if (Items.Shop.Take(held, part, ref taken)) continue; // has it
-                Deal deal = Deal.For(catalogue, held, part, 0, 0);
-                if (deal.Refusal == ShopRefusal.None && deal.HandedIn < 0 && gold >= deal.Price && (best == null || part.Cost > best.Cost)) best = part;
-                DearestPart(catalogue, held, gold, part, ref taken, ref best);
-            }
         }
 
         private static bool Wants(IReadOnlyList<RegaliaDefinition> build, RegaliaDefinition piece)

@@ -253,7 +253,7 @@ namespace HollowCrown.Tests
             Assert.That(runner.Score.Shown, Is.False);
 
             // A right click on the minimap walks down the middle lane; the camera stays, until Space is held. Y keeps it there.
-            var lane = new Vec2(45f, 55f);
+            var lane = new Vec2(48f, 64f);
             yield return Click(runner.Map!.PlaceOf(lane), _mouse.rightButton);
             yield return Until(20, "walked to the lane", () => Vec2.Distance(Mine(), start) > 25f, Check);
             Vector3 Seen() => Camera.main.WorldToViewportPoint(MapSpace.ToWorld(Mine()));
@@ -282,7 +282,7 @@ namespace HollowCrown.Tests
             // A and a left click on the minimap: on toward the middle, fighting what comes.
             float before = Mine().X;
             yield return Tap(_keyboard.aKey);
-            yield return Click(runner.Map.PlaceOf(new Vec2(80f, 55f)), _mouse.leftButton);
+            yield return Click(runner.Map.PlaceOf(new Vec2(110f, 64f)), _mouse.leftButton);
             yield return Until(10, "walking on", () => Mine().X > before + 5f, Check);
             yield return Until(70, "a minute played", () => Now - joined > 60, Check);
 
@@ -354,7 +354,7 @@ namespace HollowCrown.Tests
             // And it plays on: an order given now is obeyed.
             int snapshots = runner.Connection.Link.Snapshots;
             Vec2 from = Mine();
-            yield return Click(runner.Map!.PlaceOf(new Vec2(45f, 55f)), _mouse.rightButton);
+            yield return Click(runner.Map!.PlaceOf(new Vec2(48f, 64f)), _mouse.rightButton);
             yield return Until(5, "walking", () => Vec2.Distance(Mine(), from) > 3f, () => { Other(); Assert.That(notice.Shown, Is.False); });
             Assert.That(runner.Connection.Link.Snapshots, Is.GreaterThan(snapshots + 5));
             Assert.That(_warnings, Is.Empty);

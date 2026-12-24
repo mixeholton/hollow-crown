@@ -48,7 +48,17 @@ namespace HollowCrown.Client
             if (place >= 0) Line(text, $"Best for you, {Places[place]} to buy. {AdviceText.Why(hud, place)}");
             if (slot >= 0) return text.ToString();
             Line(text, Terms(hud, hud.Shop[piece.Index]));
+            Line(text, Begin(hud, piece));
             return text.ToString();
+        }
+
+        /// <summary>What a press buys of a piece the gold does not reach for.</summary>
+        private static string Begin(OwnHud hud, RegaliaDefinition piece)
+        {
+            var parts = new List<RegaliaDefinition>();
+            foreach (int part in hud.Shop.PartsOf(piece.Index)) parts.Add(hud.Shop[part].Definition);
+            if (parts.Count == 0) return "";
+            return $"You are {hud.Shop[piece.Index].Price - hud.Gold} gold short. Press to begin it: {Names(parts)} for {hud.Shop[piece.Index].PartsPrice}.";
         }
 
         /// <summary>What is handed in for it, or why it is not to be had; empty if neither.</summary>

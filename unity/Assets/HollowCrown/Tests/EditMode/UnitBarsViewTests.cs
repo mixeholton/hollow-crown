@@ -127,19 +127,25 @@ namespace HollowCrown.Tests
         [Test]
         public void Whom_the_next_blow_kills_is_marked()
         {
-            Play(2520); // the first waves are at each other
+            Play(2520); // the first waves are at each other soon
             var hud = new OwnHud(Content, Wire);
             var snapshot = new Snapshot();
             snapshot.Capture(_session.World, TeamId.Team1, Wire);
             hud.Update(snapshot, _me.Id);
             float blow = hud.Stat(HollowCrown.Sim.Stats.StatId.AttackDamage) + 15f;
             Unit? weak = null, strong = null, own = null;
-            foreach (Unit u in _session.World.Units)
+            void Choose(Unit u)
             {
-                if (u.Archetype != "levy.footman" || u.Health < 200f || !_session.World.CanSee(TeamId.Team1, u)) continue;
+                if (u.Archetype != "levy.footman" || u.Health < 200f || !_session.World.CanSee(TeamId.Team1, u)) return;
                 if (u.Team == TeamId.Team1) own ??= u;
                 else if (weak == null) weak = u;
                 else strong ??= u;
+            }
+            for (int tries = 0; tries < 40 && (weak == null || strong == null || own == null); tries++)
+            {
+                weak = strong = own = null;
+                Play(30);
+                foreach (Unit u in _session.World.Units) Choose(u);
             }
             void Wound(Unit u, float left) => _session.World.Combat.Deal(null, u, HollowCrown.Sim.Combat.DamageType.True, u.Health - left);
             Wound(weak!, Mathf.Floor(blow));
@@ -170,12 +176,14 @@ namespace HollowCrown.Tests
         {
             var seen = new Dictionary<UnitKind, int>();
             int off = 0, fallen = 0;
+            Vec2 camp = _session.World.Camps[0].Position; // no bot of three a side need be there in five minutes
+            _session.World.Lanterns.Add(TeamId.Team1, camp, 6f, 5 * 60 * 30);
             for (int second = 0; second < 5 * 60; second += 2)
             {
                 if (second % 60 == 30) _session.World.Combat.Deal(null, _session.Team1[1], HollowCrown.Sim.Combat.DamageType.True, 1e7f); // so that some lie
                 Play(60);
                 Unit eye = _session.Team1[second / 2 % 3];
-                PlayerCamera.Look(_camera, second % 20 == 0 ? _session.Team2[0].Position : eye.Position);
+                PlayerCamera.Look(_camera, second % 20 == 0 ? _session.Team2[0].Position : second % 20 == 10 ? camp : eye.Position);
                 Draw();
                 int shown = 0;
                 for (int i = 0; i < _scene.Count; i++)

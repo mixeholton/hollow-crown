@@ -61,7 +61,7 @@ public class CrowdSystemTests
     // ---------------------------------------------------------------- Levies
 
     [Test]
-    public void Levies_in_the_very_same_place_part_alike_until_only_their_shoulders_touch()
+    public void Levies_in_the_very_same_place_part_alike_until_there_is_a_gap_between_them()
     {
         Unit a = Spawn(V(20, 10)), b = Spawn(V(20, 10));
         Run(1);
@@ -77,9 +77,10 @@ public class CrowdSystemTests
     [Test]
     public void One_that_walks_gives_way_more_than_one_that_stands()
     {
-        Unit stands = Spawn(V(20, 10)), walks = Spawn(V(19.5f, 10));
+        // 0.05 m too near once it has walked, so that neither is held to the furthest one is moved in a tick.
+        Unit stands = Spawn(V(20, 10)), walks = Spawn(V(20f - Apart + 0.05f + Step, 10));
+        Vec2 alone = V(walks.Position.X - Step, 10);
         walks.Order = UnitOrder.MoveTo(V(12, 10)); // away from the other, so nothing but the shared room moves it off its line
-        Vec2 alone = V(19.5f - Step, 10);
         Run(1);
         float shared = Apart - (20f - alone.X);
         Assert.That(stands.Position.X - 20f, Is.EqualTo(shared * (1f - CrowdSystem.WalkersPart)).Within(1e-3f));
@@ -89,17 +90,17 @@ public class CrowdSystemTests
     [Test]
     public void Two_alike_share_it_and_one_that_cannot_move_or_never_does_leaves_all_of_it_to_the_other()
     {
-        // Each pair stands 0.8 m apart, 0.1 m too near.
-        Unit a = Spawn(V(5, 5)), b = Spawn(V(5.8f, 5));
-        Unit free = Spawn(V(10, 5)), held = Spawn(V(10.8f, 5));
-        Unit beside = Spawn(V(15, 5)), claimant = Spawn(V(15.8f, 5), UnitRole.Claimant);
-        Unit under = Spawn(V(20, 5)), bulwark = Spawn(V(20.8f, 5), UnitRole.Structure);
+        const float gap = Apart - 0.1f; // each pair stands 0.1 m too near
+        Unit a = Spawn(V(5, 5)), b = Spawn(V(5 + gap, 5));
+        Unit free = Spawn(V(10, 5)), held = Spawn(V(10 + gap, 5));
+        Unit beside = Spawn(V(15, 5)), claimant = Spawn(V(15 + gap, 5), UnitRole.Claimant);
+        Unit under = Spawn(V(20, 5)), bulwark = Spawn(V(20 + gap, 5), UnitRole.Structure);
         Hold(held);
         Run(1);
-        Assert.That((5f - a.Position.X, b.Position.X - 5.8f), Is.EqualTo((0.05f, 0.05f)).Using<(float, float)>(Near));
-        Assert.That((10f - free.Position.X, held.Position.X - 10.8f), Is.EqualTo((0.1f, 0f)).Using<(float, float)>(Near));
-        Assert.That((15f - beside.Position.X, claimant.Position.X - 15.8f), Is.EqualTo((0.1f, 0f)).Using<(float, float)>(Near));
-        Assert.That((20f - under.Position.X, bulwark.Position.X - 20.8f), Is.EqualTo((0.1f, 0f)).Using<(float, float)>(Near));
+        Assert.That((5f - a.Position.X, b.Position.X - 5f - gap), Is.EqualTo((0.05f, 0.05f)).Using<(float, float)>(Near));
+        Assert.That((10f - free.Position.X, held.Position.X - 10f - gap), Is.EqualTo((0.1f, 0f)).Using<(float, float)>(Near));
+        Assert.That((15f - beside.Position.X, claimant.Position.X - 15f - gap), Is.EqualTo((0.1f, 0f)).Using<(float, float)>(Near));
+        Assert.That((20f - under.Position.X, bulwark.Position.X - 20f - gap), Is.EqualTo((0.1f, 0f)).Using<(float, float)>(Near));
     }
 
     [TestCase(1.03f, 0.05f)] // 3 cm short of its foe it is as good as there: the two share it
@@ -107,7 +108,8 @@ public class CrowdSystemTests
     [TestCase(1.5f, 0.07f)] // still walking: it gives way more
     public void One_near_enough_to_fight_counts_as_standing(float gap, float gives)
     {
-        Unit stands = Spawn(V(20, 10)), fights = Spawn(V(20, 9.2f)), foe = Spawn(V(20, 9.2f - 2f * Radius - gap), UnitRole.Structure, TeamId.Team2);
+        const float y = 10f - Apart + 0.1f; // 0.1 m too near
+        Unit stands = Spawn(V(20, 10)), fights = Spawn(V(20, y)), foe = Spawn(V(20, y - 2f * Radius - gap), UnitRole.Structure, TeamId.Team2);
         fights.Stats.SetBase(StatId.MoveSpeed, 1e-4f); // so that it is where it was put
         fights.Order = UnitOrder.AttackUnit(foe.Id);
         Run(1);
@@ -215,7 +217,7 @@ public class CrowdSystemTests
         Unit a = Spawn(V(20, 10), UnitRole.Claimant), b = Spawn(V(20.4f, 10), UnitRole.Claimant), levy = Spawn(V(19.8f, 10));
         Run(1);
         Assert.That(20f - a.Position.X, Is.EqualTo(Step * CrowdSystem.MaxClaimantPush).Within(1e-3f), "the Levy moves neither");
-        Run(60);
+        Run(90);
         Assert.That(b.Position.X - a.Position.X, Is.EqualTo(Apart).Within(0.02f));
         Assert.That(b.Position.X - 20.4f, Is.EqualTo(20f - a.Position.X).Within(0.02f));
         Assert.That(levy.Position.X, Is.LessThan(a.Position.X - Apart * 0.9f));
@@ -252,6 +254,10 @@ public class CrowdSystemTests
 
     // ---------------------------------------------------------------- a match
 
+    /// <summary>
+    /// The owner saw them in one another still (2026-12-24) while this looked only at those deep in each other: 39 % of
+    /// them then stood with a shoulder in somebody else. Now no two circles may meet.
+    /// </summary>
     [Test]
     public void In_a_match_Levies_hardly_ever_stand_in_one_another()
     {
@@ -270,7 +276,7 @@ public class CrowdSystemTests
                 if (a.Brain.Kind != BrainKind.Levy || a.IsDead) continue;
                 seen++;
                 foreach (Unit b in session.World.Units)
-                    if (b != a && b.Brain.Kind == BrainKind.Levy && !b.IsDead && Vec2.Distance(a.Position, b.Position) < 0.8f * (a.Radius + b.Radius))
+                    if (b != a && b.Brain.Kind == BrainKind.Levy && !b.IsDead && Vec2.Distance(a.Position, b.Position) < a.Radius + b.Radius)
                     {
                         within++;
                         break;
@@ -278,6 +284,6 @@ public class CrowdSystemTests
             }
         }
         Assert.That(seen, Is.GreaterThan(5000));
-        Assert.That(within / (float)seen, Is.LessThan(0.03f), "it was 44 % without the crowd system");
+        Assert.That(within / (float)seen, Is.LessThan(0.02f), $"{within} of {seen}");
     }
 }

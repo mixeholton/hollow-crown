@@ -140,7 +140,13 @@ namespace HollowCrown.Tests
                     if (u.Dead && structure) rubble++;
                 }
             }
-            for (int tick = 0; tick < 6 * 60 * 30; tick++) match.Tick(_views, Check);
+            for (int tick = 0; tick < 6 * 60 * 30; tick++)
+            {
+                if (tick == 4 * 60 * 30) // the two may well keep out of each other's way for so long
+                    foreach (Unit u in match.Session.World.Units)
+                        if (u.Role == UnitRole.Claimant) match.Session.World.Combat.Deal(null, u, HollowCrown.Sim.Combat.DamageType.True, 1e7f);
+                match.Tick(_views, Check);
+            }
 
             Debug.Log($"unit views: {frames} frames, {_views.Created} objects made for at most {peak} drawn at once; " +
                       $"Claimant {Get(UnitKind.Claimant)}, Levy {Get(UnitKind.Levy)}, Structure {Get(UnitKind.Structure)}, " +

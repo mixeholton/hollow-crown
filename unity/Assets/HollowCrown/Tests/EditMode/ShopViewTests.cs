@@ -62,7 +62,7 @@ namespace HollowCrown.Tests
             _me = _session.Team1[0];
             _controls = new PlayerControls(new ClaimantKits(Content, Wire), _me.Id, TeamId.Team1);
             for (int a = 0; a < Wire.ArchetypeCount; a++)
-                if (Wire.Archetype(a) == _me.Archetype) _controls.Frame(a, _me.Position, true, new Vec2(20, 55), Pointed.None);
+                if (Wire.Archetype(a) == _me.Archetype) _controls.Frame(a, _me.Position, true, new Vec2(20, 64), Pointed.None);
             _snapshot = new Snapshot();
             _hud = new OwnHud(Content, Wire);
             _document = OwnHudView.CreateDocument(null);
@@ -189,7 +189,7 @@ namespace HollowCrown.Tests
                 ShopCard card = _shop.Card(i);
                 Rect r = card.Root.worldBound;
                 Assert.That(card.Name.text, Is.EqualTo(HudText.Name(Content.Regalia[i].Id)));
-                Assert.That(card.Price.text, Is.EqualTo(Content.Regalia[i].Cost.ToString()));
+                Assert.That(card.Price.text, Is.EqualTo((_hud.Shop[i].PartsPrice > 0 ? _hud.Shop[i].PartsPrice + " of " : "") + Content.Regalia[i].Cost));
                 Assert.That(card.Picture.Picture, Is.Not.Null.And.SameAs(Picture.Of(Content.Regalia[i].Id)));
                 Assert.That(r.xMin >= window.xMin && r.xMax <= window.xMax && r.yMin >= window.yMin && r.yMax <= window.yMax, Is.True, card.Name.text);
                 Assert.That(card.Name.worldBound.xMax, Is.LessThanOrEqualTo(r.xMax), card.Name.text + ": its name fits");
@@ -375,19 +375,44 @@ namespace HollowCrown.Tests
             Assert.That(_shop.PictureHeld(0).Picture, Is.Null);
         }
 
+        /// <summary>The owner (2026-12-24): press the item and buy whatever I can if I can not get all of it.</summary>
+        [Test]
+        public void A_press_on_a_piece_out_of_reach_buys_the_parts_that_can_be_paid()
+        {
+            Enrich(250);
+            Open();
+            int regicide = Piece("regicide");
+            ShopCard card = _shop.Card(regicide);
+            int parts = _hud.Shop[regicide].PartsPrice;
+            Assert.That((_hud.Shop[regicide].CanBuy, parts), Is.EqualTo((false, 700)));
+            Assert.That((card.Price.text, card.Root.style.borderTopColor.value, card.Price.style.color.value), Is.EqualTo(("700 of 2900", ShopView.Begins, ShopView.Begins)));
+            PointAt(card.Root);
+            Frame();
+            Draw();
+            Assert.That(_shop.Advice.More.text, Does.Contain("Press to begin it: Iron Band and Quick Gauntlet for 700."));
+            Assert.That(_shop.Advice.Node(0).Root.style.borderTopColor.value, Is.EqualTo(ShopView.Begins));
+            int gold = _me.Gold;
+            Assert.That(Asked(card.Root), Is.EqualTo(1));
+            Step();
+            Assert.That(gold - _me.Gold, Is.InRange(695, 700));
+            Assert.That((_hud.Regalia(0)?.Id, _hud.Regalia(1)?.Id), Is.EqualTo(("regalia.iron_band", "regalia.quick_gauntlet")));
+            Assert.That((card.Price.text, card.Root.style.borderTopColor.value), Is.EqualTo(("2200", OwnHudView.Trim)), "nothing left to begin it with");
+            Assert.That(Asked(card.Root), Is.Zero);
+        }
+
         [Test]
         public void Away_from_the_fountain_it_shows_prices_and_sells_nothing()
         {
             Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Piece("ward_plate")), Is.True);
             Open();
-            Assert.That(_shop.Note.text, Does.StartWith("Click a piece to buy it."));
-            _session.World.Commands.Enqueue(Command.Move(_me.Id, new Vec2(4f, 72f)));
+            Assert.That(_shop.Note.text, Does.StartWith("Click a piece to buy it,"));
+            _session.World.Commands.Enqueue(Command.Move(_me.Id, new Vec2(5f, 78f)));
             Step(8 * 30);
             Assert.That(_shop.Note.text, Does.StartWith("You can buy and sell at your fountain"));
             Assert.That(Asked(_shop.Held(0)), Is.Zero);
             _session.World.Combat.Deal(null, _me, DamageType.True, 1e7f);
             Step(2);
-            Assert.That(_shop.Note.text, Does.StartWith("Click a piece to buy it."), "the fallen may shop");
+            Assert.That(_shop.Note.text, Does.StartWith("Click a piece to buy it,"), "the fallen may shop");
             Assert.That(Asked(_shop.Held(0)), Is.EqualTo(1));
         }
 

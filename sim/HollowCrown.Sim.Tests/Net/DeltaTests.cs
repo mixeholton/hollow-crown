@@ -535,10 +535,11 @@ public class DeltaTests
         var live = new LiveMatch(4);
         var session = live.Session;
         live.To(3 * 1800);
+        while (session.World.Tick < 6 * 1800 && !session.Team1.Any(u => Enumerable.Range(0, 4).Any(i => u.Abilities[i].ReadyAtTick > session.World.Tick + 20))) live.To(session.World.Tick + 1);
         var before = new Snapshot();
         before.Capture(session.World, TeamId.Team1, Wire);
         Assert.That(Enumerable.Range(0, before.PrivateCount).Any(i => before.Private(i).CooldownTicks.Any(c => c > 10)), Is.True,
-            "something is on cooldown at 3:00");
+            "something is on cooldown between 3:00 and 6:00");
         var after = new Snapshot();
         live.To(session.World.Tick + 5);
         after.Capture(session.World, TeamId.Team1, Wire);

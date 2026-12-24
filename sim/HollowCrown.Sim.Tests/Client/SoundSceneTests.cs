@@ -268,7 +268,7 @@ public class SoundSceneTests
     /// <summary>One casts in the middle of the map, heard by itself, by a mate beside it, and by the enemy it is aimed at or one further off.</summary>
     private static Dictionary<string, SceneSound>[] Cast(string claimant, int slot, TeamId ears, Func<Unit, Unit, Unit, Unit> who, float foeAt = 3f, bool atFoe = true)
     {
-        var middle = new Vec2(80f, 55f);
+        var middle = new Vec2(110f, 64f);
         var world = new World(64, seed: 3);
         var match = new Match(world, new ISimSystem[] { new CommandSystem(), new CastingSystem(), new AreaSystem(), new DeathSystem(), new VisionSystem() });
         Unit Spawn(string id, TeamId team, Vec2 at)
@@ -435,7 +435,7 @@ public class SoundSceneTests
         Assert.That(heard.Select(h => h.Name), Does.Contain("kill.theirs").And.Not.Contain("kill.ours"));
 
         // Its blows on a foe that stands still, against the sim's own.
-        me.Position = new Vec2(80f, 55f);
+        me.Position = new Vec2(110f, 64f);
         foe.Position = me.Position + new Vec2(1.5f, 0f);
         foe.Stats.SetBase(StatId.MaxHealth, 1e5f);
         foe.RestoreFullHealth();

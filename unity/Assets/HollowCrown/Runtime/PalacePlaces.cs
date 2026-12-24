@@ -7,12 +7,15 @@ namespace HollowCrown.View
     public static class PalacePlaces
     {
         /// <summary>What is left in a room, by turns: a fire, a table laid for nobody, the household's crates.</summary>
-        public static void Furnish(PaintedMesh mesh, Vec2 middle, int number)
+        public static void Furnish(PaintedMesh mesh, Vec2 middle, int number, float room = 3f)
         {
+            int what = number % 7 % 3;
+            if (what == 1 && room < 2.4f) what = 2; // no room for a table
+            if (what == 2 && room < 1.8f) what = 0;
             float phase = number * 0.381966f % 1f;
             mesh.Place(middle, PalaceGrounds.Floor, new Vec2(0f, -1f), 1f, phase);
             mesh.Colour = PalaceProps.Iron;
-            switch (number % 7 % 3)
+            switch (what)
             {
                 case 0:
                     mesh.Bar(new Vector3(0f, 0f, 0f), new Vector3(0f, 0.45f, 0f), 0.3f, 0.14f, 7);

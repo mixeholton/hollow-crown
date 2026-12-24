@@ -79,6 +79,7 @@ namespace HollowCrown.Sim.Combat
                 // Remembered even if a shield took it all: brains react to being attacked, not to health lost.
                 target.LastAttacker = source.Id;
                 target.LastAttackedAtTick = Tick;
+                if (target.Brain.Kind == BrainKind.Monster) target.Brain.Struck.Note(source.Id, Tick);
                 _score.Acted(source, target, Tick);
                 if (target.Peal.Ratio > 0f) target.Peal.Ring(mitigated, target.Stats.Get(StatId.MaxHealth), Tick);
             }

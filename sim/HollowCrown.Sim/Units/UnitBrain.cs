@@ -58,6 +58,12 @@ namespace HollowCrown.Sim.Units
         public BrainMode Mode { get; internal set; }
         /// <summary>Attacks before this tick are forgotten (set when a monster resets).</summary>
         public long CalmSinceTick { get; internal set; }
+        /// <summary>Who struck this monster lately; empty for everything else.</summary>
+        public RecentAttackers Struck { get; } = new RecentAttackers();
+
+        /// <summary>The Claimant a Bulwark is shooting at, and since when without a pause: it hits harder the longer.</summary>
+        public UnitId HeatedBy { get; internal set; } = UnitId.None;
+        public long HeatedSinceTick { get; internal set; }
 
         public int RouteLength => Lane?.Waypoints.Length ?? 0;
 
@@ -92,6 +98,8 @@ namespace HollowCrown.Sim.Units
             DamageBase = damageBase;
             DamagePerMinute = damagePerMinute;
             FootprintBlocked = false;
+            HeatedBy = UnitId.None;
+            HeatedSinceTick = 0;
         }
 
         public void AssignMonster(int camp, Vec2 home, long tick)
@@ -109,6 +117,9 @@ namespace HollowCrown.Sim.Units
             Group = 0;
             Mode = BrainMode.Idle;
             CalmSinceTick = 0;
+            Struck.Clear();
+            HeatedBy = UnitId.None;
+            HeatedSinceTick = 0;
             Tier = 0;
             DamageBase = 0f;
             DamagePerMinute = 0f;

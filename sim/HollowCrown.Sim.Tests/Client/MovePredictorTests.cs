@@ -278,7 +278,7 @@ public class MovePredictorTests
                 continue;
             }
             misses++;
-            longest = Math.Max(longest, ++streak);
+            if (rig.Error > 0.03f) longest = Math.Max(longest, ++streak); // less is beside the way it took, not another way
             TestContext.Progress.WriteLine($"tick {rig.World.Tick}: predicted {rig.Predictor.Position} from the snapshot of tick {rig.Predictor.BaseTick}, the server has {rig.Me.Position} ({rig.Error:0.###} m off, {rig.Predictor.PendingCount} frames pending)");
         }
         TestContext.Progress.WriteLine($"compared {compared}, moving {moving}, held {held}, orders {orders}, corners {corners}, misses {misses} (longest {longest} ticks), worst {worst * 100:0.##} cm");

@@ -30,8 +30,14 @@ namespace HollowCrown.View
         private readonly MapDressing _dressing;
         private readonly GreyboxMaterials _colours;
         private readonly List<Vector4> _lights = new List<Vector4>(); // a place and how far it shines
+        private readonly List<(Vec2 A, Vec2 B)> _wallSides = new List<(Vec2, Vec2)>();
+        private readonly NearbyThings _lightsBy, _wallsBy;
+        private const float WallShade = 6f; // from here on a wall darkens nothing
         private readonly int _columns, _rows;
         private readonly PaintedMesh[] _things, _ground, _stone;
+        private readonly float _road; // how far north the king's road runs, from Throne to Throne
+        private readonly Vec2[]?[] _rooms; // within each wall
+        private readonly List<(Vec2 At, float Room)>[] _spots;
 
         private PalaceGrounds(GameContent content, GreyboxMaterials colours)
         {
@@ -41,6 +47,22 @@ namespace HollowCrown.View
             _dressing = MapDressing.Build(_map);
             _columns = Mathf.CeilToInt((_map.Width + 2f * MapDressing.Surroundings) / Tile);
             _rows = Mathf.CeilToInt((_map.Height + 2f * MapDressing.Surroundings) / Tile);
+            _lightsBy = new NearbyThings(_map.Width, _map.Height, MapDressing.Surroundings);
+            _wallsBy = new NearbyThings(_map.Width, _map.Height, MapDressing.Surroundings);
+            foreach (Vec2[] wall in _map.Walls)
+                for (int i = 0; i < wall.Length; i++)
+                {
+                    _wallsBy.Add(_wallSides.Count, wall[i], wall[(i + 1) % wall.Length], WallShade);
+                    _wallSides.Add((wall[i], wall[(i + 1) % wall.Length]));
+                }
+            _road = _map.Spawns[0].Position.Y;
+            _rooms = new Vec2[]?[_map.Walls.Count];
+            _spots = new List<(Vec2, float)>[_map.Walls.Count];
+            for (int w = 0; w < _rooms.Length; w++)
+            {
+                _rooms[w] = Inset(_map.Walls[w]);
+                _spots[w] = _rooms[w] is Vec2[] room ? Spots(room) : new List<(Vec2, float)>();
+            }
             PaintedMesh[] Make()
             {
                 var meshes = new PaintedMesh[_columns * _rows];
@@ -119,7 +141,11 @@ namespace HollowCrown.View
 
         private void Light()
         {
-            void Shine(Vec2 at, float up, float reach) => _lights.Add(new Vector4(at.X, up, at.Y, reach));
+            void Shine(Vec2 at, float up, float reach)
+            {
+                _lightsBy.Add(_lights.Count, at, at, reach);
+                _lights.Add(new Vector4(at.X, up, at.Y, reach));
+            }
             foreach (Dressing d in _dressing.Items)
                 switch (d.Kind)
                 {
@@ -127,14 +153,15 @@ namespace HollowCrown.View
                     case DressingKind.Candles: Shine(d.Position + d.Facing * 0.2f, 0.3f, 2.6f); break;
                     case DressingKind.VigilCandle: Shine(d.Position, 0.2f, 1.25f); break;
                 }
-            for (int w = 0; w < _map.Walls.Count; w++)
-                if (Inset(_map.Walls[w]) != null) Shine(Middle(_map.Walls[w]), 1.4f, 5.4f);
+            foreach (List<(Vec2 At, float Room)> spots in _spots)
+                foreach ((Vec2 at, _) in spots) Shine(at, 1.4f, 5.4f);
         }
 
         private float Candlelight(Vector3 at)
         {
             float sum = 0f;
-            for (int i = 0; i < _lights.Count; i++)
+            Vec2 ground = MapSpace.ToSim(at);
+            foreach (int i in _lightsBy.At(ground.X, ground.Y))
             {
                 Vector4 l = _lights[i];
                 float x = at.x - l.x, y = at.y - l.y, z = at.z - l.z, far = (x * x + y * y + z * z) / (l.w * l.w);
@@ -182,22 +209,21 @@ namespace HollowCrown.View
                 float far = Geometry.DistanceToPolyline(at, lane.Waypoints);
                 if (far >= best) continue;
                 best = far;
-                float y = lane.Waypoints[lane.Waypoints.Length / 2].Y / _map.Height;
-                kind = y > 0.6f ? 0 : y < 0.4f ? 2 : 1;
+                DressingKind paved = MapDressing.RoadOf(_map, lane.Waypoints);
+                kind = paved == DressingKind.Plank ? 0 : paved == DressingKind.Petals ? 2 : 1;
             }
             return (Mathf.Min(best - MapDressing.RoadHalfWidth, 20f), kind);
         }
 
         private Color Earth(Vec2 at)
         {
-            float north = at.Y / _map.Height;
+            float north = at.Y - _road;
             Color court = PalaceProps.Hex(0x5B5C50), moat = PalaceProps.Hex(0x54544E), orchard = PalaceProps.Hex(0x646548);
-            Color earth = Color.Lerp(Color.Lerp(orchard, court, Mathf.SmoothStep(0f, 1f, (north - 0.18f) / 0.22f)), moat, Mathf.SmoothStep(0f, 1f, (north - 0.6f) / 0.22f));
+            Color earth = Color.Lerp(Color.Lerp(orchard, court, Mathf.SmoothStep(0f, 1f, (north + 38f) / 24f)), moat, Mathf.SmoothStep(0f, 1f, (north - 20f) / 34f));
             foreach (CampPlacement camp in _map.Camps) earth = Color.Lerp(earth, PalaceProps.Hex(0x4A4238), Near(at, camp.Position, 2f, 3.6f));
             foreach (ObjectivePlacement o in _map.Objectives) earth = Color.Lerp(earth, PalaceProps.Hex(0x4B4742), Near(at, o.Position, 3f, 5.5f));
             float wall = float.MaxValue;
-            foreach (Vec2[] w in _map.Walls)
-                for (int i = 0; i < w.Length; i++) wall = Mathf.Min(wall, Geometry.DistanceToSegment(at, w[i], w[(i + 1) % w.Length]));
+            foreach (int i in _wallsBy.At(at.X, at.Y)) wall = Mathf.Min(wall, Geometry.DistanceToSegment(at, _wallSides[i].A, _wallSides[i].B));
             earth *= 1f - 0.42f * Mathf.Exp(-wall / 0.9f); // dark along the foot of the walls
             float beyond = 0f;
             if (!Geometry.Contains(_map.Boundary, at))
@@ -219,13 +245,13 @@ namespace HollowCrown.View
                 Vec2[] wall = _map.Walls[w];
                 PaintedMesh mesh = At(_stone, Middle(wall));
                 mesh.PlaceInWorld();
-                Vec2[]? room = Inset(wall);
+                Vec2[]? room = _rooms[w];
                 mesh.Colour = PalaceProps.Stone * 0.95f;
                 for (int i = 0; i < wall.Length; i++) Panels(mesh, wall[i], wall[(i + 1) % wall.Length], 0f, MapDressing.WallTop);
                 mesh.Colour = PalaceProps.Stone * 1.08f;
                 if (room == null)
                 {
-                    Flat(mesh, wall, MapDressing.WallTop);
+                    Flat(mesh, wall, MapDressing.WallTop, 3f);
                     continue;
                 }
                 for (int i = 0; i < wall.Length; i++)
@@ -236,8 +262,8 @@ namespace HollowCrown.View
                 mesh.Colour = PalaceProps.Stone * 0.8f;
                 for (int i = 0; i < room.Length; i++) Panels(mesh, room[i], room[(i + 1) % room.Length], Floor, MapDressing.WallTop);
                 mesh.Colour = PalaceProps.StoneDark * 0.75f;
-                FloorOf(mesh, room);
-                PalacePlaces.Furnish(At(_things, Middle(wall)), Middle(wall), w);
+                Flat(mesh, room, Floor, 2.2f); // in small pieces, so that the light in the middle shows on it
+                for (int i = 0; i < _spots[w].Count; i++) PalacePlaces.Furnish(At(_things, _spots[w][i].At), _spots[w][i].At, w + 5 * i, _spots[w][i].Room);
             }
             Kerb();
         }
@@ -267,32 +293,33 @@ namespace HollowCrown.View
             }
         }
 
-        private static void Flat(PaintedMesh mesh, Vec2[] polygon, float height)
+        /// <param name="finest">No side of a triangle is longer than this.</param>
+        private static void Flat(PaintedMesh mesh, Vec2[] polygon, float height, float finest)
         {
             var corners = new List<int>();
             MeshData.Triangulate(polygon, corners);
-            for (int i = 0; i < corners.Count; i += 3)
-                mesh.Triangle(MapSpace.ToWorld(polygon[corners[i]], height), MapSpace.ToWorld(polygon[corners[i + 1]], height), MapSpace.ToWorld(polygon[corners[i + 2]], height));
+            for (int i = 0; i < corners.Count; i += 3) Flat(mesh, polygon[corners[i]], polygon[corners[i + 1]], polygon[corners[i + 2]], height, finest);
         }
 
-        /// <summary>From the middle out in rings, so that the light in the middle shows on it.</summary>
-        private static void FloorOf(PaintedMesh mesh, Vec2[] room)
+        private static void Flat(PaintedMesh mesh, Vec2 a, Vec2 b, Vec2 c, float height, float finest)
         {
-            const int rings = 4;
-            Vec2 middle = Middle(room);
-            for (int r = 0; r < rings; r++)
-                for (int i = 0; i < room.Length; i++)
-                    for (int part = 0; part < 4; part++)
-                    {
-                        Vec2 a = room[i], b = room[(i + 1) % room.Length];
-                        Vec2 p = a + (b - a) * (part / 4f) - middle, q = a + (b - a) * ((part + 1f) / 4f) - middle;
-                        float near = r / (float)rings, far = (r + 1f) / rings;
-                        mesh.Quad(MapSpace.ToWorld(middle + p * near, Floor), MapSpace.ToWorld(middle + p * far, Floor),
-                            MapSpace.ToWorld(middle + q * far, Floor), MapSpace.ToWorld(middle + q * near, Floor));
-                    }
+            float ab = Vec2.Distance(a, b), bc = Vec2.Distance(b, c), ca = Vec2.Distance(c, a), longest = Mathf.Max(ab, Mathf.Max(bc, ca));
+            if (longest <= finest)
+            {
+                mesh.Triangle(MapSpace.ToWorld(a, height), MapSpace.ToWorld(b, height), MapSpace.ToWorld(c, height));
+                return;
+            }
+            if (longest == bc) (a, b, c) = (b, c, a);
+            else if (longest == ca) (a, b, c) = (c, a, b);
+            Vec2 half = (a + b) * 0.5f;
+            Flat(mesh, a, half, c, height, finest);
+            Flat(mesh, half, b, c, height, finest);
         }
 
-        /// <summary>The room inside a wall's outline, or null if it is too small or bent inwards.</summary>
+        /// <summary>
+        /// The room inside a wall's outline, which may be bent: its sides moved in by the rim. Null if that leaves nowhere
+        /// two metres wide, or if the two sides of a narrow part would meet.
+        /// </summary>
         public static Vec2[]? Inset(Vec2[] wall)
         {
             int n = wall.Length;
@@ -301,17 +328,65 @@ namespace HollowCrown.View
             for (int i = 0; i < n; i++)
             {
                 Vec2 before = (wall[i] - wall[(i + n - 1) % n]).Normalized, after = (wall[(i + 1) % n] - wall[i]).Normalized;
-                float cross = (before.X * after.Y - before.Y * after.X) * turn;
-                if (cross < 0.2f) return null;
-                // Both sides moved in by the rim meet here.
-                room[i] = wall[i] + (after - before) * (Rim / cross);
+                Vec2 inA = new Vec2(-before.Y, before.X) * turn, inB = new Vec2(-after.Y, after.X) * turn;
+                float share = 1f + inA.X * inB.X + inA.Y * inB.Y;
+                if (share < 0.05f) return null; // as sharp as a needle
+                room[i] = wall[i] + (inA + inB) * (Rim / share); // both sides moved in by the rim meet here
             }
             for (int i = 0; i < n; i++)
             {
-                Vec2 was = wall[(i + 1) % n] - wall[i], now = room[(i + 1) % n] - room[i];
-                if (now.X * was.X + now.Y * was.Y < 2f * was.Length) return null; // under two metres left
+                Vec2 a = room[i], b = room[(i + 1) % n], was = wall[(i + 1) % n] - wall[i], now = b - a;
+                if (now.X * was.X + now.Y * was.Y <= 0f) return null; // turned round
+                int parts = Mathf.CeilToInt(now.Length / 0.5f);
+                for (int p = 0; p < parts; p++)
+                {
+                    Vec2 at = a + now * (p / (float)parts);
+                    if (!Geometry.Contains(wall, at) || ToOutline(wall, at) < Rim - 0.01f) return null;
+                }
             }
-            return room;
+            return Spots(room).Count > 0 ? room : null;
+        }
+
+        /// <summary>
+        /// Where something may stand in a room, and how much room it has all round: the widest place first, then the next at
+        /// some distance from it, the more the larger the room. None if it is nowhere two metres wide.
+        /// </summary>
+        public static List<(Vec2 At, float Room)> Spots(Vec2[] room)
+        {
+            const float step = 0.5f, least = 0.98f, apart = 9f;
+            var all = new List<(Vec2 At, float Room)>();
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+            foreach (Vec2 p in room) (x0, y0, x1, y1) = (Mathf.Min(x0, p.X), Mathf.Min(y0, p.Y), Mathf.Max(x1, p.X), Mathf.Max(y1, p.Y));
+            for (float y = y0; y <= y1; y += step)
+                for (float x = x0; x <= x1; x += step)
+                {
+                    var at = new Vec2(x, y);
+                    if (!Geometry.Contains(room, at)) continue;
+                    float wide = ToOutline(room, at);
+                    if (wide >= least) all.Add((at, wide));
+                }
+            int most = 1 + (int)(Mathf.Abs(Geometry.SignedArea2(room)) / 2f / 110f);
+            var spots = new List<(Vec2 At, float Room)>();
+            while (spots.Count < most)
+            {
+                (Vec2 At, float Room) best = (Vec2.Zero, 0f);
+                foreach ((Vec2 at, float wide) in all)
+                {
+                    bool free = wide > best.Room;
+                    for (int i = 0; i < spots.Count && free; i++) free = Vec2.Distance(at, spots[i].At) >= apart;
+                    if (free) best = (at, wide);
+                }
+                if (best.Room == 0f) break;
+                spots.Add(best);
+            }
+            return spots;
+        }
+
+        private static float ToOutline(Vec2[] outline, Vec2 at)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i < outline.Length; i++) best = Mathf.Min(best, Geometry.DistanceToSegment(at, outline[i], outline[(i + 1) % outline.Length]));
+            return best;
         }
 
         private void Kerb()
@@ -371,7 +446,8 @@ namespace HollowCrown.View
                 {
                     float phase = n * 0.381966f % 1f;
                     var at = new Vec2(x + 3f * phase, y + 3f * (n * 0.7548777f % 1f));
-                    bool orchard = at.Y < _map.Height * 0.33f;
+                    if (!Geometry.Contains(_map.Boundary, at)) continue;
+                    bool orchard = at.Y < _road - 19f;
                     PaintedMesh mesh = At(_things, at);
                     mesh.Place(at, 0f, new Vec2(0f, 1f), 1f, phase);
                     mesh.Colour = orchard ? PalaceProps.Rose : PalaceProps.Stone * 0.9f;

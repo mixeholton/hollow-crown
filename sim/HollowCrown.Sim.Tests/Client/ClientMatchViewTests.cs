@@ -258,6 +258,8 @@ public class ClientMatchViewTests
         for (int i = 0; i < 3000 && world.Crown!.Status != CrownStatus.Carried; i++)
         {
             session.Match.Step();
+            // Sight is judged every few ticks: until it is again, the enemy has not heard who wears it.
+            while (world.Crown!.Status == CrownStatus.Carried && !world.CanSee(TeamId.Team2, hero) && i++ < 3000) session.Match.Step();
             Check();
         }
         Assert.That((world.Crown!.Status, world.Crown.Carrier), Is.EqualTo((CrownStatus.Carried, hero.Id)));

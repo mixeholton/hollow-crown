@@ -76,7 +76,7 @@ Shader "HollowCrown/Painted"
                 half facing = saturate(dot(n, sun.direction) * 0.6h + 0.4h) * lerp(0.55h, 1.0h, sun.shadowAttenuation);
                 half3 light = sun.color * facing + SampleSH(n);
                 half rim = pow(1.0h - saturate(dot(n, view)), 3.0h) * _Rim.a;
-                return half4(Greyed(i.colour * light + rim * _Rim.rgb * 0.5h + _Glow.rgb), 1);
+                return half4(Greyed(Fogged(i.colour * light + rim * _Rim.rgb * 0.5h + _Glow.rgb, i.world, max(_Glow.r, max(_Glow.g, _Glow.b)))), 1);
             }
             ENDHLSL
         }

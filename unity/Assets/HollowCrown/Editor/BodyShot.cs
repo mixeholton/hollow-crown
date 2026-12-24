@@ -14,7 +14,7 @@ namespace HollowCrown.Editor
     /// <summary>Every body painted in code (<see cref="BodyShapes"/>), close by and as a player sees it (tools/unity.sh shot): bodies-*.png.</summary>
     public static class BodyShot
     {
-        private static readonly Vec2 Middle = new Vec2(80f, 55f);
+        private static readonly Vec2 Middle = new Vec2(110f, 64f);
 
         public static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
         {

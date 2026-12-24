@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
@@ -204,6 +205,34 @@ public class RegaliaTests
         long rejected = _world.Commands.Rejected;
         _match.Step();
         Assert.That(_world.Commands.Rejected, Is.EqualTo(rejected + 1), "no such regalia");
+    }
+
+    /// <summary>The owner (2026-12-24): press the item and buy whatever I can if I can not get all of it.</summary>
+    [Test]
+    public void A_piece_out_of_reach_is_begun_with_whatever_parts_can_be_paid()
+    {
+        string Holds(Unit u) => string.Join(" ", Enumerable.Range(0, Inventory.Slots).Select(s => u.Regalia[s]?.Id.Replace("regalia.", "") ?? "-"));
+        Unit hero = Hero(_base);
+        GiveGold(hero, 750);
+        Assert.That(Buy(hero, "regalia.regicide"), Is.True); // 2900: a Kingsbane (1300: a band and a gauntlet) and more
+        Assert.That((Holds(hero), hero.Gold), Is.EqualTo(("iron_band quick_gauntlet - - - -", 50)), "the dearest first, then what is left buys");
+        Assert.That(Buy(hero, "regalia.regicide"), Is.False, "50 gold begins nothing");
+
+        GiveGold(hero, 550);
+        Assert.That(Buy(hero, "regalia.regicide"), Is.True);
+        Assert.That((Holds(hero), hero.Gold), Is.EqualTo(("kingsbane - - - - -", 0)), "what it holds of a part goes into that part");
+
+        Unit full = Hero(_base);
+        GiveGold(full, 700 + 4 * 400 + 600 + 400);
+        foreach (string part in new[] { "iron_band", "quick_gauntlet", "ruby_heart", "ruby_heart", "ruby_heart", "ruby_heart" }) Buy(full, "regalia." + part);
+        Assert.That(Buy(full, "regalia.regicide"), Is.True);
+        Assert.That((Holds(full), full.Gold), Is.EqualTo(("kingsbane iron_band ruby_heart ruby_heart ruby_heart ruby_heart", 0)), "what goes into a part leaves room for the next");
+
+        Unit laden = Hero(_base);
+        GiveGold(laden, 6 * 400 + 700);
+        for (int i = 0; i < 6; i++) Assert.That(Buy(laden, "regalia.ruby_heart"), Is.True);
+        Assert.That(Buy(laden, "regalia.regicide"), Is.False, "nothing is handed in for a part");
+        Assert.That((laden.Gold, laden.Regalia.Count), Is.EqualTo((700, 6)));
     }
 
     [Test]

@@ -31,11 +31,11 @@ namespace HollowCrown.Editor
                     view.Apply(picture);
                     views.Add(view);
                 }
-                Show("claimant.vesper", 0, new Vec2(71f, 58f), new Vec2(76f, 60f), true);
-                Show("claimant.vesper", 2, new Vec2(70f, 53f), new Vec2(79f, 52f), true);
-                Show("claimant.brakka", 3, new Vec2(84f, 57f), new Vec2(88f, 59f), true);
-                Show("claimant.brakka", 2, new Vec2(86f, 51f), new Vec2(90f, 52f), false);
-                PlayerCamera.Look(camera, new Vec2(80f, 55f));
+                Show("claimant.vesper", 0, new Vec2(101f, 65f), new Vec2(106f, 67f), true);
+                Show("claimant.vesper", 2, new Vec2(100f, 61f), new Vec2(109f, 60f), true);
+                Show("claimant.brakka", 3, new Vec2(114f, 65f), new Vec2(118f, 67f), true);
+                Show("claimant.brakka", 2, new Vec2(116f, 60f), new Vec2(120f, 61f), false);
+                PlayerCamera.Look(camera, new Vec2(110f, 64f));
                 shoot(1920, 1080, "aim.png");
                 foreach (AimView view in views) view.Dispose();
             }

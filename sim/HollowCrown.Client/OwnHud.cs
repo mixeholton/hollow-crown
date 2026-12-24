@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HollowCrown.Net;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Ai;
 using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
@@ -72,7 +73,8 @@ namespace HollowCrown.Client
         private readonly HudAbility[] _abilities = new HudAbility[AbilitySlots.Count];
         private readonly int[] _left = new int[AbilitySlots.Count], _whole = new int[AbilitySlots.Count];
         private readonly float[] _stats = new float[UnitStats.StatCount];
-        private long _channelFrom;
+        private long _channelFrom, _heatedSince;
+        private UnitId _heatedBy = UnitId.None;
         private readonly RegaliaDefinition?[] _regalia = new RegaliaDefinition?[Inventory.Slots];
         private readonly int[] _grown = new int[Inventory.Slots];
 
@@ -112,6 +114,11 @@ namespace HollowCrown.Client
         public float RespawnSeconds { get; private set; }
         /// <summary>The enemy Bulwark that shoots at it; None for none.</summary>
         public UnitId AimedAtBy { get; private set; }
+        /// <summary>
+        /// How many times as hard as its first that Bulwark's blows have become, for it shoots on without a pause; 1 for none.
+        /// Worked out from how long it has aimed: the server sends no more than who does.
+        /// </summary>
+        public float BulwarkHeat { get; private set; } = 1f;
 
         /// <summary>Who it is.</summary>
         public ClaimantDefinition? Claimant { get; private set; }
@@ -162,6 +169,7 @@ namespace HollowCrown.Client
                 Id = claimant;
                 MatchSeconds = snapshot.Tick / (double)SimInfo.TicksPerSecond;
                 Show(in v, p, afresh, v.CastingSlot(snapshot.Tick));
+                Heat(snapshot.Tick);
                 Advice.Update(snapshot, Claimant, claimant, Level, _regalia, Gold, p.DraughtTicks);
                 int seat = Advice.Muster.SeatOf(claimant);
                 Deaths = seat < 0 ? 0 : Advice.Muster.Deaths(seat);
@@ -169,7 +177,8 @@ namespace HollowCrown.Client
                 return true;
             }
             IsShown = false;
-            Id = AimedAtBy = UnitId.None;
+            Id = AimedAtBy = _heatedBy = UnitId.None;
+            BulwarkHeat = 1f;
             Channel = HudChannel.None;
             ChannelShare = 0f;
             Array.Clear(_abilities, 0, _abilities.Length);
@@ -221,6 +230,13 @@ namespace HollowCrown.Client
             if (_stats[(int)stat] == value) return false;
             _stats[(int)stat] = value;
             return true;
+        }
+
+        private void Heat(long tick)
+        {
+            if (AimedAtBy != _heatedBy) (_heatedBy, _heatedSince) = (AimedAtBy, tick);
+            float seconds = (tick - _heatedSince) / (float)SimInfo.TicksPerSecond;
+            BulwarkHeat = AimedAtBy.IsNone ? 1f : Math.Min(BulwarkSystem.MostHeat / BulwarkSystem.ClaimantDamage, 1f + BulwarkSystem.HeatPerSecond / BulwarkSystem.ClaimantDamage * seconds);
         }
 
         private void Watch(Snapshot snapshot, in UnitView v, ClaimantPrivate p, bool afresh)

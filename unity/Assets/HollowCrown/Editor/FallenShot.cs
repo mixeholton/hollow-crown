@@ -35,7 +35,7 @@ namespace HollowCrown.Editor
             var hud = new OwnHud(content, wire);
             var scene = new UnitScene(looks);
             Unit me = session.Team1[0];
-            var middle = new Vec2(80f, 53f);
+            var middle = new Vec2(110f, 62f);
             me.Position = middle + new Vec2(0f, -1f);
             List<Unit> Row(float up)
             {

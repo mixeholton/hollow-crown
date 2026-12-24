@@ -22,12 +22,14 @@ namespace HollowCrown.Sim.Ai
     /// is one is let go for any Levy in reach (else one trade turns a whole wave on him all the way home; a structure
     /// is kept, or sieges stall: docs/BLUEPRINT.md §13). Without a target it walks on along the
     /// lane, skipping waypoints it is already past (so a chase never makes it walk back), and stops at the last one.
-    /// Neutral units (monsters) are never targeted.
+    /// Nobody further than <see cref="LaneReach"/> from its lane is attacked or followed. Neutral units (monsters) are never targeted.
     /// </summary>
     public sealed class LevySystem : ISimSystem
     {
         public const float AcquireRange = 7f;
         public const float LeashRange = 10f;
+        /// <summary>How far from the middle of its lane an enemy may stand and still be its business: the lane, and a step beside it.</summary>
+        public const float LaneReach = 7f;
         public const int ScanTicks = 8;
         public const int CallForHelpTicks = Targeting.CallForHelpTicks;
         public const float WaypointReach = 1.5f;
@@ -84,7 +86,7 @@ namespace HollowCrown.Sim.Ai
         {
             if (unit.Order.Type != OrderType.Attack) return null;
             if (!world.Units.TryGet(unit.Order.Target, out Unit? target) || !Targeting.IsHostile(world, unit, target)) return null;
-            return unit.EdgeDistanceTo(target) <= LeashRange ? target : null;
+            return unit.EdgeDistanceTo(target) <= LeashRange && IsOnLane(unit, target) ? target : null;
         }
 
         /// <summary>The best enemy in reach of a rank before <paramref name="below"/>; null if there is none.</summary>
@@ -101,7 +103,7 @@ namespace HollowCrown.Sim.Ai
                 Unit other = nearby[i];
                 if (!Targeting.IsHostile(world, unit, other)) continue;
                 int rank = Rank(world, unit, other);
-                if (rank >= below) continue;
+                if (rank >= below || !IsOnLane(unit, other)) continue;
                 float distance = unit.EdgeDistanceTo(other);
                 if (Targeting.Beats(rank, distance, other, bestRank, bestDistance, best))
                 {
@@ -112,6 +114,10 @@ namespace HollowCrown.Sim.Ai
             }
             return best;
         }
+
+        /// <summary>Levies keep to their lane: whoever leaves it is let go. Structures stand on it, or by its end.</summary>
+        private static bool IsOnLane(Unit unit, Unit enemy) =>
+            enemy.Role == UnitRole.Structure || unit.Brain.Lane == null || Geometry.DistanceToPolyline(enemy.Position, unit.Brain.Lane.Waypoints) <= LaneReach;
 
         private int Rank(World world, Unit unit, Unit enemy)
         {

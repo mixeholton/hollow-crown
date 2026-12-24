@@ -270,7 +270,7 @@ namespace HollowCrown.Tests
         [Test]
         public void A_piece_that_grows_shows_how_often_it_has()
         {
-            Unit purse = _session.World.Units.Spawn(TeamId.Team2, new Vec2(80f, 55f), 0.4f);
+            Unit purse = _session.World.Units.Spawn(TeamId.Team2, new Vec2(110f, 64f), 0.4f);
             purse.Role = UnitRole.Expendable;
             purse.GoldBounty = 2600;
             purse.Stats.SetBase(StatId.MaxHealth, 100f);

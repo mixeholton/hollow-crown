@@ -25,8 +25,8 @@ namespace HollowCrown.Editor
         public const string MaterialFolder = ProjectSetup.Folder + "/Greybox";
         public const string ScenePath = "Assets/HollowCrown/Scenes/Greybox.unity";
         /// <summary>Above the map's south edge, looking north over the whole 160 × 110 m map.</summary>
-        public static readonly Vector3 OverviewPosition = new Vector3(80f, 120f, -35f);
-        public static readonly Vector3 OverviewTarget = new Vector3(80f, 0f, 52f);
+        public static readonly Vector3 OverviewPosition = new Vector3(110f, 178f, -48f);
+        public static readonly Vector3 OverviewTarget = new Vector3(110f, 0f, 78f);
 
         public static GreyboxMaterials EnsureMaterials()
         {
@@ -109,13 +109,13 @@ namespace HollowCrown.Editor
             var structures = new StructuresView(root.transform, view.Materials, new UnitLooks(content, wire));
             structures.Apply(new ClientMatchView(content, wire, TeamId.Team1), 0);
             Shot(camera, 1600, 1000, "greybox.png");
-            PlayerCamera.Look(camera, new Vec2(4f, 55f));
+            PlayerCamera.Look(camera, new Vec2(5f, 64f));
             Shot(camera, 1920, 1080, "greybox-fountain.png");
-            PlayerCamera.Look(camera, new Vec2(50f, 90f));
+            PlayerCamera.Look(camera, new Vec2(40f, 104f));
             Shot(camera, 1920, 1080, "greybox-moat.png");
-            PlayerCamera.Look(camera, new Vec2(48f, 16f));
+            PlayerCamera.Look(camera, new Vec2(66f, 22f));
             Shot(camera, 1920, 1080, "greybox-orchard.png");
-            PlayerCamera.Look(camera, new Vec2(80f, 80f));
+            PlayerCamera.Look(camera, new Vec2(110f, 112f));
             Shot(camera, 1920, 1080, "greybox-pit.png");
             structures.Dispose(); // a fight has its own
             Object.DestroyImmediate(root);
@@ -137,10 +137,10 @@ namespace HollowCrown.Editor
             TowerShot.Draw(content, camera, view.Materials, (name, over) => Shot(camera, 1920, 1080, name, over));
             FieldShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             CastShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
-            PlayerCamera.Look(camera, new Vec2(80f, 55f));
+            PlayerCamera.Look(camera, new Vec2(110f, 64f));
             Shot(camera, 1920, 1080, "greybox-middle.png");
             Cost(camera, "the middle");
-            PlayerCamera.Look(camera, new Vec2(48f, 16f));
+            PlayerCamera.Look(camera, new Vec2(66f, 22f));
             Cost(camera, "the orchard");
             view.Clear();
         }

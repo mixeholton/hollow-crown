@@ -68,15 +68,15 @@ public class RaisedWallTests
     [Test]
     public void A_wall_cast_by_Brakka_is_told_as_it_stands()
     {
-        Unit brakka = Spawn(TeamId.Team2, new Vec2(76f, 55f));
+        Unit brakka = Spawn(TeamId.Team2, new Vec2(106f, 64f));
         foreach (IEffect effect in Content.Abilities.Get("brakka.raise_wall").Effects)
-            effect.Apply(new EffectContext(_world, brakka, 3, new Vec2(80f, 58f), brakka));
+            effect.Apply(new EffectContext(_world, brakka, 3, new Vec2(110f, 67f), brakka));
         Snapshot s = Seen(TeamId.Team2);
         Assert.That(s.WallCount, Is.EqualTo(1));
         WallView v = s.Wall(0);
         Assert.That((v.Team, v.ThicknessCm, v.Until), Is.EqualTo((TeamId.Team2, 100, (uint)_world.Tick + 120)));
         Assert.That(Vec2.Distance(v.From, v.To), Is.EqualTo(6f).Within(0.02f), "rank 3 is 6 m");
-        Assert.That(Vec2.Distance((v.From + v.To) * 0.5f, new Vec2(80f, 58f)), Is.LessThan(0.01f));
+        Assert.That(Vec2.Distance((v.From + v.To) * 0.5f, new Vec2(110f, 67f)), Is.LessThan(0.01f));
         Vec2 along = (v.To - v.From).Normalized;
         Assert.That(along.X * 0.8f + along.Y * 0.6f, Is.EqualTo(0f).Within(0.005f), "across the way it was cast");
         Assert.That(s.ProjectileCount + s.AreaCount, Is.Zero);
@@ -86,7 +86,7 @@ public class RaisedWallTests
     [Test]
     public void It_is_told_until_the_tick_it_falls()
     {
-        Raise(new Vec2(80f, 55f), new Vec2(1f, 0f), ticks: 5);
+        Raise(new Vec2(110f, 64f), new Vec2(1f, 0f), ticks: 5);
         long until = _world.Tick + 5;
         while (_world.Terrain.Count > 0)
         {
@@ -98,7 +98,7 @@ public class RaisedWallTests
 
         // In a match without the system that takes it down, it is not told past its time either.
         var bare = new World(16, seed: 5);
-        bare.Terrain.Raise(null, new Vec2(80f, 55f), new Vec2(1f, 0f), 7f, 1f, 1, TeamId.Team1);
+        bare.Terrain.Raise(null, new Vec2(110f, 64f), new Vec2(1f, 0f), 7f, 1f, 1, TeamId.Team1);
         new Match(bare, Array.Empty<ISimSystem>()).Step();
         var s = new Snapshot();
         s.Capture(bare, TeamId.Team1, Wire);
@@ -108,9 +108,9 @@ public class RaisedWallTests
     [Test]
     public void The_other_side_is_told_only_of_a_wall_it_sees_some_part_of()
     {
-        Vec2 at = new Vec2(80f, 55f);
+        Vec2 at = new Vec2(110f, 64f);
         Unit watcher = Spawn(TeamId.Team2, at + new Vec2(0f, -30f));
-        Raise(at, new Vec2(1f, 0f)); // from (80, 51.5) to (80, 58.5)
+        Raise(at, new Vec2(1f, 0f)); // from (110, 60.5) to (110, 67.5)
         for (int i = 0; i < 6; i++) _match.Step();
         Assert.That((Seen(TeamId.Team1).WallCount, Seen(TeamId.Team2).WallCount), Is.EqualTo((1, 0)), "nobody of Team 2 near");
 
@@ -131,8 +131,8 @@ public class RaisedWallTests
         Snapshot none = Seen(TeamId.Team1);
         _match.Step();
         Snapshot stillNone = Seen(TeamId.Team1);
-        Raise(new Vec2(80f, 55f), new Vec2(0.6f, 0.8f));
-        Raise(new Vec2(60f, 55f), new Vec2(0f, 1f));
+        Raise(new Vec2(110f, 64f), new Vec2(0.6f, 0.8f));
+        Raise(new Vec2(90f, 64f), new Vec2(0f, 1f));
         _match.Step();
         Snapshot up = Seen(TeamId.Team1);
         Assert.That(up.WallCount, Is.EqualTo(2));
@@ -172,11 +172,11 @@ public class RaisedWallTests
         {
             OnTheMap();
             if (other) _match.Step();
-            float x = other && what == "place" ? 80.02f : 80f;
+            float x = other && what == "place" ? 110.02f : 110f;
             long until = other && what == "until" ? 201 : 200;
-            _world.Terrain.Raise(_world.Navigation, new Vec2(x, 55f), new Vec2(1f, 0f), other && what == "length" ? 6.04f : 6f,
+            _world.Terrain.Raise(_world.Navigation, new Vec2(x, 64f), new Vec2(1f, 0f), other && what == "length" ? 6.04f : 6f,
                 other && what == "thickness" ? 1.02f : 1f, until, other && what == "team" ? TeamId.Neutral : TeamId.Team1);
-            Unit eye = Spawn(TeamId.Team1, new Vec2(76f, 55f));
+            Unit eye = Spawn(TeamId.Team1, new Vec2(106f, 64f));
             for (int i = 0; i < 6; i++) _match.Step();
             return Seen(TeamId.Team1);
         }
@@ -296,7 +296,7 @@ public class RaisedWallTests
     public void A_wall_that_moves_or_lasts_longer_replaces_the_one_before()
     {
         var client = new ClientNavigation(Content);
-        Vec2 first = new Vec2(80f, 55f), second = new Vec2(70f, 55f);
+        Vec2 first = new Vec2(110f, 64f), second = new Vec2(100f, 64f);
         Raise(first, new Vec2(1f, 0f), ticks: 5);
         client.UpdateWalls(Seen(TeamId.Team1));
         Assert.That((client.Grid.IsOpen(first), client.Grid.IsOpen(second)), Is.EqualTo((false, true)));
@@ -316,7 +316,7 @@ public class RaisedWallTests
         var history = new SnapshotHistory();
         history.Capture(_world, TeamId.Team1, Wire);
         _match.Step();
-        Raise(new Vec2(80f, 55f), new Vec2(1f, 0f), ticks: 60);
+        Raise(new Vec2(110f, 64f), new Vec2(1f, 0f), ticks: 60);
         Snapshot newest = history.Capture(_world, TeamId.Team1, Wire);
         var interpolator = new SnapshotInterpolator();
         interpolator.Update(history, newest.Tick, newest.Tick - 1);
@@ -325,7 +325,7 @@ public class RaisedWallTests
         Assert.That(field.WallCount, Is.EqualTo(1), "before the moment drawn has come to it");
         SceneWall w = field.Wall(0);
         Assert.That((w.Team, w.Thickness, w.Left), Is.EqualTo((TeamId.Team1, 1f, 2f)));
-        Assert.That(Vec2.Distance(w.From, new Vec2(80f, 51.5f)) + Vec2.Distance(w.To, new Vec2(80f, 58.5f)), Is.LessThan(0.02f));
+        Assert.That(Vec2.Distance(w.From, new Vec2(110f, 60.5f)) + Vec2.Distance(w.To, new Vec2(110f, 67.5f)), Is.LessThan(0.02f));
         Assert.Throws<ArgumentOutOfRangeException>(() => field.Wall(1));
         field.Update(interpolator, units, null);
         Assert.That(field.WallCount, Is.Zero);
@@ -335,7 +335,7 @@ public class RaisedWallTests
     public void Telling_and_shutting_allocates_nothing()
     {
         var client = new ClientNavigation(Content);
-        Raise(new Vec2(80f, 55f), new Vec2(0.6f, 0.8f));
+        Raise(new Vec2(110f, 64f), new Vec2(0.6f, 0.8f));
         Snapshot with = Seen(TeamId.Team1), without = new Snapshot();
         var s = new Snapshot();
         var w = new BitWriter(Buffer);

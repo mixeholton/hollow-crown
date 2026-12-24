@@ -362,7 +362,8 @@ public class NavGridTests
             Assert.That(grid.TryFindPath(map.Mirror(start), map.Mirror(goal), mirrored), Is.True);
             Assert.That(mirrored, Has.Count.EqualTo(path.Count), $"{start} -> {goal}: {string.Join(" ", path)} against {string.Join(" ", mirrored)}");
             for (int i = 0; i < path.Count; i++)
-                Assert.That(Vec2.Distance(mirrored[i], map.Mirror(path[i])), Is.LessThan(1e-3f), $"{start} -> {goal}, corner {i}");
+                Assert.That(Vec2.Distance(mirrored[i], map.Mirror(path[i])), Is.LessThan(1e-3f),
+                    $"{start} -> {goal}, corner {i}: {string.Join(" ", path)} against {string.Join(" ", mirrored)}");
         }
     }
 

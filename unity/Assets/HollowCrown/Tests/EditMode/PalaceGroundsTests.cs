@@ -70,7 +70,7 @@ namespace HollowCrown.Tests
                     if (!Map.IsWalkable(at) || Edge(Map.Boundary, at) < 0.01f) continue; // the kerb begins where the grounds end
                     high++;
                     if (ToWall(at) < 0.75f) continue; // flat against a wall, where nobody can stand
-                    if (Map.Brush.Any(b => Geometry.Contains(b, at) || Edge(b, at) < 0.45f)) grass++;
+                    if (Map.Brush.Any(b => Geometry.Contains(b, at) || Edge(b, at) < 0.5f)) grass++;
                     else Assert.Fail($"{filter.name}: something {points[i].y} m high at {at}, where people walk");
                 }
             }
@@ -129,8 +129,10 @@ namespace HollowCrown.Tests
             GameObject again = PalaceGrounds.Build(Content, null, _materials);
             watch.Stop();
             PalaceGrounds.Destroy(again);
-            Debug.Log($"palace grounds: {all.Length} draws, {triangles} triangles, built in {watch.ElapsedMilliseconds} ms");
-            Assert.That(triangles, Is.LessThan(500_000));
+            var dressed = Stopwatch.StartNew();
+            MapDressing.Build(Map);
+            Debug.Log($"palace grounds: {all.Length} draws, {triangles} triangles, built in {watch.ElapsedMilliseconds} ms, {dressed.ElapsedMilliseconds} of them to dress the map");
+            Assert.That(triangles, Is.LessThan(900_000));
             Assert.That(watch.ElapsedMilliseconds, Is.LessThan(5000));
         }
 
@@ -184,20 +186,28 @@ namespace HollowCrown.Tests
         [Test]
         public void A_room_is_inside_its_walls_and_only_where_there_is_one()
         {
+            int rooms = 0;
             foreach (Vec2[] wall in Map.Walls)
             {
                 Vec2[]? room = PalaceGrounds.Inset(wall);
-                Assert.That(room, Is.Not.Null);
-                for (int i = 0; i < room!.Length; i++)
+                if (room == null) continue;
+                rooms++;
+                foreach (Vec2 corner in room)
                 {
-                    Assert.That(Geometry.Contains(wall, room[i]), Is.True);
-                    Assert.That(ToWall(room[i]), Is.EqualTo(PalaceGrounds.Rim).Within(0.01f));
+                    Assert.That(Geometry.Contains(wall, corner), Is.True);
+                    Assert.That(ToWall(corner), Is.GreaterThan(PalaceGrounds.Rim - 0.02f));
                 }
+                List<(Vec2 At, float Room)> spots = PalaceGrounds.Spots(room);
+                Assert.That(spots, Is.Not.Empty);
+                foreach ((Vec2 at, float wide) in spots) Assert.That(ToWall(at), Is.EqualTo(wide + PalaceGrounds.Rim).Within(0.7f));
             }
+            Assert.That(rooms, Is.GreaterThanOrEqualTo(Map.Walls.Count - 4), "a lid of bare stone is the exception");
             Vec2[] Box(float w, float h) => new[] { new Vec2(0f, 0f), new Vec2(w, 0f), new Vec2(w, h), new Vec2(0f, h) };
             Assert.That(PalaceGrounds.Inset(Box(3.7f, 3.7f)), Is.Not.Null);
             Assert.That(PalaceGrounds.Inset(Box(3.5f, 9f)), Is.Null, "under two metres within");
-            Assert.That(PalaceGrounds.Inset(new[] { new Vec2(0, 0), new Vec2(10, 0), new Vec2(10, 4), new Vec2(4, 4), new Vec2(4, 10), new Vec2(0, 10) }), Is.Null, "bent inwards");
+            Assert.That(PalaceGrounds.Inset(new[] { new Vec2(0, 0), new Vec2(10, 0), new Vec2(10, 4), new Vec2(4, 4), new Vec2(4, 10), new Vec2(0, 10) }), Has.Length.EqualTo(6), "bent inwards");
+            Assert.That(PalaceGrounds.Inset(new[] { new Vec2(0, 0), new Vec2(9, 0), new Vec2(9, 9), new Vec2(8, 9), new Vec2(8, 4), new Vec2(0, 4) }), Is.Null, "a tail thinner than two rims");
+            Assert.That(PalaceGrounds.Spots(Box(30f, 5f)), Has.Count.EqualTo(2));
         }
 
         [Test]

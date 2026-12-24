@@ -3,6 +3,7 @@ using HollowCrown.Sim.Ai;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Tests.Setup;
@@ -38,7 +39,7 @@ public class UtilityBotTests
         _driver = new BotDriver(_world, new IBot[] { _bot });
         _s.Team2[0].Position = s.Team2[0].RespawnPoint; // the enemy Claimant stays home unless a test moves it
         BotSkillsAside();
-        _centre = MatchFactoryTests.Content().Map.Centre;
+        _centre = MatchFactoryTests.Content().Map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position;
         _me.Position = _centre;
         Assert.That(_world.Navigation!.IsOpen(_me.Position), Is.True, "the test spot is open ground");
     }
@@ -294,7 +295,8 @@ public class UtilityBotTests
     [Test]
     public void At_full_health_with_nothing_to_fight_it_holds_the_lane()
     {
-        Unit far = Enemy(new Vec2(-7f, 7f), UnitRole.Expendable, 100f); // in sight, out of reach, toward home
+        _me.Position = _centre + new Vec2(6f, 0f); // off the point it is to hold
+        Unit far = Enemy(new Vec2(-9.5f, 2.5f), UnitRole.Expendable, 100f); // in sight, out of reach, toward home
         Assert.That(BotSkills.Covered(_driver.Perception(TeamId.Team1), TeamId.Team1, far.Position), Is.False, "no tower decides this");
         Play(0.3f);
         Assert.That(Enumerable.Range(0, _driver.Perception(TeamId.Team1).Count)

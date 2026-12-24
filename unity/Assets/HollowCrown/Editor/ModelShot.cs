@@ -14,7 +14,7 @@ namespace HollowCrown.Editor
     /// </summary>
     public static class ModelShot
     {
-        private static readonly Vec2 Middle = new Vec2(80f, 55f);
+        private static readonly Vec2 Middle = new Vec2(110f, 64f);
 
         public static void Draw(Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
         {

@@ -162,6 +162,18 @@ namespace HollowCrown.Sim.Pathing
             return other > y ? Rows / 2 : Rows / 2 - 1;
         }
 
+        /// <summary>
+        /// The open cell of an open point; for one on the centre line, the cell on the side of <paramref name="other"/>, so
+        /// that the way to the middle is as long, to the last cell, for one side as for the other.
+        /// </summary>
+        private int CellFacing(Vec2 p, Vec2 other)
+        {
+            int col = ColumnFacing(p.X, other.X), row = RowFacing(p.Y, other.Y);
+            if (IsOpenCell(col, row)) return row * Columns + col;
+            TryCell(p, out int cell);
+            return cell;
+        }
+
         /// <summary>The row holding y, by the same centre-side rule as <see cref="ColumnOf"/>.</summary>
         private int RowOf(float y)
         {
@@ -351,8 +363,7 @@ namespace HollowCrown.Sim.Pathing
                 return true;
             }
 
-            TryCell(from, out int startCell);
-            TryCell(to, out int goalCell);
+            int startCell = CellFacing(from, to), goalCell = CellFacing(to, from);
             if (!Search(startCell, goalCell)) return false;
 
             // The search links corners directly (any-angle), so the parent chain is already the corner list.

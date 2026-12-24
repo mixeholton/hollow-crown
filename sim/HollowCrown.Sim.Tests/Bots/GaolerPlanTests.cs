@@ -128,8 +128,8 @@ public class GaolerPlanTests
         Assert.That(news.Pit(0).Position.X, Is.EqualTo(news.Pit(1).Position.X), "both pits sit on the centre line, as far from either Throne");
         for (int i = 0; i < 5; i++)
         {
-            rig.Session.Team1[i].Position = news.Pit(1).Position + new Vec2(-8 - i, 0);
-            rig.Session.Team2[i].Position = news.Pit(0).Position + new Vec2(8 + i, 0);
+            rig.Session.Team1[i].Position = news.Pit(1).Position - new Vec2(0, 8 + i); // along the way between the pits
+            rig.Session.Team2[i].Position = news.Pit(0).Position + new Vec2(0, 8 + i);
         }
         rig.RunTo(GaolerAt + 2);
         TeamBrain one = rig.Driver.Brain(TeamId.Team1), two = rig.Driver.Brain(TeamId.Team2);
@@ -200,7 +200,7 @@ public class GaolerPlanTests
         rig.RunTo(GaolerAt - TeamBrain.MonsterLeadTicks + 2);
         int chosen = rig.Driver.Brain(TeamId.Team1).MonsterPit;
         Vec2 pit = rig.Driver.News.Pit(chosen).Position;
-        var home = new Vec2(8, 55); // beside the Throne, some 80 m from either pit
+        var home = new Vec2(8, 64); // beside the Throne, some 100 m from either pit
         foreach (Unit u in rig.Session.Team1) u.Position = home; // the others start from far away
         Unit first = rig.Session.Team1[0];
         first.Position = pit + new Vec2(-6, 0);

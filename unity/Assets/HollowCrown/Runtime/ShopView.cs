@@ -15,14 +15,14 @@ namespace HollowCrown.View
         public readonly VisualElement Root = new VisualElement();
         public readonly PictureElement Picture = new PictureElement();
         public readonly Label Name = new Label(), Price = new Label(), Place = new Label();
-        internal int ShownPrice = int.MinValue;
+        internal int ShownPrice = int.MinValue, ShownParts;
         internal int ShownState = -1;
     }
 
     /// <summary>
     /// The shop's window (M6 HUD c), drawn from <see cref="OwnShop"/>: every piece of Regalia on the shelf of its kind
-    /// with its price now (parts owned taken off), gold-edged when it can be bought this moment and numbered when it is
-    /// advised, and a row of the pieces held with what each sells for. Beside it, on the right, the
+    /// with its price now (parts owned taken off), gold-edged when it can be bought this moment, in candlelight with what can
+    /// be paid of it when a press only begins it, and numbered when it is advised, and a row of the pieces held with what each sells for. Beside it, on the right, the
     /// <see cref="AdviceView"/>. It may be opened anywhere, to plan; it sells only where the server does. Built once
     /// in code on the <see cref="OwnHudView"/>'s screen; <see cref="Apply"/> writes only what changed. Clicks are
     /// <see cref="HudInput"/>'s.
@@ -33,7 +33,9 @@ namespace HollowCrown.View
         private const float CardWidth = 154f, CardHeight = 46f, SlotWidth = 126f, Gap = 6f, CardPicture = 40f, HeldPicture = 36f;
 
         public static readonly Color TooDear = new Color(0.86f, 0.36f, 0.32f);
-        private static readonly Color Quiet = new Color(0.68f, 0.65f, 0.60f), CandleLight = new Color(1f, 0.71f, 0.33f);
+        private static readonly Color Quiet = new Color(0.68f, 0.65f, 0.60f);
+        /// <summary>A press begins it: some of its parts can be paid.</summary>
+        public static readonly Color Begins = new Color(1f, 0.71f, 0.33f);
 
         private readonly ShopCard[] _cards;
         private readonly List<Label> _shelves = new List<Label>();
@@ -178,7 +180,7 @@ namespace HollowCrown.View
             if (open != _shownOpen)
             {
                 _shownOpen = open;
-                Note.text = shop.IsOpen ? "Click a piece to buy it. The numbers: what is best for you, in that order." : "You can buy and sell at your fountain, or while fallen.";
+                Note.text = shop.IsOpen ? "Click a piece to buy it, or as much of it as you can pay. The numbers: what is best for you, in that order." : "You can buy and sell at your fountain, or while fallen.";
             }
             for (int i = 0; i < _cards.Length; i++) Write(_cards[i], in shop[i]);
             if (hud.Advice.Version != _shownAdvice)
@@ -205,17 +207,18 @@ namespace HollowCrown.View
         private static void Write(ShopCard card, in ShopOffer offer)
         {
             int price = offer.HandedIn < 0 ? offer.Price : ~offer.Price;
-            if (price != card.ShownPrice)
+            if (price != card.ShownPrice || offer.PartsPrice != card.ShownParts)
             {
                 card.ShownPrice = price;
-                card.Price.text = offer.Price.ToString(CultureInfo.InvariantCulture) + (offer.HandedIn < 0 ? "" : " swap");
+                card.ShownParts = offer.PartsPrice;
+                card.Price.text = (offer.PartsPrice > 0 ? offer.PartsPrice.ToString(CultureInfo.InvariantCulture) + " of " : "") + offer.Price.ToString(CultureInfo.InvariantCulture) + (offer.HandedIn < 0 ? "" : " swap");
             }
             bool had = offer.Refusal == ShopRefusal.None;
-            int state = (offer.CanBuy ? 1 : 0) | (offer.Affordable ? 2 : 0) | (had ? 4 : 0);
+            int state = (offer.CanBuy ? 1 : 0) | (offer.Affordable ? 2 : 0) | (had ? 4 : 0) | (offer.PartsPrice > 0 ? 8 : 0);
             if (state == card.ShownState) return;
             card.ShownState = state;
-            OwnHudView.Border(card.Root, offer.CanBuy ? OwnHudView.Gold : OwnHudView.Trim);
-            card.Price.style.color = offer.Affordable ? OwnHudView.Gold : TooDear;
+            OwnHudView.Border(card.Root, offer.CanBuy ? OwnHudView.Gold : offer.Sells ? Begins : OwnHudView.Trim);
+            card.Price.style.color = offer.Affordable ? OwnHudView.Gold : offer.Sells ? Begins : TooDear;
             card.Root.style.opacity = had ? 1f : 0.45f;
         }
 
@@ -237,7 +240,7 @@ namespace HollowCrown.View
             Place(card.Price, 14, CardPicture + 5f, 21f);
             card.Price.style.unityFontStyleAndWeight = FontStyle.Bold;
             Place(card.Place, 14, CardWidth - 22f, 21f);
-            card.Place.style.color = CandleLight;
+            card.Place.style.color = Begins;
             card.Place.style.unityFontStyleAndWeight = FontStyle.Bold;
             card.Root.Add(card.Name);
             card.Root.Add(card.Price);

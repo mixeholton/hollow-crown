@@ -45,6 +45,7 @@ namespace HollowCrown.View
         public TowersView? Towers { get; private set; }
         public DangerView? Danger { get; private set; }
         public GreyedWorld? Grey { get; private set; }
+        public DarkWorld? Dark { get; private set; }
         public OwnHudView? Hud { get; private set; }
         public ShopView? Shop { get; private set; }
         public UnitBarsView? Bars { get; private set; }
@@ -91,6 +92,7 @@ namespace HollowCrown.View
             Towers = new TowersView(transform, materials, _team);
             Meant = new MeantView(transform, materials);
             Grey = new GreyedWorld();
+            Dark = new DarkWorld(content.Map, Connection.Link.Fog);
             Crown = new CrownView(transform, materials.Objective!);
             VisualElement root = OwnHudView.CreateDocument(transform).rootVisualElement;
             Hud = new OwnHudView(root, _map);
@@ -138,6 +140,7 @@ namespace HollowCrown.View
             Casts?.Apply(Connection.Casts);
             Towers?.Apply(Connection.Towers, now);
             Grey?.Apply(Connection.Link.Hud.IsShown && Connection.Link.Hud.IsDead, now);
+            Dark?.Apply(now);
             Crown.Apply(Connection.Link.View.News, Connection.Scene);
             Marker.Apply(Controls.Marker, now);
             Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground, lean) ?? default);
@@ -196,6 +199,8 @@ namespace HollowCrown.View
             Towers = null;
             Grey?.Dispose();
             Grey = null;
+            Dark?.Dispose();
+            Dark = null;
             Crown?.Dispose();
             Crown = null;
             _map?.Disable();

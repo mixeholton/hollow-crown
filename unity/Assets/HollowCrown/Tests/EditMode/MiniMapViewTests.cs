@@ -65,7 +65,7 @@ namespace HollowCrown.Tests
             _me = session.Team1[0];
             _controls = new PlayerControls(new ClaimantKits(Content, Wire), _me.Id, TeamId.Team1);
             for (int a = 0; a < Wire.ArchetypeCount; a++)
-                if (Wire.Archetype(a) == _me.Archetype) _controls.Frame(a, _me.Position, true, new Vec2(20, 55), Pointed.None);
+                if (Wire.Archetype(a) == _me.Archetype) _controls.Frame(a, _me.Position, true, new Vec2(20, 64), Pointed.None);
             session.Match.Step();
             Snapshot snapshot = _snapshot = new Snapshot();
             snapshot.Capture(session.World, TeamId.Team1, Wire);
@@ -145,7 +145,7 @@ namespace HollowCrown.Tests
             _shop.Show(true);
             RuntimePanels.Layout();
             Assert.That(window.Overlaps(_shop.Window.worldBound), Is.False);
-            foreach (Vec2 p in new[] { new Vec2(1f, 1f), new Vec2(80f, 55f), new Vec2(159f, 100f) })
+            foreach (Vec2 p in new[] { new Vec2(1f, 1f), new Vec2(110f, 64f), new Vec2(219f, 160f) })
             {
                 Assert.That(map.Contains(_map.PlaceOf(p)), Is.True);
                 Assert.That(Vec2.Distance(_map.GroundAt(_map.PlaceOf(p)), p), Is.LessThan(0.01f));
@@ -241,7 +241,7 @@ namespace HollowCrown.Tests
         {
             Assert.That((_map.Fog.width, _map.Fog.height), Is.EqualTo((_fog.Columns, _fog.Rows)));
             Assert.That(_map.Fog.GetPixels32(), Is.All.EqualTo(MiniMapView.FogColour), "nothing seen before the first snapshot");
-            var middle = new Vec2(80.5f, 55.5f);
+            var middle = new Vec2(110.5f, 64.5f);
             int Clear()
             {
                 Color32[] cells = _map.Fog.GetPixels32();
@@ -258,12 +258,12 @@ namespace HollowCrown.Tests
             Frame();
             Assert.That(Clear(), Is.GreaterThan(500), "the own half's structures see");
             Assert.That(_map.Fog.GetPixel((int)_me.Position.X, (int)_me.Position.Y).a, Is.Zero);
-            Assert.That(_map.Fog.GetPixel(80, 55).a, Is.GreaterThan(0f));
+            Assert.That(_map.Fog.GetPixel(110, 64).a, Is.GreaterThan(0f));
             _session.World.Lanterns.Add(TeamId.Team1, middle, 7f, _session.World.Tick + 300);
             Step(3);
             Frame();
             Clear();
-            Assert.That(_map.Fog.GetPixel(80, 55).a, Is.Zero);
+            Assert.That(_map.Fog.GetPixel(110, 64).a, Is.Zero);
         }
 
         [Test]

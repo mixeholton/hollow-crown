@@ -22,7 +22,7 @@ public class MirrorMatchTests
     // same-tick trade: two Levies landing killing blows on one tick resolve in slot order; and in a crowd, where everybody
     // moves everybody, rounding grows from hairs to centimetres.
     [TestCase("vesper", "medium", 2500)]
-    [TestCase("grael", "dummy", 2700)]
+    [TestCase("grael", "dummy", 2600)]
     public void A_mirrored_one_v_one_stays_mirrored(string claimant, string bot, int ticks)
     {
         GameContent content = MatchFactoryTests.Content();

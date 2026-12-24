@@ -112,12 +112,12 @@ public class JungleTests
     [Test]
     public void Camps_spawn_at_their_first_time_with_mirrored_layouts_on_the_east_half()
     {
-        Assert.That(_world.Camps, Has.Count.EqualTo(8 + 2), "eight camps and two Gaoler pits");
+        Assert.That(_world.Camps, Has.Count.EqualTo(10 + 2), "ten camps and two Gaoler pits");
         RunTo(Ticks(90) - 1);
         Assert.That(_world.Units.Count, Is.EqualTo(0));
 
         _match.Step();
-        Assert.That(_world.Units.Count, Is.EqualTo(2 * (3 + 1 + 4 + 1)), "every camp, all members");
+        Assert.That(_world.Units.Count, Is.EqualTo(2 * (3 + 1 + 4 + 4 + 1)), "every camp, all members");
 
         MapDefinition map = Map();
         CampState west = Camp("west_wolves"), east = Camp("east_wolves");
@@ -243,6 +243,94 @@ public class JungleTests
         _world.Commands.Enqueue(Command.Move(second.Id, boarCamp.Position + V(30f, 0)));
         Run(150);
         Assert.That(boar.Brain.Mode, Is.Not.EqualTo(BrainMode.Fighting), "both gone: it resets");
+    }
+
+    /// <summary>The owner at the Hound (2026-12-24): one is chased out of its zone while the others go on striking it.</summary>
+    [TestCase(11f, TestName = "One_who_leads_it_to_the_end_of_its_leash_is_let_go_for_those_still_at_it")]
+    [TestCase(30f, TestName = "One_who_runs_far_shooting_back_is_let_go_for_those_still_at_it")]
+    public void It_turns_on_those_who_stay(float away)
+    {
+        RunTo(Ticks(90));
+        CampState boarCamp = Camp("west_boars");
+        Unit boar = Member(boarCamp, 0);
+        Vec2 home = boar.Brain.Home;
+        Unit runner = Hero(home + V(-2f, 0)), stays = Hero(home + V(2f, 0));
+        stays.Stats.SetBase(StatId.AttackRange, 9f); // strikes from the camp wherever the boar goes
+        _world.Commands.Enqueue(Command.Attack(runner.Id, boar.Id));
+        Run(40);
+        _world.Commands.Enqueue(Command.Attack(stays.Id, boar.Id));
+        _world.Commands.Enqueue(Command.Move(runner.Id, home + V(-away, 0)));
+        float furthest = 0f;
+        for (int i = 0; i < 150; i++)
+        {
+            _match.Step();
+            _world.Combat.Deal(runner, boar, DamageType.True, 1f); // the last to strike it in every tick, as from a wound that burns
+            Assert.That(boar.Brain.Mode, Is.EqualTo(BrainMode.Fighting), $"tick {i}: it never gives up while somebody at the camp strikes it");
+            furthest = Math.Max(furthest, Vec2.Distance(boar.Position, home));
+        }
+        Assert.That(boar.Order.Target, Is.EqualTo(stays.Id));
+        Assert.That(furthest, Is.LessThan(MonsterSystem.LeashRange + 0.5f));
+    }
+
+    [Test]
+    public void Of_those_who_stay_it_turns_on_the_last_to_strike_and_of_two_at_once_on_the_nearer()
+    {
+        RunTo(Ticks(90));
+        CampState boarCamp = Camp("west_boars");
+        Unit boar = Member(boarCamp, 0);
+        Vec2 home = boar.Brain.Home;
+        Unit first = Hero(home + V(-2f, 0)), far = Hero(home + V(6f, 0)), near = Hero(home + V(0, 4f)), before = Hero(home + V(0, -2f));
+        void Strike(Unit by) => _world.Combat.Deal(by, boar, DamageType.True, 1f);
+        void Leaves(Unit who)
+        {
+            who.Position = home + V(-30f, 0);
+            Run(1);
+        }
+        Run(3); // nothing from before it stood there counts
+        Strike(first);
+        Run(1);
+        Assert.That(boar.Order.Target, Is.EqualTo(first.Id));
+        Strike(far); // it is noted before the third, and once more after it
+        Strike(before);
+        Run(2);
+        Strike(far);
+        Strike(near);
+        Run(1);
+        Leaves(first);
+        Assert.That(boar.Order.Target, Is.EqualTo(near.Id), "struck together: the nearer");
+        Leaves(near);
+        Assert.That(boar.Order.Target, Is.EqualTo(far.Id), "then the other of the two, though a third stands nearer who struck earlier");
+        Run((int)Targeting.CallForHelpTicks);
+        Leaves(far);
+        Assert.That(boar.Brain.Mode, Is.Not.EqualTo(BrainMode.Fighting), "the third has not struck it for too long");
+    }
+
+    [Test]
+    public void It_remembers_the_latest_eight_and_the_state_hash_knows_them()
+    {
+        RunTo(Ticks(90));
+        Unit boar = Member(Camp("west_boars"), 0);
+        var heroes = new Unit[RecentAttackers.Capacity + 1];
+        for (int i = 0; i < heroes.Length; i++) heroes[i] = Hero(boar.Position + V(2f, 0));
+        void Strike(Unit by)
+        {
+            _world.Combat.Deal(by, boar, DamageType.True, 1f);
+            Run(1);
+        }
+        for (int i = 0; i < RecentAttackers.Capacity; i++) Strike(heroes[i]);
+        Strike(heroes[0]); // again: now the second is the one longest ago
+        Strike(heroes[^1]);
+        RecentAttackers struck = boar.Brain.Struck;
+        Assert.That(Enumerable.Range(0, struck.Count).Select(struck.Who), Is.EquivalentTo(heroes.Where((_, i) => i != 1).Select(u => u.Id)));
+
+        ulong Hash() => new StateHasher().Hash(_world);
+        ulong was = Hash();
+        System.Reflection.MethodInfo note = typeof(RecentAttackers).GetMethod("Note", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        note.Invoke(struck, new object[] { heroes[0].Id, _world.Tick + 1 });
+        Assert.That(Hash(), Is.Not.EqualTo(was), "when");
+        was = Hash();
+        typeof(UnitBrain).GetProperty(nameof(UnitBrain.HeatedSinceTick))!.SetValue(boar.Brain, 7L);
+        Assert.That(Hash(), Is.Not.EqualTo(was), "and since when a Bulwark has been at one");
     }
 
     [Test]

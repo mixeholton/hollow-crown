@@ -66,6 +66,16 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Brain.Group);
                 WriteInt((int)unit.Brain.Mode);
                 WriteLong(unit.Brain.CalmSinceTick);
+                WriteInt(unit.Brain.HeatedBy.Index);
+                WriteInt(unit.Brain.HeatedBy.Generation);
+                WriteLong(unit.Brain.HeatedSinceTick);
+                WriteInt(unit.Brain.Struck.Count);
+                for (int k = 0; k < unit.Brain.Struck.Count; k++)
+                {
+                    WriteInt(unit.Brain.Struck.Who(k).Index);
+                    WriteInt(unit.Brain.Struck.Who(k).Generation);
+                    WriteLong(unit.Brain.Struck.When(k));
+                }
                 WriteInt(unit.IsInvulnerable ? 1 : 0);
                 WriteFloat(unit.StructureDamageMultiplier);
                 WriteFloat(unit.ClaimantAttackBonus);

@@ -61,6 +61,8 @@ public class TeamFogTests
         int exact = 0, rebuilds = 0, lanterns = 0, dimmed = 0;
         while (world.Tick < 6 * 1800)
         {
+            if (world.Tick is 4 * 1800 or 5 * 1800) // the bots may not cast a darkness in these minutes
+                foreach (Unit u in live.Session.Team1.Concat(live.Session.Team2)) u.Statuses.Add(StatusKind.Nearsight, default, u.Id, world.Tick, 150, 0.6f);
             live.Step();
             bool rebuilt = world.Tick % VisionSystem.UpdateTicks == 1;
             for (int t = 0; t < 2; t++)
@@ -134,13 +136,13 @@ public class TeamFogTests
         int Lit()
         {
             int lit = 0;
-            for (int row = 40; row < 72; row++)
-                for (int col = 64; col < 98; col++)
+            for (int row = 49; row < 81; row++)
+                for (int col = 94; col < 128; col++)
                     if (fog.Sees(col, row)) lit++;
             return lit;
         }
         int others = Lit(); // a Bulwark's light reaches in
-        me.Position = new Vec2(80.5f, 55.5f);
+        me.Position = new Vec2(110.5f, 64.5f);
         for (int i = 0; i < 3; i++) session.Match.Step();
         fog.Update(Sent(world, TeamId.Team1));
         int light = Lit();
@@ -187,11 +189,11 @@ public class TeamFogTests
         int Dim(Snapshot s) => s[s.Private(0).View].Dim;
         Cross(s => Assert.That((s.LanternCount, Dim(s)), Is.EqualTo((0, 0))));
         int quiet = Cross(_ => { });
-        world.Lanterns.Add(TeamId.Team1, new Vec2(80f, 55f), 7f, world.Tick + 5);
+        world.Lanterns.Add(TeamId.Team1, new Vec2(110f, 64f), 7f, world.Tick + 5);
         int lit = Cross(s => Assert.That(s.LanternCount, Is.EqualTo(1)));
         Assert.That(lit, Is.GreaterThan(quiet));
         Assert.That(Cross(s => Assert.That(s.Lantern(0).RadiusCm, Is.EqualTo(700))), Is.LessThan(lit), "standing, it is one bit");
-        world.Lanterns.Add(TeamId.Team1, new Vec2(90f, 55f), 6f, world.Tick + 9);
+        world.Lanterns.Add(TeamId.Team1, new Vec2(120f, 64f), 6f, world.Tick + 9);
         Cross(s => Assert.That((s.LanternCount, s.Lantern(1).RadiusCm), Is.EqualTo((2, 600))));
         for (int i = 0; i < 4; i++) Cross(_ => { });
         Assert.That((last.LanternCount, last.Lantern(0).RadiusCm), Is.EqualTo((1, 600)), "the first burnt out");

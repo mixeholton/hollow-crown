@@ -6,6 +6,7 @@ using HollowCrown.Net;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Maps;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Tests.Setup;
@@ -21,7 +22,7 @@ public class PointingTests
     private static readonly WireContent Wire = new WireContent(Content);
     /// <summary>The camera's 56 degrees down, looking north: a metre up is 0.67 m further back on the ground.</summary>
     private static readonly Vec2 Lean = new Vec2(0f, 0.6745f);
-    private static readonly Vec2 Field = new Vec2(80f, 40f);
+    private static readonly Vec2 Field = Content.Map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position;
 
     /// <summary>Kesh with an ally against two, on open ground, and as many Levies as a test asks for.</summary>
     private sealed class Rig

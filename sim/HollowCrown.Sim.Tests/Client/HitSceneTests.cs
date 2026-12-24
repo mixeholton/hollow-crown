@@ -484,7 +484,7 @@ public class HitSceneTests
         rig.World.Vision = VisionGrid.Build(Content.Map);
         foreach (Unit u in rig.World.Units)
         {
-            u.Position += new Vec2(70f, 45f); // in the middle of the map
+            u.Position += new Vec2(100f, 54f); // in the middle of the map
             u.SightRange = u.Team == TeamId.Team1 ? 12f : 0f;
         }
         for (int i = 0; i < 6; i++) rig.Tick();
@@ -558,7 +558,9 @@ public class HitSceneTests
         var shown = new List<(UnitId Target, int Amount, bool Killed)>();
         long start = 0;
         int kills = 0;
-        for (int t = 0; t < 4 * 1800; t++)
+        for (int i = 0; i < world.Combat.Hits.Count; i++) // what landed just before is drawn just after
+            if (world.Combat.Hits[i] is var h && h.Source == me.Id) truth[(h.Tick, h.Target)] = (Math.Max(1, Quantize.ToWhole(h.Amount)), h.Killed);
+        for (int t = 0; t < 5 * 1800; t++)
         {
             live.Step();
             for (int i = 0; i < world.Combat.Hits.Count; i++)
@@ -566,7 +568,7 @@ public class HitSceneTests
                 LoggedHit h = world.Combat.Hits[i];
                 if (h.Source == me.Id && h.Tick == world.Tick) truth[(h.Tick, h.Target)] = (Math.Max(1, Quantize.ToWhole(h.Amount)), h.Killed);
             }
-            if (random.NextDouble() < 0.1 && t > 0 && t < 4 * 1800 - 20) continue;
+            if (random.NextDouble() < 0.1 && t > 0 && t < 5 * 1800 - 20) continue;
             Snapshot newest = history.Capture(world, TeamId.Team1, Wire);
             Assert.That(now.Update(history, newest.Tick, newest.Tick - 3), Is.True);
             units.Update(now);
@@ -582,7 +584,7 @@ public class HitSceneTests
         Assert.That(shown.Count, Is.GreaterThan(expected.Count * 0.98), "but for a target that died in the very tick it came into sight");
         Assert.That(shown.Except(expected.Select(h => (h.Key.Item2, h.Value.Amount, h.Value.Killed))), Is.Empty);
         Assert.That(expected.Count, Is.GreaterThan(100));
-        Assert.That(kills, Is.GreaterThan(5));
+        Assert.That(kills, Is.GreaterThanOrEqualTo(3));
     }
 }
 

@@ -78,7 +78,7 @@ namespace HollowCrown.View
             int piece = _shop.PieceAt(at);
             if (piece >= 0)
             {
-                if (model.Shop[piece].CanBuy) controls.Buy(piece);
+                if (model.Shop[piece].Sells) controls.Buy(piece); // the whole, or what can be paid of it
                 return;
             }
             int held = _shop.HeldAt(at);

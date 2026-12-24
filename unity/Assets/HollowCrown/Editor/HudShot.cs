@@ -159,6 +159,7 @@ namespace HollowCrown.Editor
             UnitId id = me.Id;
             TeamId team = me.Team;
             var root = new GameObject("Units");
+            using (var dark = new DarkWorld(content.Map, fog))
             using (var views = new UnitViews(root.transform, materials))
             using (var ground = new FieldView(root.transform, materials))
             using (var landing = new CastGroundView(root.transform, materials, effects))
@@ -168,6 +169,7 @@ namespace HollowCrown.Editor
                 drawn.Update(interpolator);
                 views.Apply(drawn, 0, hits);
                 structures.Apply(known, 0, hits);
+                dark.Apply(0);
                 ground.Apply(field);
                 landing.Apply(casts);
                 PlayerCamera.Look(camera, me.Position);
