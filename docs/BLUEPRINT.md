@@ -564,6 +564,12 @@ Claimants, the crown only when ahead. **[Guessing]** 41 is one deterministic run
 above even, not a margin; dodging is the next skill if Hard must pull further ahead. The twelve-match numbers
 below are history.
 
+**Aiming ahead (`BotSkills.Ahead`, `BotProfile.Leads`; Hard alone):** a spell on the ground or in a line goes where a
+walking target will be when it arrives, after what the bot sees late, the wind-up and the flight or delay, at most 4 m
+ahead. What it knows of the walk is what its team saw (`Sighting.Moved`), nothing across the dark or a dash.
+**[Certain]** On the wider map Hard beat Medium in 46 of 64 matches with it, 32 of 64 without: the largest gap measured
+between the two. A player gets out of it by turning.
+
 **[Certain] The table's first numbers (400/250/150 ms) made no difference:** Hard beat that Easy 6 of 12. Taking
 Easy's traits one at a time onto Hard, none mattered at that size (each won 6 to 8 of 12 against plain Hard), but at
 the extremes they do: a 2 s reaction won 2 of 12, never casting 3 of 12. **[Likely]** The reason is that these
@@ -843,6 +849,7 @@ Grim, but with wit; readable bright team colours on top of a muted world.
 | Jungle | **The Hollows** |
 | Jungle camps | **Wolfwardens** (wolf pack), **Stone Golems**, **Ravens**, **Boar Pens** (content/monsters/camps.json) |
 | Items | **Regalia** |
+| The way out of a base | **The servants' passage**: a stair at home, a grate on the lane |
 | Map | **The Hollow Court** (three roads: **King's Road** in the middle, **the Moat** and **the Orchard** on the sides) |
 | Big objective | **The Hollow Crown** (see below) |
 | Siege objective | **The Gaoler**: a giant jailer in the dungeons; killing him gives your Levies battering rams for 3 minutes |
@@ -868,8 +875,8 @@ what makes "don't hit a Claimant inside their Levies" a lesson players learn.
 
 A Bulwark shoots enemies within 8 m (body to body), a Levy before a Claimant, and keeps its target while it stays
 in range. An enemy Claimant who hurts an allied Claimant inside its range takes over at once. Structures and
-neutrals are never targeted; damage grows 4 per minute. Against a Claimant it is ×1.25 at once and ×0.25 more for every
-second without a pause, up to ×2.5; whoever leaves its reach starts over. Bulwarks fall in order, outermost first (an inner one is
+neutrals are never targeted; damage grows 4 per minute. Against a Claimant it is ×1.25 at once and ×0.35 more for every
+second without a pause, up to ×3.25 (the owner's second and third playtests); whoever leaves its reach starts over. Bulwarks fall in order, outermost first (an inner one is
 invulnerable while an outer one stands on its lane). Two more, the guards, stand before each Throne on no lane (tier
 4: 1800 health, 150 damage, 100 gold; the map loader wants them within 12 m of it). They are invulnerable until one of
 their team's lanes has lost every Bulwark, and the Throne is until then and while a guard stands. Brains never pick invulnerable targets. Structures shut their footprint in the walking
@@ -1003,6 +1010,15 @@ any enemy or monster damage (including on the tick it starts), stun, silence, kn
 order. Pressing Recall again does not restart it. **Fountain** (`Economy/FountainSystem`): a Claimant whose centre
 is inside its own team's spawn circle regains 20% of its max health and resource a second; enemies, Levies and
 anyone just outside get nothing. (Nothing shoots intruders yet, and the Throne never attacks: diving the fountain is unpunished. Decide after playtests.)
+
+**The servants' passages** (`Maps/Passage`, `Economy/PassageSystem`, `passages` in the map, `passageSeconds`; the owner's
+third playtest: "not that long of a walk or make portal"). A stair beside each fountain, one towards the Moat and one
+towards the Orchard. A Claimant who stands on it for 1.5 s, unhurt and free to act, comes out by the grate beside the
+team's own second Bulwark of that lane. Only its own team, only outwards, never Levies, and shut for good once that
+Bulwark has fallen: a way to the front itself would make dying cost nothing, and the Bulwark is worth more for it. To
+the middle of the Moat it is 41 s on foot and some 25 s through the passage, of the Orchard 35 s and some 22 s. Everybody knows whether one is
+open, since it follows from which Bulwarks stand (`MatchNews.IsOpen`), so nothing new is on the wire. Bots take it for
+a long way it shortens by 35 m or more (`BotSkills.Travel`). Drawn by `PassagesView`, boarded up when shut; the own ones are on the minimap.
 
 ### Signature mechanic: the Hollow Crown itself
 

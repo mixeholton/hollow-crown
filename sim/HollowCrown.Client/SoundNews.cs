@@ -49,7 +49,7 @@ namespace HollowCrown.Client
             {
                 if (hud.Channel == HudChannel.Recall) Flat(Cue.Recall, SoundRank.Mine);
                 else if (hud.Channel == HudChannel.Claim) Flat(Cue.Claim, SoundRank.Mine);
-                else if (_channel == HudChannel.Recall && _lastShare > 0.95f) Flat(Cue.Home, SoundRank.Mine);
+                else if ((_channel == HudChannel.Recall || _channel == HudChannel.Passage) && _lastShare > 0.95f) Flat(Cue.Home, SoundRank.Mine);
             }
             if (hud.IsDead || hud.HealthShare > HeartShare || hud.HealthShare <= 0f) return;
             if ((_now - _beatAt) * SimInfo.SecondsPerTick < (hud.HealthShare > RacingShare ? 1.0 : 0.7)) return;

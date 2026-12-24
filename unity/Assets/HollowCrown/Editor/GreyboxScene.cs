@@ -107,16 +107,23 @@ namespace HollowCrown.Editor
             var wire = new WireContent(content);
             var root = new GameObject("Structures");
             var structures = new StructuresView(root.transform, view.Materials, new UnitLooks(content, wire));
-            structures.Apply(new ClientMatchView(content, wire, TeamId.Team1), 0);
+            var known = new ClientMatchView(content, wire, TeamId.Team1);
+            structures.Apply(known, 0);
+            var passages = new PassagesView(root.transform, view.Materials, content.Map);
+            known.News.SetBulwark(content.Map.KeeperOf(content.Map.Passages[2]), false); // one shut, to see it so
+            passages.Apply(known.News);
             Shot(camera, 1600, 1000, "greybox.png");
             PlayerCamera.Look(camera, new Vec2(5f, 64f));
             Shot(camera, 1920, 1080, "greybox-fountain.png");
+            PlayerCamera.Look(camera, content.Map.Passages[0].Exit);
+            Shot(camera, 1920, 1080, "greybox-passage.png");
             PlayerCamera.Look(camera, new Vec2(40f, 104f));
             Shot(camera, 1920, 1080, "greybox-moat.png");
             PlayerCamera.Look(camera, new Vec2(66f, 22f));
             Shot(camera, 1920, 1080, "greybox-orchard.png");
             PlayerCamera.Look(camera, new Vec2(110f, 112f));
             Shot(camera, 1920, 1080, "greybox-pit.png");
+            passages.Dispose();
             structures.Dispose(); // a fight has its own
             Object.DestroyImmediate(root);
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));

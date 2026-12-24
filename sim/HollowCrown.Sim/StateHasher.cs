@@ -85,6 +85,7 @@ namespace HollowCrown.Sim
                 WriteLong(unit.RespawnAtTick);
                 WriteLong(unit.ClaimStartTick);
                 WriteLong(unit.RecallStartTick);
+                WriteLong(unit.DoorSinceTick);
                 WriteInt(unit.BallistaDeployed ? 1 : 0);
                 WriteLong(unit.BallistaReadyTick);
                 WriteInt(unit.BallistaSource.Value);

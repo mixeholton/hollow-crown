@@ -119,8 +119,9 @@ namespace HollowCrown.Sim.Maps
     {
         internal MapDefinition(string id, float width, float height, MapSymmetry symmetry, Vec2[] boundary,
             IReadOnlyList<Vec2[]> walls, IReadOnlyList<Vec2[]> brush, IReadOnlyList<Lane> lanes, IReadOnlyList<TeamSpawn> spawns,
-            IReadOnlyList<StructurePlacement> structures, IReadOnlyList<CampPlacement> camps, IReadOnlyList<ObjectivePlacement> objectives)
+            IReadOnlyList<StructurePlacement> structures, IReadOnlyList<CampPlacement> camps, IReadOnlyList<ObjectivePlacement> objectives, IReadOnlyList<Passage> passages)
         {
+            Passages = passages;
             Id = id;
             Width = width;
             Height = height;
@@ -151,6 +152,22 @@ namespace HollowCrown.Sim.Maps
         public IReadOnlyList<StructurePlacement> Structures { get; }
         public IReadOnlyList<CampPlacement> Camps { get; }
         public IReadOnlyList<ObjectivePlacement> Objectives { get; }
+        /// <summary>The ways out of the bases; none on a small map.</summary>
+        public IReadOnlyList<Passage> Passages { get; }
+
+        /// <summary>Which Bulwark keeps a passage, counted among the map's Bulwarks alone, as the news lists them; −1 if none does.</summary>
+        public int KeeperOf(Passage passage)
+        {
+            int bulwark = 0;
+            for (int i = 0; i < Structures.Count; i++)
+            {
+                StructurePlacement s = Structures[i];
+                if (s.Kind != StructureKind.Bulwark) continue;
+                if (passage.IsKeptBy(s.Team, s.Lane, s.Tier)) return bulwark;
+                bulwark++;
+            }
+            return -1;
+        }
 
         /// <summary>Inside the boundary and not inside any wall.</summary>
         public bool IsWalkable(Vec2 p)

@@ -21,14 +21,14 @@ namespace HollowCrown.View
         /// <summary>HUD units (1080 to the screen's height) to a metre of map.</summary>
         public const float Scale = 1.6f;
         public const float Margin = 12f;
-        public const float ClaimantRadius = 7f, LevyRadius = 2.2f, MonsterRadius = 3.6f, GreatRadius = 6f, DeviceRadius = 3f, StructureRadius = 3.6f, CrownRadius = 4.5f, Outline = 1.6f;
+        public const float ClaimantRadius = 7f, LevyRadius = 2.2f, MonsterRadius = 3.6f, GreatRadius = 6f, DeviceRadius = 3f, StructureRadius = 3.6f, CrownRadius = 4.5f, DoorRadius = 3f, Outline = 1.6f;
         /// <summary>How much of its colour the mark of an enemy last seen keeps.</summary>
         public const float RememberedAlpha = 0.45f;
 
         public static readonly Color32
             GroundColour = new Color32(74, 88, 76, 255), LaneColour = new Color32(140, 128, 98, 255), BrushColour = new Color32(44, 122, 56, 255),
             WallColour = new Color32(20, 19, 25, 255), OutlineColour = new Color32(8, 8, 12, 255), OwnOutline = new Color32(245, 245, 250, 255),
-            CrownColour = new Color32(244, 206, 84, 255), GreatColour = PalaceProps.Candlelight, EyeColour = new Color32(240, 240, 245, 220),
+            CrownColour = new Color32(244, 206, 84, 255), GreatColour = PalaceProps.Candlelight, DoorColour = new Color32(236, 214, 178, 255), EyeColour = new Color32(240, 240, 245, 220),
             FogColour = new Color32(6, 6, 12, 165), ClearColour = new Color32(6, 6, 12, 0);
 
         private static readonly Vector2[] Square = Polygon(4, Mathf.PI / 4f, Mathf.Sqrt(2f)), Diamond = Polygon(4, 0f, 1.25f), Disc = Polygon(14, 0f, 1f);
@@ -40,10 +40,10 @@ namespace HollowCrown.View
         private readonly TeamFog _fog;
         private readonly Color32[] _cells;
         private int _fogUpdate = -1;
-        // Two squares a unit, two discs a Claimant, the Crown.
-        private readonly Vector2[] _points = new Vector2[2 * Snapshot.MaxUnits * 8 + 4 * Snapshot.MaxClaimants * 2 * 14 + 8];
-        private readonly Color32[] _colours = new Color32[2 * Snapshot.MaxUnits * 8 + 4 * Snapshot.MaxClaimants * 2 * 14 + 8];
-        private readonly int[] _sides = new int[4 * Snapshot.MaxUnits + 8 * Snapshot.MaxClaimants + 2];
+        // Two squares a unit, two discs a Claimant, the Crown; twelve ends of passages at two diamonds each.
+        private readonly Vector2[] _points = new Vector2[2 * Snapshot.MaxUnits * 8 + 4 * Snapshot.MaxClaimants * 2 * 14 + 8 + 96];
+        private readonly Color32[] _colours = new Color32[2 * Snapshot.MaxUnits * 8 + 4 * Snapshot.MaxClaimants * 2 * 14 + 8 + 96];
+        private readonly int[] _sides = new int[4 * Snapshot.MaxUnits + 8 * Snapshot.MaxClaimants + 2 + 24];
         private int _pointCount, _shapeCount;
         private readonly Vec2[] _corners = new Vec2[4];
 
@@ -127,6 +127,12 @@ namespace HollowCrown.View
             ApplyFog();
             _pointCount = 0;
             _shapeCount = 0;
+            foreach (Vec2 door in _map.Doors) // under everybody
+            {
+                Vector2 at = At(door);
+                Shape(Diamond, at, DoorRadius + Outline, OutlineColour);
+                Shape(Diamond, at, DoorRadius, DoorColour);
+            }
             for (int i = 0; i < _map.Count; i++) Mark(in _map[i]);
             if (_map.Crown is Vec2 crown)
             {

@@ -212,7 +212,7 @@ namespace HollowCrown.Client
         /// </summary>
         private World Layout(GameContent content)
         {
-            var world = new World(MatchFactory.UnitCapacity, 1);
+            var world = new World(MatchFactory.UnitCapacity, 1) { Passages = content.Map.Passages };
             StructureSetup.SpawnAll(world, content.Map, content.Structures);
             CampSystem.Setup(world, content.Map, content.Monsters);
             CrownSystem.Setup(world, content.Map, content.Crown);

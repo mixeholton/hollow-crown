@@ -469,7 +469,7 @@ public class SoundSceneTests
     [Test]
     public void In_a_match_every_spell_near_by_is_heard_as_it_goes_off()
     {
-        var live = new LiveMatch(4);
+        var live = new LiveMatch(5);
         Unit me = live.Session.Team1[2];
         var history = new SnapshotHistory();
         var now = new SnapshotInterpolator();

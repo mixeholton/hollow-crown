@@ -131,4 +131,45 @@ public class PerceptionHistoryTests
         for (int i = 0; i < 100; i++) Tick();
         Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0));
     }
+
+    /// <summary>What a bot that aims ahead goes by: how one in sight walks, and nothing of one that is thrown or was out of sight.</summary>
+    [Test]
+    public void It_knows_how_whoever_is_in_sight_walks()
+    {
+        Unit enemy = Add(TeamId.Team2, new Vec2(9, 10));
+        Vec2 Moved(int ago)
+        {
+            TeamPerception p = _history.Ago(ago);
+            for (int i = 0; i < p.Count; i++) if (p[i].Id == enemy.Id) return p[i].Moved;
+            throw new InvalidOperationException("not known");
+        }
+        Tick();
+        Assert.That(Moved(0), Is.EqualTo(Vec2.Zero), "only just seen");
+        for (int i = 0; i < 4; i++)
+        {
+            enemy.Position += new Vec2(0f, 0.15f);
+            Tick();
+            Assert.That(Vec2.Distance(Moved(0), new Vec2(0f, 0.15f)), Is.LessThan(1e-4f));
+        }
+        Tick();
+        Assert.That(Moved(0), Is.EqualTo(Vec2.Zero), "it stands");
+        Assert.That(Vec2.Distance(Moved(2), new Vec2(0f, 0.15f)), Is.LessThan(1e-4f), "whoever sees late sees it walk still");
+        enemy.Position -= new Vec2(0f, 1f);
+        Tick();
+        Assert.That(Moved(0), Is.EqualTo(Vec2.Zero), "nobody walks a metre in a tick");
+
+        Vec2 near = enemy.Position;
+        enemy.Position = new Vec2(18, 10); // out of the scout's sight, and back
+        for (int i = 0; i < 60; i++) Tick(); // so long that the way, over the time, would pass for a walk
+        Assert.That(Sees(_history.Live, enemy), Is.False);
+        enemy.Position = near + new Vec2(0f, 0.3f);
+        for (int i = 0; i < 10 && !Sees(_history.Live, enemy); i++) Tick();
+        Assert.That(Sees(_history.Live, enemy), Is.True);
+        Assert.That(Moved(0), Is.EqualTo(Vec2.Zero), "what it did in the dark is not known");
+
+        enemy.Position += new Vec2(0f, 0.3f);
+        _match.Step(); // a tick nobody looked at
+        Tick();
+        Assert.That(Vec2.Distance(Moved(0), new Vec2(0f, 0.15f)), Is.LessThan(1e-4f), "metres a tick, not metres since the last look");
+    }
 }

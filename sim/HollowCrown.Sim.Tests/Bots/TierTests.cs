@@ -42,12 +42,36 @@ public class TierTests
     public void The_copy_helpers_keep_every_flag_they_do_not_set()
     {
         BotProfile all = BotProfile.Hard.Jungling().Grouping();
-        Assert.That(all.TakesObjectives && all.Jungles && all.Groups, Is.True);
+        Assert.That(all.TakesObjectives && all.Jungles && all.Groups && all.Leads && all.LeavingObjectives().Leads, Is.True);
+        Assert.That((BotProfile.Easy.Leads, BotProfile.Medium.Leads), Is.EqualTo((false, false)));
         BotProfile lanes = all.LeavingObjectives();
         Assert.That((lanes.TakesObjectives, lanes.Jungles, lanes.Groups), Is.EqualTo((false, true, true)));
         Assert.That((lanes.Jungling().TakesObjectives, lanes.Grouping().TakesObjectives), Is.EqualTo((false, false)));
         Assert.That(all.RetreatAt, Is.EqualTo(BotProfile.Hard.RetreatAt));
         Assert.That(BotProfile.Hard.Grouping().Jungles, Is.False);
+    }
+
+    [Test]
+    public void A_bot_that_aims_ahead_fights_another_match_than_the_same_one_that_does_not()
+    {
+        ulong Hash(bool leads)
+        {
+            var profile = new BotProfile(BotTier.Hard, BotProfile.Hard.ReactionTicks, BotProfile.Hard.ComboGapSeconds, BotProfile.Hard.RetreatAt, BotProfile.Hard.Focus, leads: leads);
+            GameContent content = MatchFactoryTests.Content();
+            MatchConfig config = MatchConfig.Standard(1, 3);
+            config.Team1 = new[] { "claimant.gawen" };
+            config.Team2 = new[] { "claimant.mordaunt" };
+            MatchSession session = MatchFactory.Create(content, config);
+            var driver = new BotDriver(session.World, BotMatch.Seat(session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase, profile)));
+            for (int t = 0; t < 4 * 1800; t++)
+            {
+                driver.Think();
+                session.Match.Step();
+            }
+            return new StateHasher().Hash(session.World);
+        }
+        Assert.That(Hash(true), Is.Not.EqualTo(Hash(false)));
+        Assert.That(BotProfile.Hard.Leads, Is.True);
     }
 
     private sealed class Rig

@@ -145,6 +145,7 @@ namespace HollowCrown.Sim.Setup
                 Vision = VisionGrid.Build(map),
                 MapWalls = MapWalls.Build(map),
                 Shop = new Shop(map, content.Regalia),
+                Passages = map.Passages,
             };
             StructureSetup.SpawnAll(world, map, content.Structures);
             CampSystem.Setup(world, map, content.Monsters);
@@ -167,7 +168,7 @@ namespace HollowCrown.Sim.Setup
             new ProjectileSystem(),
             new AreaSystem(), new DeviceSystem(),
             // Economy: abilities settle first, so this tick's oath, vow, prophecy and execution kills are paid for.
-            new HideSystem(), new OathSystem(), new SentenceSystem(), new VowSystem(), new PealSystem(), new ProphecySystem(), new RecallSystem(content.Economy),
+            new HideSystem(), new OathSystem(), new SentenceSystem(), new VowSystem(), new PealSystem(), new ProphecySystem(), new RecallSystem(content.Economy), new PassageSystem(content.Economy),
             new EconomySystem(content.Economy), new IncomeSystem(content.Economy), new FountainSystem(content.Economy, content.Map),
             new CrownSystem(),
             new VisionSystem(),

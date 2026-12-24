@@ -545,7 +545,7 @@ public class HitSceneTests
     [Test]
     public void In_a_real_match_every_hit_is_shown_once()
     {
-        var live = new LiveMatch(4);
+        var live = new LiveMatch(9);
         live.To(3 * 1800);
         World world = live.World;
         Unit me = world.Units.Where2(u => u.Role == UnitRole.Claimant && u.Team == TeamId.Team1).Single(u => u.Archetype == "claimant.vesper");

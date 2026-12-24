@@ -22,7 +22,7 @@ namespace HollowCrown.Sim.Ai
         /// Against a Claimant it hits harder than against a Levy, and harder still for every second it has been shooting at
         /// that one without a pause: times this at once, plus this a second, up to this.
         /// </summary>
-        public const float ClaimantDamage = 1.25f, HeatPerSecond = 0.25f, MostHeat = 2.5f;
+        public const float ClaimantDamage = 1.25f, HeatPerSecond = 0.35f, MostHeat = 3.25f;
 
         private const int RankCallForHelp = 0, RankExpendable = 1, RankClaimant = 2, RankNone = int.MaxValue;
 

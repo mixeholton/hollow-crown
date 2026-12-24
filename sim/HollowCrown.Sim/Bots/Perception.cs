@@ -32,6 +32,15 @@ namespace HollowCrown.Sim.Bots
         public readonly Devices.DeviceDefinition? Device;
         /// <summary>When this information was true.</summary>
         public readonly long SeenAtTick;
+        /// <summary>Metres a tick it was seen to walk; none for one that is thrown or dashes, or has only just come to sight.</summary>
+        public readonly Vec2 Moved;
+
+        /// <summary>The same one, walking.</summary>
+        public Sighting(in Sighting seen, Vec2 moved)
+        {
+            this = seen;
+            Moved = moved;
+        }
 
         /// <summary>A sighting from what a client was shown (<c>ClientPerception</c>), field by field.</summary>
         public Sighting(UnitId id, TeamId team, UnitRole role, BrainKind brain, Lane? lane, Vec2 position, float radius,
@@ -52,6 +61,7 @@ namespace HollowCrown.Sim.Bots
             Level = level;
             Visible = visible;
             SeenAtTick = seenAtTick;
+            Moved = Vec2.Zero;
         }
 
         internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health)
@@ -77,6 +87,7 @@ namespace HollowCrown.Sim.Bots
             Level = level;
             Visible = visible;
             SeenAtTick = seenAtTick;
+            Moved = Vec2.Zero;
         }
     }
 
@@ -96,6 +107,9 @@ namespace HollowCrown.Sim.Bots
         private readonly float[] _memoryMaxHealth;
         private readonly int[] _memoryLevel;
         private readonly bool[] _memoryFallen;
+        private UnitId[] _lastId; // per unit slot: who was last in sight there, where and when; grows for a client, whose slots are the server's
+        private Vec2[] _lastPosition;
+        private long[] _lastTick;
 
         public TeamId Team { get; }
         public int Count { get; private set; }
@@ -119,6 +133,9 @@ namespace HollowCrown.Sim.Bots
             _memoryMaxHealth = new float[m];
             _memoryLevel = new int[m];
             _memoryFallen = new bool[m];
+            _lastId = new UnitId[m];
+            _lastPosition = new Vec2[m];
+            _lastTick = new long[m];
         }
 
         internal static TeamPerception Frame(TeamId team, int unitCapacity) => new TeamPerception(team, unitCapacity, memory: false);
@@ -185,7 +202,34 @@ namespace HollowCrown.Sim.Bots
             }
         }
 
-        private void Add(in Sighting s) => _now[Count++] = s;
+        /// <summary>Nobody walks farther in a tick: who does is thrown, dashes or comes out of a passage.</summary>
+        private const float FastestWalk = 0.35f;
+        /// <summary>Longer out of sight than this, and nothing is known of how it walks.</summary>
+        private const int WalkMemoryTicks = 3;
+
+        private void Add(in Sighting s)
+        {
+            ref Sighting now = ref _now[Count++];
+            now = s;
+            if (!s.Visible) return;
+            int slot = s.Id.Index;
+            if (slot >= _lastId.Length)
+            {
+                int room = Math.Max(slot + 1, 2 * _lastId.Length);
+                Array.Resize(ref _lastId, room);
+                Array.Resize(ref _lastPosition, room);
+                Array.Resize(ref _lastTick, room);
+            }
+            long since = Tick - _lastTick[slot];
+            if (_lastId[slot] == s.Id && since > 0 && since <= WalkMemoryTicks)
+            {
+                Vec2 moved = (s.Position - _lastPosition[slot]) * (1f / since);
+                if (moved.LengthSquared <= FastestWalk * FastestWalk) now = new Sighting(in s, moved);
+            }
+            _lastId[slot] = s.Id;
+            _lastPosition[slot] = s.Position;
+            _lastTick[slot] = Tick;
+        }
 
         /// <summary>
         /// Starts filling it from outside a world, as a client does from its snapshots: <see cref="Append"/> each
@@ -201,7 +245,7 @@ namespace HollowCrown.Sim.Bots
         {
             if (Count >= _now.Length) throw new InvalidOperationException("more sightings than unit slots");
             if (Count > 0 && s.Id.Index <= _now[Count - 1].Id.Index) throw new ArgumentException("sightings go in slot order", nameof(s));
-            _now[Count++] = s;
+            Add(in s);
         }
     }
 

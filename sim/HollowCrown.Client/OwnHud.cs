@@ -40,6 +40,8 @@ namespace HollowCrown.Client
         Recall,
         /// <summary>Taking the Crown: from when it is within reach, not while walking there.</summary>
         Claim,
+        /// <summary>At the door of a servants' passage (<see cref="Sim.Maps.Passage"/>).</summary>
+        Passage,
     }
 
     public struct HudAbility
@@ -68,7 +70,9 @@ namespace HollowCrown.Client
     {
         private readonly ClaimantKits _kits;
         private readonly RegaliaCatalogue _catalogue;
-        private readonly int _blocking, _recallTicks, _claimTicks;
+        private readonly int _blocking, _recallTicks, _claimTicks, _passageTicks;
+        private readonly Sim.Maps.MapDefinition _map;
+        private readonly int[] _keepers;
         private readonly float _claimRange;
         private readonly HudAbility[] _abilities = new HudAbility[AbilitySlots.Count];
         private readonly int[] _left = new int[AbilitySlots.Count], _whole = new int[AbilitySlots.Count];
@@ -86,6 +90,10 @@ namespace HollowCrown.Client
             Advice = new OwnAdvice(content, wire);
             Stats = Stat;
             _recallTicks = (int)SimInfo.SecondsToTicks(content.Economy.RecallSeconds);
+            _passageTicks = (int)SimInfo.SecondsToTicks(content.Economy.PassageSeconds);
+            _map = content.Map;
+            _keepers = new int[_map.Passages.Count];
+            for (int i = 0; i < _keepers.Length; i++) _keepers[i] = _map.KeeperOf(_map.Passages[i]);
             _claimTicks = (int)SimInfo.SecondsToTicks(content.Crown.ChannelSeconds);
             _claimRange = content.Crown.ClaimRange;
             _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
@@ -243,11 +251,25 @@ namespace HollowCrown.Client
         {
             HudChannel channel = p.Order == OrderType.Recall ? HudChannel.Recall
                 : p.Order == OrderType.Claim && Vec2.Distance(v.Position, snapshot.CrownPosition) <= _claimRange ? HudChannel.Claim
+                : IsAtDoor(snapshot, in v, p) ? HudChannel.Passage
                 : HudChannel.None;
-            if (afresh || channel != Channel) _channelFrom = snapshot.Tick;
+            bool hurt = channel == HudChannel.Passage && p.HitTicksAgo >= 0 && snapshot.Tick - p.HitTicksAgo >= _channelFrom; // from the beginning
+            if (afresh || hurt || channel != Channel) _channelFrom = snapshot.Tick;
             Channel = channel;
             ChannelShare = channel == HudChannel.None ? 0f
-                : Share((int)(snapshot.Tick - _channelFrom) + 1, channel == HudChannel.Recall ? _recallTicks : _claimTicks);
+                : Share((int)(snapshot.Tick - _channelFrom) + 1, channel == HudChannel.Recall ? _recallTicks : channel == HudChannel.Claim ? _claimTicks : _passageTicks);
+        }
+
+        /// <summary>As <see cref="PassageSystem"/> sees it: at the door of a passage of its team whose keeper stands.</summary>
+        private bool IsAtDoor(Snapshot snapshot, in UnitView v, ClaimantPrivate own)
+        {
+            if (v.IsDead || (v.Statuses & _blocking) != 0 || own.Displaced) return false;
+            for (int i = 0; i < _keepers.Length; i++)
+            {
+                Sim.Maps.Passage p = _map.Passages[i];
+                if (p.Team == v.Team && p.IsAtDoor(v.Position) && snapshot.News.Standing(_keepers[i])) return true;
+            }
+            return false;
         }
 
         private HudAbility Slot(int s, AbilityDefinition? ability, ClaimantPrivate p, bool afresh, bool blocked, bool casting)

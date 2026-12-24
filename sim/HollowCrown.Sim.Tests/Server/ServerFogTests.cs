@@ -121,12 +121,12 @@ public class ServerFogTests
     /// stand idle: the other eight do the fighting). Each tick both clients acknowledge, the server ticks, and what
     /// each decoded is checked against the world.
     /// </summary>
-    private static Leaks Play(long ticks, BotProfile? profile = null)
+    private static Leaks Play(long ticks, BotProfile? profile = null, ulong lineup = 4)
     {
         var transport = new MemoryTransport();
         var options = new ServerOptions { RecordReplay = false };
         if (profile != null) options.Bots = (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
-        var server = new MatchServer(Content, Lineups.Draw(5, 4), transport, options);
+        var server = new MatchServer(Content, Lineups.Draw(5, lineup), transport, options);
         var one = new TestClient(server, transport, 1);
         var two = new TestClient(server, transport, 2);
         one.Hello(TeamId.Team1, 4);
@@ -173,7 +173,7 @@ public class ServerFogTests
     [Test, Category(BotMatchTests.FullMatch)]
     public void A_whole_match_through_the_server_shows_each_team_only_what_it_sees()
     {
-        Leaks leaks = Play(60 * 1800, BotProfile.Hard);
+        Leaks leaks = Play(60 * 1800, BotProfile.Hard, lineup: 5);
         Report(leaks);
         Assert.That(leaks.EnemyAreas, Is.GreaterThan(0));
         Assert.That(leaks.CarriedCrowns, Is.GreaterThan(0), "the Crown was worn and its wearer named");

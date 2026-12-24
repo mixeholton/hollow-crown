@@ -201,6 +201,7 @@ public class GaolerPlanTests
         int chosen = rig.Driver.Brain(TeamId.Team1).MonsterPit;
         Vec2 pit = rig.Driver.News.Pit(chosen).Position;
         var home = new Vec2(8, 64); // beside the Throne, some 100 m from either pit
+        rig.World.Passages = Array.Empty<Sim.Maps.Passage>(); // or they would be there too soon
         foreach (Unit u in rig.Session.Team1) u.Position = home; // the others start from far away
         Unit first = rig.Session.Team1[0];
         first.Position = pit + new Vec2(-6, 0);

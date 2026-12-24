@@ -88,6 +88,9 @@ namespace HollowCrown.Sim.Units
         /// <summary>Tick the current recall began; 0 when not recalling.</summary>
         public long RecallStartTick { get; internal set; }
 
+        /// <summary>Tick since which it stands at the door of a passage of its team; 0 when at none (<see cref="Economy.PassageSystem"/>).</summary>
+        public long DoorSinceTick { get; internal set; }
+
         /// <summary>Sir Grael's oath, if one is sworn.</summary>
         public OathState Oath { get; } = new OathState();
         public VowState Vow { get; } = new VowState();
@@ -364,6 +367,7 @@ namespace HollowCrown.Sim.Units
             RespawnAtTick = 0;
             ClaimStartTick = 0;
             RecallStartTick = 0;
+            DoorSinceTick = 0;
             Oath.Clear();
             Vow.Clear();
             Peal.Clear();

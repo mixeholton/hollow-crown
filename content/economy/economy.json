@@ -7,5 +7,6 @@
   "assistGold": 150,
   "killExperiencePerLevel": 40,
   "recallSeconds": 8,
+  "passageSeconds": 1.5,
   "fountainRestorePerSecond": 0.2
 }

@@ -316,7 +316,7 @@ namespace HollowCrown.View
             {
                 _channel = hud.Channel;
                 Channel.style.display = _channel == HudChannel.None ? DisplayStyle.None : DisplayStyle.Flex;
-                ChannelText.text = _channel == HudChannel.Claim ? "Taking the Crown" : _channel == HudChannel.Recall ? "Recalling" : "";
+                ChannelText.text = _channel == HudChannel.Claim ? "Taking the Crown" : _channel == HudChannel.Recall ? "Recalling" : _channel == HudChannel.Passage ? "Down the servants' stair" : "";
             }
             if (hud.ChannelShare != _channelShare) Scale(ChannelFill, _channelShare = hud.ChannelShare);
         }

@@ -72,7 +72,8 @@ public class OwnHudTests
         var snapshot = new Snapshot();
         var huds = new Dictionary<UnitId, OwnHud>();
         var seen = new int[Enum.GetValues<AbilityState>().Length];
-        int casting = 0, levels = 0, dead = 0, recalls = 0;
+        int casting = 0, levels = 0, dead = 0, recalls = 0, doors = 0;
+        long passageTicks = SimInfo.SecondsToTicks(Content.Economy.PassageSeconds);
         long recallTicks = SimInfo.SecondsToTicks(Content.Economy.RecallSeconds);
         while (match.World.Tick < ticks && !match.World.IsOver)
         {
@@ -89,7 +90,12 @@ public class OwnHudTests
                     if (hud.IsDead) dead++;
                     Assert.That((hud.IsDead, hud.Level, hud.SkillPoints, hud.Gold), Is.EqualTo((u.IsDead, u.Stats.Level, u.SkillPoints, u.Gold)), at);
                     bool recall = u.Order.Type == OrderType.Recall;
-                    if (u.Order.Type != OrderType.Claim) Assert.That(hud.Channel, Is.EqualTo(recall ? HudChannel.Recall : HudChannel.None), at);
+                    if (u.Order.Type != OrderType.Claim) Assert.That(hud.Channel, Is.EqualTo(recall ? HudChannel.Recall : u.DoorSinceTick != 0 ? HudChannel.Passage : HudChannel.None), at);
+                    if (hud.Channel == HudChannel.Passage)
+                    {
+                        doors++;
+                        Assert.That(hud.ChannelShare, Is.EqualTo((tick - u.DoorSinceTick + 1) / (float)passageTicks).Within(1e-5f), at);
+                    }
                     if (recall && u.RecallStartTick != 0)
                     {
                         recalls++;
@@ -118,10 +124,10 @@ public class OwnHudTests
                 }
             }
         }
-        TestContext.Progress.WriteLine($"{string.Join(", ", Enum.GetValues<AbilityState>().Select(s => $"{s} {seen[(int)s]}"))}, casting {casting}, may level {levels}, dead {dead}, recalling {recalls}");
+        TestContext.Progress.WriteLine($"{string.Join(", ", Enum.GetValues<AbilityState>().Select(s => $"{s} {seen[(int)s]}"))}, casting {casting}, may level {levels}, dead {dead}, recalling {recalls}, at a door {doors}");
         Assert.That(seen[(int)AbilityState.Empty], Is.Zero, "whoever plays has six");
         Assert.That(seen.Skip(1), Has.All.GreaterThan(0), "every other state came up");
-        Assert.That(new[] { casting, levels, dead, recalls }, Has.All.GreaterThan(0));
+        Assert.That(new[] { casting, levels, dead, recalls, doors }, Has.All.GreaterThan(0));
     }
 
     [Test]

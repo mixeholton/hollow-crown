@@ -43,6 +43,7 @@ namespace HollowCrown.Client
 
         private readonly UnitLooks _looks;
         private readonly float _width, _height;
+        private readonly Vec2[] _doors;
         // A structure out of sight is no unit of the snapshot, so both together can pass the wire's unit limit.
         private readonly MapDot[] _dots = new MapDot[2 * Snapshot.MaxUnits];
 
@@ -52,6 +53,7 @@ namespace HollowCrown.Client
             _looks = looks ?? throw new ArgumentNullException(nameof(looks));
             _width = map.Width;
             _height = map.Height;
+            _doors = new Vec2[2 * map.Passages.Count];
         }
 
         public int Count { get; private set; }
@@ -66,6 +68,10 @@ namespace HollowCrown.Client
 
         /// <summary>Where the Crown is, on the ground or worn; null while it is neither.</summary>
         public Vec2? Crown { get; private set; }
+
+        /// <summary>Both ends of the servants' passages that are open to the player's team: door, exit, door, exit.</summary>
+        public ReadOnlySpan<Vec2> Doors => new ReadOnlySpan<Vec2>(_doors, 0, _doorCount);
+        private int _doorCount;
 
         /// <summary>A ground point as shares of the map from its top left corner, as a screen counts.</summary>
         public Vec2 ToMap(Vec2 ground) => new Vec2(ground.X / _width, 1f - ground.Y / _height);
@@ -95,6 +101,14 @@ namespace HollowCrown.Client
                     if (!k.Visible && view.Tick - k.SeenAtTick > RememberTicks) continue;
                     Add(in k.View, kind, view.Team, me, !k.Visible);
                 }
+            _doorCount = 0;
+            for (int i = 0; i < view.News.Passages.Count; i++)
+            {
+                Passage p = view.News.Passages[i];
+                if (p.Team != view.Team || !view.News.IsOpen(p)) continue;
+                _doors[_doorCount++] = p.Door;
+                _doors[_doorCount++] = p.Exit;
+            }
             CrownStatus crown = view.News.CrownStatus;
             Crown = crown == CrownStatus.OnGround || (crown == CrownStatus.Carried && !view.News.CrownCarrier.IsNone) ? view.News.CrownPosition : (Vec2?)null;
         }

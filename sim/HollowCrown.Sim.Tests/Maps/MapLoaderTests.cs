@@ -71,7 +71,7 @@ public class MapLoaderTests
         MapDefinition map = MapLoader.Load(File.ReadAllText(ContentPath("maps/hollow_court.json")));
         float walls = map.Walls.Sum(w => Math.Abs(Geometry.SignedArea2(w)) / 2f);
         float court = Math.Abs(Geometry.SignedArea2(map.Boundary)) / 2f;
-        Assert.That(walls / court, Is.InRange(0.36f, 0.5f), "ways between walls, not a field with some walls in it");
+        Assert.That(walls / court, Is.InRange(0.29f, 0.36f), "ways between walls, not a field with some walls in it, and wide enough for a fight (the third playtest)");
 
         Assert.That(court / (map.Width * map.Height), Is.InRange(0.5f, 0.7f), "a rhombus with blunt corners");
         foreach (StructurePlacement t in map.Structures.Where(s => s.Kind == StructureKind.Throne))

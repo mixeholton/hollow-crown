@@ -93,7 +93,8 @@ namespace HollowCrown.Sim.Bots
         /// Casts the first ready, affordable ability that can reach a sensible target. True if it did. Abilities
         /// that plant a stance (Rook's ballista) are left alone: judging when to plant needs more than this.
         /// </summary>
-        public static bool TryCast(BotContext context, BotSelf me, in Sighting target)
+        /// <param name="lead">Aims where a walking target will be, seen so many ticks late; at where it was seen if negative.</param>
+        public static bool TryCast(BotContext context, BotSelf me, in Sighting target, int lead = -1)
         {
             long tick = context.Tick;
             if (me.Casting || !me.CanCast) return false;
@@ -125,12 +126,32 @@ namespace HollowCrown.Sim.Bots
                         commands.Enqueue(Command.Cast(me.Id, slot, target.Position, target.Id));
                         return true;
                     default: // Point and Direction: at the target
-                        if (distance > def.Targeting.Range + 1f) continue;
-                        commands.Enqueue(Command.Cast(me.Id, slot, target.Position, UnitId.None));
+                        Vec2 aim = lead < 0 ? target.Position : Ahead(me.Position, in target, def, ability.Rank, lead);
+                        if (Vec2.Distance(me.Position, aim) > def.Targeting.Range + 1f) continue;
+                        commands.Enqueue(Command.Cast(me.Id, slot, aim, UnitId.None));
                         return true;
                 }
             }
             return false;
+        }
+
+        /// <summary>Farther ahead than this is no aim but a guess.</summary>
+        public const float MostLead = 4f;
+
+        /// <summary>
+        /// Where a target that walks on as it was seen will be when the ability gets there: after what the bot sees late,
+        /// the wind-up, and the flight or the delay on the ground.
+        /// </summary>
+        public static Vec2 Ahead(Vec2 from, in Sighting target, AbilityDefinition def, int rank, int late)
+        {
+            float seconds = def.CastTime, speed = 0f;
+            for (int i = 0; i < def.Effects.Count; i++)
+                if (def.Effects[i] is SpawnProjectileEffect p) speed = p.Speed.At(rank);
+                else if (def.Effects[i] is SpawnAreaEffect a) seconds += a.Delay.At(rank);
+            float ticks = late + seconds * SimInfo.TicksPerSecond;
+            if (speed > 0f) ticks += Vec2.Distance(from, target.Position + target.Moved * ticks) / speed * SimInfo.TicksPerSecond;
+            Vec2 lead = target.Moved * ticks;
+            return target.Position + (lead.Length > MostLead ? lead.Normalized * MostLead : lead);
         }
 
         /// <summary>How near an enemy must be for what a bot casts on itself: a fight has begun.</summary>
@@ -157,9 +178,9 @@ namespace HollowCrown.Sim.Bots
         /// Casts at <paramref name="target"/> if it may and can, else attacks it (leaving a cast in progress alone).
         /// True if it cast.
         /// </summary>
-        public static bool Engage(BotContext context, BotSelf me, in Sighting target, bool mayCast = true)
+        public static bool Engage(BotContext context, BotSelf me, in Sighting target, bool mayCast = true, int lead = -1)
         {
-            if (mayCast && target.Role != UnitRole.Device && TryCast(context, me, target)) return true;
+            if (mayCast && target.Role != UnitRole.Device && TryCast(context, me, target, lead)) return true;
             if (me.Casting || me.Order.Type == OrderType.Cast) return false; // let the cast finish
             if (me.Order.Type != OrderType.Attack || me.Order.Target != target.Id)
                 context.Commands.Enqueue(Command.Attack(me.Id, target.Id));
@@ -172,6 +193,29 @@ namespace HollowCrown.Sim.Bots
             if (Vec2.DistanceSquared(me.Position, point) > 4f &&
                 (me.Order.Type != OrderType.Move || Vec2.DistanceSquared(me.Order.Point, point) > 4f))
                 commands.Enqueue(Command.Move(me.Id, point));
+        }
+
+        /// <summary>
+        /// What a passage must save, in metres as the crow flies, to be worth the wait at its door: less, and the walk round the
+        /// walls from its exit eats it up (the middle of the King's Road is no nearer).
+        /// </summary>
+        private const float WorthADoor = 35f;
+
+        /// <summary>The same for a long way, through a passage of its team's where that is shorter.</summary>
+        public static void Travel(BotContext context, Vec2 point)
+        {
+            BotSelf me = context.Me;
+            Vec2 goal = point;
+            float shortest = Vec2.Distance(me.Position, point) - WorthADoor;
+            for (int i = 0; i < context.News.Passages.Count; i++)
+            {
+                Passage p = context.News.Passages[i];
+                float through = Vec2.Distance(me.Position, p.Door) + Vec2.Distance(p.Exit, point);
+                if (p.Team != me.Team || through >= shortest || !context.News.IsOpen(p)) continue;
+                shortest = through;
+                goal = p.Door;
+            }
+            MoveTo(context.Commands, me, goal);
         }
 
         private static bool IsStance(AbilityDefinition def)

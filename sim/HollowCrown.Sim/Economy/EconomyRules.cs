@@ -21,6 +21,8 @@ namespace HollowCrown.Sim.Economy
         public float KillExperiencePerLevel;
         /// <summary>How long a recall must channel, unhurt and free to act, before the Claimant is sent home.</summary>
         public float RecallSeconds;
+        /// <summary>How long one stands at the door of a passage before it takes one through (<see cref="PassageSystem"/>).</summary>
+        public float PassageSeconds;
         /// <summary>Share of max health and resource a Claimant in its own fountain regains each second.</summary>
         public float FountainRestorePerSecond;
 
@@ -49,6 +51,7 @@ namespace HollowCrown.Sim.Economy
                 AssistGold = r.OptionalInt("assistGold", 0),
                 KillExperiencePerLevel = r.OptionalFloat("killExperiencePerLevel", 0f),
                 RecallSeconds = r.RequireFloat("recallSeconds"),
+                PassageSeconds = r.OptionalFloat("passageSeconds", 1.5f),
                 FountainRestorePerSecond = r.RequireFloat("fountainRestorePerSecond"),
             };
             if (rules.StartingGold < 0 || rules.PassiveGoldPerSecond < 0 || !(rules.PassiveGoldFromSeconds >= 0f))
@@ -56,6 +59,7 @@ namespace HollowCrown.Sim.Economy
             if (rules.KillGold < 0 || rules.AssistGold < 0 || !(rules.KillExperiencePerLevel >= 0f))
                 r.Error("kill rewards must not be negative");
             if (!(rules.RecallSeconds > 0f)) r.Error("recallSeconds must be positive");
+            if (!(rules.PassageSeconds > 0f)) r.Error("passageSeconds must be positive");
             if (!(rules.FountainRestorePerSecond > 0f) || rules.FountainRestorePerSecond > 1f)
                 r.Error("fountainRestorePerSecond must be above 0 and at most 1");
             r.ReportUnknownProperties();

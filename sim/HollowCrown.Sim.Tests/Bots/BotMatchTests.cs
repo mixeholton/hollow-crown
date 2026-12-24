@@ -188,7 +188,7 @@ public class BotMatchTests
         float retreat = kv[0] == "retreat" ? v : p.RetreatAt;
         if (kv.Length == 2 && kv[0] != "react" && kv[0] != "gap" && kv[0] != "focus" && kv[0] != "retreat")
             throw new ArgumentException($"unknown knob '{knob}'", nameof(knob));
-        return new BotProfile(p.Tier, react, gap, retreat, focus, p.TakesObjectives, p.Jungles, p.Groups);
+        return new BotProfile(p.Tier, react, gap, retreat, focus, p.TakesObjectives, p.Jungles, p.Groups, p.Leads);
     }
 
     /// <summary>

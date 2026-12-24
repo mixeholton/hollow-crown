@@ -80,7 +80,7 @@ namespace HollowCrown.Sim.Bots
         private void Engage(BotContext context, int target)
         {
             bool mayCast = context.Tick - _lastCastTick >= _comboGapTicks;
-            if (BotSkills.Engage(context, context.Me, context.Perception[target], mayCast)) _lastCastTick = context.Tick;
+            if (BotSkills.Engage(context, context.Me, context.Perception[target], mayCast, Profile.Leads ? Profile.ReactionTicks : -1)) _lastCastTick = context.Tick;
         }
 
         /// <summary>
@@ -224,7 +224,7 @@ namespace HollowCrown.Sim.Bots
             {
                 int foe = BotSkills.NearestEnemyClaimant(context.Perception, context.Me.Team, context.News.CrownPosition, DaisReach);
                 if (foe >= 0) _bot.Engage(context, foe);
-                else BotSkills.MoveTo(context.Commands, context.Me, context.News.CrownPosition);
+                else BotSkills.Travel(context, context.News.CrownPosition);
             }
         }
 
@@ -289,7 +289,7 @@ namespace HollowCrown.Sim.Bots
                 // Not yet: wait beside the pit, on the near side, for the others.
                 Vec2 away = context.Me.Position - pit.Position;
                 Vec2 wait = away.LengthSquared > 0f ? pit.Position + away.Normalized * (PitRadius * 0.6f) : pit.Position;
-                BotSkills.MoveTo(context.Commands, context.Me, wait);
+                BotSkills.Travel(context, wait);
             }
 
             private static int AlliesAt(BotContext c, Vec2 at)
@@ -390,7 +390,7 @@ namespace HollowCrown.Sim.Bots
             }
 
             public override void Execute(BotContext context, int target) =>
-                BotSkills.MoveTo(context.Commands, context.Me, _seat.Rally(context.Perception, context.Me, context.News.Lane(context.Team.PushLane)));
+                BotSkills.Travel(context, _seat.Rally(context.Perception, context.Me, context.News.Lane(context.Team.PushLane)));
         }
 
         /// <summary>The fallback: stand behind the lane's front Levy.</summary>
@@ -401,7 +401,7 @@ namespace HollowCrown.Sim.Bots
             public Hold(LaneSeat seat) : base("hold the lane", 0.15f) { _seat = seat; }
 
             public override void Execute(BotContext context, int target) =>
-                BotSkills.MoveTo(context.Commands, context.Me, _seat.Rally(context.Perception, context.Me));
+                BotSkills.Travel(context, _seat.Rally(context.Perception, context.Me));
         }
     }
 }

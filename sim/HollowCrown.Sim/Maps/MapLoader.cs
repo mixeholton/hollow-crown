@@ -8,11 +8,11 @@ namespace HollowCrown.Sim.Maps
 {
     /// <summary>
     /// Loads and validates a map: <c>{ "schema": 1, "id", "size": [w, h], "symmetry", "boundary", "walls", "brush",
-    /// "lanes", "spawns", "structures", "camps", "objectives" }</c>. Points are <c>[x, y]</c> in metres; polygons are
+    /// "lanes", "spawns", "structures", "camps", "objectives", "passages" }</c>. Points are <c>[x, y]</c> in metres; polygons are
     /// lists of points (either winding; stored counter-clockwise). Every problem is reported at once in a
     /// <see cref="ContentException"/>; a map that loaded is safe to build a match on.
     /// </summary>
-    public static class MapLoader
+    public static partial class MapLoader
     {
         public const int SchemaVersion = 1;
 
@@ -54,9 +54,10 @@ namespace HollowCrown.Sim.Maps
             List<StructurePlacement> structures = ReadStructures(r);
             List<CampPlacement> camps = ReadCamps(r);
             List<ObjectivePlacement> objectives = ReadObjectives(r);
+            List<Passage> passages = ReadPassages(r);
             r.ReportUnknownProperties();
 
-            var map = new MapDefinition(id, size.X, size.Y, symmetry, boundary, walls, brush, lanes, spawns, structures, camps, objectives);
+            var map = new MapDefinition(id, size.X, size.Y, symmetry, boundary, walls, brush, lanes, spawns, structures, camps, objectives, passages);
             if (errors.Count == 0) Validate(map, errors);
             if (errors.Count > 0) throw new ContentException(errors);
             return map;
@@ -264,6 +265,7 @@ namespace HollowCrown.Sim.Maps
             foreach (ObjectivePlacement o in map.Objectives)
                 if (!map.IsWalkable(o.Position)) errors.Add($"objectives: {o.Kind} at {o.Position} is not walkable");
 
+            ValidatePassages(map, errors);
             if (map.Symmetry != MapSymmetry.None) ValidateSymmetry(map, errors);
         }
 

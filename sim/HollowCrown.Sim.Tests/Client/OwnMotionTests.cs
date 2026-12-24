@@ -39,6 +39,7 @@ public class OwnMotionTests
             if (pick != null) config.Team1 = new[] { pick };
             Server = new MatchServer(Content, config, Loop, new ServerOptions());
             Loop.Server = Server;
+            Server.World.Passages = Array.Empty<Sim.Maps.Passage>(); // these walk about at home, and a door would take them away
             Session = Loop.Join(TeamId.Team1, 0);
             Link = new ClientLink(Content, Session);
             Me = Server.Session.Team1[0];

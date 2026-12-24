@@ -18,14 +18,15 @@ namespace HollowCrown.Sim.Bots
         // Measured, not assumed (docs/BLUEPRINT.md §6.2): the blueprint's human reaction times (400/250/150 ms) made
         // no difference, because these bots react to nothing (no dodging, no kiting). Easy and Medium are as slow
         // as they must be to lose the ladder. All retreat at 30%: since Levies let go of a Claimant (Ai/LevySystem) and
-        // count in the odds, Hard beat Medium 23 of 32 at 30%, 15 at 40% and 13 at 20%.
+        // count in the odds, Hard beat Medium 23 of 32 at 30%, 15 at 40% and 13 at 20%. Going harder for the wounded than Medium does
+        // is worth nothing (Hard won 126 of 224 going as hard, 61 of 128 going twice as hard); aiming ahead is: 46 of 64 against 32.
 
         /// <summary>1200 ms; does not last-hit, six seconds between casts. Loses 23 in 24 to Medium.</summary>
         public static readonly BotProfile Easy = new BotProfile(BotTier.Easy, 36, 6f, 0.3f, 0f);
         /// <summary>500 ms; some last-hitting, 2.5 s between casts.</summary>
         public static readonly BotProfile Medium = new BotProfile(BotTier.Medium, 15, 2.5f, 0.3f, 0.35f);
-        /// <summary>167 ms (150 rounded up to whole ticks); chains casts, goes hardest for the most wounded.</summary>
-        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.7f);
+        /// <summary>167 ms (150 rounded up to whole ticks); chains casts and aims them ahead of who walks.</summary>
+        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.35f, leads: true);
 
         public static BotProfile For(BotTier tier) =>
             tier == BotTier.Easy ? Easy : tier == BotTier.Medium ? Medium : Hard;
@@ -59,8 +60,11 @@ namespace HollowCrown.Sim.Bots
         /// </summary>
         public bool Groups { get; }
 
+        /// <summary>Whether it aims where a walking target will be, not where it was seen (<see cref="BotSkills.Ahead"/>).</summary>
+        public bool Leads { get; }
+
         public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus,
-                          bool takesObjectives = true, bool jungles = false, bool groups = false)
+                          bool takesObjectives = true, bool jungles = false, bool groups = false, bool leads = false)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -75,19 +79,20 @@ namespace HollowCrown.Sim.Bots
             TakesObjectives = takesObjectives;
             Jungles = jungles;
             Groups = groups;
+            Leads = leads;
         }
 
         /// <summary>This profile, holding its lane whatever appears: for measuring what the objectives are worth.</summary>
         public BotProfile LeavingObjectives() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, takesObjectives: false, Jungles, Groups);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, takesObjectives: false, Jungles, Groups, Leads);
 
         /// <summary>This profile, its jungler clearing camps.</summary>
         public BotProfile Jungling() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: true, Groups);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: true, Groups, Leads);
 
         /// <summary>This profile, grouping and pushing with its team after the laning phase.</summary>
         public BotProfile Grouping() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, Jungles, groups: true);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, Jungles, groups: true, Leads);
 
         public override string ToString() => Tier.ToString();
     }

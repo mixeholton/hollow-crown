@@ -145,6 +145,25 @@ public class MiniMapTests
         Assert.That(match.Dots().ContainsKey(outer.Id), Is.False);
     }
 
+    [TestCase(TeamId.Team1)]
+    [TestCase(TeamId.Team2)]
+    public void Both_ends_of_the_own_passages_are_on_it_while_they_are_open(TeamId team)
+    {
+        var match = new Match(Content, MatchConfig.Standard(1, 3), team);
+        match.Step(bots: false);
+        match.Update();
+        var own = Content.Map.Passages.Where(p => p.Team == team).ToArray();
+        Assert.That(match.Map.Doors.ToArray(), Is.EqualTo(new[] { own[0].Door, own[0].Exit, own[1].Door, own[1].Exit }));
+        for (int tier = 1; tier <= 2; tier++)
+        {
+            foreach (Unit u in match.World.Units)
+                if (u.Team == team && u.Brain.Kind == BrainKind.Bulwark && u.Brain.Lane?.Id == own[0].Lane && u.Brain.Tier == tier) match.World.Combat.Deal(null, u, DamageType.True, 1e7f);
+            for (int t = 0; t < 3; t++) match.Step(bots: false);
+            match.Update();
+            Assert.That(match.Map.Doors.ToArray(), Is.EqualTo(tier == 1 ? new[] { own[0].Door, own[0].Exit, own[1].Door, own[1].Exit } : new[] { own[1].Door, own[1].Exit }));
+        }
+    }
+
     [Test]
     public void The_Crown_is_on_it_while_it_lies_and_while_it_is_worn()
     {

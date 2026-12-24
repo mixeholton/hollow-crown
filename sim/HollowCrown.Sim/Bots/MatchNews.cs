@@ -154,6 +154,17 @@ namespace HollowCrown.Sim.Bots
             }
             return false;
         }
+        /// <summary>The ways out of the bases, both teams'.</summary>
+        public System.Collections.Generic.IReadOnlyList<Passage> Passages { get; private set; } = System.Array.Empty<Passage>();
+
+        /// <summary>Whether a passage's keeper stands: it follows from the announcements, so everybody knows.</summary>
+        public bool IsOpen(Passage passage)
+        {
+            for (int i = 0; i < BulwarkCount; i++)
+                if (_bulwarks[i].Standing && passage.IsKeptBy(_bulwarks[i].Team, _bulwarks[i].Lane?.Id, _bulwarks[i].Tier)) return true;
+            return false;
+        }
+
         /// <summary>Outer (tier 1) Bulwarks fallen, both teams': two or more ends the laning phase.</summary>
         public int OuterFallen { get; private set; }
         /// <summary>Living Claimants of <paramref name="team"/>: on every scoreboard.</summary>
@@ -177,6 +188,7 @@ namespace HollowCrown.Sim.Bots
         public void Update(World world)
         {
             Muster.Update(world);
+            Passages = world.Passages;
             PitCount = 0;
             CampCount = 0;
             for (int c = 0; c < world.Camps.Count; c++)
