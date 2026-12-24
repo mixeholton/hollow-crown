@@ -2,67 +2,12 @@ using System;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Economy;
+using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
 {
-    /// <summary>How an ability key casts (docs/BLUEPRINT.md §6, feel item 4), chosen per key.</summary>
-    public enum CastMode : byte
-    {
-        /// <summary>The key aims; a left click casts; a right click cancels (and moves).</summary>
-        Normal,
-        /// <summary>The key aims while held; letting go casts at the cursor.</summary>
-        QuickWithIndicator,
-        /// <summary>The key casts at the cursor at once.</summary>
-        Quick,
-    }
-
-    public enum MarkerKind : byte
-    {
-        None,
-        Move,
-        Attack,
-        AttackMove,
-        /// <summary>To the Crown lying on the ground, to take it.</summary>
-        Claim,
-    }
-
-    /// <summary>Where the last order click went, for the view to show at once; a new <see cref="Serial"/> is a new click.</summary>
-    public readonly struct ClickMarker
-    {
-        public readonly Vec2 Point;
-        public readonly MarkerKind Kind;
-        public readonly UnitId Target;
-        public readonly int Serial;
-
-        public ClickMarker(Vec2 point, MarkerKind kind, UnitId target, int serial)
-        {
-            Point = point;
-            Kind = kind;
-            Target = target;
-            Serial = serial;
-        }
-    }
-
-    /// <summary>The unit under the cursor (as drawn), or none.</summary>
-    public readonly struct Pointed
-    {
-        public static readonly Pointed None = default;
-
-        public readonly UnitId Id;
-        public readonly TeamId Team;
-        public readonly Vec2 Position;
-
-        public Pointed(UnitId id, TeamId team, Vec2 position)
-        {
-            Id = id;
-            Team = team;
-            Position = position;
-        }
-
-        public bool IsUnit => !Id.IsNone;
-    }
-
     /// <summary>
     /// The player's controls (M6 input b): what was pressed and what the cursor points at, as commands for the own
     /// Claimant. Each frame the view calls <see cref="Frame(int, Vec2, bool, Vec2, in Pointed)"/> with where things
@@ -93,6 +38,8 @@ namespace HollowCrown.Client
         /// <summary>Whom an attack would hit, and whom a kindness.</summary>
         private Pointed _foe, _friend;
         private Vec2? _crown;
+        private Pointed _deny; // an own Levy that may be denied
+        private bool _dies; // and the next blow kills it
         private int _serial;
 
         public PlayerControls(ClaimantKits kits, UnitId me, TeamId team)
@@ -140,6 +87,8 @@ namespace HollowCrown.Client
         {
             _foe = pointed.Team != Team ? pointed : Pointed.None;
             _friend = pointed.Team == Team ? pointed : Pointed.None;
+            _deny = Pointed.None;
+            _dies = false;
             _archetype = archetype;
             _kit = _kits[archetype];
             _self = self;
@@ -153,16 +102,23 @@ namespace HollowCrown.Client
         /// scene) and the units <see cref="Pointing"/> finds under the pointer: an enemy behind a friend is still attacked.
         /// </summary>
         /// <param name="lean">How the pointer's ray leans (<see cref="Pointing.At"/>).</param>
-        public void Frame(UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, Vec2 lean = default)
+        /// <param name="mine">The own Claimant's stats, for whom the next blow kills; without them nobody is denied by a right click.</param>
+        public void Frame(UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, Vec2 lean = default, Func<StatId, float>? mine = null)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
-            int mine = scene.Find(Me);
-            int archetype = mine >= 0 ? scene[mine].Archetype : _archetype;
-            Vec2 self = mine >= 0 ? scene[mine].Position : _self;
+            int me = scene.Find(Me);
+            int archetype = me >= 0 ? scene[me].Archetype : _archetype;
+            Vec2 self = me >= 0 ? scene[me].Position : _self;
             Frame(archetype, self, onGround, ground, Pointed.None, crown);
             if (!_onGround) return;
             _foe = Under(TargetFilter.Enemy);
             _friend = Under(TargetFilter.Ally);
+            int denied = _foe.IsUnit ? -1 : Deniable(scene, ground, lean);
+            if (denied >= 0)
+            {
+                _deny = new Pointed(scene[denied].Id, scene[denied].Team, scene[denied].Position);
+                _dies = Dies(scene, denied, mine);
+            }
 
             Pointed Under(TargetFilter filter)
             {
@@ -171,14 +127,30 @@ namespace HollowCrown.Client
             }
         }
 
+        /// <summary>The own Levy under the pointer that may be denied (<see cref="Denying"/>), by its place in the scene; −1 for none.</summary>
+        private int Deniable(UnitScene scene, Vec2 ground, Vec2 lean)
+        {
+            int at = Pointing.At(scene, ground, lean, Team, TargetFilter.Ally, Me);
+            return at >= 0 && scene[at].Kind == UnitKind.Levy && scene[at].Health <= Denying.Below ? at : -1;
+        }
+
+        private static bool Dies(UnitScene scene, int at, Func<StatId, float>? mine) =>
+            mine != null && LastHit.Kills(in scene[at], in scene.Looks[scene[at].Archetype], mine);
+
         /// <summary>Whom a click would hit now, to mark before it is made, by its place in the scene; −1 for nobody.</summary>
-        public int Meant(UnitScene scene, bool onGround, Vec2 ground, Vec2 lean)
+        public int Meant(UnitScene scene, bool onGround, Vec2 ground, Vec2 lean, Func<StatId, float>? mine = null)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
-            int mine = scene.Find(Me);
-            if (!onGround || mine < 0 || scene[mine].Dead) return -1;
+            int me = scene.Find(Me);
+            if (!onGround || me < 0 || scene[me].Dead) return -1;
             AbilityDefinition? ability = Ability(Aiming);
-            if (ability == null) return Pointing.At(scene, ground, lean, Team, TargetFilter.Enemy, Me);
+            if (ability == null)
+            {
+                int foe = Pointing.At(scene, ground, lean, Team, TargetFilter.Enemy, Me);
+                if (foe >= 0) return foe;
+                int own = Deniable(scene, ground, lean);
+                return own >= 0 && (AimingAttackMove || Dies(scene, own, mine)) ? own : -1;
+            }
             return ability.Targeting.Type == TargetingType.Unit ? Pointing.At(scene, ground, lean, Team, ability.Targeting.Filter, Me) : -1;
         }
 
@@ -195,12 +167,15 @@ namespace HollowCrown.Client
             SendAttackMove();
         }
 
-        /// <summary>The right click: drops any aim, then attacks the enemy or monster under the cursor, claims the Crown, or moves.</summary>
+        /// <summary>
+        /// The right click: drops any aim, then attacks the enemy or monster under the cursor, claims the Crown, or moves.
+        /// An own Levy it denies only if the next blow kills it, or whoever flees through a wave would stop to strike one.
+        /// </summary>
         public void Secondary()
         {
             Aiming = -1;
             AimingAttackMove = false;
-            if (AttackPointed() || !_onGround) return;
+            if (AttackPointed(deny: _dies) || !_onGround) return;
             if (_crown is Vec2 crown && Vec2.DistanceSquared(crown, _ground) <= CrownPickRadius * CrownPickRadius)
             {
                 Send(Sim.Commands.Command.Claim(Me));
@@ -366,17 +341,18 @@ namespace HollowCrown.Client
             return Send(Sim.Commands.Command.Cast(Me, slot, _ground));
         }
 
-        private bool AttackPointed()
+        private bool AttackPointed(bool deny)
         {
-            if (!_foe.IsUnit) return false;
-            Send(Sim.Commands.Command.Attack(Me, _foe.Id));
-            Mark(_foe.Position, MarkerKind.Attack, _foe.Id);
+            Pointed at = !_foe.IsUnit && deny ? _deny : _foe;
+            if (!at.IsUnit) return false;
+            Send(Sim.Commands.Command.Attack(Me, at.Id));
+            Mark(at.Position, MarkerKind.Attack, at.Id);
             return true;
         }
 
         private void SendAttackMove()
         {
-            if (AttackPointed() || !_onGround) return;
+            if (AttackPointed(deny: true) || !_onGround) return;
             Send(Sim.Commands.Command.AttackMove(Me, _ground));
             Mark(_ground, MarkerKind.AttackMove, UnitId.None);
         }

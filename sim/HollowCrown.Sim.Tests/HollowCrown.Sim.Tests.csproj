@@ -7,6 +7,10 @@
     <LangVersion>latest</LangVersion>
     <!-- Players' machines run with their own culture (e.g. "1,5" in Danish); tests must be able to simulate that. -->
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The tests of "allocates nothing" run beside others: a background collection adds what is left of a thread's own
+         piece of the heap (0 to 8168 bytes) to its count, though it allocated nothing. Measured: 778 of 6000 readings
+         wrong with it, none without. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>

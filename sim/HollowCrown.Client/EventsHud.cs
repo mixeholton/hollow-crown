@@ -69,7 +69,7 @@ namespace HollowCrown.Client
         private readonly Announcement[] _waiting = new Announcement[MostWaiting];
         private readonly string[] _names;
         private readonly LoyaltyRules _rules;
-        private readonly string _whatHound, _whatGaoler, _whatCrown, _siegeGain;
+        private readonly string _whatHound, _whatGaoler, _whatCrown, _keepAlive, _strikeDown, _siegeGain;
         private bool _heard;
         private int _waitingCount;
         private long _shownAt;
@@ -88,8 +88,11 @@ namespace HollowCrown.Client
             if (content.Monsters.TryGetCamp(content.Monsters.Gaoler.Camp, out CampDefinition? camp)) siege = camp!.Members[0].Monster.SiegeSeconds;
             _siegeGain = Say("deal {0} times the damage to Bulwarks for {1} minutes", CombatService.SiegeStructureMultiplier, siege / 60f);
             _whatGaoler = "Kill him and your Levies " + _siegeGain;
-            _whatCrown = Say("Stand on it for {0} seconds unhurt to wear it: {1:0} % more power for your team while you live",
-                content.Crown.ChannelSeconds, 100f * content.Crown.AuraClaimantPower);
+            float power = 100f * content.Crown.AuraClaimantPower, haste = 100f * content.Crown.AuraLevyMoveSpeed;
+            _whatCrown = Say("Stand on it for {0} seconds unhurt to wear it. ", content.Crown.ChannelSeconds) +
+                Say("While you live, your team has {0:0} % more power and your Levies walk {1:0} % faster", power, haste);
+            _keepAlive = Say("Keep them alive: your team has {0:0} % more power and your Levies walk {1:0} % faster", power, haste);
+            _strikeDown = Say("Strike them down and it falls: until then their team has {0:0} % more power and their Levies walk {1:0} % faster", power, haste);
         }
 
         /// <summary>How many things there are to wait for: the pits in the news' order, then the Crown.</summary>
@@ -165,7 +168,7 @@ namespace HollowCrown.Client
             if (crown)
             {
                 if (now.Holder != BarSide.Neutral && was.Holder != now.Holder)
-                    Say(Wearer(view) + " wears the Hollow Crown", now.Holder == BarSide.Ally ? "Keep them alive" : "Strike them down and it falls", now.Holder);
+                    Say(Wearer(view) + " wears the Hollow Crown", now.Holder == BarSide.Ally ? _keepAlive : _strikeDown, now.Holder);
                 else if (now.IsUp && !was.IsUp)
                     Say(was.Holder == BarSide.Neutral ? "The Hollow Crown lies on the dais" : "The Hollow Crown has fallen", _whatCrown, BarSide.Neutral);
                 return;

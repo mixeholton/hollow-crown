@@ -157,7 +157,7 @@ namespace HollowCrown.Tests
             _scene.Update(_interpolator);
             RuntimePanels.Layout();
             int seen = 0;
-            foreach ((Unit unit, bool marked) in new[] { (weak!, true), (strong!, false), (own!, false) })
+            foreach ((Unit unit, bool marked) in new[] { (weak!, true), (strong!, false), (own!, true) })
             {
                 PlayerCamera.Look(_camera, unit.Position);
                 _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1, hud);
@@ -266,7 +266,7 @@ namespace HollowCrown.Tests
                     Assert.That(UnitBarsView.Height(new SceneUnit { Kind = look.Kind, Archetype = a, Radius = look.Radius }, _scene.Looks), Is.GreaterThan(BodyShapes.Height(look.Id)), look.Id);
             }
             Assert.That(UnitBarsView.Height(new SceneUnit { Kind = UnitKind.Claimant }, _scene.Looks),
-                Is.GreaterThan(UnitViews.ClaimantHeight + CrownView.Lift + CrownView.PointHeight * CrownView.WornSize), "the Crown worn fits under it");
+                Is.GreaterThan(UnitViews.ClaimantHeight + CrownView.WornTop), "the Crown worn fits under it");
             int bulwarks = 0, thrones = 0;
             for (int a = 0; a < _scene.Looks.Count; a++)
             {

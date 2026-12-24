@@ -26,7 +26,7 @@ namespace HollowCrown.Sim.Bots
         /// <summary>500 ms; some last-hitting, 2.5 s between casts.</summary>
         public static readonly BotProfile Medium = new BotProfile(BotTier.Medium, 15, 2.5f, 0.3f, 0.35f);
         /// <summary>167 ms (150 rounded up to whole ticks); chains casts and aims them ahead of who walks.</summary>
-        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.35f, leads: true);
+        public static readonly BotProfile Hard = new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.35f, leads: true, denies: true);
 
         public static BotProfile For(BotTier tier) =>
             tier == BotTier.Easy ? Easy : tier == BotTier.Medium ? Medium : Hard;
@@ -63,8 +63,11 @@ namespace HollowCrown.Sim.Bots
         /// <summary>Whether it aims where a walking target will be, not where it was seen (<see cref="BotSkills.Ahead"/>).</summary>
         public bool Leads { get; }
 
+        /// <summary>Whether it denies its own nearly fallen Levies (<see cref="DenyAction"/>).</summary>
+        public bool Denies { get; }
+
         public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus,
-                          bool takesObjectives = true, bool jungles = false, bool groups = false, bool leads = false)
+                          bool takesObjectives = true, bool jungles = false, bool groups = false, bool leads = false, bool denies = false)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -80,19 +83,20 @@ namespace HollowCrown.Sim.Bots
             Jungles = jungles;
             Groups = groups;
             Leads = leads;
+            Denies = denies;
         }
 
         /// <summary>This profile, holding its lane whatever appears: for measuring what the objectives are worth.</summary>
         public BotProfile LeavingObjectives() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, takesObjectives: false, Jungles, Groups, Leads);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, takesObjectives: false, Jungles, Groups, Leads, Denies);
 
         /// <summary>This profile, its jungler clearing camps.</summary>
         public BotProfile Jungling() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: true, Groups, Leads);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: true, Groups, Leads, Denies);
 
         /// <summary>This profile, grouping and pushing with its team after the laning phase.</summary>
         public BotProfile Grouping() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, Jungles, groups: true, Leads);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, Jungles, groups: true, Leads, Denies);
 
         public override string ToString() => Tier.ToString();
     }

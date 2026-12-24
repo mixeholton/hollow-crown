@@ -159,7 +159,7 @@ namespace HollowCrown.View
             if (frame.xMax <= 0f || frame.x >= whole.width || frame.yMax <= 0f || frame.y >= whole.height) return;
 
             _ids[Count] = u.Id;
-            bool marked = _marked[Count] = _mine != null && u.Team != team && LastHit.Kills(in u, in looks[u.Archetype], _mine.Stats);
+            bool marked = _marked[Count] = _mine != null && LastHit.Marks(in u, in looks[u.Archetype], team, _mine.Stats);
             _frames[Count++] = frame;
             if (marked) Put(new Rect(frame.x - Rim, frame.y - Rim, frame.width + 2 * Rim, frame.height + 2 * Rim), MarkColour);
             Put(frame, Frame);

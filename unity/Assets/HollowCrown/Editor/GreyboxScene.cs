@@ -141,6 +141,7 @@ namespace HollowCrown.Editor
             BodyShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             AimShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             FallenShot.Draw(content, camera, view.Materials, (name, over) => Shot(camera, 1920, 1080, name, over));
+            CrownShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             TowerShot.Draw(content, camera, view.Materials, (name, over) => Shot(camera, 1920, 1080, name, over));
             FieldShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             CastShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));

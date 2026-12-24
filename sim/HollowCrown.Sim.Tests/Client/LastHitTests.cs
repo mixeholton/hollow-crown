@@ -56,6 +56,22 @@ public class LastHitTests
         Assert.That(() => LastHit.Kills(Unit(1), default, null!), Throws.ArgumentNullException);
     }
 
+    [Test]
+    public void An_own_Levy_is_marked_once_the_next_blow_would_deny_it_and_no_other_friend_ever()
+    {
+        SceneUnit u = Unit(40);
+        u.Health = 0.4f;
+        Assert.That((Marks(u, TeamId.Team1), Marks(u, TeamId.Team2)), Is.EqualTo((true, true)));
+        u.Health = 0.51f; // a small one: the blow would kill it, but nobody may strike it yet
+        Assert.That((Marks(u, TeamId.Team1), Marks(u, TeamId.Team2)), Is.EqualTo((true, false)));
+        u = Unit(70);
+        u.Health = 0.2f;
+        Assert.That((Marks(u, TeamId.Team1), Marks(u, TeamId.Team2)), Is.EqualTo((false, false)));
+        u = Unit(1, UnitKind.Monster);
+        Assert.That((Marks(u, TeamId.Team1), Marks(u, TeamId.Team2)), Is.EqualTo((true, false)));
+        static bool Marks(SceneUnit u, TeamId team) => LastHit.Marks(u, Look("levy.footman"), team, Mine(54));
+    }
+
     /// <summary>The mark against the rules themselves: one blow of a Claimant, near and far, on every kind of Levy and monster.</summary>
     [Test]
     public void What_is_marked_dies_and_what_is_not_lives([Values(0f, 14f)] float projectileSpeed, [Values(0f, 25f)] float pierce)

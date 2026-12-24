@@ -26,6 +26,7 @@ Enter ends it.
 | D, F | set down a Watch Candle (sight) or a Rusty Shackle (a hidden trap); buy them in the shop first |
 | Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
 | A, then left button | walk there and attack what you meet |
+| Right button on a Levy of **your own** whose bar has a white rim | deny it: the enemy gets no gold for it and half the experience. A, then left button, does it from half its health down |
 | S | stop |
 | Alt + ability | on yourself |
 | B | go home (eight seconds, standing still) |

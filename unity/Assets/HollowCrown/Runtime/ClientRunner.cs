@@ -98,7 +98,7 @@ namespace HollowCrown.View
             Meant = new MeantView(transform, materials);
             Grey = new GreyedWorld();
             Dark = new DarkWorld(content.Map, Connection.Link.Fog);
-            Crown = new CrownView(transform, materials.Objective!);
+            Crown = new CrownView(transform);
             Passages = new PassagesView(transform, materials, content.Map);
             VisualElement root = OwnHudView.CreateDocument(transform).rootVisualElement;
             Hud = new OwnHudView(root, _map);
@@ -131,14 +131,14 @@ namespace HollowCrown.View
             Vec2 ground = Vec2.Zero, lean = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             bool clicks = !_hudInput.Frame(Controls.Driver, Controls.Controls, Connection.Link.Hud, Screen.width, Screen.height);
-            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean);
+            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean, Connection.Link.Hud.Stats);
             Connection.Frame(now);
             if (View != null) View.Shake = Connection.Hits.Shake;
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
             // Units and camera have moved since the input was taken: whom it means and the aim are drawn from where they are
             // now. Not with the pointer on the panel or the map, where a click hits and casts nothing.
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
-            int meant = Controls.Controls?.Meant(Connection.Scene, aimed, ground, lean) ?? -1;
+            int meant = Controls.Controls?.Meant(Connection.Scene, aimed, ground, lean, Connection.Link.Hud.Stats) ?? -1;
             Views.Apply(Connection.Scene, now, Connection.Hits, meant >= 0 ? Connection.Scene[meant].Id : UnitId.None);
             Meant?.Apply(Connection.Scene, meant);
             Structures?.Apply(Connection.Link.View, now, Connection.Hits);
@@ -149,7 +149,7 @@ namespace HollowCrown.View
             Towers?.Apply(Connection.Towers, now);
             Grey?.Apply(Connection.Link.Hud.IsShown && Connection.Link.Hud.IsDead, now);
             Dark?.Apply(now);
-            Crown.Apply(Connection.Link.View.News, Connection.Scene);
+            Crown.Apply(Connection.Link.View.News, Connection.Scene, now);
             Passages?.Apply(Connection.Link.View.News);
             Marker.Apply(Controls.Marker, now);
             Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground, lean) ?? default);

@@ -43,7 +43,9 @@ public class TierTests
     {
         BotProfile all = BotProfile.Hard.Jungling().Grouping();
         Assert.That(all.TakesObjectives && all.Jungles && all.Groups && all.Leads && all.LeavingObjectives().Leads, Is.True);
+        Assert.That(all.Denies && all.LeavingObjectives().Denies, Is.True);
         Assert.That((BotProfile.Easy.Leads, BotProfile.Medium.Leads), Is.EqualTo((false, false)));
+        Assert.That((BotProfile.Easy.Denies, BotProfile.Medium.Denies), Is.EqualTo((false, false)));
         BotProfile lanes = all.LeavingObjectives();
         Assert.That((lanes.TakesObjectives, lanes.Jungles, lanes.Groups), Is.EqualTo((false, true, true)));
         Assert.That((lanes.Jungling().TakesObjectives, lanes.Grouping().TakesObjectives), Is.EqualTo((false, false)));
@@ -72,6 +74,41 @@ public class TierTests
         }
         Assert.That(Hash(true), Is.Not.EqualTo(Hash(false)));
         Assert.That(BotProfile.Hard.Leads, Is.True);
+    }
+
+    /// <summary>An own Levy with so little health left beside the bot, an enemy Claimant so far off: is it ordered to strike it?</summary>
+    [TestCase(true, 0.1f, 10f, ExpectedResult = true)]
+    [TestCase(false, 0.1f, 10f, ExpectedResult = false, TestName = "Not one that does not deny")]
+    [TestCase(true, 0.2f, 10f, ExpectedResult = false, TestName = "Not one that takes more than a blow")]
+    [TestCase(true, 0.1f, 40f, ExpectedResult = false, TestName = "Not one from which nobody learns")]
+    [TestCase(true, 0.1f, 10f, 9f, ExpectedResult = false, TestName = "Not one it has to walk to")]
+    [TestCase(true, 0.001f, 10f, 1f, true, ExpectedResult = false, TestName = "Not one under an enemy Bulwark")]
+    public bool A_bot_denies_a_Levy_the_enemy_would_learn_from(bool denies, float left, float away, float aside = 1f, bool covered = false)
+    {
+        var rig = new Rig(denies ? BotProfile.Hard : new BotProfile(BotTier.Hard, 5, 0f, 0.3f, 0.35f, leads: true));
+        Unit foe = rig.Session.Team2[0];
+        foe.Position = rig.Me.Position + new Vec2(away, 0f);
+        foe.Stats.SetBase(StatId.MoveSpeed, 0f);
+        Unit? levy = null;
+        while (levy == null)
+        {
+            rig.Session.Match.Step();
+            foreach (Unit u in rig.World.Units) if (u.Brain.Kind == BrainKind.Levy && u.Team == TeamId.Team1) levy ??= u;
+        }
+        foreach (Unit u in rig.World.Units)
+            if (covered && u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2 && u.Brain.Tier == 1 && u.Brain.Lane!.Id == "kings_road") rig.Me.Position = u.Position + new Vec2(-7.5f, 0f);
+        foe.Position = rig.Me.Position + new Vec2(away, 0f);
+        levy.Position = rig.Me.Position + new Vec2(covered ? 1.5f : aside > 5f ? 0f : -1.5f, aside);
+        levy.Stats.SetBase(StatId.MoveSpeed, 0f);
+        levy.Stats.SetBase(StatId.MaxHealth, 1e6f);
+        levy.RestoreFullHealth();
+        rig.World.Combat.Deal(null, levy, DamageType.True, 1e6f * (1f - left));
+        for (int t = 0; t < 30; t++)
+        {
+            rig.Step();
+            if (rig.Me.Order.Type == OrderType.Attack && rig.Me.Order.Target == levy.Id) return true;
+        }
+        return false;
     }
 
     private sealed class Rig

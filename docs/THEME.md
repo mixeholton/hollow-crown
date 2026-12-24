@@ -26,7 +26,7 @@ Tone: dark court fantasy with a gothic edge and dry wit. Masks, banners, wax, so
 
 | Thread | In the game already | How it shows |
 |---|---|---|
-| The empty crown | Cracked and empty; waits on the dais until minute 20 | A broken ring of gold, lit inside. Only the crown is true gold |
+| The empty crown | Cracked and empty; waits on the dais until minute 20 | A broken ring of gold, lit inside, one point snapped off (`CrownView`). It hovers, turns and sways: over a ring on the dais, and small over its wearer's head. Only the crown is true gold |
 | The household | Every Claimant's title is an office | A mark of office on each: key, seal, badge, ledger |
 | The dead queen | Only in Sorrel's title and ultimate | **(new)** Her garden is the one place still growing: her pale rose is Sorrel's alone |
 | Oaths and debts | Grael's oaths, Mordaunt's Sentence, Wren's vows | Anything binding is drawn as thread, wax or chain between two people |

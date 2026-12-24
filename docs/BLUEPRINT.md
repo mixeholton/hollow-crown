@@ -863,13 +863,24 @@ enemies within 7 m and picks, in order: **(1)** an enemy Claimant who hurt an al
 **(4)** the nearest enemy structure. Ties: nearer body, then the earlier spawn of its team (`Unit.TeamSerial`, never the pool slot: §6.3). It keeps its target until the target dies
 or is more than 10 m away, with two exceptions: a call for help takes over at once, and a Claimant is let go for any
 Levy in reach once the call is over. Levies keep to their lane: nobody more than 7 m from its middle is attacked or
-followed (the owner's second playtest). **[Certain]** Without the second, one trade turned a whole wave on a Claimant
+followed (the owner's second playtest), but in the enemy's base, within 14 m of the lane's end, a Levy without a target
+makes for the nearest structure there that can be hurt, wherever it stands, and fights whoever is in that base: before,
+a wave whose own guard was down stood idle before a Throne the other guard still protected (the owner's list of
+2026-12-24). **[Certain]** Without the second, one trade turned a whole wave on a Claimant
 all the way home (they walk as fast as he does): Levies struck 54% of the killing blows between Medium bots, 24%
 after. A structure is kept: Levies that turn from a Bulwark to an arriving wave made matches 6 minutes longer and
 changed nothing else. Neutral monsters are never targeted. After a
 chase it walks on along the lane and never turns back for a waypoint it is already past. **[Guessing]** These
 numbers are first guesses for playtests; the order (defend Claimants, fight Levies, then heroes, then towers) is
 what makes "don't hit a Claimant inside their Levies" a lesson players learn.
+
+**Denying (sim: `Economy/Denying`; the owner's list of 2026-12-24).** A Claimant may strike a Levy of its own side that
+is down to half its health. If it falls to its own side nobody gets gold for it, and the enemy's Claimants near by share
+half the experience. A right click denies only a Levy that the next blow kills (its bar has the same white rim as an
+enemy's), so whoever flees through the own wave never stops to strike it; an aimed attack (A, then a click) takes any
+that may be denied. Hard bots deny what one blow finishes, when an enemy Claimant is near enough to learn from it, and
+never in reach of an enemy Bulwark, whose blows that Levy may be taking for them. **[Guessing]** Half and half are first
+guesses for the playtest.
 
 ### Bulwark and Throne rules (sim: `Ai/BulwarkSystem`, `Structures/StructureRulesSystem`)
 

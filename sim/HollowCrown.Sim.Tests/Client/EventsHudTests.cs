@@ -199,8 +199,8 @@ public class EventsHudTests
         rig.Run(5);
         Assert.That(rig.World.Crown.Status, Is.EqualTo(CrownStatus.Carried));
         string name = HudText.ShortName(Content.Claimants.Get(one.Archetype).Name);
-        Assert.That((rig.Said[0].Last().Title, rig.Said[0].Last().Detail, rig.Said[0].Last().Side), Is.EqualTo((name + " wears the Hollow Crown", "Keep them alive", BarSide.Ally)));
-        Assert.That((rig.Said[1].Last().Title, rig.Said[1].Last().Detail, rig.Said[1].Last().Side), Is.EqualTo((name + " wears the Hollow Crown", "Strike them down and it falls", BarSide.Enemy)));
+        Assert.That((rig.Said[0].Last().Title, rig.Said[0].Last().Detail, rig.Said[0].Last().Side), Is.EqualTo((name + " wears the Hollow Crown", "Keep them alive: your team has 10 % more power and your Levies walk 15 % faster", BarSide.Ally)));
+        Assert.That((rig.Said[1].Last().Title, rig.Said[1].Last().Detail, rig.Said[1].Last().Side), Is.EqualTo((name + " wears the Hollow Crown", "Strike them down and it falls: until then their team has 10 % more power and their Levies walk 15 % faster", BarSide.Enemy)));
         Assert.That((rig.Hud[0][2].Holder, rig.Hud[1][2].Holder, rig.Hud[0][2].IsUp, rig.Hud[0][2].Seconds), Is.EqualTo((BarSide.Ally, BarSide.Enemy, false, 0)));
         rig.New(0);
         rig.Kill(one, null);

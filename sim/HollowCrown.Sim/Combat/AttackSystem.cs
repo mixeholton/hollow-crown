@@ -84,7 +84,7 @@ namespace HollowCrown.Sim.Combat
 
         /// <summary>
         /// An auto-attack landing (melee at the end of its wind-up, ranged when its projectile arrives). Besides the
-        /// damage, an attacker with Ilse's Tether passive threads a tether to the enemy it hit (auto-attacks only target enemies; death cuts tethers).
+        /// damage, an attacker with Ilse's Tether passive threads a tether to the enemy it hit (not to a Levy it denies; death cuts tethers).
         /// </summary>
         internal static void Hit(World world, Unit? source, Unit target, float damage)
         {
@@ -95,7 +95,7 @@ namespace HollowCrown.Sim.Combat
             }
             if (source != null && source.Role == UnitRole.Claimant) damage += target.ClaimantAttackBonus;
             world.Combat.Deal(source, target, DamageType.Physical, damage);
-            if (source != null && source.TetherLimit > 0)
+            if (source != null && source.TetherLimit > 0 && source.Team != target.Team)
                 target.AddTether(source, world.Tick);
         }
 

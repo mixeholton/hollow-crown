@@ -21,8 +21,10 @@ namespace HollowCrown.Sim.Ai
     /// let go for a nearer one, since its fellows may stand in the way; and a Claimant who no longer
     /// is one is let go for any Levy in reach (else one trade turns a whole wave on him all the way home; a structure
     /// is kept, or sieges stall: docs/BLUEPRINT.md §13). Without a target it walks on along the
-    /// lane, skipping waypoints it is already past (so a chase never makes it walk back), and stops at the last one.
-    /// Nobody further than <see cref="LaneReach"/> from its lane is attacked or followed. Neutral units (monsters) are never targeted.
+    /// lane, skipping waypoints it is already past (so a chase never makes it walk back). In the enemy's base
+    /// (<see cref="BaseReach"/> from the lane's end) it makes for the nearest structure that can be hurt, wherever that
+    /// stands: a wave never waits before a Throne that is still guarded. With none left it stops at the end.
+    /// Nobody further than <see cref="LaneReach"/> from its lane and outside that base is attacked or followed. Neutral units (monsters) are never targeted.
     /// </summary>
     public sealed class LevySystem : ISimSystem
     {
@@ -30,6 +32,8 @@ namespace HollowCrown.Sim.Ai
         public const float LeashRange = 10f;
         /// <summary>How far from the middle of its lane an enemy may stand and still be its business: the lane, and a step beside it.</summary>
         public const float LaneReach = 7f;
+        /// <summary>How far from a lane's end the enemy's base goes: both guards of the Throne from every lane.</summary>
+        public const float BaseReach = 14f;
         public const int ScanTicks = 8;
         public const int CallForHelpTicks = Targeting.CallForHelpTicks;
         public const float WaypointReach = 1.5f;
@@ -66,8 +70,8 @@ namespace HollowCrown.Sim.Ai
                 }
 
                 // No target: look now if the old one just went away, otherwise on the regular beat.
-                bool lostTarget = unit.Order.Type == OrderType.Attack;
-                if (lostTarget || tick >= brain.NextScanTick)
+                bool lostTarget = unit.Order.Type == OrderType.Attack, look = lostTarget || tick >= brain.NextScanTick;
+                if (look)
                 {
                     brain.NextScanTick = tick + ScanTicks;
                     Unit? found = FindTarget(world, unit, below: RankNone);
@@ -77,7 +81,7 @@ namespace HollowCrown.Sim.Ai
                         continue;
                     }
                 }
-                FollowLane(unit, brain);
+                if (!IsInTheBase(unit, unit.Position) || !MakeForAStructure(world, unit, look)) FollowLane(unit, brain);
             }
         }
 
@@ -115,9 +119,34 @@ namespace HollowCrown.Sim.Ai
             return best;
         }
 
-        /// <summary>Levies keep to their lane: whoever leaves it is let go. Structures stand on it, or by its end.</summary>
+        private static bool IsInTheBase(Unit unit, Vec2 point) =>
+            unit.Brain.RouteLength > 0 && Vec2.Distance(point, unit.Brain.RoutePoint(unit.Brain.RouteLength - 1)) <= BaseReach;
+
+        /// <summary>
+        /// Walks to the nearest enemy structure that can be hurt; false if there is none. It need not be in sight: where a
+        /// structure stands and whether it has fallen everybody knows.
+        /// </summary>
+        private static bool MakeForAStructure(World world, Unit unit, bool look)
+        {
+            if (!look && unit.Order.Type == OrderType.Move) return true; // on the way there, or to the end if there is none
+            Unit? best = null;
+            float bestDistance = float.MaxValue;
+            foreach (Unit other in world.Units)
+            {
+                if (other.Role != UnitRole.Structure || other.IsDead || other.IsInvulnerable || other.Team == unit.Team || !IsInTheBase(unit, other.Position)) continue;
+                float distance = unit.EdgeDistanceTo(other);
+                if (!Targeting.Beats(0, distance, other, 0, bestDistance, best)) continue;
+                best = other;
+                bestDistance = distance;
+            }
+            if (best == null) return false;
+            if (unit.Order.Type != OrderType.Move || unit.Order.Point != best.Position) unit.Order = UnitOrder.MoveTo(best.Position);
+            return true;
+        }
+
+        /// <summary>Levies keep to their lane: whoever leaves it is let go. Structures stand on it, or in the base at its end.</summary>
         private static bool IsOnLane(Unit unit, Unit enemy) =>
-            enemy.Role == UnitRole.Structure || unit.Brain.Lane == null || Geometry.DistanceToPolyline(enemy.Position, unit.Brain.Lane.Waypoints) <= LaneReach;
+            enemy.Role == UnitRole.Structure || unit.Brain.Lane == null || IsInTheBase(unit, enemy.Position) || Geometry.DistanceToPolyline(enemy.Position, unit.Brain.Lane.Waypoints) <= LaneReach;
 
         private int Rank(World world, Unit unit, Unit enemy)
         {

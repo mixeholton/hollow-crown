@@ -51,7 +51,7 @@ namespace HollowCrown.Sim.Bots
             Profile = profile ?? BotProfile.Medium;
             _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
-                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new Contest(this), new Claim(Profile), new TakeMonster(Profile),
+                new Heal(seat), new Retreat(seat, Profile), new Fight(this), new DenyAction(Profile), new Contest(this), new Claim(Profile), new TakeMonster(Profile),
                 new ClearCamp(this, seat, Profile), new PushTogether(seat, Profile), new Hold(seat));
         }
 

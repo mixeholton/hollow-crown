@@ -1,6 +1,8 @@
 using System;
 using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
 {
@@ -20,6 +22,10 @@ namespace HollowCrown.Client
             if (u.Dead || u.Invulnerable || u.Life <= 0 || (u.Kind != UnitKind.Levy && u.Kind != UnitKind.Monster)) return false;
             return Blow(in look, mine) >= u.Life;
         }
+
+        /// <summary>Whether to mark its bar: the next blow kills it, and it is an enemy or an own Levy to deny (<see cref="Denying"/>).</summary>
+        public static bool Marks(in SceneUnit u, in UnitLook look, TeamId team, Func<StatId, float> mine) =>
+            (u.Team != team || (u.Kind == UnitKind.Levy && u.Health <= Denying.Below)) && Kills(in u, in look, mine);
 
         /// <summary>What one of the player's basic attacks takes from such a unit.</summary>
         public static float Blow(in UnitLook look, Func<StatId, float> mine)
