@@ -1,4 +1,5 @@
 using System;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
@@ -27,8 +28,10 @@ namespace HollowCrown.Net
         /// 20: which spells an own Claimant has chosen, and choosing them.
         /// 21: an own Claimant's role, and taking one; what it does to monsters.
         /// 24: choosing a Claimant before the match (<see cref="Choosing"/>, <see cref="Choice"/>).
+        /// 25: private matches: a hello names a <see cref="RoomCode"/>, the choosing says it and one's own seat, which one may
+        /// change (<see cref="SeatWish"/>).
         /// </summary>
-        public const uint Version = 24;
+        public const uint Version = 25;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;
@@ -50,12 +53,18 @@ namespace HollowCrown.Net
         MatchOver = 6,
         /// <summary>The seat's holder came back on another connection (with the seat's token): this one is stale.</summary>
         Replaced = 7,
+        /// <summary>No private match has this number: mistyped, or over long ago.</summary>
+        NoSuchRoom = 8,
+        /// <summary>People hold every seat of it.</summary>
+        RoomFull = 9,
+        /// <summary>No more private matches fit on the server now.</summary>
+        ServerFull = 10,
     }
 
     /// <summary>
     /// A client's first message: its protocol version, its content fingerprint, the seat it asks for (a team and
     /// a pick index) and, coming back to a seat it held, that seat's token from its welcome (0 for a first join).
-    /// Seats will come from the matchmaker's ticket later (§9); for now a client names one.
+    /// A server of private matches is also told which one (<see cref="Room"/>), and gives another free seat if this one is not.
     /// </summary>
     public sealed class Hello
     {
@@ -72,6 +81,10 @@ namespace HollowCrown.Net
         /// seat's input frames are its own, or another session's with the same token played the seat meanwhile.
         /// </summary>
         public uint Session { get; set; }
+        /// <summary>The private match to join, a <see cref="RoomCode"/>; 0 opens a new one. Nothing to a server of one match.</summary>
+        public uint Room { get; set; }
+        /// <summary>Who shall play the seats left over in a room this opens.</summary>
+        public BotTier Bots { get; set; } = BotTier.Medium;
 
         public bool Write(BitWriter w)
         {
@@ -83,6 +96,8 @@ namespace HollowCrown.Net
             w.WriteBool(Token != 0);
             if (Token != 0) Handshake.Write64(w, Token);
             w.WriteBits(Session, 32);
+            w.WriteRanged((int)Room, 0, (int)RoomCode.Last);
+            w.WriteRanged((int)Bots, 0, (int)BotTier.Hard);
             return !w.Overflowed;
         }
 
@@ -100,8 +115,12 @@ namespace HollowCrown.Net
             int pick = r.ReadRanged(0, MatchFactory.MaxTeamSize - 1);
             ulong token = r.ReadBool() ? Handshake.Read64(r) : 0;
             uint session = r.ReadBits(32);
+            int room = r.ReadRanged(0, (int)RoomCode.Last);
+            int bots = r.ReadRanged(0, (int)BotTier.Hard);
             if (!Handshake.Ends(r)) return false;
             Session = session;
+            Room = (uint)room;
+            Bots = (BotTier)bots;
             Version = version;
             Fingerprint = fingerprint;
             Team = (TeamId)team;
@@ -175,14 +194,14 @@ namespace HollowCrown.Net
         public bool Write(BitWriter w)
         {
             w.WriteBits((uint)MessageType.Refusal, 8);
-            w.WriteRanged((int)Reason, 1, (int)RefusalReason.Replaced);
+            w.WriteRanged((int)Reason, 1, (int)RefusalReason.ServerFull);
             return !w.Overflowed;
         }
 
         public bool TryRead(BitReader r)
         {
             if (r.ReadBits(8) != (uint)MessageType.Refusal) return false;
-            int reason = r.ReadRanged(1, (int)RefusalReason.Replaced);
+            int reason = r.ReadRanged(1, (int)RefusalReason.ServerFull);
             if (!Handshake.Ends(r)) return false;
             Reason = (RefusalReason)reason;
             return true;

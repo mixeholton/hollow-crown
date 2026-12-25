@@ -30,6 +30,11 @@ namespace HollowCrown.Net
         public int TeamSize { get; private set; } = 1;
         /// <summary>Seconds until the match is made as things stand; −1 while no clock runs.</summary>
         public int Seconds { get; set; } = -1;
+        /// <summary>The private match this is, a <see cref="RoomCode"/> to tell one's friends; 0: none.</summary>
+        public uint Room { get; set; }
+        /// <summary>The seat of whoever this is told: not always the one asked for.</summary>
+        public TeamId Team { get; set; } = TeamId.Team1;
+        public int Pick { get; set; }
 
         public ref ChoosingSeat this[TeamId team, int pick]
         {
@@ -54,6 +59,9 @@ namespace HollowCrown.Net
             w.WriteBits((uint)MessageType.Choosing, 8);
             w.WriteRanged(TeamSize, 1, MatchFactory.MaxTeamSize);
             w.WriteRanged(Seconds, -1, MostSeconds);
+            w.WriteRanged((int)Room, 0, (int)RoomCode.Last);
+            w.WriteRanged((int)Team, 1, 2);
+            w.WriteRanged(Pick, 0, TeamSize - 1);
             for (int i = 0; i < 2 * TeamSize; i++)
             {
                 w.WriteBool(_seats[i].Held);
@@ -69,7 +77,10 @@ namespace HollowCrown.Net
             if (r.ReadBits(8) != (uint)MessageType.Choosing) return false;
             int size = r.ReadRanged(1, MatchFactory.MaxTeamSize);
             int seconds = r.ReadRanged(-1, MostSeconds);
+            int room = r.ReadRanged(0, (int)RoomCode.Last);
+            int team = r.ReadRanged(1, 2);
             if (r.IsBad) return false;
+            int pick = r.ReadRanged(0, size - 1);
             Span<ChoosingSeat> read = stackalloc ChoosingSeat[2 * MatchFactory.MaxTeamSize];
             for (int i = 0; i < 2 * size; i++)
             {
@@ -81,6 +92,7 @@ namespace HollowCrown.Net
             if (!Handshake.Ends(r)) return false;
             Reset(size);
             Seconds = seconds;
+            (Room, Team, Pick) = ((uint)room, (TeamId)team, pick);
             read.CopyTo(_seats);
             return true;
         }
@@ -111,6 +123,34 @@ namespace HollowCrown.Net
             if (!Handshake.Ends(r) || claimant >= (uint)wire.ArchetypeCount) return false;
             Claimant = (int)claimant;
             Ready = ready;
+            return true;
+        }
+    }
+
+    /// <summary>The free seat a client wants instead of its own; the answer is the next <see cref="Choosing"/>.</summary>
+    public sealed class SeatWish
+    {
+        public const int MaxBytes = 2;
+
+        public TeamId Team { get; set; } = TeamId.Team1;
+        public int Pick { get; set; }
+
+        public bool Write(BitWriter w)
+        {
+            w.WriteBits((uint)MessageType.SeatWish, 8);
+            w.WriteRanged((int)Team, 1, 2);
+            w.WriteRanged(Pick, 0, MatchFactory.MaxTeamSize - 1);
+            return !w.Overflowed;
+        }
+
+        public bool TryRead(BitReader r)
+        {
+            if (r.ReadBits(8) != (uint)MessageType.SeatWish) return false;
+            int team = r.ReadRanged(1, 2);
+            int pick = r.ReadRanged(0, MatchFactory.MaxTeamSize - 1);
+            if (!Handshake.Ends(r)) return false;
+            Team = (TeamId)team;
+            Pick = pick;
             return true;
         }
     }

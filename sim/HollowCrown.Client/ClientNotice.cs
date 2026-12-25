@@ -62,6 +62,9 @@ namespace HollowCrown.Client
             RefusalReason.SeatTaken => "Someone else has this seat",
             RefusalReason.MatchOver => "The match is over",
             RefusalReason.Replaced => "You joined again from somewhere else",
+            RefusalReason.NoSuchRoom => "No match has this code: it is mistyped, or the match is over",
+            RefusalReason.RoomFull => "Every seat in this match is taken",
+            RefusalReason.ServerFull => "The server has no room for another match, try again later",
             _ => "It did not understand your game",
         };
     }

@@ -15,7 +15,8 @@ namespace HollowCrown.Server
     {
         public const string Usage =
             "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,... | --choose SECONDS] [--wait PLAYERS] [--ticks N] [--fast]\n" +
-            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input] [--fight]";
+            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input] [--fight]\n" +
+            "       or, for private matches that players open and join by a code: --lobby ROOMS [--port N] [--size 1|3|5] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
 
         public sealed class Options
         {
@@ -41,6 +42,8 @@ namespace HollowCrown.Server
             /// seats left are filled from the whole roster; −1: the line-ups are made here.
             /// </summary>
             public int Choose = -1;
+            /// <summary>Private matches, this many at once, until the server is stopped (<see cref="Server.Lobby"/>); 0: one match.</summary>
+            public int Lobby;
             /// <summary>One fight in the middle that never ends, to measure the game by, not to play.</summary>
             public bool Fight;
             /// <summary>Seconds of match time between bandwidth lines (0: only the summary at the end).</summary>
@@ -62,6 +65,7 @@ namespace HollowCrown.Server
             }
             string root = o.Content ?? FindContent();
             GameContent content = GameContent.Load(relative => File.ReadAllText(Path.Combine(root, relative)));
+            if (o.Lobby > 0) return LobbyProgram.Run(o, content);
             MatchConfig config;
             try
             {
@@ -89,12 +93,7 @@ namespace HollowCrown.Server
             else Console.WriteLine("choosing: in the game" + (o.Choose == 0 ? "" : $", {o.Choose} s"));
 
             using var cancel = new CancellationTokenSource();
-            Console.CancelKeyPress += (_, e) =>
-            {
-                e.Cancel = true;
-                cancel.Cancel();
-            };
-            if (o.StopOnInput) StopWith(Console.In, cancel);
+            CancelWith(cancel, o);
             if (choosing != null)
             {
                 if (!ServerHost.Gather(choosing, transport, cancel.Token)) return 0;
@@ -129,6 +128,16 @@ namespace HollowCrown.Server
                 Console.WriteLine($"replay: {o.Replay} ({replay.Commands.Count} commands)");
             }
             return 0;
+        }
+
+        internal static void CancelWith(CancellationTokenSource cancel, Options o)
+        {
+            Console.CancelKeyPress += (_, e) =>
+            {
+                e.Cancel = true;
+                cancel.Cancel();
+            };
+            if (o.StopOnInput) StopWith(Console.In, cancel);
         }
 
         private static void StopWith(TextReader input, CancellationTokenSource cancel)
@@ -230,12 +239,15 @@ namespace HollowCrown.Server
                     case "--content": o.Content = value; break;
                     case "--pick": o.Picks = value.Split(',', StringSplitOptions.RemoveEmptyEntries); break;
                     case "--choose": o.Choose = Whole(flag, value, 0, Net.Choosing.MostSeconds); break;
+                    case "--lobby": o.Lobby = Whole(flag, value, 1, 1000); break;
                     case "--stats-every": o.StatsEvery = Whole(flag, value, 0, 3600); break;
                     default: throw new ArgumentException($"unknown option {flag}");
                 }
             }
             if (o.Choose >= 0 && o.Picks.Length > 0) throw new ArgumentException("--pick chooses for the players, --choose lets them: not both");
             if (o.Fight && o.Replay != null) throw new ArgumentException("--fight cannot be recorded: no replay plays it again");
+            if (o.Lobby > 0 && (o.Choose >= 0 || o.Picks.Length > 0 || o.Wait > 0 || o.Fight || o.Fast || o.Replay != null || o.MaxLatency > 0 || o.Loss > 0))
+                throw new ArgumentException("--lobby takes only --port, --size, --stats-every, --content and --stop-on-input: the players decide the rest");
             if (o.Wait > 2 * o.Size) throw new ArgumentException($"--wait {o.Wait}: a {o.Size}v{o.Size} has {2 * o.Size} seats");
             return o;
         }

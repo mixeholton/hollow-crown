@@ -182,6 +182,36 @@ public class ChoosingTests
     }
 
     [Test]
+    public void One_may_change_to_a_free_seat_and_takes_ones_choice_along()
+    {
+        var (loop, server) = Open();
+        ClientSession one = loop.Join(TeamId.Team1, 0, Wire), two = loop.Join(TeamId.Team1, 1, Wire);
+        loop.Pump();
+        one.Choose(Of("maud"), ready: true);
+        loop.Pump();
+        Assert.That(one.Move(TeamId.Team2, 4), Is.True);
+        loop.Pump();
+        Assert.That((one.Team, one.Pick, two.Team, two.Pick), Is.EqualTo((TeamId.Team2, 4, TeamId.Team1, 1)));
+        Assert.That((two.Choosing[TeamId.Team1, 0].Held, two.Choosing[TeamId.Team2, 4].Claimant, two.Choosing[TeamId.Team2, 4].Ready), Is.EqualTo((false, Of("maud"), true)));
+        two.Move(TeamId.Team2, 4); // somebody sits there
+        loop.Pump();
+        Assert.That((two.Team, two.Pick, server.Players, server.Refused), Is.EqualTo((TeamId.Team1, 1, 2, 0)));
+        two.Move(TeamId.Team1, 1); // and there one sits oneself
+        loop.Pump();
+        Assert.That((two.Team, two.Pick, two.Choosing[TeamId.Team1, 1].Held), Is.EqualTo((TeamId.Team1, 1, true)));
+        Assert.That((one.Move(TeamId.Team1, 5), one.Move(TeamId.Team1, -1)), Is.EqualTo((false, false)), "no such seat");
+        two.Choose(Of("rook"), ready: true);
+        loop.Pump();
+        Assert.That(server.IsDone, Is.True);
+        one.Move(TeamId.Team1, 0); // too late: the line-ups are made
+        two.Choose(Of("nell"), ready: false);
+        loop.Pump();
+        MatchServer match = Begin(loop, server);
+        Assert.That((one.State, Played(match, one), match.Session.Team2[4].Id == one.Claimant, Played(match, two)), Is.EqualTo((ClientState.Joined, "claimant.maud", true, "claimant.rook")));
+        Assert.That(one.Move(TeamId.Team1, 0), Is.False);
+    }
+
+    [Test]
     public void The_same_are_turned_away_as_by_the_match()
     {
         var (loop, server) = Open(size: 1);
@@ -231,12 +261,23 @@ public class ChoosingTests
         Say(server, w => new Choice { Claimant = 0, Ready = true }.Write(w));
         Say(server, w => new Choice { Claimant = Wire.ArchetypeIndex(Content.Monsters.MonsterIds.First()), Ready = true }.Write(w));
         server.OnReceived(1, new byte[] { (byte)MessageType.Choice }, 1);
+        server.OnReceived(1, new byte[] { (byte)MessageType.SeatWish }, 1);
         server.OnReceived(1, new byte[] { 200, 1, 2 }, 3);
         server.OnReceived(1, new byte[2], 5);
         server.OnReceived(44, new byte[2], 2);
-        Assert.That((server.Refused, server.Players, server.IsDone), Is.EqualTo((8, 1, false)));
+        Assert.That((server.Refused, server.Players, server.IsDone), Is.EqualTo((9, 1, false)));
         server.OnDisconnected(44);
         Assert.That(server.Config().Team1, Has.Count.EqualTo(5));
+    }
+
+    [Test]
+    public void A_seat_there_is_not_in_so_small_a_match_is_nonsense_too()
+    {
+        var server = new ChoosingServer(Content, new Ear(), new ChoosingOptions { TeamSize = 1 });
+        server.OnConnected(1);
+        Say(server, w => new Hello { Fingerprint = Wire.Fingerprint }.Write(w));
+        Say(server, w => new SeatWish { Team = TeamId.Team2, Pick = 1 }.Write(w));
+        Assert.That((server.Refused, server.Players), Is.EqualTo((1, 1)));
     }
 
     [Test]
@@ -256,6 +297,7 @@ public class ChoosingTests
         var sent = new Choosing();
         sent.Reset(5);
         sent.Seconds = Choosing.MostSeconds;
+        (sent.Room, sent.Team, sent.Pick) = (RoomCode.Last, TeamId.Team2, 4);
         for (int i = 0; i < 5; i++)
         {
             sent[TeamId.Team1, i] = new ChoosingSeat { Held = true, Claimant = Wire.ArchetypeCount - 1 - i, Ready = i % 2 == 0 };
@@ -266,7 +308,7 @@ public class ChoosingTests
         Assert.That(sent.Write(w), Is.True);
         var got = new Choosing();
         Assert.That(got.TryRead(new BitReader(bytes, w.ByteCount), Wire), Is.True);
-        Assert.That((got.TeamSize, got.Seconds), Is.EqualTo((5, Choosing.MostSeconds)));
+        Assert.That((got.TeamSize, got.Seconds, got.Room, got.Team, got.Pick), Is.EqualTo((5, Choosing.MostSeconds, RoomCode.Last, TeamId.Team2, 4)));
         foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
             for (int i = 0; i < 5; i++) Assert.That(got[team, i], Is.EqualTo(sent[team, i]));
         for (int count = 0; count < w.ByteCount; count++) Assert.That(new Choosing().TryRead(new BitReader(bytes, count), Wire), Is.False, $"cut to {count}");
@@ -282,6 +324,14 @@ public class ChoosingTests
         Assert.That(w.ByteCount, Is.LessThanOrEqualTo(Choice.MaxBytes));
         Assert.That(choice.TryRead(new BitReader(bytes, w.ByteCount), Wire), Is.True);
         Assert.That((choice.Claimant, choice.Ready), Is.EqualTo((Of("nell"), true)));
+
+        var wish = new SeatWish();
+        w.Reset();
+        new SeatWish { Team = TeamId.Team2, Pick = 4 }.Write(w);
+        Assert.That(w.ByteCount, Is.LessThanOrEqualTo(SeatWish.MaxBytes));
+        Assert.That(wish.TryRead(new BitReader(bytes, w.ByteCount)), Is.True);
+        Assert.That((wish.Team, wish.Pick), Is.EqualTo((TeamId.Team2, 4)));
+        Assert.That(new SeatWish().TryRead(new BitReader(bytes, 1)), Is.False);
     }
 
     [Test]
@@ -299,7 +349,7 @@ public class ChoosingTests
         {
             var bytes = new byte[1 + random.Next(40)];
             random.NextBytes(bytes);
-            bytes[0] = (byte)(i % 2 == 0 ? MessageType.Choice : MessageType.Choosing);
+            bytes[0] = (byte)(i % 3 == 0 ? MessageType.Choice : i % 3 == 1 ? MessageType.Choosing : MessageType.SeatWish);
             server.OnReceived(1, bytes, bytes.Length);
             session.OnReceived(bytes, bytes.Length);
         }

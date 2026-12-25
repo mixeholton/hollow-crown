@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Units;
 
@@ -35,6 +37,12 @@ public class HandshakeTests
         Assert.That(withToken, Is.LessThanOrEqualTo(Hello.MaxBytes));
         Assert.That(back.TryRead(new BitReader(b, withToken)), Is.True);
         Assert.That((back.Token, back.Session), Is.EqualTo((0x8000_0000_0000_0001UL, 0xDEAD_BEEFu)));
+        Assert.That((back.Room, back.Bots), Is.EqualTo((0u, BotTier.Medium)));
+        (hello.Room, hello.Bots) = (RoomCode.Last, BotTier.Hard);
+        b = Bytes(hello.Write, out n);
+        Assert.That(n, Is.LessThanOrEqualTo(Hello.MaxBytes));
+        Assert.That(back.TryRead(new BitReader(b, n)), Is.True);
+        Assert.That((back.Room, back.Bots, back.Session), Is.EqualTo((RoomCode.Last, BotTier.Hard, 0xDEAD_BEEFu)));
     }
 
     [Test]
@@ -56,7 +64,7 @@ public class HandshakeTests
         Assert.That(back.TryRead(new BitReader(b, n)) && !back.Resumes, Is.True);
         Assert.Throws<InvalidOperationException>(() => new Welcome { Claimant = new UnitId(1, 1) }.Write(new BitWriter(new byte[64])), "a welcome gives a token");
 
-        foreach (RefusalReason reason in new[] { RefusalReason.Malformed, RefusalReason.Content, RefusalReason.MatchOver, RefusalReason.Replaced })
+        foreach (RefusalReason reason in Enum.GetValues<RefusalReason>().Where(r => r != RefusalReason.None))
         {
             b = Bytes(new Refusal { Reason = reason }.Write, out n);
             Assert.That(n, Is.LessThanOrEqualTo(Refusal.MaxBytes));

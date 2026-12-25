@@ -15,11 +15,13 @@ namespace HollowCrown.Server
         public int WaitForPlayers { get; set; } = 1;
         /// <summary>How long they have once all are there; 0: as long as they like.</summary>
         public int Seconds { get; set; }
+        /// <summary>The private match this is, a <see cref="RoomCode"/>: whoever comes gets any free seat, theirs first. 0: none, and a seat is asked for by its place.</summary>
+        public uint Room { get; set; }
     }
 
     /// <summary>
     /// Before the match: whoever connects says the same hello as to a <see cref="MatchServer"/>, gets the seat it asks
-    /// for, and chooses a Claimant for it; everybody sees everybody's choice, and nobody can choose who is chosen
+    /// for (or may change to a free one), and chooses a Claimant for it; everybody sees everybody's choice, and nobody can choose who is chosen
     /// already. Once all who hold a seat are ready, or the time is up, <see cref="Config"/> is the match, and
     /// <see cref="HandOver"/> says every hello again to its server, which welcomes each to the same seat. Bots get the
     /// seats nobody holds. Single-threaded, as the match server.
@@ -29,10 +31,8 @@ namespace HollowCrown.Server
         private sealed class Peer
         {
             public int Id;
-            /// <summary>What it said to get its seat, word for word; null until then.</summary>
-            public byte[]? Hello;
-            public TeamId Team;
-            public int Pick;
+            /// <summary>What it said to get its seat, and the seat it has; null until then.</summary>
+            public Hello? Hello;
         }
 
         private readonly GameContent _content;
@@ -44,7 +44,7 @@ namespace HollowCrown.Server
         private readonly byte[] _buffer = new byte[Choosing.MaxBytes];
         private readonly BitWriter _writer;
         private readonly BitReader _reader = new BitReader(Array.Empty<byte>(), 0);
-        private readonly Hello _hello = new Hello();
+        private readonly SeatWish _wish = new SeatWish();
         private readonly Choice _choice = new Choice();
         private double _left;
 
@@ -59,6 +59,7 @@ namespace HollowCrown.Server
             _wire = new WireContent(content);
             _writer = new BitWriter(_buffer);
             _state.Reset(options.TeamSize);
+            _state.Room = options.Room;
             _left = options.Seconds;
         }
 
@@ -86,7 +87,10 @@ namespace HollowCrown.Server
             foreach (Peer p in _peers)
             {
                 match.OnConnected(p.Id);
-                if (p.Hello != null) match.OnReceived(p.Id, p.Hello, p.Hello.Length);
+                if (p.Hello == null) continue;
+                _writer.Reset();
+                p.Hello.Write(_writer);
+                match.OnReceived(p.Id, _buffer, _writer.ByteCount);
             }
             _peers.Clear();
         }
@@ -125,7 +129,7 @@ namespace HollowCrown.Server
             if (p == null) return;
             _peers.Remove(p);
             if (p.Hello == null) return;
-            _state[p.Team, p.Pick] = default;
+            _state[p.Hello.Team, p.Hello.Pick] = default;
             Players--;
             Settle();
         }
@@ -140,19 +144,22 @@ namespace HollowCrown.Server
             }
             var type = (MessageType)data[0];
             if (p.Hello == null && type == MessageType.Hello) Greet(p, data, count);
-            else if (p.Hello != null && type == MessageType.Choice) Take(p, data, count);
+            else if (p.Hello != null && !IsDone && type == MessageType.Choice) Take(p, p.Hello, data, count);
+            else if (p.Hello != null && !IsDone && type == MessageType.SeatWish) Move(p.Hello, data, count);
             else Refused++;
         }
 
         private void Greet(Peer p, byte[] data, int count)
         {
             _reader.Reset(data, count);
-            RefusalReason reason = _hello.TryRead(_reader) ? _hello.Flaw(_wire.Fingerprint) : RefusalReason.Malformed;
+            var hello = new Hello();
+            RefusalReason reason = hello.TryRead(_reader) ? hello.Flaw(_wire.Fingerprint) : RefusalReason.Malformed;
             if (reason == RefusalReason.None)
             {
-                if (_hello.Pick >= _options.TeamSize) reason = RefusalReason.NoSuchSeat;
+                if (hello.Pick >= _options.TeamSize) reason = RefusalReason.NoSuchSeat;
                 // A token is of another match: the client that hears this forgets it and asks again.
-                else if (_hello.Token != 0 || _state[_hello.Team, _hello.Pick].Held) reason = RefusalReason.SeatTaken;
+                else if (hello.Token != 0 || _options.Room == 0 && !IsFree(hello.Team, hello.Pick)) reason = RefusalReason.SeatTaken;
+                else if (!OpenSeats.Find(hello, _options.TeamSize, IsFree)) reason = RefusalReason.RoomFull;
             }
             if (reason != RefusalReason.None)
             {
@@ -163,16 +170,14 @@ namespace HollowCrown.Server
                 _peers.Remove(p);
                 return;
             }
-            p.Hello = new byte[count];
-            Buffer.BlockCopy(data, 0, p.Hello, 0, count);
-            (p.Team, p.Pick) = (_hello.Team, _hello.Pick);
-            _state[p.Team, p.Pick] = new ChoosingSeat { Held = true };
+            p.Hello = hello;
+            _state[hello.Team, hello.Pick] = new ChoosingSeat { Held = true };
             Players++;
             Settle();
         }
 
         /// <summary>A choice that cannot be is answered with how things stand, as one that can.</summary>
-        private void Take(Peer p, byte[] data, int count)
+        private void Take(Peer p, Hello hello, byte[] data, int count)
         {
             _reader.Reset(data, count);
             if (!_choice.TryRead(_reader, _wire) || !IsClaimant(_choice.Claimant))
@@ -181,7 +186,27 @@ namespace HollowCrown.Server
                 return;
             }
             if (!IsTaken(_choice.Claimant, p))
-                _state[p.Team, p.Pick] = new ChoosingSeat { Held = true, Claimant = _choice.Claimant, Ready = _choice.Ready };
+                _state[hello.Team, hello.Pick] = new ChoosingSeat { Held = true, Claimant = _choice.Claimant, Ready = _choice.Ready };
+            Settle();
+        }
+
+        private bool IsFree(TeamId team, int pick) => !_state[team, pick].Held;
+
+        /// <summary>To a free seat with whom one has chosen; as before if it is not free.</summary>
+        private void Move(Hello hello, byte[] data, int count)
+        {
+            _reader.Reset(data, count);
+            if (!_wish.TryRead(_reader) || _wish.Pick >= _options.TeamSize)
+            {
+                Refused++;
+                return;
+            }
+            if (IsFree(_wish.Team, _wish.Pick))
+            {
+                _state[_wish.Team, _wish.Pick] = _state[hello.Team, hello.Pick];
+                _state[hello.Team, hello.Pick] = default;
+                (hello.Team, hello.Pick) = (_wish.Team, _wish.Pick);
+            }
             Settle();
         }
 
@@ -195,7 +220,7 @@ namespace HollowCrown.Server
         private bool IsTaken(int claimant, Peer by)
         {
             foreach (Peer p in _peers)
-                if (p != by && p.Hello != null && _state[p.Team, p.Pick].Claimant == claimant) return true;
+                if (p != by && p.Hello != null && _state[p.Hello.Team, p.Hello.Pick].Claimant == claimant) return true;
             return false;
         }
 
@@ -205,15 +230,20 @@ namespace HollowCrown.Server
             if (IsDone) return;
             TellAll();
             if (Players < _options.WaitForPlayers) return;
-            foreach (Peer p in _peers) if (p.Hello != null && !_state[p.Team, p.Pick].Ready) return;
+            foreach (Peer p in _peers) if (p.Hello != null && !_state[p.Hello.Team, p.Hello.Pick].Ready) return;
             IsDone = true;
         }
 
         private void TellAll()
         {
-            _writer.Reset();
-            _state.Write(_writer);
-            foreach (Peer p in _peers) if (p.Hello != null) _transport.Send(p.Id, _buffer, _writer.ByteCount, reliable: true);
+            foreach (Peer p in _peers)
+            {
+                if (p.Hello == null) continue;
+                (_state.Team, _state.Pick) = (p.Hello.Team, p.Hello.Pick);
+                _writer.Reset();
+                _state.Write(_writer);
+                _transport.Send(p.Id, _buffer, _writer.ByteCount, reliable: true);
+            }
         }
 
         private Peer? Find(int peer)

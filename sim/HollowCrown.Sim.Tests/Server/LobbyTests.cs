@@ -1,0 +1,435 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using HollowCrown.Client;
+using HollowCrown.Net;
+using HollowCrown.Server;
+using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Setup;
+using HollowCrown.Sim.Tests.Client;
+using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Units;
+
+namespace HollowCrown.Sim.Tests.Server;
+
+/// <summary>Private matches (M9): opened by one, joined by a code, bots in the seats left, many on one server.</summary>
+public class LobbyTests
+{
+    private static readonly GameContent Content = MatchFactoryTests.Content();
+    private static readonly WireContent Wire = new WireContent(Content);
+
+    private static int Of(string name) => Wire.ArchetypeIndex("claimant." + name);
+
+    /// <summary>A lobby with its clients in memory.</summary>
+    private sealed class Inn
+    {
+        public readonly Loopback Loop = new Loopback();
+        public readonly Lobby Lobby;
+        private readonly List<ClientSession> _all = new List<ClientSession>();
+        public readonly List<string> Said = new List<string>();
+        public readonly List<BotTier> Asked = new List<BotTier>();
+
+        public Inn(int size = 1, int rooms = 3, Func<BotTier, ServerOptions>? match = null)
+        {
+            Loop.First = Lobby = new Lobby(Content, Loop, new LobbyOptions
+            {
+                TeamSize = size, MaxRooms = rooms, Log = Said.Add, EmptySeconds = 2, LingerSeconds = 1, SilentSeconds = 1,
+                Match = tier =>
+                {
+                    lock (Asked) Asked.Add(tier);
+                    return match?.Invoke(tier) ?? new ServerOptions { Bots = null, RecordReplay = false };
+                },
+            });
+        }
+
+        public ClientSession Come(uint room = 0, TeamId team = TeamId.Team1, int pick = 0, ulong token = 0, BotTier bots = BotTier.Medium)
+        {
+            ClientSession s = Loop.Join(team, pick, Wire, token);
+            (s.Room, s.Bots) = (room, bots);
+            _all.Add(s);
+            Loop.Pump();
+            return s;
+        }
+
+        public void Beats(int beats)
+        {
+            for (int i = 0; i < beats; i++)
+            {
+                Lobby.Tick();
+                Loop.Pump();
+                foreach (ClientSession s in _all) s.SendInput();
+            }
+        }
+
+        /// <summary>They choose, and the match is made beside the ticks.</summary>
+        public MatchServer? Begin(uint room, params (ClientSession Who, string Name)[] players)
+        {
+            foreach (var (who, name) in players) who.Choose(Of(name), true);
+            Loop.Pump();
+            return Made(room);
+        }
+
+        public MatchServer? Made(uint room)
+        {
+            var clock = Stopwatch.StartNew();
+            while (Lobby.Find(room) is Room r && r.Match == null && clock.Elapsed.TotalSeconds < 20)
+            {
+                Beats(1);
+                Thread.Sleep(1);
+            }
+            Loop.Pump();
+            return Lobby.Find(room)?.Match;
+        }
+    }
+
+    private static string Played(MatchServer match, ClientSession by) =>
+        match.Session.Team1.Concat(match.Session.Team2).Single(u => u.Id == by.Claimant).Archetype;
+
+    [Test]
+    public void One_opens_a_friend_comes_by_the_code_and_they_play_beside_bots()
+    {
+        var inn = new Inn(size: 5);
+        ClientSession one = inn.Come(bots: BotTier.Hard);
+        Assert.That((one.State, one.Room != 0, inn.Lobby.Rooms.Count), Is.EqualTo((ClientState.Choosing, true, 1)));
+        Assert.That(RoomCode.TryParse(RoomCode.ToText(one.Room), out uint typed), Is.True);
+        ClientSession two = inn.Come(typed);
+        Assert.That((two.State, two.Team, two.Pick, two.Room), Is.EqualTo((ClientState.Choosing, TeamId.Team1, 1, one.Room)), "the seat asked for is taken, so the next");
+        Assert.That((one.Choosing[TeamId.Team1, 1].Held, one.Team, one.Pick), Is.EqualTo((true, TeamId.Team1, 0)));
+
+        MatchServer match = inn.Begin(one.Room, (one, "vesper"), (two, "rook"))!;
+        Assert.That((match.Players, one.State, two.State, one.Token != 0, two.Token != one.Token), Is.EqualTo((2, ClientState.Joined, ClientState.Joined, true, true)));
+        Assert.That((Played(match, one), Played(match, two)), Is.EqualTo(("claimant.vesper", "claimant.rook")));
+        Assert.That(inn.Asked, Is.EqualTo(new[] { BotTier.Hard }));
+        inn.Beats(4);
+        Assert.That((one.LatestTick, two.LatestTick), Is.EqualTo(((uint)match.World.Tick, (uint)match.World.Tick)));
+        Assert.That(inn.Said, Is.EqualTo(new[] { $"room {RoomCode.ToText(typed)}: opened, Hard bots", $"room {RoomCode.ToText(typed)}: begun with 2 in" }));
+    }
+
+    [Test]
+    public void The_bots_of_a_room_are_those_its_opener_asked_for()
+    {
+        ServerOptions options = new LobbyOptions().Match(BotTier.Easy);
+        Assert.That((options.Bots != null, options.RecordReplay), Is.EqualTo((true, false)));
+        var match = new MatchServer(Content, MatchConfig.Standard(1, 1), new Loopback(), options);
+        Assert.That(match.Driver, Is.Not.Null);
+    }
+
+    [Test]
+    public void Rooms_know_nothing_of_each_other()
+    {
+        var inn = new Inn();
+        ClientSession a = inn.Come(), b = inn.Come();
+        Assert.That((a.Room != b.Room, inn.Lobby.Rooms.Count), Is.EqualTo((true, 2)));
+        MatchServer match = inn.Begin(a.Room, (a, "vesper"))!;
+        inn.Beats(3);
+        Assert.That((b.State, b.Choosing[TeamId.Team1, 0].Claimant), Is.EqualTo((ClientState.Choosing, 0)));
+        b.Choose(Of("vesper"), false); // the same one, in another match
+        inn.Loop.Pump();
+        Assert.That(b.Choosing[TeamId.Team1, 0].Claimant, Is.EqualTo(Of("vesper")));
+        Assert.That((match.World.Tick, match.Refused), Is.EqualTo((3L, 0)));
+    }
+
+    [Test]
+    public void Whoever_comes_gets_a_free_seat_on_the_side_asked_for_then_on_the_other_then_none()
+    {
+        var inn = new Inn(size: 3);
+        ClientSession first = inn.Come(team: TeamId.Team2, pick: 1);
+        var seats = new List<(TeamId, int)> { (first.Team, first.Pick) };
+        for (int i = 0; i < 5; i++)
+        {
+            ClientSession s = inn.Come(first.Room, TeamId.Team2, 1);
+            seats.Add((s.Team, s.Pick));
+        }
+        Assert.That(seats, Is.EqualTo(new[] { (TeamId.Team2, 1), (TeamId.Team2, 2), (TeamId.Team2, 0), (TeamId.Team1, 1), (TeamId.Team1, 2), (TeamId.Team1, 0) }));
+        ClientSession late = inn.Come(first.Room);
+        Assert.That((late.State, late.Refusal, inn.Lobby.Rooms[0].Players), Is.EqualTo((ClientState.Refused, RefusalReason.RoomFull, 6)));
+    }
+
+    [Test]
+    public void A_wrong_code_is_told_so_and_opens_nothing()
+    {
+        var inn = new Inn();
+        ClientSession lost = inn.Come(room: 77);
+        Assert.That((lost.State, lost.Refusal, inn.Lobby.Rooms.Count, inn.Lobby.Refused), Is.EqualTo((ClientState.Refused, RefusalReason.NoSuchRoom, 0, 1)));
+    }
+
+    [Test]
+    public void No_more_rooms_than_there_may_be()
+    {
+        var inn = new Inn(rooms: 2);
+        ClientSession a = inn.Come();
+        inn.Come();
+        Assert.That(inn.Come().Refusal, Is.EqualTo(RefusalReason.ServerFull));
+        Assert.That(inn.Come(a.Room).State, Is.EqualTo(ClientState.Choosing), "but a friend still comes in");
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Inn(rooms: 0));
+    }
+
+    [Test]
+    public void A_friend_may_come_when_it_has_begun_and_takes_over_a_bot()
+    {
+        var inn = new Inn(size: 3);
+        ClientSession one = inn.Come();
+        MatchServer match = inn.Begin(one.Room, (one, "vesper"))!;
+        ClientSession late = inn.Come(one.Room);
+        Assert.That((late.State, late.Team, late.Pick, match.Players), Is.EqualTo((ClientState.Joined, TeamId.Team1, 1, 2)));
+        Assert.That(late.Claimant, Is.EqualTo(match.Session.Team1[1].Id));
+        inn.Beats(4);
+        Assert.That(late.LatestTick, Is.EqualTo((uint)match.World.Tick));
+        for (int i = 0; i < 4; i++) Assert.That(inn.Come(one.Room).State, Is.EqualTo(ClientState.Joined));
+        Assert.That(inn.Come(one.Room).Refusal, Is.EqualTo(RefusalReason.RoomFull));
+    }
+
+    [Test]
+    public void Whoever_drops_out_of_a_match_comes_back_to_their_own_seat_and_nobody_else_gets_it()
+    {
+        var inn = new Inn();
+        ClientSession one = inn.Come();
+        MatchServer match = inn.Begin(one.Room, (one, "vesper"))!;
+        inn.Loop.Leave(one);
+        ClientSession other = inn.Come(one.Room);
+        Assert.That((other.Team, other.State), Is.EqualTo((TeamId.Team2, ClientState.Joined)));
+        Assert.That(one.Reconnect(), Is.True);
+        inn.Loop.Pump();
+        Assert.That((one.State, one.Team, Played(match, one), match.Players), Is.EqualTo((ClientState.Joined, TeamId.Team1, "claimant.vesper", 2)));
+        // Started again, with what it had written down.
+        ClientSession again = inn.Come(one.Room, token: one.Token);
+        Assert.That((again.State, one.Refusal), Is.EqualTo((ClientState.Joined, RefusalReason.Replaced)));
+    }
+
+    [Test]
+    public void Whoever_drops_while_choosing_comes_back_to_the_same_room()
+    {
+        var inn = new Inn(size: 3);
+        ClientSession one = inn.Come();
+        uint room = one.Room;
+        inn.Loop.Leave(one);
+        Assert.That(one.Retry(), Is.True);
+        inn.Loop.Pump();
+        Assert.That((one.State, one.Room, inn.Lobby.Rooms.Count), Is.EqualTo((ClientState.Choosing, room, 1)));
+        // And when the others have begun meanwhile, into the match.
+        ClientSession two = inn.Come(room);
+        inn.Loop.Leave(one);
+        inn.Begin(room, (two, "rook"));
+        one.Retry();
+        inn.Loop.Pump();
+        Assert.That((one.State, one.Pick, two.Pick), Is.EqualTo((ClientState.Joined, 0, 1)));
+    }
+
+    [Test]
+    public void A_token_without_a_room_is_forgotten_and_opens_nothing_until_it_is()
+    {
+        var inn = new Inn();
+        ClientSession old = inn.Come(token: 99);
+        Assert.That((old.State, old.Token, inn.Lobby.Rooms.Count), Is.EqualTo((ClientState.Disconnected, 0ul, 0)));
+        old.Retry();
+        inn.Loop.Pump();
+        Assert.That((old.State, inn.Lobby.Rooms.Count), Is.EqualTo((ClientState.Choosing, 1)));
+    }
+
+    [Test]
+    public void A_room_everybody_has_left_is_kept_a_while_and_then_closed()
+    {
+        var inn = new Inn();
+        ClientSession one = inn.Come();
+        inn.Loop.Leave(one);
+        inn.Beats(55); // of 60
+        one.Retry();
+        inn.Loop.Pump();
+        Assert.That(one.State, Is.EqualTo(ClientState.Choosing));
+        inn.Beats(100);
+        Assert.That(inn.Lobby.Rooms, Has.Count.EqualTo(1), "somebody is in");
+        MatchServer match = inn.Begin(one.Room, (one, "vesper"))!;
+        inn.Beats(100);
+        Assert.That(inn.Lobby.Rooms, Has.Count.EqualTo(1));
+        inn.Loop.Leave(one);
+        inn.Beats(55);
+        Assert.That((inn.Lobby.Rooms.Count, match.World.Tick), Is.GreaterThanOrEqualTo((1, 150L)));
+        inn.Beats(6);
+        Assert.That((inn.Lobby.Rooms.Count, inn.Said.Last()), Is.EqualTo((0, $"room {RoomCode.ToText(one.Room)}: closed")));
+        one.Reconnect();
+        inn.Loop.Pump();
+        Assert.That(one.Refusal, Is.EqualTo(RefusalReason.NoSuchRoom));
+    }
+
+    [Test]
+    public void A_match_that_is_over_is_closed_when_all_have_heard_of_it()
+    {
+        var inn = new Inn();
+        ClientSession one = inn.Come(), two = inn.Come(one.Room);
+        MatchServer match = inn.Begin(one.Room, (one, "vesper"), (two, "rook"))!;
+        // Team 2's Throne comes down: a lane's Bulwarks first, outermost in, and its guards.
+        for (int tier = 1; tier <= 5; tier++)
+        {
+            foreach (Unit u in match.World.Units)
+                if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                    match.World.Combat.Deal(null, u, DamageType.True, 1e7f);
+            inn.Beats(1);
+        }
+        Assert.That((match.World.Result, one.IsOver), Is.EqualTo((MatchResult.Team1Won, true)));
+        inn.Beats(25); // of 30
+        Assert.That((inn.Lobby.Rooms.Count, one.State), Is.EqualTo((1, ClientState.Joined)));
+        Assert.That(inn.Said.Last(), Is.EqualTo($"room {RoomCode.ToText(one.Room)}: Team1Won at tick {match.World.Tick}"));
+        Assert.That(inn.Come(one.Room).Refusal, Is.EqualTo(RefusalReason.MatchOver), "and not that it is full");
+        inn.Beats(7);
+        Assert.That((inn.Lobby.Rooms.Count, one.State), Is.EqualTo((0, ClientState.Disconnected)));
+    }
+
+    [Test]
+    public void While_a_match_is_made_the_others_play_on()
+    {
+        using var gate = new ManualResetEventSlim(true);
+        var inn = new Inn(match: _ =>
+        {
+            gate.Wait(20_000);
+            return new ServerOptions { Bots = null };
+        });
+        ClientSession one = inn.Come(), two = inn.Come();
+        MatchServer match = inn.Begin(one.Room, (one, "vesper"))!;
+        gate.Reset();
+        two.Choose(Of("rook"), true);
+        inn.Loop.Pump();
+        long before = match.World.Tick;
+        inn.Beats(20);
+        Assert.That((match.World.Tick - before, inn.Lobby.Find(two.Room)!.Match), Is.EqualTo((20L, (MatchServer?)null)));
+        gate.Set();
+        Assert.That(inn.Made(two.Room), Is.Not.Null);
+        Assert.That(two.State, Is.EqualTo(ClientState.Joined));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_match_that_fails_is_closed_and_the_others_go_on(bool whenMade)
+    {
+        int made = 0;
+        var inn = new Inn(match: _ => Interlocked.Increment(ref made) > 1 ? new ServerOptions { Bots = null }
+            : new ServerOptions { Bots = (u, s, p) => whenMade ? throw new InvalidOperationException("made badly") : new Bad(u.Id) });
+        ClientSession bad = inn.Come(), good = inn.Come();
+        inn.Begin(bad.Room, (bad, "vesper"));
+        MatchServer match = inn.Begin(good.Room, (good, "vesper"))!;
+        inn.Beats(5);
+        Assert.That((inn.Lobby.Rooms.Count, bad.State, good.State, match.World.Tick >= 5), Is.EqualTo((1, ClientState.Disconnected, ClientState.Joined, true)));
+        Assert.That(inn.Said.Count(l => l.Contains("failed: System.InvalidOperationException")), Is.EqualTo(1));
+    }
+
+    private sealed class Bad : IBot
+    {
+        public UnitId Unit { get; }
+        public int ReactionTicks => 0;
+        public Bad(UnitId unit) => Unit = unit;
+        public void Think(BotContext context) => throw new InvalidOperationException("thought badly");
+    }
+
+    [Test]
+    public void Whoever_says_nothing_is_dropped_and_nonsense_is_counted()
+    {
+        var ear = new Ear();
+        var lobby = new Lobby(Content, ear, new LobbyOptions { SilentSeconds = 1 });
+        lobby.OnConnected(1);
+        lobby.OnConnected(1); // told twice
+        lobby.OnConnected(2);
+        lobby.OnReceived(2, new byte[] { 200, 1 }, 2);
+        Assert.That(ear.Dropped, Is.EqualTo(new[] { (2, RefusalReason.Malformed) }));
+        lobby.OnReceived(3, new byte[2], 2);
+        lobby.OnReceived(1, new byte[2], 5);
+        Assert.That((lobby.Refused, lobby.Rooms.Count), Is.EqualTo((3, 0)));
+        for (int i = 0; i < 28; i++) lobby.Tick();
+        Assert.That(ear.Dropped, Has.Count.EqualTo(1));
+        for (int i = 0; i < 4; i++) lobby.Tick();
+        Assert.That(ear.Dropped, Is.EqualTo(new[] { (2, RefusalReason.Malformed), (1, RefusalReason.None) }));
+        lobby.OnDisconnected(1);
+    }
+
+    [Test]
+    public void Another_version_is_told_so_before_a_room_is_opened()
+    {
+        var ear = new Ear();
+        var lobby = new Lobby(Content, ear);
+        lobby.OnConnected(1);
+        var bytes = new byte[Hello.MaxBytes];
+        var w = new BitWriter(bytes);
+        new Hello { Version = Protocol.Version + 1, Fingerprint = Wire.Fingerprint }.Write(w);
+        lobby.OnReceived(1, bytes, w.ByteCount);
+        Assert.That((ear.Dropped.Single(), lobby.Rooms.Count), Is.EqualTo(((1, RefusalReason.Version), 0)));
+    }
+
+    /// <summary>The whole way over UDP: two matches at once, one of them with a friend who drops out and comes back.</summary>
+    [Test]
+    public void Over_the_network_two_rooms_play_at_once()
+    {
+        using var transport = new LiteNetTransport(8);
+        var lobby = new Lobby(Content, transport, new LobbyOptions { TeamSize = 1, Match = _ => new ServerOptions { Bots = null } });
+        transport.Start(lobby, 0);
+        using var enough = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var host = new LobbyHost(lobby, transport);
+        var serving = new Thread(() => host.Run(enough.Token));
+        serving.Start();
+        var ends = new List<LiteNetClientTransport>();
+        var all = new List<ClientSession>();
+        ClientSession Come(uint room, TeamId team)
+        {
+            var end = new LiteNetClientTransport();
+            var session = new ClientSession(Wire, end, team, 0) { Room = room };
+            end.Connect(session, "127.0.0.1", transport.Port);
+            ends.Add(end);
+            all.Add(session);
+            Until(() => session.State == ClientState.Choosing);
+            return session;
+        }
+        void Until(Func<bool> done)
+        {
+            while (!done())
+            {
+                Assert.That(enough.IsCancellationRequested, Is.False, "too long");
+                foreach (LiteNetClientTransport end in ends) end.Poll();
+                foreach (ClientSession s in all) s.SendInput();
+                Thread.Sleep(1);
+            }
+        }
+        try
+        {
+            ClientSession one = Come(0, TeamId.Team1), two = Come(one.Room, TeamId.Team1), alone = Come(0, TeamId.Team1);
+            Assert.That((two.Team, two.Room, alone.Room != one.Room), Is.EqualTo((TeamId.Team2, one.Room, true)));
+            one.Choose(Of("vesper"), true);
+            two.Choose(Of("rook"), true);
+            alone.Choose(Of("vesper"), true);
+            Until(() => all.TrueForAll(s => s.LatestTick > 10));
+            UnitId claimant = two.Claimant;
+            ends[1].Reconnect(abrupt: true);
+            uint seen = two.LatestTick;
+            Until(() => two.State == ClientState.Joined && two.LatestTick > seen + 5);
+            Assert.That((two.Claimant, two.Stats.Reconnects), Is.EqualTo((claimant, 1)));
+        }
+        finally
+        {
+            enough.Cancel();
+            serving.Join();
+            foreach (LiteNetClientTransport end in ends) end.Dispose();
+        }
+        Assert.That((lobby.Rooms.Count, host.Times.Count > 10), Is.EqualTo((2, true)));
+    }
+
+    [Test]
+    public void The_program_keeps_a_lobby_or_plays_one_match_and_not_both()
+    {
+        Assert.That((Program.Parse(new[] { "--lobby", "12" }).Lobby, Program.Parse(Array.Empty<string>()).Lobby), Is.EqualTo((12, 0)));
+        foreach (string[] other in new[] { new[] { "--choose", "0" }, new[] { "--pick", "nell" }, new[] { "--wait", "1" }, new[] { "--fight" }, new[] { "--fast" }, new[] { "--replay", "x" }, new[] { "--loss", "1" }, new[] { "--latency", "1-2" } })
+            Assert.Throws<ArgumentException>(() => Program.Parse(new[] { "--lobby", "2" }.Concat(other).ToArray()), other[0]);
+        Assert.Throws<ArgumentException>(() => Program.Parse(new[] { "--lobby", "0" }));
+    }
+
+    private sealed class Ear : IServerTransport
+    {
+        public readonly List<(int, RefusalReason)> Dropped = new List<(int, RefusalReason)>();
+        public int MaxUnreliableBytes(int peer) => 1200;
+        public void Send(int peer, byte[] data, int count, bool reliable) { }
+
+        public void Disconnect(int peer, byte[]? data, int count)
+        {
+            var refusal = new Refusal();
+            Dropped.Add((peer, data != null && refusal.TryRead(new BitReader(data, count)) ? refusal.Reason : RefusalReason.None));
+        }
+    }
+}

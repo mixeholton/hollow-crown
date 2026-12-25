@@ -673,7 +673,7 @@ Claimant within 8 m of the crown.
 | Need | MVP | Later |
 |---|---|---|
 | Identity | Steam auth tickets or Unity Authentication | Own account service |
-| Lobby / parties | Simple lobby server (same .NET codebase) | Parties, invites, friends |
+| Lobby / parties | As built (M9): `HollowCrown.Server --lobby ROOMS`, many private matches in one program on one UDP port. A hello without a room opens one and hears its five-letter code; friends join by the code on any free seat, before the match or during it (in a bot's place). **[Certain]** measured with 12 matches and 24 players over loopback: a tenth of one core, 300 MB, no tick dropped | Parties, invites, friends |
 | Matchmaking | Private lobbies + "fill with bots" | Glicko-2 or TrueSkill-style MMR, role queue |
 | Hosting | One VPS running a server pool (Docker) | Edgegap / AWS GameLift / Agones on Kubernetes **[Guessing]**: compare pricing when you get there |
 | Persistence | Match history in Postgres | Stats, progression |

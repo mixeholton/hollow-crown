@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Units;
 
@@ -67,6 +68,7 @@ namespace HollowCrown.Client
         private readonly Welcome _welcome = new Welcome();
         private readonly Refusal _refusal = new Refusal();
         private readonly Choice _choice = new Choice();
+        private readonly SeatWish _wish = new SeatWish();
         private ClientStats _stats;
 
         /// <summary>Frames sent but not yet acknowledged, oldest first, in a ring: about 2 s of frames.</summary>
@@ -100,9 +102,13 @@ namespace HollowCrown.Client
         }
 
         public ClientState State { get; private set; } = ClientState.Connecting;
-        /// <summary>The seat asked for, and once joined, the seat given.</summary>
-        public TeamId Team { get; }
-        public int Pick { get; }
+        /// <summary>The seat asked for, and from the server's first word about it, the seat given.</summary>
+        public TeamId Team { get; private set; }
+        public int Pick { get; private set; }
+        /// <summary>The private match to join, a <see cref="RoomCode"/>; 0 opens one, whose number it then is. Always 0 with a server of one match.</summary>
+        public uint Room { get; set; }
+        /// <summary>Who shall play the seats left over in a match this opens.</summary>
+        public BotTier Bots { get; set; } = BotTier.Medium;
         /// <summary>The Claimant this client plays, once joined.</summary>
         public UnitId Claimant { get; private set; }
         /// <summary>The seat's token: given in the welcome, and what takes the seat back after a drop. 0 until then for a first join.</summary>
@@ -156,7 +162,7 @@ namespace HollowCrown.Client
         public void OnConnected()
         {
             if (State != ClientState.Connecting) return;
-            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token, Session = Id };
+            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token, Session = Id, Room = Room, Bots = Bots };
             _writer.Reset();
             hello.Write(_writer);
             Send(reliable: true);
@@ -218,6 +224,7 @@ namespace HollowCrown.Client
                 _stats.Refused++;
                 return;
             }
+            (Room, Team, Pick) = (Choosing.Room, Choosing.Team, Choosing.Pick);
             ChoosingVersion++;
             Unanswered = false;
             if (State == ClientState.Choosing) return;
@@ -240,15 +247,30 @@ namespace HollowCrown.Client
             return true;
         }
 
+        /// <summary>
+        /// Asks for another seat, on either side; <see cref="Team"/> and <see cref="Pick"/> say it once the server has given
+        /// it, and stay if somebody has it. False when it is no time to choose.
+        /// </summary>
+        public bool Move(TeamId team, int pick)
+        {
+            if (State != ClientState.Choosing || pick < 0 || pick >= Choosing.TeamSize) return false;
+            (_wish.Team, _wish.Pick) = (team, pick);
+            _writer.Reset();
+            _wish.Write(_writer);
+            Send(reliable: true);
+            return true;
+        }
+
         private void TakeWelcome(byte[] data, int count)
         {
             _reader.Reset(data, count);
-            if (!_welcome.TryRead(_reader) || _welcome.Team != Team || _welcome.Pick != Pick)
+            // Only a private match gives another seat than the one asked for.
+            if (!_welcome.TryRead(_reader) || Room == 0 && (_welcome.Team != Team || _welcome.Pick != Pick))
             {
                 _stats.Refused++;
                 return;
             }
-            Claimant = _welcome.Claimant;
+            (Team, Pick, Claimant) = (_welcome.Team, _welcome.Pick, _welcome.Claimant);
             JoinedAtTick = _welcome.Tick;
             Token = _welcome.Token;
             HasJoined = true;

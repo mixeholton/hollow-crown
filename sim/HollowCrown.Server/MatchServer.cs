@@ -180,6 +180,13 @@ namespace HollowCrown.Server
             return p == null ? -1 : p.Id;
         }
 
+        /// <summary>Nobody has a claim to the seat: whoever comes new may have it, in the bot's place.</summary>
+        public bool IsOpen(TeamId team, int pick)
+        {
+            int seat = Seat(team, pick);
+            return _tokens[seat] == 0 || IsLeft(seat);
+        }
+
         /// <summary>The tick the client holding a seat now was welcomed at, or −1 if nobody holds it.</summary>
         public long JoinedAt(TeamId team, int pick)
         {

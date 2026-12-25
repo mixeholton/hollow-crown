@@ -22,6 +22,8 @@ namespace HollowCrown.Net
         Choosing = 7,
         /// <summary>Client to server, reliable: whom I want to play.</summary>
         Choice = 8,
+        /// <summary>Client to server, reliable: the free seat I want instead of mine, before the match is made.</summary>
+        SeatWish = 9,
     }
 
     /// <summary>
