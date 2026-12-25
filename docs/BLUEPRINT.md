@@ -336,6 +336,8 @@ Measured with `tools/play.sh --measure` (a staged fight that never ends, no wind
 
 ### 4.1 Techniques that matter for this genre
 
+Written before anything was measured. What M8 measured and therefore left out: [`PERFORMANCE.md`](PERFORMANCE.md).
+
 - **Minions (up to ~100 on screen):** GPU instancing with **vertex animation textures (VAT)** or GPU skinning
   instead of 100 Animators. **[Likely]** The single biggest client CPU saving in this genre.
 - **Characters (6 to 10):** normal Animator or Playables; layers for upper body casting while moving.
@@ -767,8 +769,8 @@ M1 to M5 are fully automatable in a cloud loop. M6+ need Unity on an attached ma
    **As built (M6, `BotMatchTests`):** the greybox scene with a `ClientRunner`, on the real server in its own process,
    bots in the other nine seats; a test mouse and keyboard sell, buy, open the board, walk by the minimap, cast and
    attack-move for a minute. Every logged error or warning fails it. `tools/unity.sh test` runs it after EditMode.
-9. **Performance tests** (Unity Performance Testing package): fixed camera team-fight scene, record frame times;
-   fail on regressions.
+9. **Performance tests** (as built, M8): `tools/play.sh --measure`, a staged team fight in the built game without a window;
+   fails when a budget of §4 is broken. By hand, on a machine with a graphics card (docs/PERFORMANCE.md).
 10. **Human playtests** (§11.6). Nothing replaces them.
 
 ### 11.2 Definition of done for any task

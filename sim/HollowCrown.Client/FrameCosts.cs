@@ -99,6 +99,15 @@ namespace HollowCrown.Client
         public float Whole(double share) => Within(_whole, share);
         public float Part(FramePart part, double share) => Within(_spent[(int)part], share);
 
+        /// <summary>The same of several parts together, added up frame by frame.</summary>
+        public float Together(double share, params FramePart[] parts)
+        {
+            var sums = new float[Count];
+            foreach (FramePart part in parts)
+                for (int i = 0; i < Count; i++) sums[i] += _spent[(int)part][i];
+            return Within(sums, share);
+        }
+
         /// <summary>How many of the frames took longer than this.</summary>
         public int Over(float milliseconds)
         {

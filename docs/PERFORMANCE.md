@@ -20,6 +20,10 @@ of the fight; each with the slowest frames, what they went to, and the managed m
 **A frame here is longer than in play:** the main thread and the graphics card take turns, where in a window they work side
 by side. Compare main thread (all but `graphics`) and `graphics` with the budget each on its own.
 
+It ends with every budget and whether it held, and fails (exit 1) when one is broken: `BUDGETS: FAIL`. Tried at 7680 x 4320,
+which this card cannot do, it fails as it should. Run it after any change to what is drawn. It is not part of `verify.sh`: it
+needs the graphics card, and there is no build server with one, nor a Unity licence for one.
+
 ## Baseline, 25 December 2026
 
 NVIDIA GeForce GTX 1650 (4 GB), Intel i5-12400F, quality Ultra, commit of the same day. 62.6 units on the map's screen or near it.
@@ -42,12 +46,21 @@ Four runs at 1440p gave medians of 5.02 to 5.05 ms.
 
 - **144 frames a second at 1440p hold in the fight on this card**, with room: neither side takes more than about half its time.
 - **The first moments** were not held at first; see below.
-- **Memory:** about 105 bytes a frame, not the 0 of the budget. By part: 63 while waiting for the graphics card, which is the
-  measuring's own request; 16 in the engine's drawing; 12 in the rest of the engine; 11 in all of the game's scripts.
+- **Memory: not 0 bytes a frame, and nobody will feel it.** Measured without the measuring's own share: the game's scripts
+  take 5 to 9 bytes a frame, the engine about 27. Giving back all unused memory at once takes 2.3 ms at most (28 MB stay),
+  and the engine spreads even that over frames. In the 44 seconds of the fight no collection came at all. The own Claimant
+  stands still in this fight; playing, a little more text is made for the player's panel.
 - **The server's worst tick**, some 40 ms, is always its very first (the report says which), before .NET has compiled the
   code and before anybody has moved. 99 of 100 take under 3.3.
-- **Health bars and Levies are cheap already.** All unit bodies together take 0.17 ms of scripts, the panel with its bars 0.04.
-  Instancing the bars or baking the Levies' animation would win little here.
+- **Three things planned are not built**, for what they could win is less than they cost to keep:
+
+| Planned | What the present way costs in the fight, main thread: median, and 99 of 100 frames |
+|---|---|
+| Levies' movement baked into textures | 0.17 and 0.27 ms for all 63 units: Levies already move in the shader |
+| Health bars in one instanced mesh | 0.04 and 0.20 ms for the whole panel's scripts; the engine's own drawing of the panel is somewhere in `rest`, 0.60 and 1.0 ms with everything else in it |
+| Fog worked out on the graphics card | somewhere in `world`, 0.08 and 0.27 ms, and for the minimap in the panel's scripts |
+
+  To look at again if a slower machine than this one breaks a budget.
 
 ## The first moments, mended the same day
 

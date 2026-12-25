@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using HollowCrown.Client;
 using Unity.Profiling;
@@ -23,7 +24,9 @@ namespace HollowCrown.View
     public sealed class FrameMeasure : IDisposable
     {
         /// <summary>The match is up; the fight begins at 10 s of it.</summary>
-        public const int BeginningSeconds = 16, FightSeconds = 24;
+        public const int BeginningSeconds = 16, FightSeconds = 24, MemorySeconds = 20;
+        /// <summary>While memory alone is asked for, every so many frames are waited for: the wait takes some itself.</summary>
+        private const int WaitEvery = 16;
         public const int DefaultWidth = 2560, DefaultHeight = 1440;
         private const int Room = 60_000, Named = 12;
 
@@ -40,7 +43,12 @@ namespace HollowCrown.View
         private readonly RenderTexture _world, _panel;
         private readonly ProfilerRecorder[] _recorders = new ProfilerRecorder[Counters.Length];
         private readonly StringBuilder _text = new StringBuilder();
+        private readonly Budgets _budgets = new Budgets();
+        private FrameCosts _costs = null!; // of what was measured last, and each counter's average
+        private readonly double[] _average = new double[Counters.Length];
         private int _cameras;
+        private static readonly FramePart[] Scripts = { FramePart.Input, FramePart.Match, FramePart.Units, FramePart.World, FramePart.Motes, FramePart.Panel, FramePart.Sound };
+        private static readonly FramePart[] MainThread = Scripts.Append(FramePart.Draw).Append(FramePart.Rest).ToArray();
 
         private FrameMeasure(ClientRunner runner, int width, int height)
         {
@@ -71,7 +79,14 @@ namespace HollowCrown.View
                 }
                 if (runner.View != null) runner.View.Rig.Locked = true;
                 yield return measure.Frames("the beginning", BeginningSeconds);
+                measure._budgets.Add("longest frame of the beginning", measure._costs.Whole(1), 1000.0 / 60, "ms");
                 yield return measure.Frames("the fight", FightSeconds);
+                measure.HoldFight();
+                yield return measure.Frames("the fight for its memory (the times are not a frame's)", MemorySeconds, WaitEvery);
+                measure._budgets.Add("memory the game's scripts take", Scripts.Sum(measure._costs.Bytes), 64, "bytes a frame");
+                measure.Collect();
+                measure.Say("\n== docs/BLUEPRINT.md §4; times are what 99 of 100 frames stay within");
+                measure._text.Append(measure._budgets.Report());
                 File.WriteAllText(options.Measure!, measure._text.ToString());
             }
             done(0);
@@ -81,7 +96,7 @@ namespace HollowCrown.View
 
         private void Drawn(ScriptableRenderContext context, Camera camera) => _cameras++;
 
-        private IEnumerator Frames(string name, int seconds)
+        private IEnumerator Frames(string name, int seconds, int waitEvery = 1)
         {
             var costs = new FrameCosts(Room, Stopwatch.GetTimestamp, Stopwatch.Frequency, () => GC.GetTotalMemory(false));
             var sums = new double[_recorders.Length];
@@ -101,18 +116,44 @@ namespace HollowCrown.View
                 costs.Lap(FramePart.Rest);
                 _camera.Render();
                 costs.Lap(FramePart.Draw);
-                AsyncGPUReadback.Request(_world, 0, 0, 1, 0, 1, 0, 1).WaitForCompletion();
+                if (frames % waitEvery == 0) AsyncGPUReadback.Request(_world, 0, 0, 1, 0, 1, 0, 1).WaitForCompletion();
                 costs.Lap(FramePart.Graphics);
                 frames++;
                 units += _runner.Views!.Live;
                 for (int i = 0; i < _recorders.Length; i++) sums[i] += _recorders[i].Valid ? _recorders[i].LastValue : 0;
             }
             _runner.Costs = null;
+            _costs = costs;
+            for (int i = 0; i < sums.Length; i++) _average[i] = sums[i] / frames;
             Say(FormattableString.Invariant($"\n== {name}: {units / (double)frames:0.0} units drawn, {_cameras / (double)frames:0.00} cameras a frame, {costs.Over(1000f / 144)} frames over 6.9 ms, {costs.Over(1000f / 60)} over 16.7 ms"));
             for (int i = 0; i < _recorders.Length; i++)
                 if (_recorders[i].Valid) Say(FormattableString.Invariant($"{Counters[i].Name}: {sums[i] / frames:0.0} a frame"));
             Say(FormattableString.Invariant($"{GC.CollectionCount(0) - collections} collections of memory"));
             _text.Append(costs.Report()).Append(costs.Slowest(1000f / 144, Named)).Append(news);
+        }
+
+        private void HoldFight()
+        {
+            _budgets.Add("main thread in the fight", _costs.Together(0.99, MainThread), 1000.0 / 144, "ms");
+            _budgets.Add("of it the game's scripts", _costs.Together(0.99, Scripts), 4, "ms");
+            _budgets.Add("graphics card in the fight", _costs.Part(FramePart.Graphics, 0.99), 1000.0 / 144, "ms");
+            _budgets.Add(Counters[0].Name, _average[0], 150, "a frame");
+            _budgets.Add(Counters[1].Name, _average[1], 1500, "a frame");
+        }
+
+        /// <summary>How long it takes to give back all memory that is no longer used, at once: the longest a collection could hold a frame.</summary>
+        private void Collect()
+        {
+            double longest = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                long held = GC.GetTotalMemory(false), start = Stopwatch.GetTimestamp();
+                GC.Collect();
+                double took = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+                longest = Math.Max(longest, took);
+                Say(FormattableString.Invariant($"{(i == 0 ? "\n" : "")}collecting all at once: {took:0.0} ms, {held / 1048576.0:0.0} MB before and {GC.GetTotalMemory(false) / 1048576.0:0.0} after; in slices: {UnityEngine.Scripting.GarbageCollector.isIncremental}"));
+            }
+            _budgets.Add("collecting all memory at once", longest, 1000.0 / 144, "ms");
         }
 
         /// <summary>What has been made so far because somebody or something was seen.</summary>

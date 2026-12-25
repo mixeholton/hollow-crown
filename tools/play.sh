@@ -6,14 +6,15 @@
 # with --two there are two windows, one on each side, and both choose. One name: straight into the match as them. Two
 # names: a window for each. Bots are easy unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
 #   tools/play.sh --check   plays nothing: starts the same, without a window, and saves a picture 20 s into the match
-#   tools/play.sh --measure [WIDTHxHEIGHT]   plays nothing: a staged team fight without a window, and what its frames cost
-#                           (docs/PERFORMANCE.md); 2560x1440 unless told otherwise
+#   tools/play.sh --measure [WIDTHxHEIGHT]   plays nothing: a staged team fight without a window, and what its frames cost;
+#                           fails when a budget of docs/BLUEPRINT.md §4 is broken (docs/PERFORMANCE.md); 2560x1440
+#                           unless told otherwise
 # Each match leaves its replay and its logs in playtests/ (ignored by git).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 seats=() bots=easy check=0 port=7770 choose=0 two=0 measure=
-usage() { sed -n '4,11p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '4,12p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
@@ -110,7 +111,12 @@ if [ "$check" -eq 1 ]; then
     [ "$choose" -eq 0 ] || [ -f "$name.$seat.page.png" ] || code=1
     [ "$choose" -eq 0 ] || grep -q "^seats: .*$seat" "$name.server.txt" || code=1
   done
-  [ -z "$measure" ] || [ -s "$name.costs.txt" ] || code=1
+  if [ -n "$measure" ]; then # what it may cost (docs/BLUEPRINT.md §4)
+    sed -n '/^== docs.BLUEPRINT/,$p' "$name.costs.txt" || true
+    grep -q '^BUDGETS: PASS' "$name.costs.txt" || code=1
+    tick=$(sed -n 's/.*tick p50 .*, p99 \([0-9.]*\),.*/\1/p' "$name.server.txt")
+    if awk -v t="${tick:-999}" 'BEGIN { exit !(t <= 5) }'; then echo "  held  server tick: $tick of 5 ms"; else echo "  OVER  server tick: ${tick:-not told} of 5 ms"; code=1; fi
+  fi
   if [ "$code" -eq 0 ]; then echo "PLAY CHECK: PASS (pictures in playtests/)"; else echo "PLAY CHECK: FAIL"; exit 1; fi
   exit 0
 fi

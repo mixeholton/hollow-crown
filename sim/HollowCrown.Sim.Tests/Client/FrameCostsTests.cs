@@ -44,6 +44,18 @@ public class FrameCostsTests
     }
 
     [Test]
+    public void Parts_together_are_added_in_each_frame_and_not_their_worst()
+    {
+        FrameCosts costs = New();
+        Assert.That(costs.Together(1, FramePart.Input), Is.Zero);
+        Frame(costs, 100, 10, 5);
+        Frame(costs, 20, 50, 5);
+        costs.Begin();
+        Assert.That((costs.Together(1, FramePart.Input, FramePart.Units), costs.Together(0, FramePart.Input, FramePart.Units)), Is.EqualTo((11f, 7f)));
+        Assert.That((costs.Together(1, FramePart.Units), costs.Together(1)), Is.EqualTo((5f, 0f)));
+    }
+
+    [Test]
     public void Shares_of_the_frames_whatever_order_they_came_in()
     {
         FrameCosts costs = New();
