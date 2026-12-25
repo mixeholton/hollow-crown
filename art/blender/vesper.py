@@ -67,7 +67,7 @@ def torso(m):
 
     points = lambda i, a: (1, (-.035 if round(a / (math.pi / 12)) % 2 else .02) if i in (4, 5) else 0)
     m.upright([(1.39, .075, .075), (1.35, .16, .135), (1.27, .262, .195), (1.15, .325, .245), (1.075, .345, .265), (1.08, .325, .245), (1.27, .235, .17)],
-              24, lambda band, a: SOOT if band == 3 else SOOT_DARK if band > 3 else SIDE, mantle_weight, shape=points)
+              24, lambda band, a: SOOT_DARK if band > 3 else SIDE, mantle_weight, shape=points)
 
     gap = 0.75
     m.upright([(1.35, .09, .09), (1.40, .15, .14, 0, .01), (1.475, .235, .225, 0, .02), (1.475, .22, .21, 0, .02), (1.405, .135, .125, 0, .01), (1.36, .08, .08)],
@@ -75,7 +75,7 @@ def torso(m):
 
     fall = [.0, .02, .05, .07, .07, .05, .02, .0]
     m.upright([(1.29, .20, .15), (0.95, .25, .235, 0, .02), (0.50, .40, .40, 0, .05), (0.17, .51, .53, 0, .07), (0.17, .49, .51, 0, .07), (0.50, .38, .38, 0, .05), (0.95, .23, .215, 0, .02), (1.27, .18, .13)],
-              14, lambda band, a: SIDE if band > 3 else (SOOT_LIGHT if band == 2 else SOOT),
+              14, lambda band, a: SOOT if band == 3 or not .57 < a < math.pi - .57 else SIDE,
               lambda p: {'chest': max(0, (p.z - .95) / .35), 'cape': min(1, (1.30 - p.z) / .35)},
               shape=lambda i, a: (1 + fall[i] * math.cos(16 * a), 0), arc=(.42, math.pi - .42))
 

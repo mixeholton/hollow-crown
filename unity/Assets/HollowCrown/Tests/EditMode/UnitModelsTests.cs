@@ -88,6 +88,61 @@ namespace HollowCrown.Tests
             Assert.That(struck.z, Is.GreaterThan(0.2f), "the blow goes ahead");
         }
 
+        /// <summary>As the player's camera looks down, whichever way it walks: enough of what shows bears the side's colour.</summary>
+        [TestCaseSource(nameof(Ids))]
+        public void The_side_of_a_model_is_seen_whichever_way_it_goes(string id)
+        {
+            UnitModel model = _models.Take(id, _root.transform);
+            float least = 1f;
+            string said = "";
+            foreach (Clip clip in new[] { Clip.Idle, Clip.Run })
+            {
+                model.Apply(At(clip, 0f), _team);
+                var mesh = new Mesh();
+                model.Renderer.BakeMesh(mesh, true);
+                Matrix4x4 toRoot = model.Root.transform.worldToLocalMatrix * model.Renderer.transform.localToWorldMatrix;
+                for (int turned = 0; turned < 360; turned += 90)
+                {
+                    Matrix4x4 seen = Matrix4x4.Rotate(Quaternion.Inverse(Quaternion.Euler(PlayerCamera.Pitch, 0f, 0f)) * Quaternion.Euler(0f, turned, 0f)) * toRoot;
+                    float share = ShareOf(_team, mesh, model.Renderer.sharedMaterials, seen);
+                    least = Mathf.Min(least, share);
+                    said += $" {clip} {turned}: {share:P0}";
+                }
+                Object.DestroyImmediate(mesh);
+            }
+            Debug.Log($"{id}, its side's colour as the camera sees it,{said}");
+            Assert.That(least, Is.GreaterThan(0.12f), said);
+        }
+
+        /// <summary>Looked at along +z, square by square of 2 cm: how much of what is nearest bears <paramref name="of"/>.</summary>
+        private static float ShareOf(Material of, Mesh mesh, Material[] surfaces, Matrix4x4 seen)
+        {
+            const float square = 0.02f;
+            const int wide = 260;
+            Vector3[] at = mesh.vertices.Select(v => seen.MultiplyPoint3x4(v)).ToArray();
+            var near = Enumerable.Repeat(float.MaxValue, wide * wide).ToArray();
+            var whose = new int[wide * wide];
+            for (int s = 0; s < mesh.subMeshCount; s++)
+            {
+                int[] corners = mesh.GetTriangles(s);
+                for (int c = 0; c < corners.Length; c += 3)
+                {
+                    Vector3 p = at[corners[c]], q = at[corners[c + 1]], r = at[corners[c + 2]];
+                    int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max((q - p).magnitude, (r - p).magnitude, (r - q).magnitude) / square * 1.5f));
+                    for (int i = 0; i <= steps; i++)
+                        for (int j = 0; j <= steps - i; j++)
+                        {
+                            Vector3 v = p + (q - p) * i / steps + (r - p) * j / steps;
+                            int here = Mathf.FloorToInt(v.y / square + wide / 2) * wide + Mathf.FloorToInt(v.x / square + wide / 2);
+                            if (v.z >= near[here]) continue;
+                            near[here] = v.z;
+                            whose[here] = surfaces[s] == of ? 2 : 1;
+                        }
+                }
+            }
+            return whose.Count(w => w == 2) / (float)whose.Count(w => w > 0);
+        }
+
         [TestCaseSource(nameof(Ids))]
         public void Its_clips_are_as_long_as_the_client_thinks(string id)
         {

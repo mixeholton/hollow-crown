@@ -317,4 +317,25 @@ public class UnitClipsTests
         Assert.That(() => new ClipSet(0f, new ClipTiming[ClipSet.Count]), Throws.InstanceOf<ArgumentOutOfRangeException>());
         Assert.That(ClipSet.ByUnit.Keys, Is.SubsetOf(Enumerable.Range(0, Setup.MatchFactoryTests.Content().Claimants.Count).Select(i => Setup.MatchFactoryTests.Content().Claimants[i].Id)));
     }
+
+    /// <summary>Those the game began with, who are who the player meets first.</summary>
+    [Test]
+    public void The_first_ten_all_have_a_model()
+    {
+        var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren" };
+        Assert.That(first.Where(n => !ClipSet.ByUnit.ContainsKey("claimant." + n)), Is.Empty);
+    }
+
+    /// <summary>An ability's clip shows its blow when the server lets it fall: at the end of its wind-up, or at once.</summary>
+    [Test]
+    public void Every_clip_strikes_when_its_ability_does()
+    {
+        foreach ((string id, ClipSet set) in ClipSet.ByUnit)
+        {
+            var abilities = Setup.MatchFactoryTests.Content().Claimants.Get(id).Abilities;
+            for (int slot = 0; slot < 4; slot++)
+                Assert.That(set[Clip.Q + (byte)slot].Blow, Is.EqualTo(abilities[slot].CastTime).Within(0.6f / 30f), $"{id} {Clip.Q + (byte)slot}");
+            Assert.That(set[Clip.Attack].Blow, Is.GreaterThan(0f), id);
+        }
+    }
 }

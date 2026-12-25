@@ -1,5 +1,6 @@
 // Every model's own look (docs/THEME.md §3): flat painted colours from the vertices, a warm wrapped light so that the
-// side away from the sun still reads, a cold rim, and a glow that no light changes.
+// side away from the sun still reads, the same candlelight as falls on a body painted in code (BodyShapes.Candlelight), a
+// cold rim, and a glow that no light changes.
 Shader "HollowCrown/Painted"
 {
     Properties
@@ -8,6 +9,7 @@ Shader "HollowCrown/Painted"
         [HDR] _Glow("Glow", Color) = (0, 0, 0, 1)
         _Painted("Vertex colours", Range(0, 1)) = 1
         _Rim("Rim", Color) = (0.79, 0.82, 0.95, 0.35)
+        _Candle("Candlelight, and how much", Color) = (1, 0.71, 0.33, 0.3)
     }
     SubShader
     {
@@ -20,6 +22,7 @@ Shader "HollowCrown/Painted"
             half4 _BaseColor;
             half4 _Glow;
             half4 _Rim;
+            half4 _Candle;
             half _Painted;
         CBUFFER_END
         ENDHLSL
@@ -74,7 +77,7 @@ Shader "HollowCrown/Painted"
                 half3 view = GetWorldSpaceNormalizeViewDir(i.world);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half facing = saturate(dot(n, sun.direction) * 0.6h + 0.4h) * lerp(0.55h, 1.0h, sun.shadowAttenuation);
-                half3 light = sun.color * facing + SampleSH(n);
+                half3 light = sun.color * facing + SampleSH(n) + _Candle.rgb * _Candle.a * 1.06h; // as Palace.shader, without its flicker
                 half rim = pow(1.0h - saturate(dot(n, view)), 3.0h) * _Rim.a;
                 return half4(Greyed(Fogged(i.colour * light + rim * _Rim.rgb * 0.5h + _Glow.rgb, i.world, max(_Glow.r, max(_Glow.g, _Glow.b)))), 1);
             }

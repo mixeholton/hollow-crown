@@ -74,7 +74,13 @@ panel without a font of the game's own (docs/PROGRESS.md, 2026-12-22).
 ## 5. Models and animation
 
 - **Made in Blender, by script** (`art/blender/`), so that a model can be made again and changed by a number. The
-  scripts are the source; the `.fbx` files are what Unity reads.
+  scripts are the source; the `.fbx` files are what Unity reads. What people share is in `people.py` (legs, arms, face,
+  cape, mantle, coat), `moves.py` (idle, run, stunned, claim, recall, death) and `reach.py` (hands that find what they
+  hold); a Claimant's own file adds the tool, the hat and the attack and four abilities. The first ten: `docs/art/the_nine.jpg`
+  and `vesper.jpg`.
+- **Whose side** is seen from wherever the camera stands: the mantle, the back of the cape, and something in front. A test
+  measures it standing and running, turned four ways: never less than 12 % of what shows. The two hoods (Mordaunt, Kesh) are
+  sewn flat or close to the head, never a tall point.
 - **Into the game:** copy the script's `.fbx` to `unity/Assets/HollowCrown/Resources/Models/<content id>.fbx`
   (`claimant.vesper.fbx`) and give its clips' lengths and blows to `ClipSet` (`sim/HollowCrown.Client/UnitClips.cs`). Its
   surfaces are named `Body`, `Team` and `Glow`; `ModelImport` and the shader `HollowCrown/Painted` do the rest.

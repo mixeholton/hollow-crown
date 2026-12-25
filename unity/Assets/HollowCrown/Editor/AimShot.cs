@@ -21,7 +21,7 @@ namespace HollowCrown.Editor
             {
                 void Show(string claimant, int slot, Vec2 self, Vec2 aim, bool ready)
                 {
-                    UnitModel model = models.Take("claimant.vesper", root.transform); // the others have no body yet
+                    UnitModel model = models.Take(claimant, root.transform);
                     model.Root.transform.localPosition = MapSpace.ToWorld(self);
                     model.Root.transform.localRotation = Quaternion.LookRotation(MapSpace.ToWorld(aim - self));
                     model.Apply(new ClipPose { Clip = Clip.Idle, From = Clip.Idle, Weight = 1f, Shown = true }, materials.ForTeam(TeamId.Team1)!);

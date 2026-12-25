@@ -18,7 +18,7 @@ namespace HollowCrown.Tests
             var content = ContentSource.Load();
             var looks = new UnitLooks(content, new WireContent(content));
             for (int a = 1; a < looks.Count; a++)
-                if (looks[a].Kind != UnitKind.Structure) yield return looks[a];
+                if (looks[a].Kind != UnitKind.Structure && !ClipSet.ByUnit.ContainsKey(looks[a].Id)) yield return looks[a]; // those with a model: UnitModelsTests
         }
 
         private static Mesh Paint(string id, Color side)
@@ -46,7 +46,7 @@ namespace HollowCrown.Tests
                 Object.DestroyImmediate(mesh);
                 count++;
             }
-            Assert.That(count, Is.GreaterThanOrEqualTo(75), "fifty Claimants, three Levies, thirteen monsters, what is set down and what is summoned");
+            Assert.That(count, Is.GreaterThanOrEqualTo(65), "forty Claimants without a model, three Levies, thirteen monsters, what is set down and what is summoned");
         }
 
         [Test]

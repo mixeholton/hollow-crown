@@ -80,7 +80,7 @@ namespace HollowCrown.Tests
         [Test]
         public void Every_frame_each_unit_in_the_scene_is_one_object_where_and_as_the_scene_says()
         {
-            var match = new Match(new MatchConfig { Seed = 3, Team1 = new[] { "claimant.brakka" }, Team2 = new[] { "claimant.vesper" } });
+            var match = new Match(new MatchConfig { Seed = 3, Team1 = new[] { "claimant.tobias" }, Team2 = new[] { "claimant.vesper" } });
             int frames = 0, peak = 0, nonFacing = 0;
             var kinds = new Dictionary<UnitKind, int>();
             int mostDown = 0, deadClaimants = 0, rubble = 0, models = 0, lying = 0, walking = 0, striking = 0;
@@ -235,7 +235,7 @@ namespace HollowCrown.Tests
 
         /// <summary>One of each kind, killed in sight: on the ground, no more than its thickness high, and gone after a while.</summary>
         [Test]
-        public void Whoever_is_killed_falls_lies_there_and_sinks([Values("levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.gaoler_of_rams", "monster.barrow_hound", "claimant.brakka", "claimant.wren")] string id)
+        public void Whoever_is_killed_falls_lies_there_and_sinks([Values("levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.gaoler_of_rams", "monster.barrow_hound", "claimant.tobias", "claimant.agnes")] string id)
         {
             var world = new HollowCrown.Sim.World(8, 1);
             Unit unit = world.Units.Spawn(TeamId.Team2, new Vec2(20f, 30f), 0.45f), other = world.Units.Spawn(TeamId.Team2, new Vec2(24f, 30f), 0.45f);

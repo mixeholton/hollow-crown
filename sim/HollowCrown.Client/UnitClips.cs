@@ -62,11 +62,28 @@ namespace HollowCrown.Client
             new ClipTiming(0.6f), new ClipTiming(0.7f), new ClipTiming(0.8f), new ClipTiming(1.2f),
             new ClipTiming(1.2f), new ClipTiming(2f), new ClipTiming(2f), new ClipTiming(1.3f));
 
-        /// <summary>By content id; a unit without a set here has no model yet.</summary>
+        private const float Struck = 8f / 30f, Swing = 32f / 30f; // every attack's blow and length
+
+        /// <summary>By content id; a unit without a set here has no model yet. Each is made by art/blender/&lt;name&gt;.py, which says the lengths.</summary>
         public static readonly IReadOnlyDictionary<string, ClipSet> ByUnit = new Dictionary<string, ClipSet>(StringComparer.Ordinal)
         {
             ["claimant.vesper"] = Vesper,
+            ["claimant.brakka"] = Made(1.85f, idle: 2.4f, run: 0.6f, q: 21, w: 26, e: 26, r: 36, rBlow: 8),
+            ["claimant.grael"] = Made(1.85f, idle: 2.4f, run: 0.6f, q: 22, w: 26, e: 27, r: 36),
+            ["claimant.kesh"] = Made(2.2f, idle: 2f, run: 16f / 30f, q: 21, w: 16, e: 21, r: 30, rBlow: 6),
+            ["claimant.mordaunt"] = Made(2f, idle: 3f, run: 22f / 30f, q: 24, w: 22, e: 21, r: 42, rBlow: 12, death: 1.4f),
+            ["claimant.quill"] = Made(2.1f, idle: 2.4f, run: 0.6f, q: 21, w: 24, e: 18, r: 42, rBlow: 18),
+            ["claimant.ilse"] = Made(2.15f, idle: 2.8f, run: 17f / 30f, q: 21, w: 20, e: 24, r: 30),
+            ["claimant.rook"] = Made(1.95f, idle: 2.4f, run: 19f / 30f, q: 26, w: 21, e: 18, r: 45),
+            ["claimant.sorrel"] = Made(1.9f, idle: 2.8f, run: 0.6f, q: 21, w: 22, e: 24, r: 38),
+            ["claimant.wren"] = Made(1.7f, idle: 3.2f, run: 0.6f, q: 22, w: 28, e: 27, r: 40),
         };
+
+        /// <summary>A set of those that share art/blender/moves.py; the abilities' lengths and blow in frames, 30 a second.</summary>
+        private static ClipSet Made(float stride, float idle, float run, int q, int w, int e, int r, int rBlow = 0, float death = 1.3f) => new ClipSet(stride,
+            new ClipTiming(idle), new ClipTiming(run), new ClipTiming(Swing, Struck),
+            new ClipTiming(q / 30f), new ClipTiming(w / 30f), new ClipTiming(e / 30f), new ClipTiming(r / 30f, rBlow / 30f),
+            new ClipTiming(1.2f), new ClipTiming(2f), new ClipTiming(2f), new ClipTiming(death));
     }
 
     /// <summary>What to show of a unit now: a clip at a time in it, and while one goes over into the next, the one before.</summary>

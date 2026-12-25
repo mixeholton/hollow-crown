@@ -426,11 +426,12 @@ namespace HollowCrown.Tests
             Assert.That((map.Materials.Team1!.color, map.Materials.Team2!.color), Is.EqualTo((red!.color, blue!.color)));
             Assert.That(map.transform.childCount, Is.EqualTo(1), "drawn once");
             runner.Views!.TryGet(runner.Connection!.Session.Claimant, out UnitObject mine);
-            Assert.That(mine.Model, Is.Null, "a painted body: its side is in its vertices");
-            bool Wears(Color side)
+            Assert.That(mine.Model!.Team!.color, Is.EqualTo(blue.color), "a model: its side is a material");
+            Color32[] painted = runner.Views.Body("levy.footman", TeamId.Team2).colors32;
+            bool Wears(Color side) // a body painted in code: its side is in its vertices
             {
                 Color32 wanted = side;
-                foreach (Color32 c in mine.BodyMesh.sharedMesh.colors32)
+                foreach (Color32 c in painted)
                     if (c.r == wanted.r && c.g == wanted.g && c.b == wanted.b) return true;
                 return false;
             }

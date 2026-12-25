@@ -22,7 +22,7 @@ namespace HollowCrown.Editor
     {
         private static readonly string[] Kinds =
         {
-            "levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.bog_boar", "monster.gaoler_of_keys", "claimant.grael", "claimant.wren",
+            "levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.bog_boar", "monster.gaoler_of_keys", "claimant.tobias", "claimant.agnes",
         };
 
         public static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<string, Action<RenderTexture>> shoot)

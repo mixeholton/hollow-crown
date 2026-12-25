@@ -34,7 +34,7 @@ class Model:
 
     def _vert(self, p, weight):
         self.verts.append(Vector(p))
-        self.weights.append({weight: 1.0} if isinstance(weight, str) else weight)
+        self.weights.append({weight: 1.0} if isinstance(weight, str) else weight(self.verts[-1]) if callable(weight) else weight)
         return len(self.verts) - 1
 
     def _face(self, ids, paint):
@@ -249,4 +249,4 @@ def export(path, objects):
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False,
                              axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', colors_type='SRGB',
                              mesh_smooth_type='FACE', bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False,
-                             bake_anim_use_all_bones=True, bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0)
+                             bake_anim_use_all_bones=True, bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.4)
