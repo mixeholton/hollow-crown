@@ -129,7 +129,7 @@ public class EventsHudTests
         rig.RunTo(35);
         Assert.That(rig.Said[0].Select(a => (a.Title, a.Detail, a.Side)), Is.EqualTo(new[]
         {
-            ("The Ember Hound wakes in a minute", "In its pit by the Orchard: +7% attack damage and +7% ability power", BarSide.Neutral),
+            ("The Ember Hound wakes in a minute", "In its pit by the Orchard: +5% attack damage and +5% ability power", BarSide.Neutral),
             ("The Gaoler of Rams comes in a minute", "In his pit by the Moat: Levies deal 2 times the damage to Bulwarks", BarSide.Neutral),
             ("The Hollow Crown appears in a minute", "In the middle of the court", BarSide.Neutral),
         }));
@@ -138,7 +138,7 @@ public class EventsHudTests
         Assert.That((hud[1].Seconds, hud[1].IsUp), Is.EqualTo((1, false)));
         rig.RunTo(71);
         Assert.That((hud[1].Seconds, hud[1].IsUp), Is.EqualTo((0, true)));
-        Assert.That((hud.Now.Title, hud.Now.Detail), Is.EqualTo(("The Ember Hound is awake", "Put it down and it follows your team for good: +7% attack damage and +7% ability power")));
+        Assert.That((hud.Now.Title, hud.Now.Detail), Is.EqualTo(("The Ember Hound is awake", "Put it down and it follows your team for good: +5% attack damage and +5% ability power")));
         rig.RunTo(82);
         Assert.That((hud.Now.Title, hud.Now.Detail), Is.EqualTo(("The Gaoler of Rams walks his cells", "Kill him, and for 3 minutes: Levies deal 2 times the damage to Bulwarks")));
     }
@@ -172,12 +172,12 @@ public class EventsHudTests
         rig.Run(6);
         Assert.That(rig.Said[0].Select(a => (a.Title, a.Detail, a.Side)), Is.EqualTo(new[]
         {
-            ("The Ember Hound follows your team", "+7% attack damage and +7% ability power for the rest of the match. 1 of 5 for the pack", BarSide.Ally),
+            ("The Ember Hound follows your team", "+5% attack damage and +5% ability power for the rest of the match. 1 of 5 for the pack", BarSide.Ally),
             ("The enemy has killed the Gaoler of Rams", "For 3 minutes: Levies deal 2 times the damage to Bulwarks. 1 of 3 for all at once", BarSide.Enemy),
         }));
         Assert.That(rig.Said[1].Select(a => (a.Title, a.Detail, a.Side)), Is.EqualTo(new[]
         {
-            ("The Ember Hound follows the enemy", "+7% attack damage and +7% ability power for the rest of the match. 1 of 5 for the pack", BarSide.Enemy),
+            ("The Ember Hound follows the enemy", "+5% attack damage and +5% ability power for the rest of the match. 1 of 5 for the pack", BarSide.Enemy),
             ("Your team has killed the Gaoler of Rams", "For 3 minutes: Levies deal 2 times the damage to Bulwarks. 1 of 3 for all at once", BarSide.Ally),
         }));
         Assert.That((rig.Hud[0].OwnHounds, rig.Hud[0].EnemyHounds, rig.Hud[0].OwnBoonSeconds, rig.Hud[0].EnemyBoonSeconds), Is.EqualTo((1, 0, 0, 174)).Or.EqualTo((1, 0, 0, 175)));
@@ -190,7 +190,7 @@ public class EventsHudTests
         Assert.That(rig.Hud[0][1].Name, Is.EqualTo("Old Thorn Hound"));
         rig.Kill(rig.Monster(GreatMonster.Hound), one);
         rig.Run(4);
-        Assert.That((rig.Said[0].Last().Title, rig.Said[0].Last().Detail), Is.EqualTo(("The Old Thorn Hound follows your team", "2 times +9 armor and +9 resist for the rest of the match. 3 of 5 for the pack")));
+        Assert.That((rig.Said[0].Last().Title, rig.Said[0].Last().Detail), Is.EqualTo(("The Old Thorn Hound follows your team", "2 times +6 armor and +6 resist for the rest of the match. 3 of 5 for the pack")));
         rig.Make(GreatMonster.Hound, 3);
         rig.Run(8);
         rig.New(0);
@@ -207,8 +207,8 @@ public class EventsHudTests
             rig.Run(4);
             foreach (List<Announcement> said in rig.Said) said.RemoveAll(a => a.Title.Contains("Gaoler")); // he comes back meanwhile
             Assert.That(rig.Said[0].Select(a => a.Title), Is.EqualTo(i == 1 ? new[] { "The Barrow Hound follows your team", "The pack runs with your team" } : new[] { "The Barrow Hound follows your team" }));
-            if (i == 0) Assert.That(rig.Said[0][0].Detail, Is.EqualTo("+7% max health for the rest of the match. 4 of 5 for the pack"));
-            else Assert.That(rig.Said[0][0].Detail, Is.EqualTo("+7% max health for the rest of the match"));
+            if (i == 0) Assert.That(rig.Said[0][0].Detail, Is.EqualTo("+5% max health for the rest of the match. 4 of 5 for the pack"));
+            else Assert.That(rig.Said[0][0].Detail, Is.EqualTo("+5% max health for the rest of the match"));
             if (i != 1) continue;
             Assert.That((rig.Said[0][1].Detail, rig.Said[0][1].Side), Is.EqualTo(("5 Hounds: +8% attack damage, +8% ability power, +8% max health and +0.2 move speed on top, for the rest of the match", BarSide.Ally)));
             Assert.That((rig.Said[1][1].Title, rig.Said[1][1].Side), Is.EqualTo(("The pack runs with the enemy", BarSide.Enemy)));
@@ -221,7 +221,7 @@ public class EventsHudTests
     {
         var rig = new Rig();
         var text = new BoonText(Content);
-        Assert.That(text.Offer(GreatMonster.Hound, 4, true), Is.EqualTo("Put it down and it follows your team for good: +2.5 health regeneration and +2 mana regeneration. An old one counts for 2"));
+        Assert.That(text.Offer(GreatMonster.Hound, 4, true), Is.EqualTo("Put it down and it follows your team for good: +1.8 health regeneration and +1.4 mana regeneration. An old one counts for 2"));
         Assert.That(text.Offer(GreatMonster.Gaoler, 2, true), Is.EqualTo("Kill him, and for 4.5 minutes: +0.4 move speed and +15 ability haste"));
         Assert.That(text.Taken(GreatMonster.Gaoler, 1, true, 2), Is.EqualTo("For 4.5 minutes: +12% attack damage and +12% ability power. 2 of 3 for all at once"));
         Assert.That(text.Taken(GreatMonster.Gaoler, 1, false, 3), Is.EqualTo("The cells stand empty: what every Gaoler gives, all at once, for 3 minutes"));

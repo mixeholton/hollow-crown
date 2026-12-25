@@ -953,11 +953,11 @@ one is drawn, never the same twice running, so no kind is a rarity.
 
 | The Hound of | gives the team for the rest of the match |
 |---|---|
-| Ember | 7 % attack damage and ability power |
-| Barrow | 7 % max health |
-| Thorn | 9 armor and 9 resist |
-| Gale | 8 % attack speed and 7 ability haste |
-| Moor | 2.5 health and 2 mana a second |
+| Ember | 5 % attack damage and ability power |
+| Barrow | 5 % max health |
+| Thorn | 6 armor and 6 resist |
+| Gale | 6 % attack speed and 5 ability haste |
+| Moor | 1.8 health and 1.4 mana a second |
 
 | The Gaoler of | gives the team for 3 minutes |
 |---|---|
@@ -1247,6 +1247,20 @@ comes from `MatchConfig.WithPicks` (the server's `--pick`).
   armour. At each pulse Claimants inside are counted: fewer allies than enemies and it does nothing, only enemies
   and it is gone. Levies gain from it but do not count. Q Proclamation (skillshot with a push), E To Me! (shield and
   speed for allies within 6 m), R King's Silence (damage and silence for enemies, a shield for allies, within 6 m).
+
+**Group 2** (planned 2026-12-25; numbers are set by the bot matches)
+
+| Claimant | Role | Draws on | Signature mechanic |
+|---|---|---|---|
+| **Bram, the Tanner** | Solo lane tank | thick hides, spikes, bludgeoning | Every blow loses the same few points in his hide: many small ones hardly mark him, one great one goes through. Counter-play is a heavy blow, or magic he has no hide against. |
+| **Maud, the Ratcatcher** | Jungle fighter | small creatures, poison, slashing | Lets rats out of a sack; they run at what she strikes and gnaw it. They are weak and die to anything that strikes an area. |
+| **Aldous, the Alchemist** | Mid mage | acid, burning, magic | His acid eats armour and resistance a little more for every moment one stands in it, and what is eaten burns harder. Counter-play is to walk out. |
+| **Lenore, the Bloodletter** | Ranged carry | blood, piercing | Has no resource: her cuts are paid for in her own health, and won back from what she strikes. Counter-play is to strike when she has just paid. |
+| **Perrin, the Glazier** | Support | light, blinding flashes, stuns | Stands a looking-glass on the ground; a beam that meets it leaps on to the nearest enemy, and mends the friend it passes. A blinded enemy's attacks miss. The glass can be broken. |
+
+What the seven groups after the first are to cover between them, so that nothing of the owner's list is left out or used
+twice over: thick hides, spikes, small creatures, poison, acid, burning, blood, piercing, light and flashes (group 2);
+darkness, arrows, bludgeoning, invisibility, stuns (group 3); then mixtures of these. One Claimant in ten at most hides from sight.
 
 Later ideas: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
 (swaps places with whatever his juggling pins hit).

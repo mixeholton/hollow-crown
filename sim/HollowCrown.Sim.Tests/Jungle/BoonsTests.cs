@@ -215,32 +215,32 @@ public class BoonsTests
         RunTo(Ticks(300));
         _world.Combat.Deal(null, dead, DamageType.True, 1e6f);
         Fell(HoundPit, killer, Ember);
-        float[] all = { 107f, 53.5f, 1000f, 0f, 0f, 1f, 0f, 0f, 0f, 6f };
+        float[] all = { 105f, 52.5f, 1000f, 0f, 0f, 1f, 0f, 0f, 0f, 6f };
         foreach (Unit u in new[] { killer, friend, dead }) Assert.That(Of(u), Is.EqualTo(all).Within(0.01f), "living or dead");
         Assert.That((Of(foe), Of(levy)), Is.EqualTo((none, none)), "nor is it for the Levies");
 
         Monster(HoundPit);
         _world.Combat.Deal(null, dead, DamageType.True, 1e6f); // again: it was up meanwhile
         Fell(HoundPit, killer, Barrow);
-        all[2] = 1070f;
+        all[2] = 1050f;
         Assert.That(Of(friend), Is.EqualTo(all).Within(0.01f));
-        Assert.That((friend.Health, killer.Health), Is.EqualTo((470f, 1070f)), "what it gains is full");
+        Assert.That((friend.Health, killer.Health), Is.EqualTo((450f, 1050f)), "what it gains is full");
         Assert.That((dead.IsDead, dead.Health), Is.EqualTo((true, 0f)), "and wakes nobody");
 
         Fell(HoundPit, killer, Thorn);
-        all[3] = all[4] = 9f;
+        all[3] = all[4] = 6f;
         Assert.That(Of(killer), Is.EqualTo(all).Within(0.01f));
         Fell(HoundPit, killer, Ember);
-        (all[0], all[1]) = (114f, 57f);
+        (all[0], all[1]) = (110f, 55f);
         Assert.That(Of(killer), Is.EqualTo(all).Within(0.01f), "a second of a kind adds to the first and does not multiply it");
         Assert.That((_world.Boons!.Hounds(One), _world.Boons.Hounds(One, Ember), _world.Boons.Hounds(One, Thorn), _world.Boons.Hounds(One, Gale), _world.Boons.Hounds(Two)), Is.EqualTo((4, 2, 1, 0, 0)));
 
         Fell(HoundPit, killer, Gale);
-        (all[5], all[6]) = (1.08f, 7f);
-        (all[0], all[1], all[2], all[9]) = (122f, 61f, 1150f, 6.2f);
+        (all[5], all[6]) = (1.06f, 5f);
+        (all[0], all[1], all[2], all[9]) = (118f, 59f, 1130f, 6.2f);
         Assert.That(Of(killer), Is.EqualTo(all).Within(0.01f), "five are a pack, and that gives more on top");
         Fell(HoundPit, killer, Moor);
-        (all[7], all[8]) = (2.5f, 2f);
+        (all[7], all[8]) = (1.8f, 1.4f);
         Assert.That(Of(killer), Is.EqualTo(all).Within(0.01f), "once");
         Assert.That(Of(foe), Is.EqualTo(none));
         RunTo(_world.Tick + Ticks(200));
@@ -253,7 +253,7 @@ public class BoonsTests
     {
         Unit killer = Hero(Two);
         Fell(HoundPit, killer, Barrow, elder: true);
-        Assert.That((_world.Boons!.Hounds(Two, Barrow), killer.Stats.Get(StatId.MaxHealth)), Is.EqualTo((2, 1140f)));
+        Assert.That((_world.Boons!.Hounds(Two, Barrow), killer.Stats.Get(StatId.MaxHealth)), Is.EqualTo((2, 1100f)));
         Fell(HoundPit, killer, Moor);
         Fell(HoundPit, killer, Moor);
         Assert.That(killer.Stats.Get(StatId.AttackDamage), Is.EqualTo(100f), "four are no pack");
@@ -261,7 +261,7 @@ public class BoonsTests
         Assert.That(killer.Stats.Get(StatId.AttackDamage), Is.EqualTo(108f).Within(0.01f));
         for (int i = 0; i < 3; i++) Fell(HoundPit, killer, Barrow, elder: true);
         Assert.That(_world.Boons.Hounds(Two, Barrow), Is.EqualTo(Boons.MostCounted));
-        Assert.That(killer.Stats.Get(StatId.MaxHealth), Is.EqualTo(1000f * (1f + 7 * 0.07f + 0.08f)).Within(0.1f));
+        Assert.That(killer.Stats.Get(StatId.MaxHealth), Is.EqualTo(1000f * (1f + 7 * 0.05f + 0.08f)).Within(0.1f));
     }
 
     // ---------------- What the Gaolers give ----------------

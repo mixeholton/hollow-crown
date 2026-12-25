@@ -68,7 +68,7 @@ public class TierTests
             GameContent content = MatchFactoryTests.Content();
             MatchConfig config = MatchConfig.Standard(1, 3);
             config.Team1 = new[] { "claimant.gawen" };
-            config.Team2 = new[] { "claimant.mordaunt" };
+            config.Team2 = new[] { "claimant.ilse" };
             MatchSession session = MatchFactory.Create(content, config);
             var driver = new BotDriver(session.World, BotMatch.Seat(session, content, config, (u, seat, phase) => new UtilityBot(u, seat, phase, profile)));
             for (int t = 0; t < 4 * 1800; t++)

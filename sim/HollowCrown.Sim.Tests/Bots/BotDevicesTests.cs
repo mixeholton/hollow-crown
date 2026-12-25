@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HollowCrown.Sim.Bots;
@@ -125,24 +126,26 @@ public class BotDevicesTests
     }
 
     [Test]
-    public void It_buys_them_with_what_is_left_and_never_more_than_it_can_carry()
+    public void It_buys_one_candle_with_what_is_left_and_only_a_supporter_a_trap()
     {
         var self = new BotSelf();
         int candle = Content.Regalia.Get("regalia.watch_candle").Index, shackle = Content.Regalia.Get("regalia.rusty_shackle").Index;
+        self.CopyFrom(_me, _world.Tick);
         int ToBuy(int purse)
         {
-            self.CopyFrom(_me, _world.Tick);
             self.Gold = purse;
             return BotDevices.ToBuy(Content.Regalia, self);
         }
-        Assert.That((ToBuy(59), ToBuy(60)), Is.EqualTo((-1, candle)));
-        _me.Abilities.Learn(Candle.Slot);
-        Assert.That(ToBuy(500), Is.EqualTo(candle), "it can carry two");
-        _me.Abilities.Learn(Candle.Slot);
-        Assert.That((ToBuy(79), ToBuy(80)), Is.EqualTo((-1, shackle)));
-        _me.Abilities.Learn(Shackle.Slot);
-        _me.Abilities.Learn(Shackle.Slot);
-        Assert.That(ToBuy(9999), Is.EqualTo(-1));
+        foreach (global::HollowCrown.Sim.Claimants.ClaimantRole role in Enum.GetValues<global::HollowCrown.Sim.Claimants.ClaimantRole>())
+        {
+            self.Abilities[Candle.Slot].Rank = self.Abilities[Shackle.Slot].Rank = 0;
+            self.Calling = role;
+            Assert.That((ToBuy(59), ToBuy(60)), Is.EqualTo((-1, candle)), $"{role}");
+            self.Abilities[Candle.Slot].Rank = 1; // it could carry two, but saves for its Regalia
+            Assert.That((ToBuy(79), ToBuy(80)), Is.EqualTo((-1, role == global::HollowCrown.Sim.Claimants.ClaimantRole.Support ? shackle : -1)), $"{role}");
+            self.Abilities[Shackle.Slot].Rank = 1;
+            Assert.That(ToBuy(9999), Is.EqualTo(-1), $"{role}");
+        }
     }
 
     /// <summary>Ten minutes of a Medium 5v5: both teams use both, traps are sprung, and some of what is found is broken.</summary>
