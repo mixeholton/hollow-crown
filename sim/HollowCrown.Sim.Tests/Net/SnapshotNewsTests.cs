@@ -36,10 +36,22 @@ public class SnapshotNewsTests
         for (int t = 0; t < 2; t++)
         {
             w.WriteRanged(0, 0, Snapshot.MaxClaimants);
-            w.WriteVarUInt(0);
-            w.WriteRanged(0, 0, Loyalty.MostCounted);
+            WriteBoons(w, 0, 0, 0);
         }
         w.WriteBool(false);
+    }
+
+    /// <summary>What a team has of the great monsters by hand: this many Gaolers, of the second kind of Hound, and until when the third Gaoler's works.</summary>
+    private static void WriteBoons(BitWriter w, int gaolers, int hounds, uint until)
+    {
+        w.WriteRanged(gaolers, 0, Boons.MostCounted);
+        for (int k = 0; k < Boons.MostKinds; k++)
+        {
+            w.WriteBool(k == 1 && hounds > 0);
+            if (k == 1 && hounds > 0) w.WriteRanged(hounds, 0, Boons.MostCounted);
+            w.WriteBool(k == 2 && until > 0);
+            if (k == 2 && until > 0) w.WriteVarUInt(until);
+        }
     }
 
     /// <summary>The news <paramref name="team"/> is told about <paramref name="world"/>, as it comes off the wire.</summary>
@@ -62,7 +74,7 @@ public class SnapshotNewsTests
         for (int i = 0; i < news.PitCount; i++)
         {
             MonsterPit p = news.Pit(i);
-            Assert.That((wire.Pit(i).Up, wire.Pit(i).NextSpawnTick, wire.Pit(i).Monster), Is.EqualTo((p.Up, p.NextSpawnTick, p.Up ? p.Monster : UnitId.None)), what);
+            Assert.That((wire.Pit(i).Up, wire.Pit(i).NextSpawnTick, wire.Pit(i).Monster, wire.Pit(i).Which, wire.Pit(i).IsElder), Is.EqualTo((p.Up, p.NextSpawnTick, p.Up ? p.Monster : UnitId.None, p.Which, p.IsElder)), what);
         }
         int own = 0;
         for (int i = 0; i < news.CampCount; i++)
@@ -76,7 +88,7 @@ public class SnapshotNewsTests
         Assert.That(wire.BulwarkCount, Is.EqualTo(news.BulwarkCount), what);
         for (int i = 0; i < news.BulwarkCount; i++) Assert.That(wire.Standing(i), Is.EqualTo(news.Bulwark(i).Standing), what);
         foreach (TeamId t in new[] { TeamId.Team1, TeamId.Team2 })
-            Assert.That((wire.Alive(t), wire.SiegeUntilTick(t), wire.Loyalty(t)), Is.EqualTo((news.Alive(t), news.SiegeUntilTick(t), news.Loyalty(t))), what);
+            Assert.That((wire.Alive(t), wire.Boons(t).ContentEquals(news.Boons(t))), Is.EqualTo((news.Alive(t), true)), what);
         Assert.That((wire.HasCrown, wire.CrownSpawnTick, wire.CrownHolder), Is.EqualTo((news.HasCrown, news.CrownSpawnTick, news.CrownHolder)), what);
     }
 
@@ -130,14 +142,14 @@ public class SnapshotNewsTests
             for (int i = 0; i < news.PitCount; i++) if (!news.Pit(i).Up) deadPits++;
             for (int i = 0; i < news.CampCount; i++) if (!news.Camp(i).Up) deadCamps++;
             for (int i = 0; i < news.BulwarkCount; i++) if (!news.Bulwark(i).Standing) fallen++;
-            if (match.World.IsSieging(TeamId.Team1) || match.World.IsSieging(TeamId.Team2)) sieges++;
+            if (news.Boons(TeamId.Team1).UntilLast + news.Boons(TeamId.Team2).UntilLast > 0) sieges++;
         }
         TestContext.Out.WriteLine($"{match.World.Tick} ticks: news changed in {changed} of {deltas} deltas; " +
-                                  $"pits down {deadPits}, camps down {deadCamps}, Bulwarks fallen {fallen}, siege ticks {sieges}");
+                                  $"pits down {deadPits}, camps down {deadCamps}, Bulwarks fallen {fallen}, ticks with a Gaoler's gift {sieges}");
         Assert.That(changed, Is.InRange(1, deltas / 4), "the news changes seldom, so most deltas spend a bit on it");
         Assert.That(Math.Min(deadPits, deadCamps), Is.GreaterThan(0), "timers ran");
         if (ticks >= 40_000)
-            Assert.That((fallen > 0, news.HasCrown, sieges > 0, news.Loyalty(TeamId.Team1) + news.Loyalty(TeamId.Team2) > 0), Is.EqualTo((true, true, true, true)),
+            Assert.That((fallen > 0, news.HasCrown, sieges > 0, news.Boons(TeamId.Team1).AllHounds + news.Boons(TeamId.Team2).AllHounds > 0), Is.EqualTo((true, true, true, true)),
                 "Bulwarks fell, the Crown is on the timers, and both monsters were taken");
     }
 
@@ -149,7 +161,7 @@ public class SnapshotNewsTests
         for (int i = 0; i < news.PitCount; i++)
         {
             MonsterPit pit = news.Pit(i);
-            bool taken = pit.Kind == GreatMonster.Gaoler ? sieged : news.Loyalty(TeamId.Team1) + news.Loyalty(TeamId.Team2) > 0;
+            bool taken = pit.Kind == GreatMonster.Gaoler ? sieged : news.Boons(TeamId.Team1).AllHounds + news.Boons(TeamId.Team2).AllHounds > 0;
             if (!taken && world.Units.TryGet(pit.Monster, out Unit? monster)) world.Combat.Deal(hand, monster!, DamageType.True, 1e6f);
         }
     }
@@ -160,11 +172,15 @@ public class SnapshotNewsTests
         w.WriteRanged(2, 0, MatchNews.MaxPits);
         w.WriteBool(true); // pit 0 up, its Gaoler slot 7 generation 1 (or 2)
         w.WriteVarUInt(change == "pit tick" ? 15_000u : 14_400u);
+        w.WriteRanged(change == "which" ? 1 : 2, 0, Boons.MostKinds - 1);
+        w.WriteBool(change != "elder");
         w.WriteBool(true);
         w.WriteRanged(7, 0, Snapshot.MaxUnits - 1);
         w.WriteVarUInt(change == "gaoler" ? 2u : 1u);
         w.WriteBool(change == "pit up"); // pit 1 down
         w.WriteVarUInt(20_000);
+        w.WriteRanged(0, 0, Boons.MostKinds - 1);
+        w.WriteBool(false);
         if (change == "pit up") w.WriteBool(false);
         w.WriteRanged(1, 0, MatchNews.MaxCamps);
         w.WriteBool(change != "camp up");
@@ -172,11 +188,9 @@ public class SnapshotNewsTests
         w.WriteRanged(3, 0, MatchNews.MaxBulwarks);
         for (int i = 0; i < 3; i++) w.WriteBool(i != 1 || change == "standing");
         w.WriteRanged(change == "alive" ? 3 : 4, 0, Snapshot.MaxClaimants);
-        w.WriteVarUInt(change == "siege" ? 9_001u : 9_000u);
-        w.WriteRanged(change == "loyalty" ? 3 : 2, 0, Loyalty.MostCounted);
+        WriteBoons(w, change == "gaolers" ? 2 : 1, change == "hounds" ? 3 : 2, change == "until" ? 9_001u : 9_000u);
         w.WriteRanged(5, 0, Snapshot.MaxClaimants);
-        w.WriteVarUInt(0);
-        w.WriteRanged(1, 0, Loyalty.MostCounted);
+        WriteBoons(w, 0, 1, 0);
         w.WriteBool(true);
         w.WriteVarUInt(change == "crown tick" ? 36_001u : 36_000u);
         w.WriteRanged(change == "holder" ? 2 : 1, 0, 2);
@@ -220,12 +234,14 @@ public class SnapshotNewsTests
             Is.EqualTo((2, true, 14_400L, new UnitId(7, 1), false, UnitId.None)));
         Assert.That((n.CampCount, n.Camp(0).Up, n.Camp(0).NextSpawnTick, n.BulwarkCount, n.Standing(0), n.Standing(1), n.Standing(2)),
             Is.EqualTo((1, true, 2_700L, 3, true, false, true)));
-        Assert.That((n.Alive(TeamId.Team1), n.SiegeUntilTick(TeamId.Team1), n.Alive(TeamId.Team2), n.SiegeUntilTick(TeamId.Team2)),
-            Is.EqualTo((4, 9_000L, 5, 0L)));
+        Assert.That((n.Pit(0).Which, n.Pit(0).IsElder, n.Pit(1).Which, n.Pit(1).IsElder), Is.EqualTo((2, true, 0, false)));
+        BoonNews one = n.Boons(TeamId.Team1), two = n.Boons(TeamId.Team2);
+        Assert.That((n.Alive(TeamId.Team1), one.Gaolers, one.Until(2), one.UntilLast, one.Hounds(1), one.AllHounds), Is.EqualTo((4, 1, 9_000L, 9_000L, 2, 2)));
+        Assert.That((n.Alive(TeamId.Team2), two.Gaolers, two.UntilLast, two.Hounds(1), two.AllHounds), Is.EqualTo((5, 0, 0L, 1, 1)));
         Assert.That((n.HasCrown, n.CrownSpawnTick, n.CrownHolder), Is.EqualTo((true, 36_000L, TeamId.Team1)));
 
         var buffer = new byte[256];
-        foreach (string change in new[] { "pit tick", "gaoler", "pit up", "camp up", "camp tick", "standing", "alive", "siege", "loyalty", "crown tick", "holder" })
+        foreach (string change in new[] { "pit tick", "gaoler", "pit up", "camp up", "camp tick", "standing", "alive", "which", "elder", "gaolers", "hounds", "until", "crown tick", "holder" })
         {
             Snapshot other = Forged(10, change);
             Assert.That((other.News.ContentEquals(was.News), other.ContentEquals(was)), Is.EqualTo((false, false)), change);
@@ -245,9 +261,9 @@ public class SnapshotNewsTests
         PublicNews k = kept.News; // the delta said "as before": every field must come from the baseline
         Assert.That((k.PitCount, k.Pit(0).NextSpawnTick, k.Pit(0).Monster, k.CampCount, k.Camp(0).NextSpawnTick, k.BulwarkCount, k.Standing(1)),
             Is.EqualTo((2, 14_400L, new UnitId(7, 1), 1, 2_700L, 3, false)));
-        Assert.That((n.Loyalty(TeamId.Team1), n.Loyalty(TeamId.Team2), k.Loyalty(TeamId.Team1), k.Loyalty(TeamId.Team2)), Is.EqualTo((2, 1, 2, 1)));
-        Assert.That((k.Alive(TeamId.Team1), k.Alive(TeamId.Team2), k.SiegeUntilTick(TeamId.Team1), k.HasCrown, k.CrownSpawnTick, k.CrownHolder),
-            Is.EqualTo((4, 5, 9_000L, true, 36_000L, TeamId.Team1)));
+        Assert.That((k.Boons(TeamId.Team1).ContentEquals(one), k.Boons(TeamId.Team2).ContentEquals(two), one.ContentEquals(two)), Is.EqualTo((true, true, false)));
+        Assert.That((k.Pit(0).Which, k.Pit(0).IsElder, k.Alive(TeamId.Team1), k.Alive(TeamId.Team2), k.HasCrown, k.CrownSpawnTick, k.CrownHolder),
+            Is.EqualTo((2, true, 4, 5, true, 36_000L, TeamId.Team1)));
     }
 
     [Test]

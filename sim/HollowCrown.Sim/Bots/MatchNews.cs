@@ -18,9 +18,15 @@ namespace HollowCrown.Sim.Bots
         public readonly long NextSpawnTick;
         /// <summary>The monster itself while up.</summary>
         public readonly UnitId Monster;
+        /// <summary>Which of the pit's kinds is there or comes next: called out long before (<see cref="Jungle.PitRules.Camps"/>).</summary>
+        public readonly int Which;
+        /// <summary>Whether that one is an elder.</summary>
+        public readonly bool IsElder;
 
-        public MonsterPit(Jungle.GreatMonster kind, Vec2 position, bool up, long nextSpawnTick, UnitId monster)
+        public MonsterPit(Jungle.GreatMonster kind, Vec2 position, bool up, long nextSpawnTick, UnitId monster, int which, bool isElder)
         {
+            Which = which;
+            IsElder = isElder;
             Kind = kind;
             Position = position;
             Up = up;
@@ -75,7 +81,7 @@ namespace HollowCrown.Sim.Bots
     /// <summary>
     /// What every player knows without seeing it, from the timers and announcements on screen (docs/BLUEPRINT.md
     /// §6.1): when and where the Hollow Crown appears, whether it lies on the ground, and who wears it (the Crowned
-    /// one is seen by both teams, so its position is public too); the great monsters' timers; each team's siege and loyalty; how
+    /// one is seen by both teams, so its position is public too); the great monsters' timers; what each team has of them; how
     /// many Claimants each team has alive. The same for both teams; copied, never referenced. Allocates nothing.
     /// </summary>
     public sealed class MatchNews
@@ -94,8 +100,7 @@ namespace HollowCrown.Sim.Bots
         private readonly Lane[] _lanes = new Lane[MaxLanes];
         private readonly int[] _fallen = new int[3 * MaxLanes];
         private readonly int[] _alive = new int[3];
-        private readonly long[] _siegeUntil = new long[3];
-        private readonly int[] _loyalty = new int[3];
+        private readonly Jungle.BoonNews[] _boons = { new Jungle.BoonNews(), new Jungle.BoonNews(), new Jungle.BoonNews() };
 
         public int PitCount { get; private set; }
         public MonsterPit Pit(int index) => _pits[index];
@@ -169,10 +174,8 @@ namespace HollowCrown.Sim.Bots
         public int OuterFallen { get; private set; }
         /// <summary>Living Claimants of <paramref name="team"/>: on every scoreboard.</summary>
         public int Alive(TeamId team) => _alive[(int)team];
-        /// <summary>The last tick of <paramref name="team"/>'s siege (0 if it never had one): it is announced.</summary>
-        public long SiegeUntilTick(TeamId team) => _siegeUntil[(int)team];
-        /// <summary>How many gifts of the King's Hound <paramref name="team"/> has: announced too.</summary>
-        public int Loyalty(TeamId team) => _loyalty[(int)team];
+        /// <summary>What <paramref name="team"/> has of the great monsters: it is announced.</summary>
+        public Jungle.BoonNews Boons(TeamId team) => _boons[(int)team];
 
         public bool HasCrown { get; private set; }
         public CrownStatus CrownStatus { get; private set; }
@@ -197,7 +200,7 @@ namespace HollowCrown.Sim.Bots
                 bool up = Jungle.CampSystem.AnyAlive(world, camp);
                 if (camp.Great != Jungle.GreatMonster.None)
                 {
-                    if (PitCount < MaxPits) _pits[PitCount++] = new MonsterPit(camp.Great, camp.Position, up, camp.NextSpawnTick, up ? camp.Members[0] : UnitId.None);
+                    if (PitCount < MaxPits) _pits[PitCount++] = new MonsterPit(camp.Great, camp.Position, up, camp.NextSpawnTick, up ? camp.Members[0] : UnitId.None, camp.Kind, camp.IsElder);
                 }
                 else if (CampCount < MaxCamps)
                     _camps[CampCount++] = new JungleCamp(camp.Position, camp.Mirrored ? TeamId.Team2 : TeamId.Team1, up, camp.NextSpawnTick);
@@ -206,10 +209,8 @@ namespace HollowCrown.Sim.Bots
             _alive[0] = _alive[1] = _alive[2] = 0;
             foreach (Unit u in world.Units)
                 if (u.Role == UnitRole.Claimant && !u.IsDead) _alive[(int)u.Team]++;
-            _siegeUntil[(int)TeamId.Team1] = world.SiegeUntilTick(TeamId.Team1);
-            _siegeUntil[(int)TeamId.Team2] = world.SiegeUntilTick(TeamId.Team2);
-            _loyalty[(int)TeamId.Team1] = world.Loyalty?.Of(TeamId.Team1) ?? 0;
-            _loyalty[(int)TeamId.Team2] = world.Loyalty?.Of(TeamId.Team2) ?? 0;
+            Boons(TeamId.Team1).Read(world.Boons, TeamId.Team1);
+            Boons(TeamId.Team2).Read(world.Boons, TeamId.Team2);
 
             CrownState? crown = world.Crown;
             HasCrown = crown != null;
@@ -269,10 +270,10 @@ namespace HollowCrown.Sim.Bots
         // and order), then, from each snapshot, everything that changes. Nothing here is called on the server.
 
         /// <summary>Pit <paramref name="index"/> as the wire tells it.</summary>
-        public void SetPit(int index, bool up, long nextSpawnTick, UnitId monster)
+        public void SetPit(int index, bool up, long nextSpawnTick, UnitId monster, int which, bool isElder)
         {
             MonsterPit p = _pits[Check(index, PitCount)];
-            _pits[index] = new MonsterPit(p.Kind, p.Position, up, nextSpawnTick, monster);
+            _pits[index] = new MonsterPit(p.Kind, p.Position, up, nextSpawnTick, monster, which, isElder);
         }
 
         /// <summary>Camp <paramref name="index"/> (of <see cref="Camp"/>) as the wire tells it: a client hears only its own half.</summary>
@@ -288,15 +289,11 @@ namespace HollowCrown.Sim.Bots
         /// <summary>Recounts <see cref="Fallen"/> and <see cref="OuterFallen"/> after <see cref="SetBulwark"/>.</summary>
         public void EndBulwarks() => Recount();
 
-        /// <summary>The scoreboard, the sieges and the loyalties, as the wire tells them.</summary>
-        public void SetTeams(int alive1, int alive2, long siegeUntil1, long siegeUntil2, int loyalty1, int loyalty2)
+        /// <summary>What a team has of the great monsters and how many of it live, as the wire tells it.</summary>
+        public void SetTeam(TeamId team, int alive, Jungle.BoonNews boons)
         {
-            _loyalty[(int)TeamId.Team1] = loyalty1;
-            _loyalty[(int)TeamId.Team2] = loyalty2;
-            _alive[(int)TeamId.Team1] = alive1;
-            _alive[(int)TeamId.Team2] = alive2;
-            _siegeUntil[(int)TeamId.Team1] = siegeUntil1;
-            _siegeUntil[(int)TeamId.Team2] = siegeUntil2;
+            _boons[(int)team].CopyFrom(boons);
+            _alive[(int)team] = alive;
         }
 
         /// <summary>The Crown as the wire tells it; when it appears is the layout's (the content's).</summary>

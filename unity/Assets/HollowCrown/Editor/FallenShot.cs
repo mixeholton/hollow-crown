@@ -22,7 +22,7 @@ namespace HollowCrown.Editor
     {
         private static readonly string[] Kinds =
         {
-            "levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.bog_boar", "monster.gaoler", "claimant.grael", "claimant.wren",
+            "levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.bog_boar", "monster.gaoler_of_keys", "claimant.grael", "claimant.wren",
         };
 
         public static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<string, Action<RenderTexture>> shoot)
@@ -43,7 +43,7 @@ namespace HollowCrown.Editor
                 float x = -11f;
                 foreach (string id in Kinds)
                 {
-                    float wide = id == "monster.gaoler" ? 2.2f : id == "monster.stone_golem" ? 1.5f : 1.1f;
+                    float wide = id == "monster.gaoler_of_keys" ? 2.2f : id == "monster.stone_golem" ? 1.5f : 1.1f;
                     x += wide;
                     Unit u = world.Units.Spawn(id.StartsWith("monster.", StringComparison.Ordinal) ? TeamId.Neutral : TeamId.Team2, middle + new Vec2(x, up), 0.45f);
                     x += wide;

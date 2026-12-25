@@ -88,6 +88,7 @@ public class HunterTests
         Assert.That(Serve(ClaimantRole.Support), Is.True, "the last there is");
         Assert.That(Serve(ClaimantRole.Support + 1), Is.False);
         Assert.That(Serve(unchecked((ClaimantRole)(-1))), Is.False);
+        Assert.That(World.Shop!.TryServe(_me, -1), Is.False, "nor whatever an order may carry");
         Assert.That(Serve(ClaimantRole.Solo), Is.True, "the first there is");
         _me.Position = new Vec2(60f, 64f);
         Assert.That(Serve(ClaimantRole.Mid), Is.False, "only at the shop");

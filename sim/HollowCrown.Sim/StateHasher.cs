@@ -27,6 +27,19 @@ namespace HollowCrown.Sim
             return XxHash64.Hash(new ReadOnlySpan<byte>(_buffer, 0, _length));
         }
 
+        private void WriteBoons(Jungle.Boons? boons)
+        {
+            for (int t = 1; t <= 2 && boons != null; t++)
+            {
+                WriteInt(boons.Gaolers((TeamId)t));
+                for (int k = 0; k < Jungle.Boons.MostKinds; k++)
+                {
+                    WriteInt(boons.Hounds((TeamId)t, k));
+                    WriteLong(boons.Until((TeamId)t, k));
+                }
+            }
+        }
+
         private void Write(World world)
         {
             WriteLong(world.Tick);
@@ -37,8 +50,7 @@ namespace HollowCrown.Sim
             WriteLong(world.EndTick);
             WriteLong(world.SiegeUntilTick(TeamId.Team1));
             WriteLong(world.SiegeUntilTick(TeamId.Team2));
-            WriteInt(world.Loyalty?.Of(TeamId.Team1) ?? -1);
-            WriteInt(world.Loyalty?.Of(TeamId.Team2) ?? -1);
+            WriteBoons(world.Boons);
             WriteInt(world.Navigation?.Revision ?? -1);
             WriteInt(world.Units.Count);
 
@@ -172,8 +184,6 @@ namespace HollowCrown.Sim
                 WriteInt(unit.SkillPoints);
                 WriteInt((int)unit.Calling);
                 WriteInt(unit.GoldBounty);
-                WriteLong(unit.SiegeBountyTicks);
-                WriteInt(unit.LoyaltyBounty);
                 WriteFloat(unit.ExperienceBounty);
                 WriteVec2(unit.Position);
                 WriteVec2(unit.Facing);
@@ -232,6 +242,8 @@ namespace HollowCrown.Sim
                 Jungle.CampState camp = world.Camps[c];
                 WriteInt(camp.IdHash);
                 WriteLong(camp.NextSpawnTick);
+                WriteInt(camp.Kind * 2 + (camp.IsElder ? 1 : 0));
+                for (int k = 0; k < camp.Kinds; k++) WriteInt(camp.Came(k));
                 for (int m = 0; m < camp.Members.Length; m++)
                 {
                     WriteInt(camp.Members[m].Index);

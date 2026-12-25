@@ -23,8 +23,8 @@ namespace HollowCrown.View
     /// <summary>
     /// The match's events on screen, drawn from <see cref="EventsHud"/>: a strip under the clock with the King's Hound, the
     /// Gaoler and the Hollow Crown, each with the time until it appears, and under it, for a few seconds, what has just
-    /// happened. To the left of a name stands what the own team has of it, to the right what the enemy has: the Hound's
-    /// gifts, the seconds of siege left. Gold is the Crown's alone; the great monsters are candlelight. A click goes
+    /// happened. Each great monster stands there by its kind, long before it comes. To the left of a name stands what the own
+    /// team has of it, to the right what the enemy has: the Hounds that follow it, the seconds a Gaoler still gives. Gold is the Crown's alone; the great monsters are candlelight. A click goes
     /// through all of it, and a frame without a change allocates nothing.
     /// </summary>
     public sealed class EventsView
@@ -105,7 +105,7 @@ namespace HollowCrown.View
         private static void Write(EventCell cell, in EventLine line, EventsHud events)
         {
             bool hound = line.Monster == GreatMonster.Hound, crown = line.Monster == GreatMonster.None;
-            string name = crown ? "Crown" : hound ? "Hound" : "Gaoler";
+            string name = line.Name;
             if (!ReferenceEquals(name, cell.ShownName))
             {
                 cell.ShownName = name;
@@ -121,8 +121,8 @@ namespace HollowCrown.View
                 cell.Time.text = worn ? line.Holder == BarSide.Ally ? "yours" : "theirs" : line.IsUp ? "here" : HudText.Clock(line.Seconds);
                 cell.Time.style.color = worn ? (Color)UnitBarsView.Colour(line.Holder) : !line.IsUp ? OwnHudView.Text : crown ? OwnHudView.Gold : PalaceProps.Candlelight;
             }
-            Count(cell.Own, ref cell.ShownOwn, crown ? 0 : hound ? events.OwnLoyalty : events.OwnSiegeSeconds, hound);
-            Count(cell.Enemy, ref cell.ShownEnemy, crown ? 0 : hound ? events.EnemyLoyalty : events.EnemySiegeSeconds, hound);
+            Count(cell.Own, ref cell.ShownOwn, crown ? 0 : hound ? events.OwnHounds : events.OwnBoonSeconds, hound);
+            Count(cell.Enemy, ref cell.ShownEnemy, crown ? 0 : hound ? events.EnemyHounds : events.EnemyBoonSeconds, hound);
         }
 
         private static void Count(Label label, ref int shown, int value, bool times)

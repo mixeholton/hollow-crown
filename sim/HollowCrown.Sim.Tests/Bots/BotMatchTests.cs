@@ -160,7 +160,8 @@ public class BotMatchTests
 
     /// <summary>
     /// A bot maker by name: "dummy", or a utility tier ("easy", "medium", "hard"), optionally with "+group" for a
-    /// behaviour no tier has yet, or "+lanes" or "+nocamps" for one that leaves the objectives or the camps alone.
+    /// behaviour no tier has yet, "+lanes" or "+nocamps" for one that leaves the objectives or the camps alone,
+    /// or "+nohelp" for one whose hunter never comes to a road.
     /// </summary>
     internal static BotMatch.Factory Brain(string name)
     {
@@ -169,7 +170,7 @@ public class BotMatchTests
         BotProfile profile = BotProfile.For((BotTier)Enum.Parse(typeof(BotTier), parts[0], ignoreCase: true));
         foreach (string extra in parts.Skip(1))
             profile = extra == "nocamps" ? profile.LeavingCamps() : extra == "lanes" ? profile.LeavingObjectives() : extra == "group" ? profile.Grouping()
-                : extra.Contains('=') ? Knob(profile, extra)
+                : extra == "nohelp" ? profile.KeepingToCamps() : extra.Contains('=') ? Knob(profile, extra)
                 : throw new ArgumentException($"unknown extra '{extra}'", nameof(name));
         return (u, seat, phase) => new UtilityBot(u, seat, phase, profile);
     }
@@ -188,7 +189,7 @@ public class BotMatchTests
         float retreat = kv[0] == "retreat" ? v : p.RetreatAt;
         if (kv.Length == 2 && kv[0] != "react" && kv[0] != "gap" && kv[0] != "focus" && kv[0] != "retreat")
             throw new ArgumentException($"unknown knob '{knob}'", nameof(knob));
-        return new BotProfile(p.Tier, react, gap, retreat, focus, p.TakesObjectives, p.Jungles, p.Groups, p.Leads, p.Denies);
+        return new BotProfile(p.Tier, react, gap, retreat, focus, p.TakesObjectives, p.Jungles, p.Groups, p.Leads, p.Denies, p.Helps);
     }
 
     /// <summary>
@@ -262,6 +263,8 @@ public class BotMatchTests
     [TestCase("medium", "easy", TestName = "Wide_ladder_medium_v_easy")]
     [TestCase("hard", "hard+nocamps", TestName = "Wide_ladder_hard_v_hard_leaving_the_camps")]
     [TestCase("medium", "medium+nocamps", TestName = "Wide_ladder_medium_v_medium_leaving_the_camps")]
+    [TestCase("hard", "hard+nohelp", TestName = "Wide_ladder_hard_v_hard_whose_hunter_keeps_to_the_camps")]
+    [TestCase("medium", "medium+nohelp", TestName = "Wide_ladder_medium_v_medium_whose_hunter_keeps_to_the_camps")]
     [TestCase("hard+group", "medium", TestName = "Wide_ladder_hard_grouping_v_medium")]
     [TestCase("medium+group", "medium", TestName = "Wide_ladder_medium_grouping_v_medium")]
     [TestCase("hard+group+nocamps", "medium", TestName = "Wide_ladder_hard_grouping_leaving_the_camps_v_medium")]

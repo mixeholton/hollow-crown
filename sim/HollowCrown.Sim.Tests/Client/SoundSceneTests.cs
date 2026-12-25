@@ -484,7 +484,7 @@ public class SoundSceneTests
         var heard = new Dictionary<int, int>();
         int casts = 0, most = 0;
         long allocated = 0;
-        while (live.World.Tick < 9000)
+        while (live.World.Tick < 10_500)
         {
             live.Step();
             Snapshot s = history.Capture(live.World, TeamId.Team1, Wire);

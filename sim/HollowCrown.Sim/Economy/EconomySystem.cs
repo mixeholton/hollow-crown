@@ -87,8 +87,8 @@ namespace HollowCrown.Sim.Economy
                 killer.Gold += hunted ? (int)MathF.Round(victim.GoldBounty * (1f + Hunting.Bounty(killer))) : victim.GoldBounty;
                 if (victim.Role == UnitRole.Expendable) RegaliaGrowth.Count(killer, GrowsWith.Blows);
             }
-            if (victim.SiegeBountyTicks > 0) world.GrantSiege(killer.Team, victim.SiegeBountyTicks);
-            if (victim.LoyaltyBounty > 0) world.Loyalty?.Grant(world, killer.Team, victim.LoyaltyBounty);
+            if (victim.Brain.Kind == BrainKind.Monster && world.Camps[victim.Brain.Group].Great != Jungle.GreatMonster.None)
+                world.Boons?.Give(world, world.Camps[victim.Brain.Group], killer.Team);
             ShareExperience(world, victim, killer.Team, killer, victim.ExperienceBounty);
             if (!Hunting.EndsCamp(world, victim)) return;
             foreach (Unit unit in world.Units)

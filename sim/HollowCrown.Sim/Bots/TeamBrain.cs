@@ -268,7 +268,7 @@ namespace HollowCrown.Sim.Bots
         {
             MonsterPit pit = news.Pit(index);
             if (level < ReadyLevel(pit.Kind)) return false;
-            if (pit.Kind == GreatMonster.Gaoler && news.SiegeUntilTick(Team) >= tick) return false; // push with the siege instead
+            if (pit.Kind == GreatMonster.Gaoler && news.Boons(Team).UntilLast >= tick) return false; // use what the last one gave instead
             return pit.Up || (pit.NextSpawnTick > 0 && pit.NextSpawnTick - tick <= MonsterLeadTicks);
         }
 

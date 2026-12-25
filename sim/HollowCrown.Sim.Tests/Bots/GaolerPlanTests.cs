@@ -31,7 +31,7 @@ public class GaolerPlanTests
     {
         string text = MatchFactoryTests.Read(path);
         if (!path.EndsWith("camps.json", StringComparison.Ordinal)) return text;
-        const string first = "\"gaoler\": { \"camp\": \"hollow.gaoler\", \"firstSpawn\": ", second = "\"hound\": { \"camp\": \"hollow.hound\", \"firstSpawn\": ";
+        const string first = "\"gaoler\": { \"firstSpawn\": ", second = "\"hound\": { \"firstSpawn\": ";
         Assert.That(text, Does.Contain(first + "600").And.Contain(second + "300"));
         return text.Replace(first + "600", first + gaoler).Replace(second + "300", second + hound);
     });
@@ -107,8 +107,8 @@ public class GaolerPlanTests
         Assert.That(news.Pit(0).Up, Is.False);
         Assert.That(news.Pit(0).NextSpawnTick, Is.GreaterThan(rig.World.Tick), "the respawn timer is public");
         Assert.That(news.Alive(TeamId.Team2), Is.EqualTo(4), "the scoreboard shows who is dead");
-        Assert.That(news.SiegeUntilTick(TeamId.Team1), Is.GreaterThan(rig.World.Tick), "the siege is announced");
-        Assert.That(news.SiegeUntilTick(TeamId.Team2), Is.EqualTo(0));
+        Assert.That(news.Boons(TeamId.Team1).UntilLast, Is.GreaterThan(rig.World.Tick), "what he gave is announced");
+        Assert.That((news.Boons(TeamId.Team1).Gaolers, news.Boons(TeamId.Team2).Gaolers, news.Boons(TeamId.Team2).UntilLast), Is.EqualTo((1, 0, 0L)));
     }
 
     [Test]
@@ -212,7 +212,7 @@ public class GaolerPlanTests
         Assert.That(gaoler!.Health, Is.EqualTo(gaoler.Stats.Get(StatId.MaxHealth)), "alone, it waits");
         Assert.That(Vec2.Distance(first.Position, pit), Is.LessThan(TakeGaolerRadius), "beside the pit");
         rig.RunTo(GaolerAt + 60 * Second);
-        Assert.That(rig.World.SiegeUntilTick(TeamId.Team1), Is.GreaterThan(0), "once the others arrive they take it");
+        Assert.That(rig.World.Boons!.Gaolers(TeamId.Team1), Is.GreaterThan(0), "once the others arrive they take it");
     }
 
     private const float TakeGaolerRadius = 10f;
@@ -273,8 +273,8 @@ public class GaolerPlanTests
         rig.World.Combat.Deal(rig.Session.Team1[0], gaoler!, DamageType.True, 1e6f);
         rig.Step();
         rig.Step();
-        Assert.That(rig.World.IsSieging(TeamId.Team1), Is.True);
-        news.SetPit(0, true, 0, gaoler!.Id); // were he back already
+        Assert.That(news.Boons(TeamId.Team1).UntilLast, Is.GreaterThan(rig.World.Tick));
+        news.SetPit(0, true, 0, gaoler!.Id, 0, false); // were he back already
         rig.Driver.Brain(TeamId.Team1).Plan(rig.World.Tick, rig.Driver.Perception(TeamId.Team1), news);
         Assert.That(rig.Driver.Brain(TeamId.Team1).MonsterPit, Is.EqualTo(-1));
         rig.Kill(rig.Session.Team2[4]);
@@ -291,7 +291,7 @@ public class GaolerPlanTests
             string text = MatchFactoryTests.Read(path);
             if (path.EndsWith("crown.json", StringComparison.Ordinal)) return text.Replace("\"spawnSeconds\": 1200", "\"spawnSeconds\": 40");
             if (path.EndsWith("camps.json", StringComparison.Ordinal))
-                return text.Replace("\"gaoler\": { \"camp\": \"hollow.gaoler\", \"firstSpawn\": 600", "\"gaoler\": { \"camp\": \"hollow.gaoler\", \"firstSpawn\": 5");
+                return text.Replace("\"gaoler\": { \"firstSpawn\": 600", "\"gaoler\": { \"firstSpawn\": 5");
             return text;
         });
         MatchConfig config = MatchConfig.Standard(5, 3);
@@ -312,7 +312,7 @@ public class GaolerPlanTests
     {
         var rig = new Rig(BotProfile.For(tier)).Ahead();
         rig.RunTo(GaolerAt + 120 * Second);
-        Assert.That(rig.World.SiegeUntilTick(TeamId.Team1), Is.GreaterThan(0), "four level-7 Claimants kill it within two minutes");
+        Assert.That(rig.World.Boons!.Gaolers(TeamId.Team1), Is.GreaterThan(0), "four level-7 Claimants kill it within two minutes");
         Assert.That(rig.Session.Team1.Count(u => u.IsAlive), Is.EqualTo(5), "together, nobody dies to it");
     }
 
@@ -345,7 +345,7 @@ public class GaolerPlanTests
                 was[(int)team] = brain.MonsterPit;
             }
             s.Match.Step();
-            if (s.World.Loyalty!.Of(TeamId.Team1) + s.World.Loyalty.Of(TeamId.Team2) > 0) first = s.World.Tick;
+            if (s.World.Boons!.Hounds(TeamId.Team1) + s.World.Boons.Hounds(TeamId.Team2) > 0) first = s.World.Tick;
         }
         TestContext.Progress.WriteLine($"the Hound fell at {first / 1800.0:F2} min");
         Assert.That(first, Is.InRange(5 * 60 * Second, 20 * 60 * Second));
@@ -356,7 +356,7 @@ public class GaolerPlanTests
     {
         var rig = new Rig(BotProfile.Hard.LeavingObjectives()).Ahead();
         rig.RunTo(GaolerAt + 60 * Second);
-        Assert.That(rig.World.SiegeUntilTick(TeamId.Team1), Is.EqualTo(0));
+        Assert.That(rig.World.Boons!.Gaolers(TeamId.Team1), Is.EqualTo(0));
         foreach (Unit u in rig.Session.Team1)
         {
             Vec2 pit0 = rig.Driver.News.Pit(0).Position, pit1 = rig.Driver.News.Pit(1).Position;

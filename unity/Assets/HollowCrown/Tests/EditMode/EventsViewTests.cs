@@ -65,7 +65,16 @@ namespace HollowCrown.Tests
                 Hud = new OwnHudView(_document.rootVisualElement, _keys);
                 Score = new ScoreView(Hud.Screen);
                 View = new EventsView(Hud.Screen);
+                Make(GreatMonster.Hound, 0);
+                Make(GreatMonster.Gaoler, 1);
                 Run(0f);
+            }
+
+            /// <summary>Takes the one in that pit, or the next, for one of this kind.</summary>
+            public void Make(GreatMonster which, int kind)
+            {
+                CampState pit = Session.World.Camps.Find(c => c.Great == which);
+                typeof(CampState).GetProperty(nameof(CampState.Kind))!.SetValue(pit, kind);
             }
 
             public void Run(float seconds)
@@ -108,13 +117,13 @@ namespace HollowCrown.Tests
         public void The_strip_counts_down_and_says_what_is_here_and_who_has_what()
         {
             using var rig = new Rig();
-            Assert.That((rig.View.Cell(0).Name.text, rig.View.Cell(0).Time.text), Is.EqualTo(("Gaoler", "0:06")));
-            Assert.That((rig.View.Cell(1).Name.text, rig.View.Cell(1).Time.text), Is.EqualTo(("Hound", "0:03")));
+            Assert.That((rig.View.Cell(0).Name.text, rig.View.Cell(0).Time.text), Is.EqualTo(("Gaoler of Lashes", "0:06")));
+            Assert.That((rig.View.Cell(1).Name.text, rig.View.Cell(1).Time.text), Is.EqualTo(("Ember Hound", "0:03")));
             Assert.That((rig.View.Cell(2).Name.text, rig.View.Cell(2).Time.text), Is.EqualTo(("Crown", "0:09")));
             Assert.That((Up(rig.View.Cell(1).Own), Up(rig.View.Cell(1).Enemy), rig.View.Speaks), Is.EqualTo((false, false, false)));
             rig.Run(3f);
             Assert.That((rig.View.Cell(1).Time.text, rig.View.Cell(1).Time.resolvedStyle.color), Is.EqualTo(("here", PalaceProps.Candlelight)));
-            Assert.That((rig.View.Title.text, Up(rig.View.Said)), Is.EqualTo(("The King's Hound is awake", true)));
+            Assert.That((rig.View.Title.text, Up(rig.View.Said)), Is.EqualTo(("The Ember Hound is awake", true)));
             rig.Run(6f);
             Assert.That((rig.View.Cell(2).Time.text, rig.View.Cell(2).Time.resolvedStyle.color), Is.EqualTo(("here", OwnHudView.Gold)));
             rig.Run(12f); // everything said
@@ -125,7 +134,7 @@ namespace HollowCrown.Tests
             rig.Run(0f);
             Assert.That((rig.View.Cell(1).Own.text, Up(rig.View.Cell(1).Own), Up(rig.View.Cell(1).Enemy)), Is.EqualTo(("×1", true, false)));
             Assert.That((rig.View.Cell(0).Enemy.text, Up(rig.View.Cell(0).Own), Up(rig.View.Cell(0).Enemy)), Is.EqualTo(("3:00", false, true)));
-            Assert.That((rig.View.Title.text, rig.View.Title.resolvedStyle.color), Is.EqualTo(("The enemy has killed the Gaoler", (Color)UnitBarsView.EnemyColour)));
+            Assert.That((rig.View.Title.text, rig.View.Title.resolvedStyle.color), Is.EqualTo(("The enemy has killed the Gaoler of Lashes", (Color)UnitBarsView.EnemyColour)));
         }
 
         [TestCase(1920, 1080)]
@@ -167,7 +176,7 @@ namespace HollowCrown.Tests
             Assert.That(Up(rig.View.Said), Is.False, "the board is read in peace");
             rig.Score.Show(false);
             rig.Run(0f);
-            Assert.That(rig.View.Title.text, Is.EqualTo("The Hound follows your team"));
+            Assert.That(rig.View.Title.text, Is.EqualTo("The Ember Hound follows your team"));
         }
 
         [Test]

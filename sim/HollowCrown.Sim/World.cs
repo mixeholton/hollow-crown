@@ -58,8 +58,8 @@ namespace HollowCrown.Sim
             if (until > _siegeUntilTick[(int)team]) _siegeUntilTick[(int)team] = until;
         }
 
-        /// <summary>The gifts of the King's Hound, both teams'; null without a jungle. Set by <see cref="Jungle.CampSystem.Setup"/>.</summary>
-        public Jungle.Loyalty? Loyalty { get; internal set; }
+        /// <summary>What both teams have of the great monsters; null without a jungle. Set by <see cref="Jungle.CampSystem.Setup"/>.</summary>
+        public Jungle.Boons? Boons { get; internal set; }
 
         public UnitPool Units { get; }
 

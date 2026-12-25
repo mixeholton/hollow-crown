@@ -282,7 +282,7 @@ namespace HollowCrown.Sim.Items
             return false;
         }
 
-        private static void ReadStats(ObjectReader e, string name, out StatId[] stats, out float[] values)
+        internal static void ReadStats(ObjectReader e, string name, out StatId[] stats, out float[] values)
         {
             stats = System.Array.Empty<StatId>();
             values = System.Array.Empty<float>();

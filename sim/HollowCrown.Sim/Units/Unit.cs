@@ -79,12 +79,6 @@ namespace HollowCrown.Sim.Units
         /// <summary>Gold paid to the Claimant who kills this unit.</summary>
         public int GoldBounty { get; set; }
 
-        /// <summary>Ticks of siege granted to the killer's team (the Gaoler); 0 for everything else.</summary>
-        public long SiegeBountyTicks { get; set; }
-
-        /// <summary>Gifts of loyalty granted to the killer's team (the King's Hound); 0 for everything else.</summary>
-        public int LoyaltyBounty { get; set; }
-
         /// <summary>Tick the current crown channel began; 0 when not channelling (docs/BLUEPRINT.md §13).</summary>
         public long ClaimStartTick { get; internal set; }
 
@@ -362,8 +356,6 @@ namespace HollowCrown.Sim.Units
             SkillPoints = 0;
             Calling = default;
             GoldBounty = 0;
-            SiegeBountyTicks = 0;
-            LoyaltyBounty = 0;
             ExperienceBounty = 0f;
             Role = UnitRole.Expendable;
             Seat = Scoring.MatchScore.NoSeat;

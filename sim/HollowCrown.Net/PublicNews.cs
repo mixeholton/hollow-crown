@@ -2,7 +2,8 @@ using System;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Units;
-using Loyal = HollowCrown.Sim.Jungle.Loyalty;
+using HollowCrown.Sim.Jungle;
+using Limits = HollowCrown.Sim.Jungle.Boons;
 
 namespace HollowCrown.Net
 {
@@ -14,13 +15,16 @@ namespace HollowCrown.Net
         public long NextSpawnTick;
         /// <summary>A pit's monster while it is up; none otherwise, and always none for a camp.</summary>
         public UnitId Monster;
+        /// <summary>A pit's kind, there or coming, and whether it is an elder; always the first and none for a camp.</summary>
+        public int Which;
+        public bool IsElder;
     }
 
     /// <summary>
     /// The public news in a snapshot (docs/BLUEPRINT.md §3, Client match view row): what the server's bots read from
     /// <see cref="MatchNews"/>, as one team may know it. Every pit; only this team's own half of the jungle
     /// (the bots read no other, and an enemy timer on the wire would be a gift to a modified client); every Bulwark
-    /// standing or not; Claimants alive, sieges and loyalties, both teams'; when the Crown appears and who holds it. Where the
+    /// standing or not; Claimants alive, what both teams have of the great monsters; when the Crown appears and who holds it. Where the
     /// Crown lies and who wears it travel in the snapshot's state already. Fixed arrays: nothing allocated.
     /// </summary>
     public sealed class PublicNews
@@ -29,8 +33,7 @@ namespace HollowCrown.Net
         private readonly TimerView[] _camps = new TimerView[MatchNews.MaxCamps];
         private readonly bool[] _standing = new bool[MatchNews.MaxBulwarks];
         private readonly int[] _alive = new int[3];
-        private readonly long[] _siegeUntil = new long[3];
-        private readonly int[] _loyalty = new int[3];
+        private readonly BoonNews[] _boons = { new BoonNews(), new BoonNews(), new BoonNews() };
 
         public int PitCount { get; private set; }
         public ref readonly TimerView Pit(int index) => ref _pits[Check(index, PitCount)];
@@ -41,8 +44,7 @@ namespace HollowCrown.Net
         public int BulwarkCount { get; private set; }
         public bool Standing(int index) => _standing[Check(index, BulwarkCount)];
         public int Alive(TeamId team) => _alive[(int)team];
-        public long SiegeUntilTick(TeamId team) => _siegeUntil[(int)team];
-        public int Loyalty(TeamId team) => _loyalty[(int)team];
+        public BoonNews Boons(TeamId team) => _boons[(int)team];
         public bool HasCrown { get; private set; }
         /// <summary>When the Crown appears; 0 without a Crown.</summary>
         public long CrownSpawnTick { get; private set; }
@@ -58,7 +60,7 @@ namespace HollowCrown.Net
             for (int i = 0; i < PitCount; i++)
             {
                 MonsterPit p = news.Pit(i);
-                _pits[i] = new TimerView { Up = p.Up, NextSpawnTick = Tick(p.NextSpawnTick), Monster = p.Monster }; // none while down
+                _pits[i] = new TimerView { Up = p.Up, NextSpawnTick = Tick(p.NextSpawnTick), Monster = p.Monster, Which = p.Which, IsElder = p.IsElder }; // no monster while down
             }
             CampCount = 0;
             for (int i = 0; i < news.CampCount; i++)
@@ -71,8 +73,7 @@ namespace HollowCrown.Net
             for (int t = 1; t <= 2; t++)
             {
                 _alive[t] = Math.Min(Snapshot.MaxClaimants, news.Alive((TeamId)t));
-                _siegeUntil[t] = Tick(news.SiegeUntilTick((TeamId)t));
-                _loyalty[t] = news.Loyalty((TeamId)t);
+                _boons[t].CopyFrom(news.Boons((TeamId)t));
             }
             HasCrown = news.HasCrown;
             CrownSpawnTick = HasCrown ? Tick(news.CrownSpawnTick) : 0;
@@ -88,6 +89,8 @@ namespace HollowCrown.Net
             for (int i = 0; i < PitCount; i++)
             {
                 WriteTimer(w, in _pits[i]);
+                w.WriteRanged(_pits[i].Which, 0, Limits.MostKinds - 1);
+                w.WriteBool(_pits[i].IsElder);
                 if (_pits[i].Up) Snapshot.WriteOptionalId(w, _pits[i].Monster);
             }
             w.WriteRanged(CampCount, 0, MatchNews.MaxCamps);
@@ -97,13 +100,34 @@ namespace HollowCrown.Net
             for (int t = 1; t <= 2; t++)
             {
                 w.WriteRanged(_alive[t], 0, Snapshot.MaxClaimants);
-                w.WriteVarUInt((uint)_siegeUntil[t]);
-                w.WriteRanged(_loyalty[t], 0, Loyal.MostCounted);
+                WriteBoons(w, _boons[t]);
             }
             w.WriteBool(HasCrown);
             if (!HasCrown) return;
             w.WriteVarUInt((uint)CrownSpawnTick);
             w.WriteRanged((int)CrownHolder, 0, 2);
+        }
+
+        private static void WriteBoons(BitWriter w, BoonNews b)
+        {
+            w.WriteRanged(b.Gaolers, 0, Limits.MostCounted);
+            for (int k = 0; k < Limits.MostKinds; k++)
+            {
+                w.WriteBool(b.Hounds(k) > 0);
+                if (b.Hounds(k) > 0) w.WriteRanged(b.Hounds(k), 0, Limits.MostCounted);
+                w.WriteBool(b.Until(k) > 0);
+                if (b.Until(k) > 0) w.WriteVarUInt((uint)Tick(b.Until(k)));
+            }
+        }
+
+        private static void ReadBoons(BitReader r, BoonNews b)
+        {
+            b.SetGaolers(r.ReadRanged(0, Limits.MostCounted));
+            for (int k = 0; k < Limits.MostKinds; k++)
+            {
+                int hounds = r.ReadBool() ? r.ReadRanged(0, Limits.MostCounted) : 0;
+                b.Set(k, hounds, r.ReadBool() ? r.ReadVarUInt() : 0);
+            }
         }
 
         private static void WriteTimer(BitWriter w, in TimerView v)
@@ -119,6 +143,8 @@ namespace HollowCrown.Net
             for (int i = 0; i < PitCount; i++)
             {
                 ReadTimer(r, ref _pits[i]);
+                _pits[i].Which = r.ReadRanged(0, Limits.MostKinds - 1);
+                _pits[i].IsElder = r.ReadBool();
                 _pits[i].Monster = _pits[i].Up ? Snapshot.ReadOptionalId(r) : UnitId.None;
             }
             CampCount = r.ReadRanged(0, MatchNews.MaxCamps);
@@ -128,8 +154,7 @@ namespace HollowCrown.Net
             for (int t = 1; t <= 2; t++)
             {
                 _alive[t] = r.ReadRanged(0, Snapshot.MaxClaimants);
-                _siegeUntil[t] = r.ReadVarUInt();
-                _loyalty[t] = r.ReadRanged(0, Loyal.MostCounted);
+                ReadBoons(r, _boons[t]);
             }
             HasCrown = r.ReadBool();
             CrownSpawnTick = HasCrown ? r.ReadVarUInt() : 0;
@@ -154,12 +179,12 @@ namespace HollowCrown.Net
             for (int i = 0; i < BulwarkCount; i++)
                 if (_standing[i] != other._standing[i]) return false;
             for (int t = 1; t <= 2; t++)
-                if (_alive[t] != other._alive[t] || _siegeUntil[t] != other._siegeUntil[t] || _loyalty[t] != other._loyalty[t]) return false;
+                if (_alive[t] != other._alive[t] || !_boons[t].ContentEquals(other._boons[t])) return false;
             return true;
         }
 
         private static bool TimerEquals(in TimerView a, in TimerView b) =>
-            a.Up == b.Up && a.NextSpawnTick == b.NextSpawnTick && a.Monster == b.Monster;
+            a.Up == b.Up && a.NextSpawnTick == b.NextSpawnTick && a.Monster == b.Monster && a.Which == b.Which && a.IsElder == b.IsElder;
 
         internal void CopyFrom(PublicNews other)
         {
@@ -170,8 +195,7 @@ namespace HollowCrown.Net
             BulwarkCount = other.BulwarkCount;
             Array.Copy(other._standing, _standing, BulwarkCount);
             Array.Copy(other._alive, _alive, _alive.Length);
-            Array.Copy(other._siegeUntil, _siegeUntil, _siegeUntil.Length);
-            Array.Copy(other._loyalty, _loyalty, _loyalty.Length);
+            for (int t = 1; t <= 2; t++) _boons[t].CopyFrom(other._boons[t]);
             HasCrown = other.HasCrown;
             CrownSpawnTick = other.CrownSpawnTick;
             CrownHolder = other.CrownHolder;

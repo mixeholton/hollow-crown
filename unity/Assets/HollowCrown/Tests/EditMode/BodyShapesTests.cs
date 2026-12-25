@@ -36,7 +36,7 @@ namespace HollowCrown.Tests
             foreach (UnitLook look in Looks())
             {
                 Mesh mesh = Paint(look.Id, Blue);
-                int triangles = mesh.triangles.Length / 3, most = look.Kind == UnitKind.Levy || look.Kind == UnitKind.Device ? 1000 : look.Id == "monster.gaoler" ? 10000 : 8000;
+                int triangles = mesh.triangles.Length / 3, most = look.Kind == UnitKind.Levy || look.Kind == UnitKind.Device ? 1000 : look.Id.StartsWith("monster.gaoler") ? 10000 : 8000;
                 Assert.That(triangles, Is.InRange(50, most), look.Id);
                 var key = (mesh.vertexCount, mesh.vertices[mesh.vertexCount / 2].x);
                 Assert.That(seen.TryGetValue(key, out string other), Is.False, $"{look.Id} looks like {other}");
@@ -44,7 +44,7 @@ namespace HollowCrown.Tests
                 Object.DestroyImmediate(mesh);
                 count++;
             }
-            Assert.That(count, Is.GreaterThanOrEqualTo(27), "fifteen Claimants, three Levies, seven monsters, and what is set down");
+            Assert.That(count, Is.GreaterThanOrEqualTo(33), "fifteen Claimants, three Levies, thirteen monsters, and what is set down");
         }
 
         [Test]

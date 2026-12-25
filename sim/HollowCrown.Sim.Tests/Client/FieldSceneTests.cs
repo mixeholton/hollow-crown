@@ -329,7 +329,7 @@ public class FieldSceneTests
         var field = new FieldScene(new EffectLooks(Content, Wire));
         int large = 0, small = 0;
         live.To(2 * 1800);
-        for (int t = 0; t < 1800; t++)
+        for (int t = 0; t < 5 * 1800 && (large <= 20 || small <= 20); t++)
         {
             live.Step();
             Snapshot s = history.Capture(live.World, TeamId.Team1, Wire);

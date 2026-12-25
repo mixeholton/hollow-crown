@@ -68,7 +68,8 @@ namespace HollowCrown.Client
         public static float HeightOf(string id) => id switch
         {
             "levy.footman" => 0.95f, "levy.bowman" => 0.95f, "levy.mangonel" => 1.1f,
-            "monster.wolf" => 0.95f, "monster.wolf_alpha" => 1.3f, "monster.stone_golem" => 2f, "monster.raven" => 1.35f, "monster.bog_boar" => 1.35f, "monster.gaoler" => 3.3f, "monster.hound" => 2.2f,
+            "monster.wolf" => 0.95f, "monster.wolf_alpha" => 1.3f, "monster.stone_golem" => 2f, "monster.raven" => 1.35f, "monster.bog_boar" => 1.35f, "monster.gaoler_of_rams" => 3.3f, "monster.gaoler_of_lashes" => 3.3f, "monster.gaoler_of_keys" => 3.3f,
+            "monster.ember_hound" => 2.2f, "monster.barrow_hound" => 2.2f, "monster.thorn_hound" => 2.2f, "monster.gale_hound" => 2.2f, "monster.moor_hound" => 2.2f,
             "device.watch_candle" => 0.8f, "device.rusty_shackle" => 0.3f,
             "throne" => ThroneHeight,
             _ => id.StartsWith("claimant.", StringComparison.Ordinal) ? ClaimantHeight : id.StartsWith("bulwark.", StringComparison.Ordinal) ? BulwarkHeight : 1.4f,

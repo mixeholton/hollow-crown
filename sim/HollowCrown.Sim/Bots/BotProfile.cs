@@ -66,8 +66,11 @@ namespace HollowCrown.Sim.Bots
         /// <summary>Whether it denies its own nearly fallen Levies (<see cref="DenyAction"/>).</summary>
         public bool Denies { get; }
 
+        /// <summary>Whether its hunter comes out of the camps to help a road (docs/BLUEPRINT.md §6.1).</summary>
+        public bool Helps { get; }
+
         public BotProfile(BotTier tier, int reactionTicks, float comboGapSeconds, float retreatAt, float focus,
-                          bool takesObjectives = true, bool jungles = true, bool groups = false, bool leads = false, bool denies = false)
+                          bool takesObjectives = true, bool jungles = true, bool groups = false, bool leads = false, bool denies = false, bool helps = true)
         {
             if (reactionTicks < 0) throw new ArgumentOutOfRangeException(nameof(reactionTicks), reactionTicks, "0 or more");
             if (!(comboGapSeconds >= 0f) || float.IsInfinity(comboGapSeconds))
@@ -84,19 +87,24 @@ namespace HollowCrown.Sim.Bots
             Groups = groups;
             Leads = leads;
             Denies = denies;
+            Helps = helps;
         }
 
         /// <summary>This profile, holding its lane whatever appears: for measuring what the objectives are worth.</summary>
         public BotProfile LeavingObjectives() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, takesObjectives: false, Jungles, Groups, Leads, Denies);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, takesObjectives: false, Jungles, Groups, Leads, Denies, Helps);
 
         /// <summary>This profile, its hunter holding a lane like the rest: for measuring what the camps are worth.</summary>
         public BotProfile LeavingCamps() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: false, Groups, Leads, Denies);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, jungles: false, Groups, Leads, Denies, Helps);
+
+        /// <summary>This profile, its hunter keeping to the camps: for measuring what its help is worth.</summary>
+        public BotProfile KeepingToCamps() =>
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, Jungles, Groups, Leads, Denies, helps: false);
 
         /// <summary>This profile, grouping and pushing with its team after the laning phase.</summary>
         public BotProfile Grouping() =>
-            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, Jungles, groups: true, Leads, Denies);
+            new BotProfile(Tier, ReactionTicks, ComboGapSeconds, RetreatAt, Focus, TakesObjectives, Jungles, groups: true, Leads, Denies, Helps);
 
         public override string ToString() => Tier.ToString();
     }

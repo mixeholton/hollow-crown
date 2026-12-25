@@ -235,7 +235,7 @@ namespace HollowCrown.Tests
 
         /// <summary>One of each kind, killed in sight: on the ground, no more than its thickness high, and gone after a while.</summary>
         [Test]
-        public void Whoever_is_killed_falls_lies_there_and_sinks([Values("levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.gaoler", "claimant.brakka", "claimant.wren")] string id)
+        public void Whoever_is_killed_falls_lies_there_and_sinks([Values("levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.gaoler_of_rams", "monster.barrow_hound", "claimant.brakka", "claimant.wren")] string id)
         {
             var world = new HollowCrown.Sim.World(8, 1);
             Unit unit = world.Units.Spawn(TeamId.Team2, new Vec2(20f, 30f), 0.45f), other = world.Units.Spawn(TeamId.Team2, new Vec2(24f, 30f), 0.45f);

@@ -53,10 +53,12 @@ public class ClientSelfTests
         var self = new BotSelf();
         int dead = 0, casting = 0, cannotCast = 0, cooling = 0, regalia = 0, hit = 0, spare = 0;
         var orders = new HashSet<OrderType>();
+        long fell = ticks / 2; // one falls then, whatever the bots do
         while (match.World.Tick < ticks && !match.World.IsOver)
         {
             match.Step();
             long tick = match.World.Tick;
+            if (tick == fell) match.World.Combat.Deal(null, match.Session.Team1[0], global::HollowCrown.Sim.Combat.DamageType.True, 1e6f);
             for (int t = 0; t < 2; t++)
             {
                 Snapshot back = Received(match.World, teams[t], sent, backs[t]);

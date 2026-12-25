@@ -53,7 +53,10 @@ public class TierTests
         Assert.That((lanes.LeavingCamps().TakesObjectives, lanes.Grouping().TakesObjectives), Is.EqualTo((false, false)));
         Assert.That(all.RetreatAt, Is.EqualTo(BotProfile.Hard.RetreatAt));
         Assert.That(laning.Grouping().Jungles, Is.False);
-        Assert.That(new[] { BotProfile.Easy, BotProfile.Medium, BotProfile.Hard }.All(p => p.Jungles), Is.True, "every tier's hunter hunts");
+        Assert.That(new[] { BotProfile.Easy, BotProfile.Medium, BotProfile.Hard }.All(p => p.Jungles && p.Helps), Is.True, "every tier's hunter hunts, and comes to help");
+        BotProfile apart = all.KeepingToCamps();
+        Assert.That((apart.Helps, apart.TakesObjectives, apart.Jungles, apart.Groups, apart.Leads, apart.Denies), Is.EqualTo((false, true, true, true, true, true)));
+        Assert.That((apart.LeavingCamps().Helps, apart.LeavingObjectives().Helps, apart.Grouping().Helps, laning.Helps), Is.EqualTo((false, false, false, true)));
     }
 
     [Test]

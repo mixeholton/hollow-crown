@@ -45,7 +45,7 @@ public class ClientMatchViewTests
         for (int i = 0; i < server.PitCount; i++)
         {
             MonsterPit c = client.Pit(i), s = server.Pit(i);
-            Assert.That((c.Position, c.Up, c.NextSpawnTick, c.Monster), Is.EqualTo((s.Position, s.Up, s.NextSpawnTick, s.Monster)), $"{what}: pit {i}");
+            Assert.That((c.Position, c.Up, c.NextSpawnTick, c.Monster, c.Which, c.IsElder), Is.EqualTo((s.Position, s.Up, s.NextSpawnTick, s.Monster, s.Which, s.IsElder)), $"{what}: pit {i}");
         }
         Assert.That(client.CampCount, Is.EqualTo(server.CampCount), what);
         int own = 0;
@@ -71,7 +71,7 @@ public class ClientMatchViewTests
                 Assert.That(client.Fallen(t, lane), Is.EqualTo(server.Fallen(t, lane)), $"{what}: lane {lane}");
         }
         foreach (TeamId t in new[] { TeamId.Team1, TeamId.Team2 })
-            Assert.That((client.Alive(t), client.SiegeUntilTick(t)), Is.EqualTo((server.Alive(t), server.SiegeUntilTick(t))), $"{what}: {t}");
+            Assert.That((client.Alive(t), client.Boons(t).ContentEquals(server.Boons(t))), Is.EqualTo((server.Alive(t), true)), $"{what}: {t}");
         Assert.That((client.HasCrown, client.CrownStatus, client.CrownSpawnTick, client.CrownPosition, client.CrownHolder, client.CrownCarrier),
             Is.EqualTo((server.HasCrown, server.CrownStatus, server.CrownSpawnTick, Quantize.Point(server.CrownPosition), server.CrownHolder, server.CrownCarrier)),
             $"{what}: Crown");
@@ -283,8 +283,8 @@ public class ClientMatchViewTests
         world.Combat.Deal(hero, gaoler!, DamageType.True, 1e7f);
         session.Match.Step();
         Check();
-        Assert.That(world.IsSieging(TeamId.Team1), Is.True, "the Gaoler fell to Team1");
-        Assert.That(views[1].News.SiegeUntilTick(TeamId.Team1), Is.EqualTo(world.SiegeUntilTick(TeamId.Team1)));
+        Assert.That(world.Boons!.Gaolers(TeamId.Team1), Is.EqualTo(1), "the Gaoler fell to Team1");
+        Assert.That((views[1].News.Boons(TeamId.Team1).Gaolers, views[1].News.Boons(TeamId.Team1).UntilLast), Is.EqualTo((1, world.Tick + 180 * SimInfo.TicksPerSecond)));
     }
 
     [Test]

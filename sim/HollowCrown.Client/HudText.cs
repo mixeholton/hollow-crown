@@ -27,7 +27,8 @@ namespace HollowCrown.Client
                     continue;
                 }
                 if (start && name.Length > 0) name.Append(' ');
-                name.Append(start ? char.ToUpperInvariant(id[i]) : id[i]);
+                bool small = start && name.Length > 0 && string.CompareOrdinal(id, i, "of_", 0, 3) == 0; // "Gaoler of Rams"
+                name.Append(start && !small ? char.ToUpperInvariant(id[i]) : id[i]);
                 start = false;
             }
             return name.ToString();

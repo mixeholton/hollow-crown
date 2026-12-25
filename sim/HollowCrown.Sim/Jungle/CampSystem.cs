@@ -37,7 +37,7 @@ namespace HollowCrown.Sim.Jungle
             AddPits(world, map, ObjectiveKind.Gaoler, GreatMonster.Gaoler, catalogue.Gaoler, catalogue, errors);
             AddPits(world, map, ObjectiveKind.Hound, GreatMonster.Hound, catalogue.Hound, catalogue, errors);
             if (errors.Count > 0) throw new ContentException(errors);
-            world.Loyalty = new Loyalty(catalogue.Loyalty, world.NewModifierSource());
+            world.Boons = new Boons(catalogue.Hound, catalogue.Gaoler, world.NewModifierSource());
         }
 
         private static void AddPits(World world, MapDefinition map, ObjectiveKind kind, GreatMonster monster, PitRules rules,
@@ -48,20 +48,25 @@ namespace HollowCrown.Sim.Jungle
             {
                 ObjectivePlacement o = map.Objectives[i];
                 if (o.Kind != kind) continue;
-                if (!catalogue.TryGetCamp(rules.Camp, out CampDefinition? camp))
+                if (rules.Camps.Length == 0)
                 {
-                    errors.Add($"map has a {kind} pit but the monster catalogue names no {kind} camp (found '{rules.Camp}')");
+                    errors.Add($"map has a {kind} pit but the monster catalogue names no kind of {kind}");
                     return;
                 }
-                world.Camps.Add(new CampState($"{(monster == GreatMonster.Gaoler ? "gaoler" : "hound")}.{pit++}", camp!, o.Position, o.Position.X > map.Centre.X,
-                    System.Math.Max(1, SimInfo.SecondsToTicks(rules.FirstSpawnSeconds)), SimInfo.SecondsToTicks(rules.RespawnSeconds),
-                    map.Symmetry == MapSymmetry.Reflection, monster));
+                var kinds = new CampDefinition[rules.Camps.Length];
+                for (int k = 0; k < kinds.Length; k++) kinds[k] = catalogue.TryGetCamp(rules.Camps[k], out CampDefinition? camp) ? camp! : new CampDefinition();
+                long first = System.Math.Max(1, SimInfo.SecondsToTicks(rules.FirstSpawnSeconds));
+                var state = new CampState($"{(monster == GreatMonster.Gaoler ? "gaoler" : "hound")}.{pit++}", kinds, o.Position, o.Position.X > map.Centre.X,
+                    first, SimInfo.SecondsToTicks(rules.RespawnSeconds), map.Symmetry == MapSymmetry.Reflection, monster, SimInfo.SecondsToTicks(rules.ElderFromSeconds));
+                state.Await(first, world.Rng);
+                world.Camps.Add(state);
             }
         }
 
         public void Tick(World world)
         {
             long tick = world.Tick;
+            world.Boons?.Tick(world);
             for (int c = 0; c < world.Camps.Count; c++)
             {
                 CampState camp = world.Camps[c];
@@ -70,7 +75,7 @@ namespace HollowCrown.Sim.Jungle
                     if (tick >= camp.NextSpawnTick) Spawn(world, camp, c);
                     continue;
                 }
-                if (!AnyAlive(world, camp)) camp.NextSpawnTick = tick + System.Math.Max(1, camp.RespawnTicks);
+                if (!AnyAlive(world, camp)) camp.Await(tick + System.Math.Max(1, camp.RespawnTicks), world.Rng);
             }
         }
 
@@ -85,6 +90,7 @@ namespace HollowCrown.Sim.Jungle
         {
             camp.NextSpawnTick = 0;
             int minutes = (int)(world.Tick / (SimInfo.TicksPerSecond * 60));
+            PitRules? elder = !camp.IsElder ? null : camp.Great == GreatMonster.Hound ? world.Boons!.Hound : world.Boons!.Gaoler;
             for (int m = 0; m < camp.Members.Length; m++)
             {
                 if (world.Units.Count >= world.Units.Capacity)
@@ -96,10 +102,10 @@ namespace HollowCrown.Sim.Jungle
                 Unit u = world.Units.Spawn(TeamId.Neutral, camp.HomeOf(m), d.Radius);
                 u.Role = UnitRole.Expendable;
                 u.Archetype = d.Id;
-                u.Stats.SetBase(StatId.MaxHealth, d.MaxHealth + d.HealthPerMinute * minutes);
+                u.Stats.SetBase(StatId.MaxHealth, (d.MaxHealth + d.HealthPerMinute * minutes) * (elder?.ElderHealth ?? 1f));
                 u.Stats.SetBase(StatId.Armor, d.Armor);
                 u.Stats.SetBase(StatId.Resist, d.Resist);
-                u.Stats.SetBase(StatId.AttackDamage, d.AttackDamage + d.DamagePerMinute * minutes);
+                u.Stats.SetBase(StatId.AttackDamage, (d.AttackDamage + d.DamagePerMinute * minutes) * (elder?.ElderDamage ?? 1f));
                 u.Stats.SetBase(StatId.AttackSpeed, d.AttackSpeed);
                 u.Stats.SetBase(StatId.AttackRange, d.AttackRange);
                 u.Stats.SetBase(StatId.MoveSpeed, d.MoveSpeed);
@@ -107,8 +113,6 @@ namespace HollowCrown.Sim.Jungle
                 u.RestoreFullHealth();
                 u.GoldBounty = d.Gold;
                 u.ExperienceBounty = d.Experience;
-                u.SiegeBountyTicks = SimInfo.SecondsToTicks(d.SiegeSeconds);
-                u.LoyaltyBounty = d.Loyalty;
                 u.Brain.AssignMonster(index, camp.HomeOf(m), world.Tick);
                 camp.Members[m] = u.Id;
             }

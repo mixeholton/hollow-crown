@@ -63,8 +63,8 @@ The strip under the clock counts down to all three, and a message says when one 
 
 | When | What | What it gives |
 |---|---|---|
-| 5:00, then 4 minutes after it falls | **The King's Hound**, in the pit by the Orchard (the lower road) | 5 % power and health for the whole team, for the rest of the match; five times at most |
-| 10:00, then 5 minutes after he falls | **The Gaoler**, in the pit by the Moat (the upper road) | battering rams for your Levies for 3 minutes |
+| 5:00, then 2.5 minutes after it falls | **The King's Hound**, in the pit by the Orchard (the lower road): Ember, Barrow, Thorn, Gale or Moor | something for the whole team for the rest of the match: power, health, armor, speed of attack or healing. Five make a pack, which gives more on top. From 25:00 an old one comes: harder, and it counts for two |
+| 10:00, then 3.5 minutes after he falls | **The Gaoler**, in the pit by the Moat (the upper road): of Rams, of Lashes or of Keys | for 3 minutes battering rams for your Levies, power, or speed. Your third gives all of it at once. From 30:00 an old one: harder, and his gift lasts 4.5 minutes |
 | 20:00 | **The Hollow Crown**, on the dais in the middle | 10 % power for the whole team and faster Levies while one of you wears it; the wearer walks slower and everybody sees them. Right click on it, then stand still for 3 seconds |
 
 Bots go for them with three or four and leave the rest in the lanes. Two **guards** stand before each Throne: they and the
@@ -91,8 +91,12 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 
 12. **The hunter:** press P, take the role "Hunter" in the middle window, buy the Skinning Knife (450) and live in the camps between
     the roads from 1:30 on. A bot on your team hunts too: two may. Is it fun, or lonely? Were you as strong as the lanes at ten minutes?
+    When you play a road yourself: did your hunter come to help, or theirs from behind? Too often, or never?
 
-Not in yet, so no need to write them down: the new map, more effects.
+13. **The kinds of Hound and Gaoler:** the strip under the clock says which comes next. Did you ever go for one because of its kind, or
+    leave one? Could you tell them apart by their looks? Did either team get five Hounds or three Gaolers, and did you feel it?
+
+Not in yet, so no need to write them down: more effects.
 
 ## The first round: what to look at
 

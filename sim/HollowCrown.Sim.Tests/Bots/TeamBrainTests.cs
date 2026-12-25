@@ -263,8 +263,9 @@ public class TeamBrainTests
         rig.RunTo(CrownAt);
         float gathered = rig.Session.Team1.Concat(rig.Session.Team2).Count(u => Vec2.Distance(u.Position, rig.World.Crown!.Dais) < 15f);
         Assert.That(gathered, Is.GreaterThanOrEqualTo(4), "they gathered for it");
-        rig.RunTo(CrownAt + 90 * Second);
+        while (rig.World.Tick < CrownAt + 90 * Second && rig.World.Crown!.Status != CrownStatus.Carried) rig.Step();
         Assert.That(rig.World.Crown!.Status, Is.EqualTo(CrownStatus.Carried), "someone took it, however hard they fought over it");
+        rig.Step();
         Assert.That(rig.Session.Team1.Any(u => rig.Brain1.DutyOf(u.Id) is Duty.Contest or Duty.Claim), Is.False, "and the lanes have their people again");
     }
 

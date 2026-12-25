@@ -26,7 +26,7 @@ public class EventsHudTests
         string text = MatchFactoryTests.Read(path);
         if (path == "objectives/crown.json") return text.Replace("\"spawnSeconds\": 1200", "\"spawnSeconds\": 90");
         return path != "monsters/camps.json" ? text
-            : text.Replace("\"firstSpawn\": 600, \"respawn\": 300", "\"firstSpawn\": 80, \"respawn\": 120").Replace("\"firstSpawn\": 300, \"respawn\": 240", "\"firstSpawn\": 70, \"respawn\": 10");
+            : text.Replace("\"firstSpawn\": 600, \"respawn\": 210", "\"firstSpawn\": 80, \"respawn\": 120").Replace("\"firstSpawn\": 300, \"respawn\": 150", "\"firstSpawn\": 70, \"respawn\": 10");
     });
     private static readonly WireContent Wire = new WireContent(Content);
 
@@ -41,6 +41,21 @@ public class EventsHudTests
         public readonly List<Announcement>[] Said = { new List<Announcement>(), new List<Announcement>() };
 
         public World World => Session.World;
+
+        /// <summary>The Hound of embers first, and the Gaoler of rams.</summary>
+        public Rig()
+        {
+            Make(GreatMonster.Hound, 0);
+            Make(GreatMonster.Gaoler, 0);
+        }
+
+        /// <summary>Takes the one in that pit, or the next, for one of this kind.</summary>
+        public void Make(GreatMonster which, int kind, bool elder = false)
+        {
+            CampState pit = World.Camps.Single(c => c.Great == which);
+            typeof(CampState).GetProperty(nameof(CampState.Kind))!.SetValue(pit, kind);
+            typeof(CampState).GetProperty(nameof(CampState.IsElder))!.SetValue(pit, elder);
+        }
 
         public void Tell()
         {
@@ -108,13 +123,14 @@ public class EventsHudTests
             (GreatMonster.Gaoler, 79, false, BarSide.Neutral), (GreatMonster.Hound, 69, false, BarSide.Neutral), (GreatMonster.None, 89, false, BarSide.Neutral),
         }));
         Assert.That(hud.Now.IsNone, Is.True, "nothing has happened");
+        Assert.That(Enumerable.Range(0, hud.Count).Select(i => hud[i].Name), Is.EqualTo(new[] { "Gaoler of Rams", "Ember Hound", "Crown" }), "and which it will be is no secret");
         rig.RunTo(9.9);
         Assert.That(hud.Now.IsNone, Is.True);
         rig.RunTo(35);
         Assert.That(rig.Said[0].Select(a => (a.Title, a.Detail, a.Side)), Is.EqualTo(new[]
         {
-            ("The King's Hound wakes in a minute", "In its pit by the Orchard", BarSide.Neutral),
-            ("The Gaoler comes in a minute", "In his pit by the Moat", BarSide.Neutral),
+            ("The Ember Hound wakes in a minute", "In its pit by the Orchard: +7% attack damage and +7% ability power", BarSide.Neutral),
+            ("The Gaoler of Rams comes in a minute", "In his pit by the Moat: Levies deal 2 times the damage to Bulwarks", BarSide.Neutral),
             ("The Hollow Crown appears in a minute", "In the middle of the court", BarSide.Neutral),
         }));
         rig.New(0);
@@ -122,7 +138,9 @@ public class EventsHudTests
         Assert.That((hud[1].Seconds, hud[1].IsUp), Is.EqualTo((1, false)));
         rig.RunTo(71);
         Assert.That((hud[1].Seconds, hud[1].IsUp), Is.EqualTo((0, true)));
-        Assert.That((hud.Now.Title, hud.Now.Detail), Is.EqualTo(("The King's Hound is awake", "Put it down and it follows your team for good: +5 % power and health")));
+        Assert.That((hud.Now.Title, hud.Now.Detail), Is.EqualTo(("The Ember Hound is awake", "Put it down and it follows your team for good: +7% attack damage and +7% ability power")));
+        rig.RunTo(82);
+        Assert.That((hud.Now.Title, hud.Now.Detail), Is.EqualTo(("The Gaoler of Rams walks his cells", "Kill him, and for 3 minutes: Levies deal 2 times the damage to Bulwarks")));
     }
 
     [Test]
@@ -154,35 +172,71 @@ public class EventsHudTests
         rig.Run(6);
         Assert.That(rig.Said[0].Select(a => (a.Title, a.Detail, a.Side)), Is.EqualTo(new[]
         {
-            ("The Hound follows your team", "+5 % power and health for the rest of the match", BarSide.Ally),
-            ("The enemy has killed the Gaoler", "Their Levies deal 2 times the damage to Bulwarks for 3 minutes", BarSide.Enemy),
+            ("The Ember Hound follows your team", "+7% attack damage and +7% ability power for the rest of the match. 1 of 5 for the pack", BarSide.Ally),
+            ("The enemy has killed the Gaoler of Rams", "For 3 minutes: Levies deal 2 times the damage to Bulwarks. 1 of 3 for all at once", BarSide.Enemy),
         }));
         Assert.That(rig.Said[1].Select(a => (a.Title, a.Detail, a.Side)), Is.EqualTo(new[]
         {
-            ("The Hound follows the enemy", "+5 % power and health for the rest of the match", BarSide.Enemy),
-            ("Your team has killed the Gaoler", "Your Levies deal 2 times the damage to Bulwarks for 3 minutes", BarSide.Ally),
+            ("The Ember Hound follows the enemy", "+7% attack damage and +7% ability power for the rest of the match. 1 of 5 for the pack", BarSide.Enemy),
+            ("Your team has killed the Gaoler of Rams", "For 3 minutes: Levies deal 2 times the damage to Bulwarks. 1 of 3 for all at once", BarSide.Ally),
         }));
-        Assert.That((rig.Hud[0].OwnLoyalty, rig.Hud[0].EnemyLoyalty, rig.Hud[0].OwnSiegeSeconds, rig.Hud[0].EnemySiegeSeconds), Is.EqualTo((1, 0, 0, 174)).Or.EqualTo((1, 0, 0, 175)));
-        Assert.That((rig.Hud[1].OwnLoyalty, rig.Hud[1].EnemyLoyalty, rig.Hud[1].OwnSiegeSeconds > 0, rig.Hud[1].EnemySiegeSeconds), Is.EqualTo((0, 1, true, 0)));
+        Assert.That((rig.Hud[0].OwnHounds, rig.Hud[0].EnemyHounds, rig.Hud[0].OwnBoonSeconds, rig.Hud[0].EnemyBoonSeconds), Is.EqualTo((1, 0, 0, 174)).Or.EqualTo((1, 0, 0, 175)));
+        Assert.That((rig.Hud[1].OwnHounds, rig.Hud[1].EnemyHounds, rig.Hud[1].OwnBoonSeconds > 0, rig.Hud[1].EnemyBoonSeconds), Is.EqualTo((0, 1, true, 0)));
 
         rig.Run(5); // the Hound is back after ten seconds, too soon for a warning
         rig.New(0);
+        rig.Make(GreatMonster.Hound, 2, elder: true);
+        rig.Run(0.1);
+        Assert.That(rig.Hud[0][1].Name, Is.EqualTo("Old Thorn Hound"));
         rig.Kill(rig.Monster(GreatMonster.Hound), one);
         rig.Run(4);
-        Assert.That(rig.Said[0].Last().Detail, Is.EqualTo("+10 % power and health for the rest of the match"));
+        Assert.That((rig.Said[0].Last().Title, rig.Said[0].Last().Detail), Is.EqualTo(("The Old Thorn Hound follows your team", "2 times +9 armor and +9 resist for the rest of the match. 3 of 5 for the pack")));
+        rig.Make(GreatMonster.Hound, 3);
         rig.Run(8);
         rig.New(0);
         rig.Kill(rig.Monster(GreatMonster.Hound), null);
         rig.Run(4);
-        Assert.That((rig.Said[0].Last().Title, rig.Said[0].Last().Side), Is.EqualTo(("The King's Hound is dead", BarSide.Neutral)));
-        for (int i = 0; i < 4; i++)
+        Assert.That((rig.Said[0].Last().Title, rig.Said[0].Last().Detail, rig.Said[0].Last().Side), Is.EqualTo(("The Gale Hound is dead", "It follows nobody", BarSide.Neutral)));
+        for (int i = 0; i < 3; i++)
         {
+            rig.Make(GreatMonster.Hound, 1);
             rig.Run(8);
+            rig.New(0);
+            rig.New(1);
             rig.Kill(rig.Monster(GreatMonster.Hound), one);
             rig.Run(4);
+            foreach (List<Announcement> said in rig.Said) said.RemoveAll(a => a.Title.Contains("Gaoler")); // he comes back meanwhile
+            Assert.That(rig.Said[0].Select(a => a.Title), Is.EqualTo(i == 1 ? new[] { "The Barrow Hound follows your team", "The pack runs with your team" } : new[] { "The Barrow Hound follows your team" }));
+            if (i == 0) Assert.That(rig.Said[0][0].Detail, Is.EqualTo("+7% max health for the rest of the match. 4 of 5 for the pack"));
+            else Assert.That(rig.Said[0][0].Detail, Is.EqualTo("+7% max health for the rest of the match"));
+            if (i != 1) continue;
+            Assert.That((rig.Said[0][1].Detail, rig.Said[0][1].Side), Is.EqualTo(("5 Hounds: +8% attack damage, +8% ability power, +8% max health and +0.2 move speed on top, for the rest of the match", BarSide.Ally)));
+            Assert.That((rig.Said[1][1].Title, rig.Said[1][1].Side), Is.EqualTo(("The pack runs with the enemy", BarSide.Enemy)));
         }
-        Assert.That((rig.World.Loyalty!.Of(TeamId.Team1), rig.Hud[0].OwnLoyalty, rig.Hud[1].EnemyLoyalty), Is.EqualTo((6, 5, 5)), "five count");
-        Assert.That(rig.Said[0].Last().Detail, Is.EqualTo("+25 % power and health for the rest of the match"));
+        Assert.That((rig.Hud[0].OwnHounds, rig.Hud[1].EnemyHounds), Is.EqualTo((6, 6)));
+    }
+
+    [Test]
+    public void An_elder_and_the_third_Gaoler_are_told_for_what_they_are()
+    {
+        var rig = new Rig();
+        var text = new BoonText(Content);
+        Assert.That(text.Offer(GreatMonster.Hound, 4, true), Is.EqualTo("Put it down and it follows your team for good: +2.5 health regeneration and +2 mana regeneration. An old one counts for 2"));
+        Assert.That(text.Offer(GreatMonster.Gaoler, 2, true), Is.EqualTo("Kill him, and for 4.5 minutes: +0.4 move speed and +15 ability haste"));
+        Assert.That(text.Taken(GreatMonster.Gaoler, 1, true, 2), Is.EqualTo("For 4.5 minutes: +12% attack damage and +12% ability power. 2 of 3 for all at once"));
+        Assert.That(text.Taken(GreatMonster.Gaoler, 1, false, 3), Is.EqualTo("The cells stand empty: what every Gaoler gives, all at once, for 3 minutes"));
+        Assert.That((text.Name(GreatMonster.Gaoler, 2, true), text.Name(GreatMonster.Gaoler, 4, false), text.Name(GreatMonster.Hound, 9, true), text.Name(GreatMonster.None, 0, false)),
+            Is.EqualTo(("Old Gaoler of Keys", "Gaoler", "Hound", "Crown")), "a kind there is none of has a plain name");
+        Assert.That(text.Gain(GreatMonster.Gaoler, 4), Is.Empty);
+        rig.RunTo(81);
+        rig.Run(6);
+        rig.New(0);
+        rig.Make(GreatMonster.Gaoler, 1, elder: true);
+        rig.Run(0.1);
+        rig.Kill(rig.Monster(GreatMonster.Gaoler), rig.Session.Team1[0]);
+        rig.Run(3);
+        Assert.That(rig.New(0), Does.Contain("Your team has killed the Old Gaoler of Lashes"));
+        Assert.That(rig.Hud[0].OwnBoonSeconds, Is.InRange(266, 268));
     }
 
     [Test]

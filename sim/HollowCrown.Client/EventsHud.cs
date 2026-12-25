@@ -3,7 +3,6 @@ using System.Globalization;
 using HollowCrown.Net;
 using HollowCrown.Sim;
 using HollowCrown.Sim.Bots;
-using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Jungle;
 using HollowCrown.Sim.Objectives;
@@ -17,6 +16,11 @@ namespace HollowCrown.Client
     {
         /// <summary><see cref="GreatMonster.None"/> is the Crown.</summary>
         public GreatMonster Monster;
+        /// <summary>Its name, kind and all: "Ember Hound", "Old Gaoler of Rams", "Crown".</summary>
+        public string Name;
+        /// <summary>Which kind it is, and whether an elder.</summary>
+        public int Which;
+        public bool IsElder;
         /// <summary>Whole seconds until it appears, rounded up; 0 while it is there.</summary>
         public int Seconds;
         /// <summary>It can be taken now.</summary>
@@ -62,14 +66,13 @@ namespace HollowCrown.Client
 
         private readonly EventLine[] _lines = new EventLine[MatchNews.MaxPits + 1];
         private readonly EventLine[] _was = new EventLine[MatchNews.MaxPits + 1];
-        private readonly int[] _loyalty = new int[3];
-        private readonly long[] _siege = new long[3];
+        private readonly BoonNews[] _had = { new BoonNews(), new BoonNews(), new BoonNews() };
         private readonly bool[] _open = new bool[3];
         private readonly int[] _standing = new int[3];
         private readonly Announcement[] _waiting = new Announcement[MostWaiting];
         private readonly string[] _names;
-        private readonly LoyaltyRules _rules;
-        private readonly string _whatHound, _whatGaoler, _whatCrown, _keepAlive, _strikeDown, _siegeGain;
+        private readonly BoonText _boons;
+        private readonly string _whatCrown, _keepAlive, _strikeDown;
         private bool _heard;
         private int _waitingCount;
         private long _shownAt;
@@ -82,12 +85,7 @@ namespace HollowCrown.Client
             for (int i = 0; i < _names.Length; i++) _names[i] = HudText.Name(wire.Archetype(i));
             for (int i = 0; i < content.Claimants.Count; i++)
                 _names[wire.ArchetypeIndex(content.Claimants[i].Id)] = HudText.ShortName(content.Claimants[i].Name);
-            _rules = content.Monsters.Loyalty;
-            _whatHound = "Put it down and it follows your team for good: " + Gain(1);
-            float siege = 0f;
-            if (content.Monsters.TryGetCamp(content.Monsters.Gaoler.Camp, out CampDefinition? camp)) siege = camp!.Members[0].Monster.SiegeSeconds;
-            _siegeGain = Say("deal {0} times the damage to Bulwarks for {1} minutes", CombatService.SiegeStructureMultiplier, siege / 60f);
-            _whatGaoler = "Kill him and your Levies " + _siegeGain;
+            _boons = new BoonText(content);
             float power = 100f * content.Crown.AuraClaimantPower, haste = 100f * content.Crown.AuraLevyMoveSpeed;
             _whatCrown = Say("Stand on it for {0} seconds unhurt to wear it. ", content.Crown.ChannelSeconds) +
                 Say("While you live, your team has {0:0} % more power and your Levies walk {1:0} % faster", power, haste);
@@ -106,12 +104,12 @@ namespace HollowCrown.Client
             }
         }
 
-        /// <summary>The Hound's gifts that count, the own team's and the enemy's.</summary>
-        public int OwnLoyalty { get; private set; }
-        public int EnemyLoyalty { get; private set; }
-        /// <summary>Whole seconds of siege left, rounded up; 0 without one.</summary>
-        public int OwnSiegeSeconds { get; private set; }
-        public int EnemySiegeSeconds { get; private set; }
+        /// <summary>The Hounds that follow the own team and the enemy's.</summary>
+        public int OwnHounds { get; private set; }
+        public int EnemyHounds { get; private set; }
+        /// <summary>Whole seconds left of what the Gaolers gave, rounded up; 0 without anything.</summary>
+        public int OwnBoonSeconds { get; private set; }
+        public int EnemyBoonSeconds { get; private set; }
 
         /// <summary>What is being said now; none most of the time.</summary>
         public Announcement Now { get; private set; }
@@ -125,10 +123,10 @@ namespace HollowCrown.Client
             TeamId own = view.Team, enemy = own == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
             Array.Copy(_lines, _was, _lines.Length);
             Read(news, own, tick);
-            OwnLoyalty = Math.Min(_rules.Most, news.Loyalty(own));
-            EnemyLoyalty = Math.Min(_rules.Most, news.Loyalty(enemy));
-            OwnSiegeSeconds = Left(news.SiegeUntilTick(own), tick);
-            EnemySiegeSeconds = Left(news.SiegeUntilTick(enemy), tick);
+            OwnHounds = news.Boons(own).AllHounds;
+            EnemyHounds = news.Boons(enemy).AllHounds;
+            OwnBoonSeconds = Left(news.Boons(own).UntilLast, tick);
+            EnemyBoonSeconds = Left(news.Boons(enemy).UntilLast, tick);
             if (_heard)
             {
                 for (int i = 0; i < Count; i++) Compare(view, in _was[i], in _lines[i]);
@@ -145,12 +143,17 @@ namespace HollowCrown.Client
             for (int i = 0; i < news.PitCount; i++)
             {
                 MonsterPit pit = news.Pit(i);
-                _lines[Count++] = new EventLine { Monster = pit.Kind, IsUp = pit.Up, Seconds = pit.Up ? 0 : Left(pit.NextSpawnTick, tick), Holder = BarSide.Neutral };
+                _lines[Count++] = new EventLine
+                {
+                    Monster = pit.Kind, Which = pit.Which, IsElder = pit.IsElder, Name = _boons.Name(pit.Kind, pit.Which, pit.IsElder),
+                    IsUp = pit.Up, Seconds = pit.Up ? 0 : Left(pit.NextSpawnTick, tick), Holder = BarSide.Neutral,
+                };
             }
             if (!news.HasCrown) return;
             bool worn = news.CrownStatus == CrownStatus.Carried;
             _lines[Count++] = new EventLine
             {
+                Name = _boons.Name(GreatMonster.None, 0, false),
                 IsUp = news.CrownStatus == CrownStatus.OnGround,
                 Seconds = news.CrownStatus == CrownStatus.Absent ? Left(news.CrownSpawnTick, tick) : 0,
                 Holder = !worn ? BarSide.Neutral : news.CrownHolder == own ? BarSide.Ally : BarSide.Enemy,
@@ -163,8 +166,8 @@ namespace HollowCrown.Client
         {
             bool crown = now.Monster == GreatMonster.None, hound = now.Monster == GreatMonster.Hound;
             if (was.Seconds > WarnSeconds && now.Seconds > 0 && now.Seconds <= WarnSeconds)
-                Say(crown ? "The Hollow Crown appears in a minute" : hound ? "The King's Hound wakes in a minute" : "The Gaoler comes in a minute",
-                    crown ? "In the middle of the court" : hound ? "In its pit by the Orchard" : "In his pit by the Moat", BarSide.Neutral);
+                Say(crown ? "The Hollow Crown appears in a minute" : "The " + now.Name + (hound ? " wakes in a minute" : " comes in a minute"),
+                    crown ? "In the middle of the court" : (hound ? "In its pit by the Orchard: " : "In his pit by the Moat: ") + _boons.Gain(now.Monster, now.Which), BarSide.Neutral);
             if (crown)
             {
                 if (now.Holder != BarSide.Neutral && was.Holder != now.Holder)
@@ -173,27 +176,43 @@ namespace HollowCrown.Client
                     Say(was.Holder == BarSide.Neutral ? "The Hollow Crown lies on the dais" : "The Hollow Crown has fallen", _whatCrown, BarSide.Neutral);
                 return;
             }
-            if (now.IsUp && !was.IsUp) Say(hound ? "The King's Hound is awake" : "The Gaoler walks his cells", hound ? _whatHound : _whatGaoler, BarSide.Neutral);
+            if (now.IsUp && !was.IsUp) Say("The " + now.Name + (hound ? " is awake" : " walks his cells"), _boons.Offer(now.Monster, now.Which, now.IsElder), BarSide.Neutral);
             if (now.IsUp || !was.IsUp) return;
-            BarSide taker = Taker(view, hound);
-            if (hound)
-                Say(taker == BarSide.Ally ? "The Hound follows your team" : taker == BarSide.Enemy ? "The Hound follows the enemy" : "The King's Hound is dead",
-                    taker == BarSide.Neutral ? "It follows nobody" : Gain(taker == BarSide.Ally ? OwnLoyalty : EnemyLoyalty) + " for the rest of the match", taker);
-            else
-                Say(taker == BarSide.Ally ? "Your team has killed the Gaoler" : taker == BarSide.Enemy ? "The enemy has killed the Gaoler" : "The Gaoler is dead",
-                    taker == BarSide.Neutral ? "" : (taker == BarSide.Ally ? "Your Levies " : "Their Levies ") + _siegeGain, taker);
+            Fallen(view, in was, hound);
+        }
+
+        /// <summary>A great monster is down: the news already has the next one's kind, so it is told from what stood there.</summary>
+        private void Fallen(ClientMatchView view, in EventLine was, bool hound)
+        {
+            TeamId team = Taker(view, hound);
+            BarSide taker = team == TeamId.Neutral ? BarSide.Neutral : team == view.Team ? BarSide.Ally : BarSide.Enemy;
+            string whose = taker == BarSide.Ally ? "your team" : "the enemy";
+            if (taker == BarSide.Neutral)
+            {
+                Say("The " + was.Name + " is dead", hound ? "It follows nobody" : "", taker);
+                return;
+            }
+            BoonNews has = view.News.Boons(team);
+            string taken = _boons.Taken(was.Monster, was.Which, was.IsElder, hound ? has.AllHounds : has.Gaolers);
+            if (!hound)
+            {
+                Say((taker == BarSide.Ally ? "Your team has killed the " : "The enemy has killed the ") + was.Name, taken, taker);
+                return;
+            }
+            Say("The " + was.Name + " follows " + whose, taken, taker);
+            if (_boons.MakesPack(_had[(int)team].AllHounds, has.AllHounds)) Say("The pack runs with " + whose, _boons.Pack, taker);
         }
 
         /// <summary>Whose hand it was follows from who has more than before.</summary>
-        private BarSide Taker(ClientMatchView view, bool hound)
+        private TeamId Taker(ClientMatchView view, bool hound)
         {
             for (int t = 1; t <= 2; t++)
             {
                 var team = (TeamId)t;
-                if (hound ? view.News.Loyalty(team) > _loyalty[t] : view.News.SiegeUntilTick(team) > _siege[t])
-                    return team == view.Team ? BarSide.Ally : BarSide.Enemy;
+                BoonNews has = view.News.Boons(team);
+                if (hound ? has.AllHounds > _had[t].AllHounds : has.UntilLast > _had[t].UntilLast) return team;
             }
-            return BarSide.Neutral;
+            return TeamId.Neutral;
         }
 
         private string Wearer(ClientMatchView view)
@@ -225,8 +244,7 @@ namespace HollowCrown.Client
             for (int t = 1; t <= 2; t++)
             {
                 var team = (TeamId)t;
-                _loyalty[t] = news.Loyalty(team);
-                _siege[t] = news.SiegeUntilTick(team);
+                _had[t].CopyFrom(news.Boons(team));
                 _open[t] = news.HasOpenLane(team);
                 _standing[t] = Standing(news, team);
             }
@@ -250,11 +268,6 @@ namespace HollowCrown.Client
             _shownAt = tick;
             Array.Copy(_waiting, 1, _waiting, 0, --_waitingCount);
         }
-
-        /// <summary>"+10 % power and health" for so many gifts.</summary>
-        private string Gain(int gifts) =>
-            _rules.Power == _rules.Health ? Say("+{0:0} % power and health", 100f * gifts * _rules.Power)
-                : Say("+{0:0} % power, +{1:0} % health", 100f * gifts * _rules.Power, 100f * gifts * _rules.Health);
 
         private static string Say(string text, params object[] values) => string.Format(CultureInfo.InvariantCulture, text, values);
     }
