@@ -5,6 +5,9 @@
 # Without a name you choose your Claimant in the game, on the whole screen, and the others are drawn from all of them;
 # with --two there are two windows, one on each side, and both choose. One name: straight into the match as them. Two
 # names: a window for each. Bots are easy unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
+#   tools/play.sh --lobby [--two] [--check]   the game's start page and a server of private matches: open one against
+#                           bots or for friends, or join one by its code; two windows to try both. Bots are chosen there
+#   tools/play.sh ... --bad   the same over a bad connection: 60 to 110 ms each way, and 5 of 100 messages lost
 #   tools/play.sh --check   plays nothing: starts the same, without a window, and saves a picture 20 s into the match
 #   tools/play.sh --measure [WIDTHxHEIGHT]   plays nothing: a staged team fight without a window, and what its frames cost;
 #                           fails when a budget of docs/BLUEPRINT.md §4 is broken (docs/PERFORMANCE.md); 2560x1440
@@ -13,13 +16,15 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770 choose=0 two=0 measure=
-usage() { sed -n '4,12p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=()
+usage() { sed -n '4,15p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
     --check) check=1; port=7771; shift ;;
     --two) two=1; shift ;;
+    --lobby) lobby=1; shift ;;
+    --bad) bad=(--latency 60-110 --loss 5); shift ;;
     --measure) check=1 port=7771 bots=hard measure=2560x1440; shift
       case "${1:-}" in [0-9]*x[0-9]*) measure=$1; shift ;; esac ;;
     -*) usage ;;
@@ -29,6 +34,7 @@ done
 case "$bots" in easy|medium|hard) ;; *) usage ;; esac
 [ ${#seats[@]} -le 2 ] || usage
 [ "$two" -eq 0 ] || [ ${#seats[@]} -eq 0 ] || usage # with names there are as many windows as names
+[ "$lobby" -eq 0 ] || { [ ${#seats[@]} -eq 0 ] && [ -z "$measure" ]; } || usage # who they are is chosen in the game
 [ -z "$measure" ] || [ ${#seats[@]} -gt 0 ] || seats=(vesper)
 if [ ${#seats[@]} -eq 0 ]; then
   # who they are is chosen in the game; a check chooses these by itself
@@ -59,8 +65,11 @@ name="playtests/$(date +%Y-%m-%d_%H%M%S)"
 seed=$(( $(date +%s) % 100000 ))
 if [ "$choose" -eq 1 ]; then who=(--choose 0) up='^choosing: '; else who=(--pick "$(IFS=,; echo "${seats[*],,}")") up='^seats: '; fi
 if [ -n "$measure" ]; then kept=(--fight); else kept=(--replay "$(windows "$root/$name.hcr")"); fi
-coproc SERVER { exec dotnet "$(windows "$server")" --port "$port" --bots "$bots" --wait "${#seats[@]}" "${who[@]}" --seed "$seed" --stats-every 0 --stop-on-input \
-  "${kept[@]}" --content "$(windows "$root/content")" > "$name.server.txt" 2>&1; }
+serve=(--bots "$bots" --wait "${#seats[@]}" "${who[@]}" --seed "$seed" "${kept[@]}")
+[ "$lobby" -eq 0 ] || serve=(--lobby 4) up='^server: private'
+serve+=("${bad[@]}")
+coproc SERVER { exec dotnet "$(windows "$server")" --port "$port" "${serve[@]}" --stats-every 0 --stop-on-input \
+  --content "$(windows "$root/content")" > "$name.server.txt" 2>&1; }
 server_pid=$SERVER_PID
 exec {to_server}>&"${SERVER[1]}"
 stop_server() { echo stop 2>/dev/null >&"$to_server" || true; wait "$server_pid" 2>/dev/null || true; }
@@ -81,11 +90,25 @@ done
 
 # play: the game in every seat, until all windows are closed
 round=0
+# a check opens a match with the first game and joins it with the second, by the code the server tells
+code_for() {
+  [ "$1" -gt 0 ] || { echo new; return; }
+  local text=
+  for _ in $(seq 300); do
+    text=$(tr -d '\r' < "$name.server.txt" | sed -n 's/^room \([A-Z]*\): opened.*/\1/p')
+    [ -z "$text" ] || break
+    sleep 0.1
+  done
+  echo "${text:-none}"
+}
 play() {
   local pids=() i options
   round=$((round + 1))
+  code=0
   for i in "${!seats[@]}"; do
-    options=(-hc-join "127.0.0.1:$port" -hc-seat "${places[$i]}" -logFile "$(windows "$root/$name.${seats[$i]}-$round.log")")
+    options=(-logFile "$(windows "$root/$name.${seats[$i]}-$round.log")")
+    if [ "$lobby" -eq 0 ]; then options+=(-hc-join "127.0.0.1:$port" -hc-seat "${places[$i]}"); else options+=(-hc-lobby "127.0.0.1:$port"); fi
+    [ "$check$lobby" != 11 ] || options+=(-hc-code "$(code_for "$i")")
     [ ${#seats[@]} -eq 1 ] || options+=(-hc-window 1280x720)
     [ -z "$measure" ] || options+=(-hc-window "$measure" -hc-measure "$(windows "$root/$name.costs.txt")")
     [ "$check$choose" != 11 ] || options+=(-hc-choose "${seats[$i]}")
@@ -93,23 +116,27 @@ play() {
     "$game" "${options[@]}" > /dev/null & # it writes its own log
     pids+=($!)
   done
-  code=0
   for i in "${pids[@]}"; do wait "$i" || code=$?; done
 }
-if [ "$choose" -eq 1 ]; then echo "a 5v5 with $bots bots: choose your Claimant in the game. Alt+F4 leaves it."
+if [ "$lobby" -eq 1 ]; then echo "private matches: open one in the game, or join one by its code. Alt+F4 leaves the game."
+elif [ "$choose" -eq 1 ]; then echo "a 5v5 with $bots bots: choose your Claimant in the game. Alt+F4 leaves it."
 else echo "a 5v5 with $bots bots, you as ${seats[*]}. Alt+F4 leaves the game."; fi
 play
 if [ "$check" -eq 1 ]; then
   stop_server
   trap - EXIT
   cat "$name.server.txt"
-  grep -q "begun with ${#seats[@]} in" "$name.server.txt" || code=1
+  # the first may begin before the second is in: then that one takes a bot's place
+  if [ "$lobby" -eq 1 ]; then grep -q ": begun with" "$name.server.txt" || code=1
+  else grep -q "begun with ${#seats[@]} in" "$name.server.txt" || code=1; fi
   for seat in "${seats[@]}"; do
     grep -hE "Exception|^Hollow Crown: " "$name.$seat-1.log" || code=1
     ! grep -q "Exception" "$name.$seat-1.log" || code=1
     [ -f "$name.$seat.png" ] || code=1
-    [ "$choose" -eq 0 ] || [ -f "$name.$seat.page.png" ] || code=1
-    [ "$choose" -eq 0 ] || grep -q "^seats: .*$seat" "$name.server.txt" || code=1
+    [ "$lobby" -eq 0 ] || [ -f "$name.$seat.home.png" ] || code=1
+    [ "$lobby" -eq 0 ] || grep -q "^Hollow Crown: in match" "$name.$seat-1.log" || code=1
+    [ "$choose$lobby$seat" != 11nell ] && [ "$choose$lobby" != 10 ] || [ -f "$name.$seat.page.png" ] || code=1
+    [ "$choose$lobby" != 10 ] || grep -q "^seats: .*$seat" "$name.server.txt" || code=1
   done
   if [ -n "$measure" ]; then # what it may cost (docs/BLUEPRINT.md §4)
     sed -n '/^== docs.BLUEPRINT/,$p' "$name.costs.txt" || true
@@ -118,6 +145,12 @@ if [ "$check" -eq 1 ]; then
     if awk -v t="${tick:-999}" 'BEGIN { exit !(t <= 5) }'; then echo "  held  server tick: $tick of 5 ms"; else echo "  OVER  server tick: ${tick:-not told} of 5 ms"; code=1; fi
   fi
   if [ "$code" -eq 0 ]; then echo "PLAY CHECK: PASS (pictures in playtests/)"; else echo "PLAY CHECK: FAIL"; exit 1; fi
+  exit 0
+fi
+if [ "$lobby" -eq 1 ]; then
+  while read -r -p "Enter: the game again (a match goes on for three minutes without you). q, Enter: end. " answer && [ "$answer" != q ]; do play; done
+  stop_server
+  trap - EXIT
   exit 0
 fi
 while ! grep -q '^match: .* at tick' "$name.server.txt"; do

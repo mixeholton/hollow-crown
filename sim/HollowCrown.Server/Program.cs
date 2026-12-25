@@ -16,7 +16,7 @@ namespace HollowCrown.Server
         public const string Usage =
             "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,... | --choose SECONDS] [--wait PLAYERS] [--ticks N] [--fast]\n" +
             "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input] [--fight]\n" +
-            "       or, for private matches that players open and join by a code: --lobby ROOMS [--port N] [--size 1|3|5] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
+            "       or, for private matches that players open and join by a code: --lobby ROOMS [--port N] [--size 1|3|5] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
 
         public sealed class Options
         {
@@ -80,14 +80,11 @@ namespace HollowCrown.Server
             var choosing = o.Choose < 0 ? null : new ChoosingServer(content, transport, new ChoosingOptions { TeamSize = o.Size, Seed = o.Seed, WaitForPlayers = Math.Max(1, o.Wait), Seconds = o.Choose });
             MatchServer? server = choosing == null ? new MatchServer(content, config, transport, MatchOptions(o)) : null;
             // A bad link on purpose goes through a proxy in front of the server: clients connect to the proxy.
-            bool simulated = o.MaxLatency > 0 || o.Loss > 0;
-            transport.Start((IServerEvents?)choosing ?? server!, simulated ? 0 : o.Port);
-            using LinkProxy? proxy = simulated
-                ? new LinkProxy(new IPEndPoint(IPAddress.Loopback, transport.Port), o.Port, o.MinLatency, o.MaxLatency, o.Loss, o.Seed)
-                : null;
+            transport.Start((IServerEvents?)choosing ?? server!, IsBad(o) ? 0 : o.Port);
+            using LinkProxy? proxy = BadLink(o, transport);
             Console.WriteLine($"server: {o.Size}v{o.Size}, seed {o.Seed}, listening on UDP {(proxy != null ? proxy.Port : transport.Port)}, " +
                               $"key {LiteNetTransport.Key}" + (o.Fast ? ", unpaced" : ", 30 Hz") +
-                              (proxy != null ? $", through a link of {o.MinLatency}-{o.MaxLatency} ms each way and {o.Loss}% loss" : "") +
+                              Says(proxy, o) +
                               (o.Wait > 0 ? $"; waiting for {o.Wait} player{(o.Wait == 1 ? "" : "s")}" : ""));
             if (choosing == null) Console.WriteLine(Seats(config));
             else Console.WriteLine("choosing: in the game" + (o.Choose == 0 ? "" : $", {o.Choose} s"));
@@ -129,6 +126,14 @@ namespace HollowCrown.Server
             }
             return 0;
         }
+
+        /// <summary>The clients are to come over a bad link on purpose: then the server listens elsewhere, and this in front of it.</summary>
+        internal static bool IsBad(Options o) => o.MaxLatency > 0 || o.Loss > 0;
+
+        internal static LinkProxy? BadLink(Options o, LiteNetTransport transport) => !IsBad(o) ? null
+            : new LinkProxy(new IPEndPoint(IPAddress.Loopback, transport.Port), o.Port, o.MinLatency, o.MaxLatency, o.Loss, o.Seed);
+
+        internal static string Says(LinkProxy? proxy, Options o) => proxy == null ? "" : $", through a link of {o.MinLatency}-{o.MaxLatency} ms each way and {o.Loss}% loss";
 
         internal static void CancelWith(CancellationTokenSource cancel, Options o)
         {
@@ -246,8 +251,8 @@ namespace HollowCrown.Server
             }
             if (o.Choose >= 0 && o.Picks.Length > 0) throw new ArgumentException("--pick chooses for the players, --choose lets them: not both");
             if (o.Fight && o.Replay != null) throw new ArgumentException("--fight cannot be recorded: no replay plays it again");
-            if (o.Lobby > 0 && (o.Choose >= 0 || o.Picks.Length > 0 || o.Wait > 0 || o.Fight || o.Fast || o.Replay != null || o.MaxLatency > 0 || o.Loss > 0))
-                throw new ArgumentException("--lobby takes only --port, --size, --stats-every, --content and --stop-on-input: the players decide the rest");
+            if (o.Lobby > 0 && (o.Choose >= 0 || o.Picks.Length > 0 || o.Wait > 0 || o.Fight || o.Fast || o.Replay != null))
+                throw new ArgumentException("--lobby takes only --port, --size, --latency, --loss, --stats-every, --content and --stop-on-input: the players decide the rest");
             if (o.Wait > 2 * o.Size) throw new ArgumentException($"--wait {o.Wait}: a {o.Size}v{o.Size} has {2 * o.Size} seats");
             return o;
         }

@@ -22,6 +22,9 @@ namespace HollowCrown.Net
             return new string(text);
         }
 
+        /// <summary>Whether codes are made of it, large or small.</summary>
+        public static bool IsLetter(char c) => Letters.IndexOf(char.ToUpperInvariant(c)) >= 0;
+
         /// <summary>As people type it: small letters, spaces and hyphens do not matter. False for anything else.</summary>
         public static bool TryParse(string? text, out uint code)
         {

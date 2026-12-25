@@ -45,15 +45,26 @@ namespace HollowCrown.View
         {
             if (_options == null) return;
             Shader.WarmupAllShaders(); // now, not in the frame in which each is first needed
-            ClientRunner runner = Start(_options);
-            if (_options.Choose != null) runner.StartCoroutine(ChooseAlone(runner, _options.Choose, _options.Picture == null ? null : Path.ChangeExtension(_options.Picture, ".page.png")));
-            if (_options.Measure != null)
-                runner.StartCoroutine(FrameMeasure.Run(runner, _options, code =>
+            if (_options.Lobby)
+            {
+                HomeRunner home = StartHome(_options);
+                if (_options.Room != null || _options.Picture != null) home.StartCoroutine(GoAlone(home, _options));
+                return;
+            }
+            Alone(Start(_options), _options);
+        }
+
+        /// <summary>What the game does by itself in a match, if it was told to.</summary>
+        private static void Alone(ClientRunner runner, LaunchOptions options)
+        {
+            if (options.Choose != null) runner.StartCoroutine(ChooseAlone(runner, options.Choose, options.Picture == null ? null : Path.ChangeExtension(options.Picture, ".page.png")));
+            if (options.Measure != null)
+                runner.StartCoroutine(FrameMeasure.Run(runner, options, code =>
                 {
-                    if (code != 0 || _options.Picture == null) Application.Quit(code);
-                    else runner.StartCoroutine(TakePicture(runner, _options.Picture, 0, Application.Quit));
+                    if (code != 0 || options.Picture == null) Application.Quit(code);
+                    else runner.StartCoroutine(TakePicture(runner, options.Picture, 0, Application.Quit));
                 }));
-            else if (_options.Picture != null) runner.StartCoroutine(TakePicture(runner, _options.Picture, _options.PictureAfter, Application.Quit));
+            else if (options.Picture != null) runner.StartCoroutine(TakePicture(runner, options.Picture, options.PictureAfter, Application.Quit));
         }
 
         /// <summary>A client that joins as told, in the scene that is loaded.</summary>
@@ -67,6 +78,41 @@ namespace HollowCrown.View
             runner.Join(options.Host, options.Port, options.Team, options.Pick, seats);
             holder.SetActive(true);
             return runner;
+        }
+
+        /// <summary>The page of a server of private matches, in the scene that is loaded.</summary>
+        public static HomeRunner StartHome(LaunchOptions options, string? seats = null)
+        {
+            if (options == null) throw new ArgumentNullException(nameof(options));
+            var holder = new GameObject("Home");
+            holder.SetActive(false);
+            var home = holder.AddComponent<HomeRunner>();
+            home.At(options.Host, options.Port, seats);
+            holder.SetActive(true);
+            return home;
+        }
+
+        /// <summary>Opens or joins a match from the page without a player, a picture of the page first if one is asked for, and then what is to be done in it.</summary>
+        private static IEnumerator GoAlone(HomeRunner home, LaunchOptions options)
+        {
+            while (home.View == null) yield return null;
+            if (options.Picture != null)
+            {
+                string file = Path.ChangeExtension(options.Picture, ".home.png");
+                yield return Draw(home, file, () => home.View.Said.worldBound, (draws, letters) =>
+                    Debug.Log($"Hollow Crown: the page to start on; {(letters ? "letters" : "NO LETTERS")} after {draws} draws; picture saved ({file})"));
+            }
+            if (options.Room is uint room)
+            {
+                if (room != 0) home.Page!.Paste(Net.RoomCode.ToText(room));
+                if ((room == 0 ? home.Page!.Open() : home.Page!.Join()) is MatchWish wish) home.Go(wish);
+            }
+            while (home.Match == null) yield return null;
+            Alone(home.Match, options);
+            if (options.Room == null || options.Picture == null) yield break;
+            while (home.Match != null) yield return null; // it ends with the picture
+            Debug.LogError($"Hollow Crown: out of the match: {home.Page!.Message}");
+            Application.Quit(7);
         }
 
         /// <summary>
@@ -120,10 +166,10 @@ namespace HollowCrown.View
         }
 
         /// <summary>The world and the panel over it as a file, drawn until the label at <paramref name="label"/> has its letters.</summary>
-        private static IEnumerator Draw(ClientRunner runner, string file, Func<Rect> label, Action<int, bool> done)
+        private static IEnumerator Draw(Component shown, string file, Func<Rect> label, Action<int, bool> done)
         {
             Camera camera = Camera.main!;
-            UIDocument document = runner.GetComponentInChildren<UIDocument>();
+            UIDocument document = shown.GetComponentInChildren<UIDocument>();
             PanelSettings before = document.panelSettings, settings = UnityEngine.Object.Instantiate(before);
             var world = new RenderTexture(1920, 1080, 24);
             var target = new RenderTexture(1920, 1080, 24);

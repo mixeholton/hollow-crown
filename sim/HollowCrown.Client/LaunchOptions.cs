@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using HollowCrown.Net;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
@@ -15,7 +16,7 @@ namespace HollowCrown.Client
     {
         public const int DefaultPort = 7770;
         public const string Usage =
-            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-measure FILE";
+            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|CODE  -hc-measure FILE";
 
         private const string Own = "-hc-";
 
@@ -38,6 +39,12 @@ namespace HollowCrown.Client
         /// <summary>Whom the game chooses by itself where there is a page to choose on (a check of a build), as an id; null to let the player.</summary>
         public string? Choose { get; private set; }
 
+        /// <summary>The server is one of private matches: the game starts with the page to open or join one (<see cref="HomePage"/>).</summary>
+        public bool Lobby { get; private set; }
+
+        /// <summary>The match to be in without that page being pressed (a check of a build): its number, 0 for one of its own; null to let the player.</summary>
+        public uint? Room { get; private set; }
+
         /// <exception cref="ArgumentException">What is wrong, in words for whoever typed it.</exception>
         /// <param name="others">Flags of the game's that something else reads, each with its one value.</param>
         public static LaunchOptions Parse(IReadOnlyList<string> args, params string[] others)
@@ -51,7 +58,9 @@ namespace HollowCrown.Client
                 string Value() => ++i < args.Count && !args[i].StartsWith("-", StringComparison.Ordinal) ? args[i] : throw new ArgumentException($"{flag} needs a value");
                 switch (flag)
                 {
-                    case "-hc-join": o.Join(Value()); break;
+                    case "-hc-join": o.Join(flag, Value()); break;
+                    case "-hc-lobby": o.Lobby = o.Join(flag, Value()); break;
+                    case "-hc-code": o.Code(Value()); break;
                     case "-hc-seat": o.Seat(Value()); break;
                     case "-hc-window": o.Window(Value()); break;
                     case "-hc-choose": o.Choose = "claimant." + Value().ToLowerInvariant(); break;
@@ -64,15 +73,23 @@ namespace HollowCrown.Client
                         break;
                 }
             }
+            if (o.Room != null && !o.Lobby) throw new ArgumentException("-hc-code needs -hc-lobby: only there matches have codes");
             return o;
         }
 
-        private void Join(string value)
+        private void Code(string value)
+        {
+            if (string.Equals(value, "new", StringComparison.OrdinalIgnoreCase)) Room = 0;
+            else Room = RoomCode.TryParse(value, out uint room) ? room : throw new ArgumentException($"-hc-code is 'new' or a match's five letters, not '{value}'");
+        }
+
+        private bool Join(string flag, string value)
         {
             int colon = value.LastIndexOf(':');
             Host = colon < 0 ? value : value.Substring(0, colon);
             Port = colon < 0 ? DefaultPort : Whole("the port", value.Substring(colon + 1), 1, 65535);
-            if (Host.Length == 0) throw new ArgumentException($"-hc-join needs a host, not '{value}'");
+            if (Host.Length == 0) throw new ArgumentException($"{flag} needs a host, not '{value}'");
+            return true;
         }
 
         /// <summary>By name in the standard line-up of five, where every Claimant has a seat, or by team and place, both from 1.</summary>

@@ -26,12 +26,13 @@ namespace HollowCrown.Client
         public bool IsNone => Title == null;
 
         /// <summary>The notice at local time <paramref name="now"/>, the time <see cref="ClientLink.Frame"/> is given.</summary>
-        public static ClientNotice Of(ClientLink link, double now)
+        /// <param name="home">There is a page to go back to (<see cref="HomePage"/>), and Escape does.</param>
+        public static ClientNotice Of(ClientLink link, double now, bool home = false)
         {
             if (link == null) throw new ArgumentNullException(nameof(link));
             ClientSession session = link.Session;
             // The end stands whatever the connection does: the server closes soon after.
-            if (session.IsOver) return Ending(session.Latest!.Result, session.Team);
+            if (session.IsOver) return Ending(session.Latest!.Result, session.Team, home);
             switch (session.State)
             {
                 case ClientState.Joined:
@@ -42,16 +43,18 @@ namespace HollowCrown.Client
                 case ClientState.Refused:
                     return new ClientNotice("The server turned you away", Reason(session.Refusal));
                 default:
-                    if (session.HasJoined) return new ClientNotice("Connection lost", "Coming back to your seat");
-                    return new ClientNotice("Connecting", session.Unanswered ? "No answer from the server yet, still trying" : "");
+                    if (session.HasJoined) return new ClientNotice("Connection lost", home ? "Coming back to your seat. Escape: back to the start" : "Coming back to your seat");
+                    return new ClientNotice("Connecting", session.Unanswered ? "No answer from the server yet, still trying" : home ? "Escape: back to the start" : "");
             }
         }
 
-        private static ClientNotice Ending(MatchResult result, TeamId team)
+        private static ClientNotice Ending(MatchResult result, TeamId team, bool home)
         {
-            if (result == MatchResult.Draw) return new ClientNotice("Draw", "Both Thrones fell at once");
+            const string leave = ". Escape: back to the start";
+            if (result == MatchResult.Draw) return new ClientNotice("Draw", home ? "Both Thrones fell at once" + leave : "Both Thrones fell at once");
             bool won = (result == MatchResult.Team1Won) == (team == TeamId.Team1);
-            return won ? new ClientNotice("Victory", "The enemy's Throne has fallen") : new ClientNotice("Defeat", "Your Throne has fallen");
+            return won ? new ClientNotice("Victory", home ? "The enemy's Throne has fallen" + leave : "The enemy's Throne has fallen")
+                : new ClientNotice("Defeat", home ? "Your Throne has fallen" + leave : "Your Throne has fallen");
         }
 
         private static string Reason(RefusalReason reason) => reason switch

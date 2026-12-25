@@ -18,7 +18,8 @@ namespace HollowCrown.View
     /// and the units, the Crown, the click marker and the player's panel are drawn; a click on the panel is no order.
     /// While the match gathers the page to choose a Claimant on lies over all of it, and clicks are the page's.
     /// The pointer is kept in the window, so its edges pan. It runs on in the background: a client that stood still while
-    /// its player looks at another window would lose its connection within seconds.
+    /// its player looks at another window would lose its connection within seconds. In a private match the server may
+    /// give a seat on the other side than was asked for: then all of it is made anew, as that side sees it.
     /// </summary>
     public sealed class ClientRunner : MonoBehaviour
     {
@@ -31,6 +32,11 @@ namespace HollowCrown.View
 
         private InputActionMap? _map;
         private string? _seats;
+        private MatchWish? _wish;
+        private MapView? _grounds;
+        /// <summary>The grounds' materials as the scene has them, before a side saw them its way.</summary>
+        private GreyboxMaterials? _plain;
+        private UIDocument? _document;
         private FirstSights? _sights;
 
         public ClientConnection? Connection { get; private set; }
@@ -85,44 +91,59 @@ namespace HollowCrown.View
             (_host, _port, _team, _pick, _seats) = (host, port, team, pick, seats);
         }
 
+        /// <summary>A private match on a server of those; before the object starts.</summary>
+        public void Join(string host, int port, MatchWish wish, string? seats = null)
+        {
+            Join(host, port, TeamId.Team1, 0, seats);
+            _wish = wish;
+        }
+
         private void Start()
         {
             Application.runInBackground = true;
-            GameContent content = ContentSource.Load();
-            Connection = new ClientConnection(content, _host, _port, _team, _pick, _seats ?? Application.persistentDataPath);
-            MapView? map = FindAnyObjectByType<MapView>();
-            GreyboxMaterials materials = (map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault()).SeenBy(_team);
+            _content = ContentSource.Load();
+            Connection = new ClientConnection(_content, _host, _port, _team, _pick, _seats ?? Application.persistentDataPath, _wish);
+            Build(Connection, _content);
+        }
+
+        /// <summary>Everything drawn and heard, as the player's side has it.</summary>
+        private void Build(ClientConnection connection, GameContent content)
+        {
+            MapView? map = _grounds = FindAnyObjectByType<MapView>();
+            _plain = map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault();
+            GreyboxMaterials materials = _plain.SeenBy(_team);
             if (map != null)
             {
                 map.Materials = materials;
                 if (map.Built != null) map.Build(content); // it started first, in the teams' own colours
             }
             Views = new UnitViews(transform, materials);
-            _sights = new FirstSights(Connection.Scene.Looks);
-            Structures = new StructuresView(transform, materials, Connection.Scene.Looks);
+            _sights = new FirstSights(connection.Scene.Looks);
+            Structures = new StructuresView(transform, materials, connection.Scene.Looks);
             Field = new FieldView(transform, materials);
-            Casts = new CastGroundView(transform, materials, Connection.Looks);
-            _motes = new MoteScene(Connection.Looks);
+            Casts = new CastGroundView(transform, materials, connection.Looks);
+            _motes = new MoteScene(connection.Looks);
             Motes = new MoteView(transform);
             _map = ControlBindings.CreateDefault();
             _map.Enable();
-            Controls = new ClientControls(Connection.Kits, new ControlsDriver(_map));
+            Controls = new ClientControls(connection.Kits, new ControlsDriver(_map));
             Marker = new ClickMarkerView(transform);
             Aim = new AimView(transform);
             Towers = new TowersView(transform, materials, _team);
             Arcs = new ArcsView(transform, materials);
             Meant = new MeantView(transform, materials);
             Grey = new GreyedWorld();
-            Dark = new DarkWorld(content.Map, Connection.Link.Fog);
+            Dark = new DarkWorld(content.Map, connection.Link.Fog);
             Crown = new CrownView(transform);
             Passages = new PassagesView(transform, materials, content.Map);
-            VisualElement root = OwnHudView.CreateDocument(transform).rootVisualElement;
+            _document = OwnHudView.CreateDocument(transform);
+            VisualElement root = _document.rootVisualElement;
             Hud = new OwnHudView(root, _map);
-            Shop = new ShopView(Hud.Screen, Connection.Link.Hud, _map);
+            Shop = new ShopView(Hud.Screen, connection.Link.Hud, _map);
             Bars = new UnitBarsView(Hud.Screen);
             Marks = new MarksView(Bars);
             Numbers = new HitNumbersView(Hud.Screen);
-            Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map, Connection.Link.Fog);
+            Map = new MiniMapView(Hud.Screen, content.Map, connection.Link.Map, connection.Link.Fog);
             Danger = new DangerView(Hud.Screen);
             Score = new ScoreView(Hud.Screen);
             Events = new EventsView(Hud.Screen);
@@ -130,9 +151,9 @@ namespace HollowCrown.View
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
             _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score);
-            _sounds = new SoundScene(new SoundBook(content, new WireContent(content)), Connection.Looks);
+            _sounds = new SoundScene(new SoundBook(content, new WireContent(content)), connection.Looks);
             Sound = new SoundView(transform, _sounds.Book, _map);
-            (_content, _materials, _root) = (content, materials, root);
+            (_materials, _root) = (materials, root);
             Cursor.lockState = CursorLockMode.Confined;
         }
 
@@ -153,6 +174,8 @@ namespace HollowCrown.View
             Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean, Connection.Link.Hud.Stats, Connection.Link.Hud);
             Costs?.Lap(FramePart.Input);
             Connection.Frame(now);
+            // The frame goes on with what was made anew: the scenes say once who has come, and it may have been in this one.
+            if (Connection.Link.View.Team != _team) Turn(Connection, _content!);
             Costs?.Lap(FramePart.Match);
             if (View != null) View.Shake = Connection.Hits.Shake;
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
@@ -197,6 +220,17 @@ namespace HollowCrown.View
             Costs?.Lap(FramePart.Sound);
         }
 
+        /// <summary>The seat is on the other side: what was made for this one goes, and the match goes on.</summary>
+        private void Turn(ClientConnection connection, GameContent content)
+        {
+            GameObject panel = _document!.gameObject;
+            Clear();
+            panel.SetActive(false);
+            Destroy(panel);
+            _team = connection.Link.View.Team;
+            Build(connection, content);
+        }
+
         /// <summary>The page comes with the server's first word that it gathers, and goes once the match has let the player in.</summary>
         private void Choosing(double now)
         {
@@ -216,7 +250,7 @@ namespace HollowCrown.View
             Material side = _materials!.ForTeam(_team)!;
             _portraits = new ClaimantPortraits(transform, Views!, side, _team);
             Page = new ChoosePage(_content!, new WireContent(_content!));
-            Choose = new ChooseView(_root!, Page, _portraits, Connection!.Scene.Looks, _map!);
+            Choose = new ChooseView(_root!, Page, _portraits, Connection!.Scene.Looks, _map!, code => GUIUtility.systemCopyBuffer = code);
         }
 
         private void ClosePage()
@@ -246,6 +280,16 @@ namespace HollowCrown.View
         private void OnDestroy()
         {
             Cursor.lockState = CursorLockMode.None;
+            Clear();
+            Connection?.Dispose();
+            Connection = null;
+        }
+
+        /// <summary>Frees what <see cref="Build"/> made; the panel's document is a child of this object and goes with it.</summary>
+        private void Clear()
+        {
+            if (_grounds != null) _grounds.Materials = _plain!; // for whoever plays here next
+            _grounds = null;
             View = null;
             _hudInput = null;
             ClosePage();
@@ -262,7 +306,7 @@ namespace HollowCrown.View
             Danger = null;
             Notice = null;
             Shop = null;
-            Hud = null; // its document is a child of this object and goes with it
+            Hud = null;
             Marker?.Dispose();
             Marker = null;
             Aim?.Dispose();
@@ -295,8 +339,6 @@ namespace HollowCrown.View
             Structures = null;
             Views?.Dispose();
             Views = null;
-            Connection?.Dispose();
-            Connection = null;
         }
     }
 }

@@ -17,17 +17,22 @@ namespace HollowCrown.View
         private readonly LiteNetClientTransport _transport = new LiteNetClientTransport();
 
         private readonly SeatMemory? _memory;
+        private readonly bool _home;
+        private readonly GameContent _content;
         private int _reconnects;
 
         /// <param name="seats">
         /// The folder where the seat's token is kept while the match lasts, so that the game started again gets the seat
         /// back (<see cref="SeatMemory"/>); null to remember nothing.
         /// </param>
-        public ClientConnection(GameContent content, string host, int port, TeamId team, int pick, string? seats = null)
+        /// <param name="wish">Which private match, on a server of those (<see cref="HomePage"/>): the seat is then only asked for, and whether there is one to come back to is said here.</param>
+        public ClientConnection(GameContent content, string host, int port, TeamId team, int pick, string? seats = null, MatchWish? wish = null)
         {
             var wire = new WireContent(content);
-            if (seats != null) _memory = new SeatMemory(seats, host, port, team, pick);
-            Session = new ClientSession(wire, _transport, team, pick, _memory?.Token ?? 0);
+            (_content, _home) = (content, wish != null);
+            if (seats != null) _memory = wish != null ? SeatMemory.OfLobby(seats, host, port) : new SeatMemory(seats, host, port, team, pick);
+            Session = new ClientSession(wire, _transport, team, pick, wish != null ? wish.Value.Token : _memory?.Token ?? 0);
+            if (wish is MatchWish asked) (Session.Room, Session.Bots) = (asked.Room, asked.Bots);
             Link = new ClientLink(content, Session);
             Scene = new UnitScene(new UnitLooks(content, wire));
             Looks = new EffectLooks(content, wire);
@@ -53,7 +58,7 @@ namespace HollowCrown.View
         /// <summary>What has been left on the units, as of the last <see cref="Frame"/>.</summary>
         public MarksScene Marks { get; } = new MarksScene();
         /// <summary>How far the Bulwarks near the player reach and which shoots at it, as of the last <see cref="Frame"/>.</summary>
-        public TowerScene Towers { get; }
+        public TowerScene Towers { get; private set; }
         /// <summary>What shows that a hit landed, as of the last <see cref="Frame"/>.</summary>
         public HitScene Hits { get; } = new HitScene();
         /// <summary>Who holds their breath as an ultimate hits, as of the last <see cref="Frame"/>.</summary>
@@ -73,7 +78,9 @@ namespace HollowCrown.View
             _transport.Poll();
             _memory?.Keep(Session);
             _transport.Keep(now);
+            ClientMatchView side = Link.View;
             bool drawn = Link.Frame(now);
+            if (Link.View != side) Towers = new TowerScene(_content, Link.View, Scene.Looks); // the seat is on the other side
             Scene.Update(Link.Interpolator, Link.Own);
             if (Session.Stats.Reconnects != _reconnects)
             {
@@ -89,7 +96,7 @@ namespace HollowCrown.View
             Hits.Update(Link.Interpolator, Scene, newest, Session.Claimant);
             Stops.Update(Link.Interpolator, Scene, newest, Hits);
             Towers.Update(Scene, Session.Claimant, Link.Hud.AimedAtBy);
-            Notice = ClientNotice.Of(Link, now);
+            Notice = ClientNotice.Of(Link, now, _home);
             return drawn;
         }
 

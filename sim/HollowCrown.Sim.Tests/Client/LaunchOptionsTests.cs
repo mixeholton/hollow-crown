@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using HollowCrown.Client;
+using HollowCrown.Net;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
@@ -64,6 +65,9 @@ public class LaunchOptionsTests
     [TestCase("-hc-picture", "needs a value")]
     [TestCase("-hc-seats vesper", "unknown option -hc-seats")]
     [TestCase("-hc-other", "needs a value")]
+    [TestCase("-hc-lobby :9", "-hc-lobby needs a host")]
+    [TestCase("-hc-lobby here -hc-code BCDFA", "five letters")]
+    [TestCase("-hc-code new", "-hc-code needs -hc-lobby")]
     public void A_slip_is_said_and_not_guessed_at(string line, string says) =>
         Assert.That(Assert.Throws<ArgumentException>(() => Parse(line))!.Message, Does.Contain(says));
 
@@ -74,6 +78,16 @@ public class LaunchOptionsTests
         Assert.That((o.Width, o.Height, o.Port, o.PictureAfter), Is.EqualTo((320, 240, 1, 0)));
         o = Parse("-hc-window 16384x16384 -hc-join h:65535 -hc-picture-after 3600");
         Assert.That((o.Width, o.Height, o.Port, o.PictureAfter), Is.EqualTo((16384, 16384, 65535, 3600)));
+    }
+
+    [Test]
+    public void It_starts_with_the_page_of_private_matches_or_straight_in_one()
+    {
+        LaunchOptions o = Parse("-hc-lobby match.example:9000");
+        Assert.That((o.Lobby, o.Host, o.Port, o.Room), Is.EqualTo((true, "match.example", 9000, (uint?)null)));
+        Assert.That(Parse("-hc-code New -hc-lobby here").Room, Is.EqualTo(0u));
+        Assert.That(Parse("-hc-lobby here -hc-code bcdfg").Room, Is.EqualTo(RoomCode.TryParse("BCDFG", out uint room) ? room : 0));
+        Assert.That((Parse("-hc-join here").Lobby, Parse("").Room), Is.EqualTo((false, (uint?)null)));
     }
 
     [Test]

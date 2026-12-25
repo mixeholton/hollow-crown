@@ -1,0 +1,148 @@
+using System;
+using System.IO;
+using HollowCrown.Client;
+using HollowCrown.Editor;
+using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
+using HollowCrown.View;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace HollowCrown.Tests
+{
+    /// <summary>
+    /// The page private matches are opened and joined on, as it is laid out and clicked. What each button asks for is
+    /// tested with the client; how it looks is for the picture (tools/unity.sh shot choose).
+    /// </summary>
+    public class HomeViewTests
+    {
+        private string _folder = "";
+        private UIDocument _document = null!;
+        private PanelSettings _settings = null!;
+        private RenderTexture _target = null!;
+        private HomePage _page = null!;
+        private HomeView _view = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _folder = Path.Combine(Application.temporaryCachePath, "home-" + Guid.NewGuid().ToString("N"));
+            _document = OwnHudView.CreateDocument(null);
+            _settings = Object.Instantiate(_document.panelSettings);
+            _document.panelSettings = _settings;
+            _settings.targetTexture = _target = new RenderTexture(1920, 1080, 0);
+            _page = new HomePage(Memory());
+            _view = new HomeView(_document.rootVisualElement, _page);
+            Draw();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_document.gameObject);
+            Object.DestroyImmediate(_settings);
+            _target.Release();
+            Object.DestroyImmediate(_target);
+            if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+        }
+
+        private SeatMemory Memory() => SeatMemory.OfLobby(_folder, "here", 1);
+
+        private void Remember()
+        {
+            Directory.CreateDirectory(_folder);
+            File.WriteAllText(Memory().File, "here\n1f\nWXKPT");
+            _page.Back(Memory(), "");
+            Draw();
+        }
+
+        private void Draw()
+        {
+            _view.Apply();
+            RuntimePanels.Layout();
+        }
+
+        private MatchWish? Click(VisualElement on)
+        {
+            MatchWish? wish = _view.Click(on.worldBound.center, out bool quit);
+            Assert.That(quit, Is.EqualTo(on == _view.Quit));
+            Draw();
+            return wish;
+        }
+
+        [Test]
+        public void Everything_has_its_place_and_room()
+        {
+            Remember();
+            _page.Tell("No match has this code: it is mistyped, or the match is over");
+            Draw();
+            Rect whole = _view.Screen.worldBound;
+            Assert.That((whole.width, whole.height), Is.EqualTo((1920f, 1080f)));
+            var boxes = new[]
+            {
+                _view.Open, _view.Join, _view.Return, _view.Quit, _view.Said, _view.Message, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
+                _view.LetterBox(0), _view.LetterBox(1), _view.LetterBox(2), _view.LetterBox(3), _view.LetterBox(4),
+            };
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                Assert.That(boxes[i].worldBound.width > 0f && whole.Contains(boxes[i].worldBound.min) && whole.Contains(boxes[i].worldBound.max), Is.True, i.ToString());
+                for (int j = 0; j < i; j++) Assert.That(boxes[i].worldBound.Overlaps(boxes[j].worldBound), Is.False, $"{i} and {j}");
+            }
+            _view.Screen.Query<Label>().ForEach(label =>
+            {
+                Rect parent = label.parent.worldBound;
+                Assert.That(label.worldBound.xMax <= parent.xMax + 0.5f && label.worldBound.yMax <= parent.yMax + 0.5f, Is.True, label.text);
+            });
+        }
+
+        [Test]
+        public void A_match_is_opened_with_the_bots_that_are_chosen()
+        {
+            Assert.That(Click(_view.Bots(BotTier.Hard)), Is.Null);
+            Color chosen = _view.Bots(BotTier.Hard).resolvedStyle.borderTopColor;
+            Assert.That(_view.Bots(BotTier.Medium).resolvedStyle.borderTopColor, Is.Not.EqualTo(chosen));
+            MatchWish wish = Click(_view.Open)!.Value;
+            Assert.That((wish.Room, wish.Bots, _view.Message.text), Is.EqualTo((0u, BotTier.Hard, "Opening a match")));
+            Assert.That(Click(_view.Open), Is.Null, "asked already");
+        }
+
+        [Test]
+        public void The_letters_stand_in_their_boxes_and_a_whole_code_joins()
+        {
+            foreach (char c in "bcdf") _page.Type(c);
+            Draw();
+            Assert.That((_view.Letter(0).text, _view.Letter(3).text, _view.Letter(4).text), Is.EqualTo(("B", "F", "")));
+            Assert.That(Click(_view.Join), Is.Null);
+            _page.Type('g');
+            Draw();
+            Assert.That(_view.Letter(4).text, Is.EqualTo("G"));
+            Assert.That(RoomCode.ToText(Click(_view.Join)!.Value.Room), Is.EqualTo("BCDFG"));
+        }
+
+        [Test]
+        public void The_way_back_is_there_only_when_there_is_a_match_to_go_back_to()
+        {
+            Assert.That(_view.Return.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(_view.Click(new Vector2(960f, 830f), out _), Is.Null);
+            Remember();
+            Assert.That((_view.Return.resolvedStyle.display, _view.ReturnWords.text), Is.EqualTo((DisplayStyle.Flex, "Back to your match WXKPT")));
+            MatchWish wish = Click(_view.Return)!.Value;
+            Assert.That((RoomCode.ToText(wish.Room), wish.Token), Is.EqualTo(("WXKPT", 0x1fUL)));
+        }
+
+        [Test]
+        public void What_the_pointer_rests_on_lights_up_and_the_last_button_leaves_the_game()
+        {
+            Color before = _view.Open.resolvedStyle.borderTopColor;
+            _view.Point(_view.Open.worldBound.center);
+            Draw();
+            Assert.That(_view.Open.resolvedStyle.borderTopColor, Is.Not.EqualTo(before));
+            _view.Point(null);
+            Draw();
+            Assert.That(_view.Open.resolvedStyle.borderTopColor, Is.EqualTo(before));
+            Assert.That(Click(_view.Quit), Is.Null);
+        }
+    }
+}

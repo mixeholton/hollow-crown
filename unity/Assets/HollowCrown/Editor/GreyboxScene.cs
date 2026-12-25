@@ -167,6 +167,7 @@ namespace HollowCrown.Editor
         {
             foreach (string id in new[] { "claimant.wilmot", "claimant.vesper" })
                 Shot(camera, 1920, 1080, $"choose-{id.Substring(id.IndexOf('.') + 1)}.png", target => ChooseShot.Draw(content, materials, target, id));
+            Shot(camera, 1920, 1080, "home.png", HomeShot.Draw);
         }
 
         /// <summary>Logs what one picture costs at 1920 x 1080, drawing and all: many in a row, and the last one read back.</summary>

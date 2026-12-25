@@ -1,0 +1,117 @@
+using System;
+using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
+
+namespace HollowCrown.Client
+{
+    /// <summary>What a player asks a server of private matches for.</summary>
+    public readonly struct MatchWish
+    {
+        public MatchWish(uint room, ulong token, BotTier bots)
+        {
+            Room = room;
+            Token = token;
+            Bots = bots;
+        }
+
+        /// <summary>The match to join, a <see cref="RoomCode"/>; 0 opens one.</summary>
+        public uint Room { get; }
+        /// <summary>The token of the seat to come back to, or 0.</summary>
+        public ulong Token { get; }
+        /// <summary>Who plays the seats left over in a match this opens.</summary>
+        public BotTier Bots { get; }
+    }
+
+    /// <summary>
+    /// The page the game starts with where private matches are played, before it is drawn: open one, against bots or with
+    /// friends; join a friend's by its code; or come back to the one the game was closed in (<see cref="SeatMemory"/>).
+    /// While the server is asked nothing can be pressed, and what it had against it stands there afterwards.
+    /// </summary>
+    public sealed class HomePage
+    {
+        private SeatMemory _memory;
+
+        public HomePage(SeatMemory memory) => _memory = memory ?? throw new ArgumentNullException(nameof(memory));
+
+        /// <summary>The letters typed so far, as large ones.</summary>
+        public string Code { get; private set; } = "";
+        public BotTier Bots { get; private set; } = BotTier.Medium;
+        /// <summary>What the player is told, or nothing.</summary>
+        public string Message { get; private set; } = "";
+        /// <summary>The server has been asked, and the page waits for it.</summary>
+        public bool Waits { get; private set; }
+        /// <summary>The code of the match the player still has a seat in, or nothing.</summary>
+        public string Left => _memory.Token != 0 ? RoomCode.ToText(_memory.Room) : "";
+        public bool MayJoin => !Waits && Code.Length == RoomCode.Length;
+        public bool MayReturn => !Waits && _memory.Token != 0;
+        /// <summary>Counts what changed, for whoever draws it.</summary>
+        public int Version { get; private set; }
+
+        /// <summary>A letter typed; one that no code has does nothing.</summary>
+        public void Type(char letter)
+        {
+            if (Waits || Code.Length == RoomCode.Length || !RoomCode.IsLetter(letter)) return;
+            Code += char.ToUpperInvariant(letter);
+            Say("");
+        }
+
+        public void Erase()
+        {
+            if (Waits || Code.Length == 0) return;
+            Code = Code.Substring(0, Code.Length - 1);
+            Say("");
+        }
+
+        /// <summary>A code as a friend sent it, in place of what was typed; anything else is no code and changes nothing.</summary>
+        public void Paste(string? text)
+        {
+            if (Waits || !RoomCode.TryParse(text?.Trim(), out uint code)) return;
+            Code = RoomCode.ToText(code);
+            Say("");
+        }
+
+        public void Ask(BotTier bots)
+        {
+            if (Waits || Bots == bots) return;
+            Bots = bots;
+            Version++;
+        }
+
+        /// <summary>A match of the player's own; null when it is no time to ask.</summary>
+        public MatchWish? Open() => Waits ? (MatchWish?)null : Go(0, "Opening a match");
+
+        /// <summary>The match whose code is typed: into the seat the player has there, if any, else any free one.</summary>
+        public MatchWish? Join() => MayJoin && RoomCode.TryParse(Code, out uint room) ? Go(room, "Joining " + Code) : (MatchWish?)null;
+
+        /// <summary>The match the game was closed in.</summary>
+        public MatchWish? Return() => MayReturn ? Go(_memory.Room, "Coming back to " + Left) : (MatchWish?)null;
+
+        private MatchWish Go(uint room, string message)
+        {
+            Waits = true;
+            Say(message);
+            return new MatchWish(room, room != 0 && room == _memory.Room ? _memory.Token : 0, Bots);
+        }
+
+        /// <summary>What there is to say while it waits.</summary>
+        public void Tell(string message)
+        {
+            if (Message != message) Say(message);
+        }
+
+        /// <summary>Back on the page, from a match or because the server would not have the player.</summary>
+        /// <param name="memory">Read anew: the match may have left a seat to come back to.</param>
+        public void Back(SeatMemory memory, string message)
+        {
+            _memory = memory ?? throw new ArgumentNullException(nameof(memory));
+            Waits = false;
+            Say(message);
+        }
+
+        private void Say(string message)
+        {
+            Message = message;
+            Version++;
+        }
+    }
+}

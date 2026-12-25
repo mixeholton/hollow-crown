@@ -44,6 +44,7 @@ public class ClientNoticeTests
     {
         ClientLink one = Join(wait: 2);
         Assert.That((Title(one), ClientNotice.Of(one, _now).Detail), Is.EqualTo(("Connecting", "")));
+        Assert.That(ClientNotice.Of(one, _now, home: true).Detail, Is.EqualTo("Escape: back to the start"));
         Run(90, one);
         Assert.That(Title(one), Is.EqualTo("Waiting for the other players"));
         ClientLink two = Join(TeamId.Team2);
@@ -137,6 +138,9 @@ public class ClientNoticeTests
         Run(3, one, two);
         Assert.That(_loop.Server!.World.Result, Is.EqualTo(result));
         Assert.That((Title(one), Title(two), one.Session.IsOver), Is.EqualTo((first, second, true)));
+        Assert.That(ClientNotice.Of(one, _now, home: true).Title, Is.EqualTo(first));
+        Assert.That((ClientNotice.Of(one, _now, home: true).Detail, ClientNotice.Of(two, _now, home: true).Detail),
+            Is.EqualTo((ClientNotice.Of(one, _now).Detail + ". Escape: back to the start", ClientNotice.Of(two, _now).Detail + ". Escape: back to the start")));
         _now += 60;
         _loop.Leave(one.Session);
         Assert.That(Title(one), Is.EqualTo(first));
@@ -154,6 +158,7 @@ public class ClientNoticeTests
         Fell(TeamId.Team1, TeamId.Team2);
         Run(3, one);
         Assert.That(Title(one), Is.EqualTo("Draw"));
+        Assert.That(ClientNotice.Of(one, _now, home: true).Detail, Is.EqualTo(ClientNotice.Of(one, _now).Detail + ". Escape: back to the start"));
     }
 
     /// <summary>The Orchard Bulwarks from the outermost in, then the Throne, of every side named, together.</summary>

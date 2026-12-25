@@ -187,6 +187,9 @@ namespace HollowCrown.Server
             return _tokens[seat] == 0 || IsLeft(seat);
         }
 
+        /// <summary>Whether this is the token of whoever has a claim to the seat.</summary>
+        internal bool IsHeldBy(ulong token, TeamId team, int pick) => token != 0 && _tokens[Seat(team, pick)] == token;
+
         /// <summary>The tick the client holding a seat now was welcomed at, or −1 if nobody holds it.</summary>
         public long JoinedAt(TeamId team, int pick)
         {

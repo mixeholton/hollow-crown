@@ -18,6 +18,7 @@ namespace HollowCrown.Client
     /// </summary>
     public sealed class ClientLink
     {
+        private readonly GameContent _content;
         private double _nextInput = double.NegativeInfinity;
         /// <summary>The last message carried a new order, or could not: the next one waits for its tick.</summary>
         private bool _ordered;
@@ -27,6 +28,7 @@ namespace HollowCrown.Client
         public ClientLink(GameContent content, ClientSession session, double delaySeconds = InterpolationClock.DefaultDelaySeconds)
         {
             Session = session ?? throw new ArgumentNullException(nameof(session));
+            _content = content;
             View = new ClientMatchView(content, session.Wire, session.Team);
             Clock = new InterpolationClock(delaySeconds);
             Prediction = new PredictionClock(Clock);
@@ -40,7 +42,8 @@ namespace HollowCrown.Client
         }
 
         public ClientSession Session { get; }
-        public ClientMatchView View { get; }
+        /// <summary>The match as the player's side knows it: another one if the server gave a seat on the other side than was asked for.</summary>
+        public ClientMatchView View { get; private set; }
         public InterpolationClock Clock { get; }
         /// <summary>When a frame sent now applies on the server, and the tick the own Claimant is predicted for.</summary>
         public PredictionClock Prediction { get; }
@@ -78,6 +81,7 @@ namespace HollowCrown.Client
         {
             Drawn = false;
             if (Session.State != ClientState.Joined) return false;
+            if (View.Team != Session.Team) View = new ClientMatchView(_content, Session.Wire, Session.Team);
             if (Session.Stats.Reconnects != _reconnects)
             {
                 // Back after a drop: which of the old frames the server has, and how far off it is, start over.

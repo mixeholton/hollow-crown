@@ -43,6 +43,7 @@ namespace HollowCrown.Editor
             ClientSession session = Session(content, (said, wire) =>
             {
                 said.Seconds = 42;
+                said.Room = 1234567;
                 said[TeamId.Team1, 0].Claimant = wire.ArchetypeIndex(looked);
                 said[TeamId.Team1, 3] = new ChoosingSeat { Held = true, Claimant = wire.ArchetypeIndex("claimant.wren"), Ready = true };
                 said[TeamId.Team2, 1] = new ChoosingSeat { Held = true, Claimant = wire.ArchetypeIndex("claimant.rook") };

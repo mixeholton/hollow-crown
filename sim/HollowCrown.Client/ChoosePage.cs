@@ -36,6 +36,16 @@ namespace HollowCrown.Client
     /// <summary>Who has chosen a Claimant.</summary>
     public enum Chooser : byte { Nobody, Own, Ally, Enemy }
 
+    /// <summary>A seat in a private match that gathers.</summary>
+    public struct ChooseSeat
+    {
+        /// <summary>Nobody: a bot will have it, or whoever moves there.</summary>
+        public Chooser Who;
+        /// <summary>The one chosen there, as the page counts them, or −1.</summary>
+        public int Entry;
+        public bool Ready;
+    }
+
     /// <summary>
     /// The page to choose a Claimant on, before it is drawn: all of them by role and name, the one looked at, who has
     /// chosen whom, and what the great button does. The server decides (<see cref="ClientSession.Choosing"/>); looking at
@@ -46,7 +56,8 @@ namespace HollowCrown.Client
         private readonly ChooseEntry[] _entries;
         private readonly Chooser[] _by;
         private readonly int[] _first = new int[ClaimantCatalogue.Roles + 1];
-        private int _seen = -1;
+        private readonly ChooseSeat[] _seats = new ChooseSeat[2 * MatchFactory.MaxTeamSize];
+        private int _seen = -1, _size;
 
         public ChoosePage(GameContent content, WireContent wire)
         {
@@ -73,6 +84,11 @@ namespace HollowCrown.Client
         public bool Ready { get; private set; }
         /// <summary>Whom the server has down for the player, or −1.</summary>
         public int Chosen { get; private set; } = -1;
+        /// <summary>What friends join this match by, or nothing where there is no such thing: then the seats are nobody's to change either.</summary>
+        public string Code { get; private set; } = "";
+        /// <summary>The seats of both sides, the player's own side first.</summary>
+        public int Seats => 2 * _size;
+        public ref readonly ChooseSeat Seat(int index) => ref _seats[index];
         /// <summary>Counts what changed, for whoever draws it.</summary>
         public int Version { get; private set; }
 
@@ -91,6 +107,8 @@ namespace HollowCrown.Client
             Choosing choosing = session.Choosing;
             Array.Clear(_by, 0, _by.Length);
             (Chosen, Ready) = (-1, false);
+            Code = choosing.Room == 0 ? "" : RoomCode.ToText(choosing.Room);
+            _size = choosing.TeamSize;
             int others = 0;
             for (int t = 0; t < 2; t++)
                 for (int pick = 0; pick < choosing.TeamSize; pick++)
@@ -100,8 +118,10 @@ namespace HollowCrown.Client
                     bool own = team == session.Team && pick == session.Pick;
                     if (seat.Held && !own && !seat.Ready) others++;
                     int index = seat.Claimant == 0 ? -1 : Array.FindIndex(_entries, e => e.Archetype == seat.Claimant);
+                    Chooser who = own ? Chooser.Own : team == session.Team ? Chooser.Ally : Chooser.Enemy;
+                    _seats[(team == session.Team ? 0 : _size) + pick] = new ChooseSeat { Who = seat.Held ? who : Chooser.Nobody, Entry = index, Ready = seat.Ready };
                     if (index < 0) continue;
-                    _by[index] = own ? Chooser.Own : team == session.Team ? Chooser.Ally : Chooser.Enemy;
+                    _by[index] = who;
                     if (own) (Chosen, Ready) = (index, seat.Ready);
                 }
             if (Ready || first && Chosen >= 0) Looked = Chosen;
@@ -146,6 +166,15 @@ namespace HollowCrown.Client
                     Look(i, session);
                     return;
                 }
+        }
+
+        /// <summary>Moves to a seat nobody sits in, on either side; the server has the last word.</summary>
+        public bool Sit(int seat, ClientSession session)
+        {
+            if ((uint)seat >= (uint)Seats) throw new ArgumentOutOfRangeException(nameof(seat));
+            if (Code.Length == 0 || _seats[seat].Who != Chooser.Nobody) return false;
+            TeamId other = session.Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
+            return session.Move(seat < _size ? session.Team : other, seat % _size);
         }
 
         /// <summary>The great button: the last word, or taking it back.</summary>

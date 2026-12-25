@@ -40,9 +40,16 @@ namespace HollowCrown.Server
 
         /// <summary>
         /// Gives whoever comes new a seat that is free: while they choose the <see cref="ChoosingServer"/> does, in a match
-        /// it is a bot's. False when there is none. Whoever has a token has a seat.
+        /// it is a bot's. False when there is none. Whoever has a token has a seat, and gets that one whatever they ask for:
+        /// a game started again knows only the token. One that is no seat's goes on, for the match to refuse.
         /// </summary>
-        internal bool Seat(Hello hello) => Match == null || Match.IsOver || hello.Token != 0 || OpenSeats.Find(hello, Match.TeamSize, Match.IsOpen);
+        internal bool Seat(Hello hello)
+        {
+            if (Match == null || Match.IsOver) return true;
+            if (hello.Token == 0) return OpenSeats.Find(hello, Match.TeamSize, Match.IsOpen);
+            OpenSeats.Find(hello, Match.TeamSize, (team, pick) => Match.IsHeldBy(hello.Token, team, pick));
+            return true;
+        }
 
         internal void Enter(int peer, Hello hello)
         {

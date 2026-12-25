@@ -1,0 +1,155 @@
+using System;
+using HollowCrown.Client;
+using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static HollowCrown.View.PageParts;
+
+namespace HollowCrown.View
+{
+    /// <summary>
+    /// The page the game starts with where private matches are played, drawn from <see cref="HomePage"/>: a match of one's
+    /// own on the left, a friend's on the right, and under them the way back to the one the game was closed in, if there
+    /// is one. Clicks go by the layout last drawn, as the HUD's.
+    /// </summary>
+    public sealed class HomeView
+    {
+        private const float PlateWidth = 540f, PlateHeight = 380f, Inside = 36f;
+
+        private readonly HomePage _page;
+        private readonly VisualElement[] _bots = new VisualElement[3], _letters = new VisualElement[RoomCode.Length], _pressed;
+        private readonly Label[] _botWords = new Label[3], _letterWords = new Label[RoomCode.Length];
+        private readonly Label _openWords, _joinWords;
+        private int _version = -1;
+        private VisualElement? _over, _drawnOver;
+
+        /// <param name="root">The document's root.</param>
+        public HomeView(VisualElement root, HomePage page)
+        {
+            if (root == null) throw new ArgumentNullException(nameof(root));
+            _page = page ?? throw new ArgumentNullException(nameof(page));
+            Screen = Page(root, "home");
+            Screen.Add(Across(Line("Hollow Crown", 116, OwnHudView.Gold, bold: true), 110));
+            Screen.Add(Across(Line("The king is dead, and it is the household that goes to war for his throne.", 24, Quiet), 256));
+
+            VisualElement mine = Plate(400f, "A match of your own", "Against bots, or with friends: it gets a code to give them, and bots take the seats left over.");
+            Said = mine.Q<Label>("words");
+            mine.Add(At(Line("The bots", 17, Quiet), Inside, 178));
+            string[] names = { "Easy", "Medium", "Hard" };
+            for (int i = 0; i < _bots.Length; i++)
+            {
+                mine.Add(_bots[i] = At(PageParts.Button(148, 46), Inside + i * 158f, 206));
+                _bots[i].Add(_botWords[i] = Line(names[i], 19, OwnHudView.Text));
+            }
+            mine.Add(Open = At(PageParts.Button(464, 66), Inside, 282));
+            Open.Add(_openWords = Line("Open a match", 25, OwnHudView.Gold, bold: true));
+
+            VisualElement friends = Plate(980f, "A friend's match", "Type or paste the five letters your friend sees while choosing.");
+            for (int i = 0; i < _letters.Length; i++)
+            {
+                friends.Add(_letters[i] = At(PageParts.Button(80, 84), Inside + i * 96f, 172));
+                _letters[i].Add(_letterWords[i] = Line("", 46, OwnHudView.Text, bold: true));
+            }
+            friends.Add(Join = At(PageParts.Button(464, 66), Inside, 282));
+            Join.Add(_joinWords = Line("Join", 25, OwnHudView.Gold, bold: true));
+
+            Screen.Add(Return = At(PageParts.Button(620, 66), 650, 798));
+            Return.Add(ReturnWords = Line("", 25, OwnHudView.Gold, bold: true));
+            Screen.Add(Message = Across(Line("", 24, Glow), 900));
+            Screen.Add(Quit = At(PageParts.Button(220, 54), 1656, 990));
+            Quit.Add(Line("Leave the game", 19, OwnHudView.Text));
+            _pressed = new[] { Open, Join, Quit, _bots[0], _bots[1], _bots[2] };
+        }
+
+        public VisualElement Screen { get; }
+        /// <summary>What a match of one's own is.</summary>
+        public Label Said { get; }
+        public VisualElement Open { get; }
+        public VisualElement Join { get; }
+        public VisualElement Return { get; }
+        public Label ReturnWords { get; }
+        public Label Message { get; }
+        public VisualElement Quit { get; }
+        public VisualElement Bots(BotTier tier) => _bots[(int)tier];
+        public VisualElement LetterBox(int index) => _letters[index];
+        public Label Letter(int index) => _letterWords[index];
+
+        /// <summary>The pointer rests here: what can be pressed there lights up.</summary>
+        public void Point(Vector2? at) => _over = at is Vector2 place ? At(place) : null;
+
+        /// <summary>What a click here asks for; <paramref name="quit"/> when it is to leave the game.</summary>
+        public MatchWish? Click(Vector2 at, out bool quit)
+        {
+            VisualElement? on = At(at);
+            quit = on == Quit;
+            if (on == Open) return _page.Open();
+            if (on == Join) return _page.Join();
+            if (on == Return) return _page.Return();
+            int tier = on == null ? -1 : Array.IndexOf(_bots, on);
+            if (tier >= 0) _page.Ask((BotTier)tier);
+            return null;
+        }
+
+        private VisualElement? At(Vector2 place)
+        {
+            foreach (VisualElement box in _pressed) if (box.worldBound.Contains(place)) return box;
+            return _page.Left.Length > 0 && Return.worldBound.Contains(place) ? Return : null;
+        }
+
+        /// <summary>Draws the page as it stands; nothing when nothing has changed.</summary>
+        public void Apply()
+        {
+            if (_version == _page.Version && _drawnOver == _over) return;
+            (_version, _drawnOver) = (_page.Version, _over);
+            for (int i = 0; i < _bots.Length; i++)
+            {
+                bool chosen = i == (int)_page.Bots;
+                OwnHudView.Border(_bots[i], chosen ? OwnHudView.Gold : _bots[i] == _over ? Glow : OwnHudView.Trim);
+                _botWords[i].style.color = chosen ? OwnHudView.Gold : OwnHudView.Text;
+            }
+            for (int i = 0; i < _letters.Length; i++)
+            {
+                _letterWords[i].text = i < _page.Code.Length ? _page.Code.Substring(i, 1) : "";
+                OwnHudView.Border(_letters[i], i == _page.Code.Length && !_page.Waits ? Glow : OwnHudView.Trim); // the next one goes there
+            }
+            Show(Open, _openWords, !_page.Waits);
+            Show(Join, _joinWords, _page.MayJoin);
+            Show(Return, ReturnWords, _page.MayReturn);
+            Return.style.display = _page.Left.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            ReturnWords.text = "Back to your match " + _page.Left;
+            OwnHudView.Border(Quit, Quit == _over ? Glow : OwnHudView.Trim);
+            Message.text = _page.Message;
+        }
+
+        private void Show(VisualElement button, Label words, bool may)
+        {
+            OwnHudView.Border(button, !may ? OwnHudView.Trim : button == _over ? Glow : OwnHudView.Gold);
+            words.style.color = may ? OwnHudView.Gold : Quiet;
+        }
+
+        private VisualElement Plate(float left, string head, string words)
+        {
+            VisualElement plate = Sized(PageParts.At(HudOrnaments.Plate(new VisualElement(), OwnHudView.Trim), left, 366), PlateWidth, PlateHeight);
+            plate.Add(PageParts.At(Line(head, 32, OwnHudView.Gold, bold: true), Inside, 34));
+            Label said = PageParts.At(Words(words, 19, OwnHudView.Text), Inside, 84);
+            said.name = "words";
+            said.style.width = PlateWidth - 2f * Inside;
+            plate.Add(said);
+            Screen.Add(plate);
+            return plate;
+        }
+
+        private static T At<T>(T element, float left, float top) where T : VisualElement => PageParts.At(element, left, top);
+
+        /// <summary>In the middle of the page's width.</summary>
+        private static Label Across(Label label, float top)
+        {
+            label.style.position = Position.Absolute;
+            label.style.left = label.style.right = 44;
+            label.style.top = top;
+            label.style.unityTextAlign = TextAnchor.UpperCenter;
+            return label;
+        }
+    }
+}

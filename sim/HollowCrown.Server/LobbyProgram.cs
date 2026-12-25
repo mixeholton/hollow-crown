@@ -14,8 +14,9 @@ namespace HollowCrown.Server
             // Each room's seats, and a few connections more: for hellos to be turned away.
             using var transport = new LiteNetTransport(maxConnections: o.Lobby * 2 * o.Size + 10);
             var lobby = new Lobby(content, transport, new LobbyOptions { MaxRooms = o.Lobby, TeamSize = o.Size, Log = Console.WriteLine });
-            transport.Start(lobby, o.Port);
-            Console.WriteLine($"server: private {o.Size}v{o.Size} matches, {o.Lobby} at once, listening on UDP {transport.Port}, key {LiteNetTransport.Key}");
+            transport.Start(lobby, Program.IsBad(o) ? 0 : o.Port);
+            using LinkProxy? proxy = Program.BadLink(o, transport);
+            Console.WriteLine($"server: private {o.Size}v{o.Size} matches, {o.Lobby} at once, listening on UDP {proxy?.Port ?? transport.Port}, key {LiteNetTransport.Key}" + Program.Says(proxy, o));
             using var cancel = new CancellationTokenSource();
             Program.CancelWith(cancel, o);
             var host = new LobbyHost(lobby, transport);

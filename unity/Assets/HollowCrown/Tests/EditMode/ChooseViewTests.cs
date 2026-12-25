@@ -29,11 +29,14 @@ namespace HollowCrown.Tests
         private sealed class Ear : IClientTransport
         {
             public readonly List<(string, bool)> Choices = new List<(string, bool)>();
+            public readonly List<(TeamId, int)> Wishes = new List<(TeamId, int)>();
 
             public void Send(byte[] data, int count, bool reliable)
             {
                 var choice = new Choice();
                 if (choice.TryRead(new BitReader(data, count), Wire)) Choices.Add((Wire.Archetype(choice.Claimant), choice.Ready));
+                var wish = new SeatWish();
+                if (wish.TryRead(new BitReader(data, count))) Wishes.Add((wish.Team, wish.Pick));
             }
         }
 
@@ -47,6 +50,7 @@ namespace HollowCrown.Tests
         private ChoosePage _page = null!;
         private ChooseView _view = null!;
         private Ear _ear = null!;
+        private readonly List<string> _copied = new List<string>();
         private ClientSession _session = null!;
 
         [SetUp]
@@ -62,7 +66,8 @@ namespace HollowCrown.Tests
             _views = new UnitViews(_root.transform, materials);
             _portraits = new ClaimantPortraits(_root.transform, _views, materials.ForTeam(TeamId.Team1)!, TeamId.Team1);
             _page = new ChoosePage(Content, Wire);
-            _view = new ChooseView(_document.rootVisualElement, _page, _portraits, new UnitLooks(Content, Wire), _keys);
+            _view = new ChooseView(_document.rootVisualElement, _page, _portraits, new UnitLooks(Content, Wire), _keys, _copied.Add);
+            _copied.Clear();
             _ear = new Ear();
             _session = ChooseShot.Session(Content, (said, wire) =>
             {
@@ -165,6 +170,52 @@ namespace HollowCrown.Tests
             Assert.That((_view.Name.text, _view.ButtonText.text), Is.EqualTo(("Rook", "The enemy has chosen Rook")));
             Click(_view.Button);
             Assert.That(_ear.Choices, Is.Empty);
+        }
+
+        [Test]
+        public void Without_a_private_match_no_code_and_no_seats_are_shown()
+        {
+            Assert.That(_view.Strip.Root.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(_view.Strip.SeatAt(new Vector2(660f, 45f), _page), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void A_private_match_shows_its_code_and_who_sits_where()
+        {
+            _session = ChooseShot.Session(Content, (said, wire) =>
+            {
+                said.Room = 1234567;
+                said[TeamId.Team1, 3] = new ChoosingSeat { Held = true, Claimant = wire.ArchetypeIndex("claimant.wren"), Ready = true };
+                said[TeamId.Team2, 1] = new ChoosingSeat { Held = true };
+            }, _ear);
+            _page = new ChoosePage(Content, Wire);
+            _view.Screen.RemoveFromHierarchy();
+            _view = new ChooseView(_document.rootVisualElement, _page, _portraits, new UnitLooks(Content, Wire), _keys, _copied.Add);
+            _page.Update(_session);
+            for (int n = 0; n < 30 && !_view.IsWhole; n++) Draw();
+            Draw();
+            SeatsStrip strip = _view.Strip;
+            Assert.That((strip.CodeText.text, strip.Words(0).text, strip.Words(1).text, strip.Words(3).text, strip.Words(6).text), Is.EqualTo((RoomCode.ToText(1234567), "you", "bot", "", "...")));
+            Assert.That(strip.Picture(3).image, Is.SameAs(_portraits.Small("claimant.wren")).And.Not.Null);
+            Rect whole = _view.Screen.worldBound;
+            var parts = new List<VisualElement> { _view.Head, strip.Code, strip.Hint, _view.Portrait };
+            for (int i = 0; i < 10; i++) parts.Add(strip.Seat(i));
+            for (int i = 0; i < _page.Count; i++) parts.Add(_view.Tile(i));
+            for (int i = 0; i < parts.Count; i++)
+            {
+                Assert.That(whole.Contains(parts[i].worldBound.min) && whole.Contains(parts[i].worldBound.max), Is.True, i.ToString());
+                for (int j = 0; j < i && i < 14 + _page.Count; j++) Assert.That(parts[i].worldBound.Overlaps(parts[j].worldBound), Is.False, $"{i} and {j}");
+            }
+            foreach (Label label in new[] { strip.Over, strip.CodeText }) Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(strip.Seat(0).worldBound.xMin), label.text);
+
+            Click(strip.Seat(3));
+            Click(strip.Seat(0));
+            Assert.That(_ear.Wishes, Is.Empty, "taken");
+            Click(strip.Seat(7));
+            Click(strip.Seat(4));
+            Assert.That(_ear.Wishes, Is.EqualTo(new[] { (TeamId.Team2, 2), (TeamId.Team1, 4) }));
+            Click(strip.Code);
+            Assert.That((_copied.Single(), strip.Over.text), Is.EqualTo((RoomCode.ToText(1234567), "Copied")));
         }
 
         [Test]

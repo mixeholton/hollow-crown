@@ -16,6 +16,9 @@ starts the match with them, and easy bots, drawn from the whole fifty, take the 
 | `play.cmd nell` | any of the fifty, by first name: the list is below. Who is not in the standard ten takes the seat of their role |
 | `play.cmd --bots medium` | better bots: `easy`, `medium`, `hard` |
 | `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
+| `play.cmd --lobby` | the start page: open a match of your own (it gets a five-letter code), or join one by its code. The server is on this computer, so only windows here can join until there is one on the internet |
+| `play.cmd --lobby --two` | the same with two windows: open a match in one, click its code to copy it, paste it in the other with Ctrl+V |
+| `play.cmd --bad` | over a bad connection: 60 to 110 ms each way and 5 of 100 messages lost. Also with any of the above |
 
 **Alt+F4** leaves the game. The match goes on without you: in the black window, Enter takes you back to your seat, `q` and
 Enter ends it.
@@ -41,7 +44,7 @@ No time for fifty? These six use most of the words you asked for:
 | `play.cmd nell` | wires the enemy does not see; whoever is caught is hit harder |
 | `play.cmd hedda` | kill a beast, put its skin on (W): wolf, golem, raven and boar each do something else |
 
-The rest of the match is bots of the first ten. Only Vesper has her finished model; the others are stand-ins made of simple shapes.
+The rest of the match is bots of the first ten. Those ten have their finished models; the other forty are stand-ins made of simple shapes.
 
 ## Keys
 

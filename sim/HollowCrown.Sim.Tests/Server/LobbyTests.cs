@@ -199,6 +199,29 @@ public class LobbyTests
         Assert.That((again.State, one.Refusal), Is.EqualTo((ClientState.Joined, RefusalReason.Replaced)));
     }
 
+    /// <summary>A game started again knows its token and the room, but not which seat it was given or moved to.</summary>
+    [Test]
+    public void A_game_started_again_gets_its_own_seat_by_the_token_wherever_that_is()
+    {
+        var inn = new Inn(size: 3);
+        ClientSession one = inn.Come();
+        ClientSession friend = inn.Come(one.Room);
+        one.Move(TeamId.Team2, 2);
+        inn.Loop.Pump();
+        MatchServer match = inn.Begin(one.Room, (one, "vesper"), (friend, "rook"))!;
+        inn.Loop.Leave(one);
+        ClientSession again = inn.Come(one.Room, token: one.Token);
+        Assert.That((again.State, again.Team, again.Pick, again.Token, Played(match, again)),
+            Is.EqualTo((ClientState.Joined, TeamId.Team2, 2, one.Token, "claimant.vesper")));
+        Assert.That((match.Players, match.Refused), Is.EqualTo((2, 0)));
+        // A token of nothing here is no way into anybody's seat: it is forgotten, and a free seat taken as by anyone new.
+        ClientSession other = inn.Come(one.Room, TeamId.Team2, 2, token: one.Token ^ 1);
+        Assert.That((other.State, other.Token), Is.EqualTo((ClientState.Disconnected, 0ul)));
+        other.Retry();
+        inn.Loop.Pump();
+        Assert.That((other.State, other.Team, other.Pick), Is.EqualTo((ClientState.Joined, TeamId.Team2, 0)));
+    }
+
     [Test]
     public void Whoever_drops_while_choosing_comes_back_to_the_same_room()
     {
@@ -359,65 +382,117 @@ public class LobbyTests
     [Test]
     public void Over_the_network_two_rooms_play_at_once()
     {
-        using var transport = new LiteNetTransport(8);
-        var lobby = new Lobby(Content, transport, new LobbyOptions { TeamSize = 1, Match = _ => new ServerOptions { Bots = null } });
-        transport.Start(lobby, 0);
-        using var enough = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var host = new LobbyHost(lobby, transport);
-        var serving = new Thread(() => host.Run(enough.Token));
-        serving.Start();
-        var ends = new List<LiteNetClientTransport>();
-        var all = new List<ClientSession>();
-        ClientSession Come(uint room, TeamId team)
+        using var street = new Street(1);
+        ClientSession one = street.Come(0, TeamId.Team1), two = street.Come(one.Room, TeamId.Team1), alone = street.Come(0, TeamId.Team1);
+        Assert.That((two.Team, two.Room, alone.Room != one.Room), Is.EqualTo((TeamId.Team2, one.Room, true)));
+        one.Choose(Of("vesper"), true);
+        two.Choose(Of("rook"), true);
+        alone.Choose(Of("vesper"), true);
+        street.Until(() => street.All.TrueForAll(s => s.LatestTick > 10));
+        UnitId claimant = two.Claimant;
+        street.Ends[1].Reconnect(abrupt: true);
+        uint seen = two.LatestTick;
+        street.Until(() => two.State == ClientState.Joined && two.LatestTick > seen + 5);
+        Assert.That((two.Claimant, two.Stats.Reconnects), Is.EqualTo((claimant, 1)));
+        Assert.That((street.Lobby.Rooms.Count, street.Host.Times.Count > 10), Is.EqualTo((2, true)));
+    }
+
+    /// <summary>
+    /// The whole way of a private match with 60 to 110 ms each way and a tenth of the messages lost: opened, joined by the code, a seat
+    /// changed, chosen, played, dropped out of and come back to, and entered late.
+    /// </summary>
+    [Test]
+    public void Over_a_bad_link_a_private_match_goes_its_whole_way()
+    {
+        using var street = new Street(3, 60, 110, 10);
+        ClientSession one = street.Come(0, TeamId.Team1), two = street.Come(one.Room, TeamId.Team1);
+        Assert.That((two.Room, two.Team, two.Pick), Is.EqualTo((one.Room, TeamId.Team1, 1)));
+        Assert.That(two.Move(TeamId.Team2, 2), Is.True);
+        street.Until(() => (two.Team, two.Pick) == (TeamId.Team2, 2));
+        one.Choose(Of("vesper"), true);
+        two.Choose(Of("rook"), true);
+        street.Until(() => one.LatestTick > 60 && two.LatestTick > 60);
+        MatchServer match = street.Lobby.Find(one.Room)!.Match!;
+        Assert.That((Played(match, one), Played(match, two), two.Team, two.Pick), Is.EqualTo(("claimant.vesper", "claimant.rook", TeamId.Team2, 2)));
+
+        UnitId claimant = two.Claimant;
+        street.Ends[1].Reconnect(abrupt: true);
+        uint seen = two.LatestTick;
+        street.Until(() => two.State == ClientState.Joined && two.LatestTick > seen + 30);
+        ClientSession late = street.Come(one.Room, TeamId.Team2);
+        // The game started again: a new session with the token alone, while the old one lingers.
+        ClientSession again = street.Come(one.Room, TeamId.Team1, one.Token);
+        street.Until(() => again.LatestTick > 0 && late.LatestTick > 0 && one.State == ClientState.Refused);
+        Assert.That((two.Claimant, again.Claimant, again.Token, one.Refusal), Is.EqualTo((claimant, one.Claimant, one.Token, RefusalReason.Replaced)));
+        Assert.That((late.Team, late.Claimant == claimant, match.Players, street.Lobby.Rooms.Count), Is.EqualTo((TeamId.Team2, false, 3, 1)));
+        Assert.That(street.Lost, Is.GreaterThan(20), "it was a bad one");
+    }
+
+    /// <summary>A lobby on a real socket with its own thread, as the program runs it, and clients that come to it, over a bad link if told so.</summary>
+    private sealed class Street : IDisposable
+    {
+        private readonly LiteNetTransport _transport = new LiteNetTransport(12);
+        private readonly CancellationTokenSource _enough = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        private readonly LinkProxy? _link;
+        private readonly Thread _serving;
+        public readonly Lobby Lobby;
+        public readonly LobbyHost Host;
+        public readonly List<LiteNetClientTransport> Ends = new List<LiteNetClientTransport>();
+        public readonly List<ClientSession> All = new List<ClientSession>();
+
+        public Street(int size, int minMs = 0, int maxMs = 0, int loss = 0)
+        {
+            Lobby = new Lobby(Content, _transport, new LobbyOptions { TeamSize = size, Match = _ => new ServerOptions { Bots = null, RecordReplay = false } });
+            _transport.Start(Lobby, 0);
+            if (maxMs > 0) _link = new LinkProxy(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, _transport.Port), 0, minMs, maxMs, loss);
+            Host = new LobbyHost(Lobby, _transport);
+            _serving = new Thread(() => Host.Run(_enough.Token));
+            _serving.Start();
+        }
+
+        public long Lost => _link == null ? 0 : _link.Stats.ToServerDropped + _link.Stats.ToClientsDropped;
+
+        public ClientSession Come(uint room, TeamId team, ulong token = 0)
         {
             var end = new LiteNetClientTransport();
-            var session = new ClientSession(Wire, end, team, 0) { Room = room };
-            end.Connect(session, "127.0.0.1", transport.Port);
-            ends.Add(end);
-            all.Add(session);
-            Until(() => session.State == ClientState.Choosing);
+            var session = new ClientSession(Wire, end, team, 0, token) { Room = room };
+            end.Connect(session, "127.0.0.1", _link?.Port ?? _transport.Port);
+            Ends.Add(end);
+            All.Add(session);
+            Until(() => session.State == ClientState.Choosing || session.State == ClientState.Joined);
             return session;
         }
-        void Until(Func<bool> done)
+
+        public void Until(Func<bool> done)
         {
             while (!done())
             {
-                Assert.That(enough.IsCancellationRequested, Is.False, "too long");
-                foreach (LiteNetClientTransport end in ends) end.Poll();
-                foreach (ClientSession s in all) s.SendInput();
+                Assert.That(_enough.IsCancellationRequested, Is.False, "too long");
+                foreach (LiteNetClientTransport end in Ends) end.Poll();
+                foreach (ClientSession s in All) s.SendInput();
                 Thread.Sleep(1);
             }
         }
-        try
+
+        public void Dispose()
         {
-            ClientSession one = Come(0, TeamId.Team1), two = Come(one.Room, TeamId.Team1), alone = Come(0, TeamId.Team1);
-            Assert.That((two.Team, two.Room, alone.Room != one.Room), Is.EqualTo((TeamId.Team2, one.Room, true)));
-            one.Choose(Of("vesper"), true);
-            two.Choose(Of("rook"), true);
-            alone.Choose(Of("vesper"), true);
-            Until(() => all.TrueForAll(s => s.LatestTick > 10));
-            UnitId claimant = two.Claimant;
-            ends[1].Reconnect(abrupt: true);
-            uint seen = two.LatestTick;
-            Until(() => two.State == ClientState.Joined && two.LatestTick > seen + 5);
-            Assert.That((two.Claimant, two.Stats.Reconnects), Is.EqualTo((claimant, 1)));
+            _enough.Cancel();
+            _serving.Join();
+            foreach (LiteNetClientTransport end in Ends) end.Dispose();
+            _link?.Dispose();
+            _transport.Dispose();
+            _enough.Dispose();
         }
-        finally
-        {
-            enough.Cancel();
-            serving.Join();
-            foreach (LiteNetClientTransport end in ends) end.Dispose();
-        }
-        Assert.That((lobby.Rooms.Count, host.Times.Count > 10), Is.EqualTo((2, true)));
     }
 
     [Test]
     public void The_program_keeps_a_lobby_or_plays_one_match_and_not_both()
     {
         Assert.That((Program.Parse(new[] { "--lobby", "12" }).Lobby, Program.Parse(Array.Empty<string>()).Lobby), Is.EqualTo((12, 0)));
-        foreach (string[] other in new[] { new[] { "--choose", "0" }, new[] { "--pick", "nell" }, new[] { "--wait", "1" }, new[] { "--fight" }, new[] { "--fast" }, new[] { "--replay", "x" }, new[] { "--loss", "1" }, new[] { "--latency", "1-2" } })
+        foreach (string[] other in new[] { new[] { "--choose", "0" }, new[] { "--pick", "nell" }, new[] { "--wait", "1" }, new[] { "--fight" }, new[] { "--fast" }, new[] { "--replay", "x" } })
             Assert.Throws<ArgumentException>(() => Program.Parse(new[] { "--lobby", "2" }.Concat(other).ToArray()), other[0]);
         Assert.Throws<ArgumentException>(() => Program.Parse(new[] { "--lobby", "0" }));
+        Assert.That(Program.Parse(new[] { "--lobby", "2", "--loss", "1", "--latency", "1-2" }).Loss, Is.EqualTo(1), "over a bad link, though");
     }
 
     private sealed class Ear : IServerTransport

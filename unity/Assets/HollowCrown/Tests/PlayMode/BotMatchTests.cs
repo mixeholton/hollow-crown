@@ -33,6 +33,7 @@ namespace HollowCrown.Tests
         private UdpRelay? _relay;
         private ClientConnection? _other;
         private ClientRunner? _runner;
+        private HomeRunner? _home;
         private int _frameRate, _vSync;
         private string _seats = "";
         private readonly List<string> _warnings = new List<string>();
@@ -54,6 +55,12 @@ namespace HollowCrown.Tests
             Application.logMessageReceived -= Hear;
             if (_runner != null) Object.DestroyImmediate(_runner.gameObject);
             _runner = null;
+            if (_home != null)
+            {
+                if (_home.Match != null) Object.DestroyImmediate(_home.Match.gameObject);
+                Object.DestroyImmediate(_home.gameObject);
+            }
+            _home = null;
             _other?.Dispose();
             _other = null;
             _relay?.Dispose();
@@ -157,12 +164,92 @@ namespace HollowCrown.Tests
             Assert.That(scene.Looks[scene[me].Archetype].Id, Is.EqualTo("claimant.maud"));
         }
 
-        private static IEnumerator Until(double seconds, string what, Func<bool> done, Action? everyFrame = null)
+        /// <summary>
+        /// M9: a private match from the page to its end for this player: opened, a friend let in by its code, the seat changed
+        /// to the other side, played; the game closed and started again, back in the seat; and a code that is nobody's.
+        /// </summary>
+        [UnityTest, Timeout(120_000)]
+        public IEnumerator A_private_match_is_opened_joined_by_its_code_and_come_back_to()
+        {
+            _server = TestServer.Start(Port, size: 5, lobby: true);
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            (Color blue, Color red) = (FindMap().Materials.Team1!.color, FindMap().Materials.Team2!.color);
+            LaunchOptions options = LaunchOptions.Parse(new[] { "-hc-lobby", "127.0.0.1:" + Port });
+            HomeRunner home = _home = PlayerLaunch.StartHome(options, _seats);
+            yield return null;
+            yield return null;
+            Assert.That((home.Page!.Left, home.Match), Is.EqualTo(("", (ClientRunner?)null)));
+            yield return Click(home.View!.Screen, home.View.Open.worldBound.center, _mouse.leftButton);
+            yield return Until(15, "the page to choose on", () => home.Match?.Choose is { IsWhole: true });
+            ClientRunner runner = home.Match!;
+            ChooseView choose = runner.Choose!;
+            ChoosePage page = runner.Page!;
+            Assert.That((home.View.Screen.resolvedStyle.display, page.Code.Length), Is.EqualTo((DisplayStyle.None, 5)));
+            string code = page.Code;
+            Assert.That(HollowCrown.Net.RoomCode.TryParse(code, out uint room), Is.True);
+
+            _other = new ClientConnection(Content, "127.0.0.1", Port, TeamId.Team1, 0, null, new MatchWish(room, 0, HollowCrown.Sim.Bots.BotTier.Easy));
+            void Other() => _other.Frame(Now);
+            yield return Until(5, "the friend is seen", () => page.Seat(1).Who == Chooser.Ally, Other);
+            yield return Click(choose.Screen, choose.Strip.Seat(7).worldBound.center, _mouse.leftButton);
+            yield return Until(5, "sits on the other side", () => runner.Connection!.Session.Team == TeamId.Team2 && page.Seat(2).Who == Chooser.Own, Other);
+            int maud = Enumerable.Range(0, page.Count).Single(i => page[i].Definition.Id == "claimant.maud");
+            yield return Click(choose.Screen, choose.Tile(maud).worldBound.center, _mouse.leftButton);
+            yield return Until(5, "the server has her down", () => page.Chosen == maud, Other);
+            _other.Session.Choose(_other.Session.Wire.ArchetypeIndex("claimant.nell"), true);
+            yield return Click(choose.Screen, choose.Button.worldBound.center, _mouse.leftButton);
+            bool Playing() => home.Match?.Connection?.Session.State == ClientState.Joined && home.Match.Hud is { Shown: true } && home.Match.Views!.TryGet(home.Match.Connection.Session.Claimant, out _);
+            yield return Until(15, "in the match", Playing, Other);
+            UnitId mine = runner.Connection!.Session.Claimant;
+            Assert.That((runner.Connection.Link.View.Team, runner.Choose), Is.EqualTo((TeamId.Team2, (ChooseView?)null)));
+            Assert.That((FindMap().Materials.Team1!.color, FindMap().Materials.Team2!.color), Is.EqualTo((red, blue)), "the own side is blue on either side");
+            Assert.That(runner.GetComponentsInChildren<UIDocument>().Length, Is.EqualTo(1), "one panel");
+            Assert.That(Object.FindObjectsByType<AudioListener>().Length, Is.EqualTo(1), "and it is heard");
+            yield return Until(5, "a while played", () => runner.Connection.Link.Snapshots > 60, Other);
+            Assert.That((runner.Notice!.Shown, _other.Session.State), Is.EqualTo((false, ClientState.Joined)));
+            yield return Tap(_keyboard.escapeKey);
+            yield return null;
+            Assert.That(home.Match, Is.SameAs(runner), "Escape is not the way out of a match that runs");
+
+            Object.Destroy(runner.gameObject);
+            Object.Destroy(home.gameObject);
+            yield return null;
+            yield return null;
+            Assert.That(FindMap().Materials.Team1!.color, Is.EqualTo(blue), "as it was, for the next match");
+            home = _home = PlayerLaunch.StartHome(options, _seats);
+            yield return null;
+            yield return null;
+            Assert.That(home.Page!.Left, Is.EqualTo(code));
+            foreach (char c in "zzzzz") InputSystem.QueueTextEvent(_keyboard, c);
+            yield return null;
+            yield return null;
+            Assert.That(home.Page.Code, Is.EqualTo("ZZZZZ"));
+            yield return Tap(_keyboard.enterKey);
+            yield return Until(15, "told that nobody's match has this code", () => home.Match == null && home.Page.Message.StartsWith("No match has this code", StringComparison.Ordinal));
+            Assert.That(home.View!.Screen.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            yield return Click(home.View.Screen, home.View.Return.worldBound.center, _mouse.leftButton);
+            yield return Until(15, "back in the match", Playing);
+            Assert.That((home.Match!.Connection!.Session.Claimant, home.Match.Connection.Session.Team), Is.EqualTo((mine, TeamId.Team2)));
+            Assert.That(_warnings, Is.Empty);
+        }
+
+        /// <summary>Where the match of the page stands, for a wait that has run out.</summary>
+        private string Standing()
+        {
+            ClientRunner? runner = _home != null ? _home.Match : _runner;
+            if (runner == null) return "no match" + (_home != null ? ": " + _home.Page?.Message : "");
+            ClientConnection? to = runner.Connection;
+            if (to == null) return "no connection";
+            return $"{to.Session.State}, {to.Session.Refusal}, {to.Session.Team} {to.Session.Pick}, {to.Session.Claimant}, {to.Link.Snapshots} snapshots, tick {to.Link.LatestTick}, "
+                + $"{to.Scene.Count} units, panel {runner.Hud?.Shown}, dead {to.Link.Hud.IsDead}";
+        }
+
+        private IEnumerator Until(double seconds, string what, Func<bool> done, Action? everyFrame = null)
         {
             double end = Now + seconds;
             while (!done())
             {
-                Assert.That(Now, Is.LessThan(end), $"not within {seconds} s: {what}");
+                Assert.That(Now, Is.LessThan(end), $"not within {seconds} s: {what} ({Standing()})");
                 yield return null;
                 everyFrame?.Invoke();
             }
@@ -178,9 +265,12 @@ namespace HollowCrown.Tests
             yield return null;
         }
 
-        private IEnumerator Click(Vector2 place, ButtonControl button)
+        private IEnumerator Click(Vector2 place, ButtonControl button) =>
+            Click(_runner!.Hud!.Screen.parent, place, button); // the document's root: the panel itself is hidden while one chooses
+
+        private IEnumerator Click(VisualElement page, Vector2 place, ButtonControl button)
         {
-            Rect whole = _runner!.Hud!.Screen.parent.worldBound; // the document's root: the panel itself is hidden while one chooses
+            Rect whole = page.worldBound;
             var pixel = new Vector2((place.x - whole.x) / whole.width * Screen.width, (1f - (place.y - whole.y) / whole.height) * Screen.height);
             Set(_mouse.position, pixel, queueEventOnly: true);
             yield return null;
