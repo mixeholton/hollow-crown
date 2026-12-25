@@ -162,7 +162,7 @@ public class OwnAdviceTests
         var nodes = new List<TreeNode>();
         columns = RegaliaTree.Write(Piece(piece), slots, nodes);
         Assert.That(nodes[0].Left, Is.EqualTo(Shop.PriceFor(slots, Piece(piece), out _)), "the shop's own price");
-        return string.Join("\n", nodes.Select(n => $"{new string(' ', n.Row)}{n.Piece.Id.Substring(8)} {n.Left}{(n.Held ? " held" : "")}{(n.Done ? " done" : "")} at {n.Column}"));
+        return string.Join("\n", nodes.Select(n => FormattableString.Invariant($"{new string(' ', n.Row)}{n.Piece.Id.Substring(8)} {n.Left}{(n.Held ? " held" : "")}{(n.Done ? " done" : "")} at {n.Column}")));
     }
 
     [Test]

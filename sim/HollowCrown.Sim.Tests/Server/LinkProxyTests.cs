@@ -24,12 +24,12 @@ public class LinkProxyTests
         public Echo()
         {
             _socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-            _socket.ReceiveTimeout = 50;
             _thread = new Thread(() =>
             {
                 var buffer = new byte[2048];
                 while (_running)
                 {
+                    if (!Waits(_socket)) continue;
                     EndPoint from = new IPEndPoint(IPAddress.Any, 0);
                     int n;
                     try
@@ -58,11 +58,16 @@ public class LinkProxyTests
         }
     }
 
+    /// <summary>
+    /// Whether a datagram is there, after 50 ms at most. Not by a receive that times out: on Windows what arrives at
+    /// that very moment is lost.
+    /// </summary>
+    private static bool Waits(Socket socket) => socket.Poll(50_000, SelectMode.SelectRead);
+
     private static Socket Client()
     {
         var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         s.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        s.ReceiveTimeout = 2000;
         return s;
     }
 
@@ -75,9 +80,9 @@ public class LinkProxyTests
         var got = new List<int>();
         var buffer = new byte[2048];
         var clock = Stopwatch.StartNew();
-        client.ReceiveTimeout = 50;
         while (got.Count < expected && clock.ElapsedMilliseconds < ms)
         {
+            if (!Waits(client)) continue;
             try
             {
                 int n = client.Receive(buffer);

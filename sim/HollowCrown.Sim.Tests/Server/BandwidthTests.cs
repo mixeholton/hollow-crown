@@ -117,7 +117,7 @@ public class BandwidthTests
         BandwidthStats b = server.SeatBandwidth(TeamId.Team2, 1);
         var lines = log.Report();
         Assert.That(lines, Has.Count.EqualTo(1));
-        Assert.That(lines[0], Does.StartWith($"  Team2 pick 1: down {b.BytesDown / 2.0 / 1000:F1} kB/s (match {b.MeanDown / 1000:F1}, p95 "));
+        Assert.That(lines[0], Does.StartWith(FormattableString.Invariant($"  Team2 pick 1: down {b.BytesDown / 2.0 / 1000:F1} kB/s (match {b.MeanDown / 1000:F1}, p95 ")));
         Assert.That(lines[0], Does.Not.Contain("wire"), "no transport given");
         Assert.That(log.Report(), Is.Empty, "no time passed");
         for (int t = 0; t < 30; t++)
@@ -126,7 +126,7 @@ public class BandwidthTests
             client.Pump();
             client.Send();
         }
-        Assert.That(log.Report()[0], Does.StartWith($"  Team2 pick 1: down {(server.SeatBandwidth(TeamId.Team2, 1).BytesDown - b.BytesDown) / 1000.0:F1} kB/s"),
+        Assert.That(log.Report()[0], Does.StartWith(FormattableString.Invariant($"  Team2 pick 1: down {(server.SeatBandwidth(TeamId.Team2, 1).BytesDown - b.BytesDown) / 1000.0:F1} kB/s")),
             "only the last second's");
         server.OnDisconnected(1);
         for (int t = 0; t < 30; t++) server.Tick();

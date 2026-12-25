@@ -1,5 +1,4 @@
 using System;
-using System.Buffers;
 using System.Collections.Generic;
 using HollowCrown.Client;
 using HollowCrown.Server;
@@ -34,14 +33,19 @@ internal sealed class Loopback : IServerTransport
             if (!Up) return;
             _loop.Sent++;
             if (!reliable && _loop.Lost()) return;
-            // Pooled, so a client's sends cost nothing here and its own allocation can be measured.
-            byte[] copy = ArrayPool<byte>.Shared.Rent(count);
+            byte[] copy = _loop.Rent(count);
             Buffer.BlockCopy(data, 0, copy, 0, count);
             _loop._toServer.Add((Peer, copy, count, _loop.Due(reliable)));
         }
     }
 
+    private const int BufferBytes = 2048, Buffers = 64;
     private readonly List<Link> _links = new List<Link>();
+    /// <summary>
+    /// Made beforehand, so a client's sends cost nothing here and its own allocation can be measured. Its own: the shared
+    /// pool is as full as the tests that ran before have left it.
+    /// </summary>
+    private readonly Stack<byte[]> _free = new Stack<byte[]>(Buffers);
     private readonly List<(int Peer, byte[] Data, int Count, double Due)> _toServer = new List<(int, byte[], int, double)>();
     private readonly List<(int Peer, byte[] Data, bool Reliable, double Due)> _toClients = new List<(int, byte[], bool, double)>();
     private readonly Pcg32 _jitter = new Pcg32(13, 7);
@@ -61,6 +65,13 @@ internal sealed class Loopback : IServerTransport
     public double DelaySeconds { get; set; }
     /// <summary>Up to this much longer for an unreliable message (so they can arrive out of order).</summary>
     public double JitterSeconds { get; set; }
+
+    public Loopback()
+    {
+        for (int i = 0; i < Buffers; i++) _free.Push(new byte[BufferBytes]);
+    }
+
+    private byte[] Rent(int count) => count <= BufferBytes && _free.TryPop(out byte[]? buffer) ? buffer : new byte[Math.Max(count, BufferBytes + 1)];
 
     private bool Lost() => LossPercent > 0 && _random.NextInt(100) < LossPercent;
 
@@ -106,7 +117,7 @@ internal sealed class Loopback : IServerTransport
             foreach (var (peer, data, count, _) in toServer)
             {
                 Server!.OnReceived(peer, data, count);
-                ArrayPool<byte>.Shared.Return(data);
+                if (data.Length == BufferBytes) _free.Push(data);
                 any = true;
             }
             var toClients = _toClients.FindAll(m => m.Due <= Now).ToArray();
