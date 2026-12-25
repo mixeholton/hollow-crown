@@ -113,6 +113,7 @@ public class ClientSelfTests
         if (c.Health != (s.IsDead ? 0 : Quantize.ToWhole(s.Health)) || c.MaxHealth != Quantize.ToWhole(s.MaxHealth) ||
             c.Resource != Quantize.ToWhole(s.Resource)) return "health or resource";
         if (c.DraughtTicks != s.DraughtTicks) return "draught";
+        if (MathF.Abs(c.Reach - s.Reach) > 0.0051f) return "reach";
         if (c.Calling != s.Calling) return "role";
         if (c.LastAttackedAtTick != s.LastAttackedAtTick) return "last hit";
         if (c.Order.Type != s.Order.Type || c.Order.Target != s.Order.Target || c.Order.Slot != s.Order.Slot ||

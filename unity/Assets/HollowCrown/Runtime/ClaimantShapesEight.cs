@@ -269,7 +269,10 @@ namespace HollowCrown.View
             mesh.Colour = PalaceProps.Hex(0x5E4A5E);
             mesh.Bar(V(0f, 0.05f, 0f), V(0f, 0.11f, 0f), 0.31f, 0.27f, 14);
             Mannikin(mesh, V(0f, 0.1f, 0f), 0.68f, PalaceProps.Hex(0xC8AE92));
-            Shine(mesh, Ember, () => mesh.Box(V(0.05f, 0.42f, 0.09f), 0.06f, 0.06f, 0.02f));
+            mesh.Colour = side; // a cap and a little cape: whose it is has to be read from above
+            mesh.Bar(V(0f, 0.63f, 0f), V(0f, 0.76f, -0.02f), 0.15f, 0.05f, 9);
+            mesh.Bar(V(0f, 0.41f, -0.01f), V(0f, 0.53f, 0f), 0.19f, 0.09f, 9);
+            Shine(mesh, Ember, () => mesh.Box(V(0.05f, 0.34f, 0.1f), 0.06f, 0.06f, 0.02f));
             mesh.Colour = Steel;
             mesh.Bar(V(0.3f, 0.66f, 0.26f), V(-0.2f, 0.3f, -0.18f), 0.013f, 0.006f, 5);
             mesh.Colour = side;

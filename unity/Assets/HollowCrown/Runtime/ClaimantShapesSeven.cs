@@ -142,16 +142,16 @@ namespace HollowCrown.View
             mesh.Colour = Iron;
             mesh.Bar(V(-0.24f, 1.78f, 0f), V(-0.56f, 1.86f, -0.04f), 0.025f, 0.02f, 5);
             mesh.Colour = Wood * 0.9f; // the frame on her back
-            mesh.Box(V(0f, 0.62f, -0.36f), 0.56f, 0.86f, 0.2f);
+            mesh.Box(V(0f, 0.62f, -0.31f), 0.56f, 0.86f, 0.18f);
             mesh.Colour = side;
-            mesh.Bar(V(-0.31f, 1.5f, -0.36f), V(0.31f, 1.5f, -0.36f), 0.1f, 0.1f, 8);
+            mesh.Bar(V(-0.31f, 1.5f, -0.31f), V(0.31f, 1.5f, -0.31f), 0.1f, 0.1f, 8);
             Color[] metals = { copper, Iron * 1.5f, brass, copper * 0.8f, Steel };
             for (int i = 0; i < 5; i++)
             {
                 float x = i % 2 == 0 ? -0.15f : 0.16f, y = 0.72f + 0.16f * i;
                 mesh.Colour = metals[i];
-                mesh.Bar(V(x, y, -0.46f), V(x, y, -0.54f), 0.13f - 0.01f * i, 0.11f - 0.01f * i, 10);
-                mesh.Bar(V(x, y - 0.12f, -0.5f), V(x, y - 0.26f, -0.5f), 0.018f, 0.014f, 4);
+                mesh.Bar(V(x, y, -0.4f), V(x, y, -0.47f), 0.13f - 0.01f * i, 0.11f - 0.01f * i, 10);
+                mesh.Bar(V(x, y - 0.12f, -0.43f), V(x, y - 0.26f, -0.43f), 0.018f, 0.014f, 4);
             }
             mesh.Colour = brass; // a kettle at her side
             mesh.Bar(V(-0.36f, 0.74f, -0.14f), V(-0.36f, 0.92f, -0.14f), 0.12f, 0.09f, 9);
@@ -227,6 +227,8 @@ namespace HollowCrown.View
             });
             Shine(mesh, Ember, () => mesh.Bar(V(0f, 0.035f, 0f), V(0f, 0.05f, 0f), 0.26f, 0.25f, 12));
             Bun(mesh, V(0f, 0.05f, 0f), 0.24f, 0.24f);
+            mesh.Colour = side; // a band baked round it
+            mesh.Bar(V(0f, 0.13f, 0f), V(0f, 0.18f, 0f), 0.275f, 0.25f, 12);
         }
     }
 }

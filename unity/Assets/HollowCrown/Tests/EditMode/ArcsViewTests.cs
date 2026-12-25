@@ -37,8 +37,8 @@ namespace HollowCrown.Tests
             _materials = GreyboxMaterials.CreateDefault();
             _root = new GameObject("Root");
             _wire = new WireContent(Content);
-            MatchConfig config = MatchConfig.Standard(1, 3);
-            config.Team1 = new[] { "claimant.emeric" };
+            MatchConfig config = MatchConfig.Standard(3, 3);
+            config.Team1 = new[] { "claimant.emeric", "claimant.grael", "claimant.sorrel" };
             _session = MatchFactory.Create(Content, config);
             _units = new UnitScene(new UnitLooks(Content, _wire));
             _casts = new CastScene(new EffectLooks(Content, _wire));
@@ -112,7 +112,8 @@ namespace HollowCrown.Tests
             Show();
             AimView.Shape thread = _view.Threads.Single(l => l.Shown);
             float[] ends = { Corner(thread, -1f, 0f).X - all[0].Position.X, Corner(thread, 1f, 0f).X - all[0].Position.X };
-            Assert.That(ends, Is.EquivalentTo(new[] { 0f, 2f }).Within(0.05f));
+            Unit other = all.Skip(1).Single(u => u.Thread.IsTied); // they have pushed each other about a little since
+            Assert.That(ends.OrderBy(x => Mathf.Abs(x)), Is.EqualTo(new[] { 0f, other.Position.X - all[0].Position.X }).Within(0.05f));
             Assert.That(thread.Object.transform.position.y, Is.EqualTo(ArcsView.ThreadLift).Within(0.01f));
             Assert.That((_view.Lines.Count(l => l.Shown), thread.Material.GetColor("_BaseColor").a), Is.EqualTo((0, 1f)));
         }

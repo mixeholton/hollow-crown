@@ -46,6 +46,8 @@ namespace HollowCrown.Sim.Bots
         public bool Casting;
         /// <summary>Free to start a cast: not stunned, silenced or knocked up.</summary>
         public bool CanCast;
+        /// <summary>How far it can attack now.</summary>
+        public float Reach;
 
         /// <summary>How long the draught it is under still works; 0 for none.</summary>
         public long DraughtTicks;
@@ -80,6 +82,7 @@ namespace HollowCrown.Sim.Bots
             Order = unit.Order;
             Casting = unit.Casting.IsActive;
             CanCast = unit.CanCast(tick);
+            Reach = unit.Stats.Get(StatId.AttackRange);
             DraughtTicks = unit.Regalia.DraughtTicks(tick);
             Cask = unit.Cask.Pool;
             Notes = unit.Chord.Count;

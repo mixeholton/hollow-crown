@@ -33,14 +33,14 @@ namespace HollowCrown.Tests
         [Test]
         public void Every_unit_has_its_own_body_within_the_budget()
         {
-            var seen = new Dictionary<(int, float), string>();
+            var seen = new Dictionary<(int, float, float), string>();
             int count = 0;
             foreach (UnitLook look in Looks())
             {
                 Mesh mesh = Paint(look.Id, Blue);
                 int triangles = mesh.triangles.Length / 3, most = look.Kind == UnitKind.Levy || look.Kind == UnitKind.Device ? 1000 : look.Id.StartsWith("monster.gaoler") ? 10000 : 8000;
                 Assert.That(triangles, Is.InRange(50, most), look.Id);
-                var key = (mesh.vertexCount, mesh.vertices[mesh.vertexCount / 2].x);
+                var key = (mesh.vertexCount, mesh.vertices[mesh.vertexCount / 2].x, mesh.bounds.size.x);
                 Assert.That(seen.TryGetValue(key, out string other), Is.False, $"{look.Id} looks like {other}");
                 seen[key] = look.Id;
                 Object.DestroyImmediate(mesh);

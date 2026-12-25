@@ -10,12 +10,35 @@ the other nine seats.
 |---|---|
 | `play.cmd` | Vesper, whole screen, easy bots |
 | `play.cmd ilse` | another Claimant: brakka, mordaunt, vesper, ilse, sorrel (one side); grael, kesh, quill, rook, wren (the other). Your own side is always blue |
-| `play.cmd tobias` | one of the five new ones: tobias (tank, takes Brakka's seat), linnet (assassin, Mordaunt's), ysolt (mage, Vesper's), gawen (marksman, Ilse's), blaise (support, Sorrel's). Their bodies are simple stand-ins |
+| `play.cmd nell` | any of the fifty, by first name: the list is below. Who is not in the standard ten takes the seat of their role |
 | `play.cmd vesper --bots medium` | better bots: `easy`, `medium`, `hard` |
 | `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
 
 **Alt+F4** leaves the game. The match goes on without you: in the black window, Enter takes you back to your seat, `q` and
 Enter ends it.
+
+## The fifty
+
+| Role | Names |
+|---|---|
+| Solo lane | brakka, grael, tobias, bram, wat, hob, osric, cuthbert, godwin, hugh |
+| Hunter | kesh, mordaunt, linnet, maud, corvin, rolf, wilmot, dunstan, hedda, nell |
+| Middle | quill, vesper, ysolt, aldous, lambert, emeric, isolde, cecily, griselda, pell |
+| Carry | ilse, rook, gawen, lenore, piers, rafe, fulk, tamsin, ambrose, osmund |
+| Support | sorrel, wren, blaise, perrin, edith, joan, agnes, beatrice, gisela, mabel |
+
+No time for fifty? These six use most of the words you asked for:
+
+| | What to try |
+|---|---|
+| `play.cmd aldous` | acid (Q) and fire (W): the longer somebody stands in the acid, the harder the fire burns them |
+| `play.cmd emeric` | lightning: set two or three rods (Q), then let it run (W) along the lines between them |
+| `play.cmd maud` | rats and poison: she lets them out and they run at whom she strikes |
+| `play.cmd corvin` | darkness: a cloud of soot nobody outside sees into |
+| `play.cmd nell` | wires the enemy does not see; whoever is caught is hit harder |
+| `play.cmd hedda` | kill a beast, put its skin on (W): wolf, golem, raven and boar each do something else |
+
+The rest of the match is bots of the first ten. Only Vesper has her finished model; the others are stand-ins made of simple shapes.
 
 ## Keys
 
@@ -96,6 +119,9 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 13. **The kinds of Hound and Gaoler:** the strip under the clock says which comes next. Did you ever go for one because of its kind, or
     leave one? Could you tell them apart by their looks? Did either team get five Hounds or three Gaolers, and did you feel it?
 
+14. **The new Claimants:** which one did you understand without reading? Which did you not understand at all? Small pictures over a
+    head show what was left on somebody (acid, a chain, a count of blows): did they help, or were there too many?
+
 Not in yet, so no need to write them down: more effects.
 
 ## The first round: what to look at
@@ -116,6 +142,6 @@ again exactly.
 
 ## Known, no need to write down
 
-Only Vesper has her finished model; the other nine are simple stand-ins that walk and strike but have no clips of their own for
+Only Vesper has her finished model; the other forty-nine are simple stand-ins that walk and strike but have no clips of their own for
 their abilities. No settings and no menu. A bush or a tower can hide the
 ground behind it. Selling in the shop is one click and cannot be undone.

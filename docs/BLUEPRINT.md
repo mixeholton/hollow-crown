@@ -499,6 +499,11 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   Last Bell (5 m) mostly met nobody. **[Certain]** The same 200 matches before and after: Ysolt 38 % to 45 %. Still open: bots
   aim what lands late (Falling Star, Conjunction) at where a walking enemy is, not where it will be, so Ysolt is worth
   more in a person's hands than her 41 % says **[Likely]**.
+  *A stance (`BotStance`, with the forty):* Rook's bots plant the ballista for a Claimant or a structure in its long reach, at half
+  health or more and with no enemy Claimant within 6 m, and pack it up for one within 3.5 m, at 35 % health, or with nothing left to shoot
+  at. Planted they cast only at what stands 2 m inside the reach, or the bolt throws it out. `BotSelf.Reach` is the attack range with
+  everything in it, the same on the server and from a snapshot. **[Certain]** The same 200 matches: she won 58 % with it and 50 %
+  without, 4.8 kills a match instead of 3.7. **[Likely]** that it helps: the wins alone could still be chance.
   **Reading a balance run:** a Claimant's rate is against the others of its role, so a weak one lifts the rest: look at the
   pairs. And 200 matches are few: the left side won 86, 89 and 84 of 200 in three runs, 210 of 400 in the next; and in
   900 matches cut at 8 minutes it was 0.04 +- 0.10 kills ahead.

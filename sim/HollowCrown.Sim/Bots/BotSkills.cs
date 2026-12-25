@@ -92,7 +92,7 @@ namespace HollowCrown.Sim.Bots
 
         /// <summary>
         /// Casts the first ready, affordable ability that can reach a sensible target. True if it did. Abilities
-        /// that plant a stance (Rook's ballista) are left alone: judging when to plant needs more than this.
+        /// that plant a stance (Rook's ballista) are left alone: <see cref="BotStance"/> judges when to plant.
         /// </summary>
         /// <param name="lead">Aims where a walking target will be, seen so many ticks late; at where it was seen if negative.</param>
         public static bool TryCast(BotContext context, BotSelf me, in Sighting target, int lead = -1)

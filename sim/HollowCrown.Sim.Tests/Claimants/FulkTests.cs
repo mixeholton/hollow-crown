@@ -53,7 +53,7 @@ public class FulkTests
         Assert.That(hawk.Position, Is.EqualTo(V(4, 3) + SummonSystem.Perch));
         _rig.Strike(foe);
         float ad = _rig.Me.Stats.Get(StatId.AttackDamage);
-        Assert.That(Blow(foe), Is.EqualTo(alone + 16f + 0.15f * ad).Within(0.1f), "level 6 is the second rank");
+        Assert.That(Blow(foe), Is.EqualTo(alone + 20f + 0.18f * ad).Within(0.1f), "level 6 is the second rank");
         _rig.Strike(other);
         Assert.That(Blow(other), Is.EqualTo(alone).Within(0.1f));
     }

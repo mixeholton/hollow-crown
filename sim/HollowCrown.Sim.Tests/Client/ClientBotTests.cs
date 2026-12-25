@@ -190,9 +190,10 @@ public class ClientBotTests
         Assert.That(busy, Is.GreaterThan(3000));
         Assert.That(planned, Is.GreaterThan(5000), "plans that take bots off their lanes");
         // It is told health and places rounded, so a plan right on an edge may part them; and whoever is sent, goes on.
-        Assert.That(partings, Is.LessThanOrEqualTo(5), "its team brain plans as the server's");
+        // Over 16 line-ups they part 2 to 11 times and agree on 94 % or more; with health read 2 % too low, on 87 % or less.
+        Assert.That(partings, Is.LessThanOrEqualTo(12), "its team brain plans as the server's");
         Assert.That(bottick - planSame, Is.LessThan(bottick / 200));
-        Assert.That(share, Is.GreaterThan(0.85));
+        Assert.That(share, Is.GreaterThan(0.93));
         Assert.That(kinds, Is.SupersetOf(new[] { CommandType.Move, CommandType.Attack, CommandType.Cast, CommandType.Buy, CommandType.LevelUp }));
     }
 

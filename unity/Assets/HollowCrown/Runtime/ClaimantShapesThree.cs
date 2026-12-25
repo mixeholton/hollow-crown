@@ -189,7 +189,7 @@ namespace HollowCrown.View
             mesh.Bar(V(0f, 0.24f, -0.06f), V(0f, 0.22f, 0.2f), 0.17f, 0.1f, 7);
             mesh.Bar(V(0f, 0.24f, 0.18f), V(0f, 0.17f, 0.44f), 0.1f, 0.02f, 6);
             mesh.Colour = side;
-            mesh.Bar(V(0f, 0.23f, 0.12f), V(0f, 0.23f, 0.19f), 0.145f, 0.125f, 7);
+            mesh.Bar(V(0f, 0.245f, 0.04f), V(0f, 0.235f, 0.19f), 0.17f, 0.13f, 7); // a wide collar
             mesh.Colour = Skin * 0.9f;
             for (int s = -1; s <= 1; s += 2) mesh.Bar(V(0.06f * s, 0.3f, 0.2f), V(0.1f * s, 0.43f, 0.18f), 0.02f, 0.05f, 6);
             Eyes(mesh, 0.05f, 0.24f, 0.32f, 0.028f);
@@ -222,6 +222,7 @@ namespace HollowCrown.View
             mesh.Colour = side;
             mesh.Bar(V(0f, 0.3f, 0f), V(0f, 0.4f, 0f), 0.09f, 0.13f, 7);
             mesh.Bar(V(0f, 1.44f, 0f), V(0f, 1.5f, 0f), 0.08f, 0.03f, 6);
+            for (int s = -1; s <= 1; s += 2) mesh.Bar(V(0f, 1.43f, 0f), V(0.24f * s, 1.32f, 0f), 0.085f, 0.07f, 6); // a cloth thrown over its top
         }
 
         private static Vector3 Oval(float turn, float size) =>

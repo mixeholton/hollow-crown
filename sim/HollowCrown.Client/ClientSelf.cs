@@ -21,6 +21,7 @@ namespace HollowCrown.Client
         private readonly ClaimantKits _kits;
         private readonly RegaliaCatalogue _regalia;
         private readonly int _blocking;
+        private readonly int _reach;
 
         public ClientSelf(GameContent content, WireContent wire)
         {
@@ -30,6 +31,7 @@ namespace HollowCrown.Client
             _kits = new ClaimantKits(content, wire);
             // The statuses that stop a cast, as Unit.CanCast reads them, by their bit in the snapshot.
             _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
+            while (OwnStats.Id(_reach) != Sim.Stats.StatId.AttackRange) _reach++;
         }
 
         /// <summary>
@@ -71,6 +73,7 @@ namespace HollowCrown.Client
             self.Casting = v.CastingSlot(tick) >= 0;
             self.CanCast = (v.Statuses & _blocking) == 0;
             self.DraughtTicks = p.DraughtTicks;
+            self.Reach = p.Stats[_reach] / (float)OwnStats.Scale;
             for (int s = 0; s < AbilitySlots.Count; s++)
                 self.Abilities[s] = new BotAbility { Definition = _kits.At(v.Archetype, s, p), Rank = p.Ranks[s], ReadyAtTick = tick + p.CooldownTicks[s] };
             for (int s = 0; s < Inventory.Slots; s++) self.Regalia[s] = p.Regalia[s] == 0 ? null : _regalia[p.Regalia[s] - 1];

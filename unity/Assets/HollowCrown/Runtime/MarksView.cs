@@ -131,7 +131,7 @@ namespace HollowCrown.View
                 Badge badge = _badges[Count++];
                 badge.Say(in m);
                 float row = Mathf.Min(all, MostOverOne) * (Side + Gap) - Gap;
-                badge.style.translate = new Translate(Mathf.Round(frame.center.x - row * 0.5f + before * (Side + Gap)), Mathf.Round(frame.y - Side - Foot - 2f * Rim));
+                badge.style.translate = new Translate(Mathf.Round(frame.center.x - row * 0.5f) + before * (Side + Gap), Mathf.Round(frame.y - Side - Foot - 2f * Rim));
             }
             for (int i = shown; i < Count; i++) _badges[i].style.display = DisplayStyle.Flex;
             for (int i = Count; i < shown; i++) _badges[i].style.display = DisplayStyle.None;

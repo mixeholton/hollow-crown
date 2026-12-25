@@ -56,6 +56,11 @@ namespace HollowCrown.Tests
             config.Team1 = new[] { "claimant.hob" };
             _session = MatchFactory.Create(Content, config);
             for (int t = 0; t < 4; t++) _session.Match.Step();
+            var mine = new OwnHud(Content, _wire); // nothing is laid out before the HUD knows whose it is
+            var snapshot = new Snapshot();
+            snapshot.Capture(_session.World, TeamId.Team1, _wire);
+            mine.Update(snapshot, Hob.Id);
+            hud.Apply(mine);
         }
 
         [TearDown]

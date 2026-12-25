@@ -70,6 +70,11 @@ namespace HollowCrown.Sim.Bots
             if (me.Order.Type == OrderType.Recall && !UnderThreat(context)) return;
             if (BotSpells.TryUse(context, _seat)) return;
             if (BotDevices.TrySetDown(context, _seat, _reasoner.Current?.Name == "retreat")) return;
+            if (BotStance.Hold(context, context.Tick - _lastCastTick >= _comboGapTicks, Profile.Leads ? Profile.ReactionTicks : -1, out bool cast))
+            {
+                if (cast) _lastCastTick = context.Tick;
+                return;
+            }
             _reasoner.Think(context);
         }
 
