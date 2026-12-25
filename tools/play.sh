@@ -10,6 +10,7 @@
 #   tools/play.sh --film [FILE] [--check]   no match but one that was played, to look at again: the newest in playtests/, or
 #                           this file. Those the game keeps itself are in the game: --lobby, Your matches
 #   tools/play.sh ... --bad   the same over a bad connection: 60 to 110 ms each way, and 5 of 100 messages lost
+#   tools/play.sh ... --set NAME=CHOICE   with this setting in place of your own, by its name in settings.txt; again for more
 #   tools/play.sh --check   plays nothing: starts the same, without a window, and saves a picture 20 s into the match
 #   tools/play.sh --measure [WIDTHxHEIGHT]   plays nothing: a staged team fight without a window, and what its frames cost;
 #                           fails when a budget of docs/BLUEPRINT.md §4 is broken (docs/PERFORMANCE.md); 2560x1440
@@ -18,8 +19,8 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film=
-usage() { sed -n '4,17p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=()
+usage() { sed -n '4,18p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
@@ -28,6 +29,7 @@ while [ $# -gt 0 ]; do
     --lobby) lobby=1; shift ;;
     --film) film=newest; shift
       case "${1:-}" in *.hcr) film=$1; shift ;; esac ;;
+    --set) [ $# -ge 2 ] || usage; sets+=("$2"); shift 2 ;;
     --bad) bad=(--latency 60-110 --loss 5); shift ;;
     --measure) check=1 port=7771 bots=hard measure=2560x1440; shift
       case "${1:-}" in [0-9]*x[0-9]*) measure=$1; shift ;; esac ;;
@@ -71,8 +73,14 @@ fi
 
 windows() { command -v cygpath >/dev/null && cygpath -w "$1" || echo "$1"; } # a path as the game and .NET read it
 name="playtests/$(date +%Y-%m-%d_%H%M%S)"
+set_to=()
+if [ ${#sets[@]} -gt 0 ]; then
+  mkdir -p "$name.set"
+  printf '%s\n' "${sets[@]}" > "$name.set/settings.txt"
+  set_to=(-hc-settings "$(windows "$root/$name.set")")
+fi
 if [ -n "$film" ]; then # no server: the game plays it again by itself
-  options=(-logFile "$(windows "$root/$name.film.log")" -hc-film "$(windows "$(realpath "$film")")")
+  options=(-logFile "$(windows "$root/$name.film.log")" -hc-film "$(windows "$(realpath "$film")")" "${set_to[@]}")
   [ "$check" -eq 0 ] || options+=(-batchmode -hc-picture "$(windows "$root/$name.film.png")" -hc-picture-after 60)
   echo "looking at $film. Escape: the list of your matches. Alt+F4 leaves the game."
   code=0
@@ -128,7 +136,7 @@ play() {
   round=$((round + 1))
   code=0
   for i in "${!seats[@]}"; do
-    options=(-logFile "$(windows "$root/$name.${seats[$i]}-$round.log")")
+    options=(-logFile "$(windows "$root/$name.${seats[$i]}-$round.log")" "${set_to[@]}")
     if [ "$lobby" -eq 0 ]; then options+=(-hc-join "127.0.0.1:$port" -hc-seat "${places[$i]}"); else options+=(-hc-lobby "127.0.0.1:$port"); fi
     [ "$check$lobby" != 11 ] || options+=(-hc-code "$(code_for "$i")")
     [ ${#seats[@]} -eq 1 ] || options+=(-hc-window 1280x720)

@@ -19,10 +19,17 @@ starts the match with them, and easy bots, drawn from the whole fifty, take the 
 | `play.cmd --lobby` | the start page: open a match of your own (it gets a five-letter code), or join one by its code. The server is on this computer, so only windows here can join until there is one on the internet |
 | `play.cmd --lobby --two` | the same with two windows: open a match in one, click its code to copy it, paste it in the other with Ctrl+V |
 | `play.cmd --film` | look at the newest match again that was played here with `play.cmd` |
+| `play.cmd --set Colours=1` | with this setting in place of your own, by its name in `settings.txt`; the choices count from 0. Also with any of the above |
 | `play.cmd --bad` | over a bad connection: 60 to 110 ms each way and 5 of 100 messages lost. Also with any of the above |
 
 **Alt+F4** leaves the game. The match goes on without you: in the black window, Enter takes you back to your seat, `q` and
 Enter ends it.
+
+**Settings.** Escape in a match, or **Settings** on the start page of `play.cmd --lobby`: volume, music, frames per second,
+resolution, camera, colours for the colour blind, and on the second side your own keys and how each ability is cast (key and
+click, on letting go, at once). The match goes on behind it. Escape again goes back; **Leave the match** is there too. If
+it runs slowly, lower the world resolution first. They are kept in `%USERPROFILE%\AppData\LocalLow`, in the game's
+folder, as `settings.txt`: delete it and all is as at the start.
 
 **Look at a match again.** Every match you play to its end is kept. `play.cmd --lobby`, then **Your matches**, then click
 one. The buttons are over your own panel, and these keys do the same:
@@ -165,6 +172,6 @@ again exactly.
 
 ## Known, no need to write down
 
-Only Vesper has her finished model; the other forty-nine are simple stand-ins that walk and strike but have no clips of their own for
-their abilities. No settings and no menu. A bush or a tower can hide the
+The first ten have their finished models; the other forty are simple stand-ins that walk and strike but have no clips of their own for
+their abilities. Brakka's raised wall is a plain block. A bush or a tower can hide the
 ground behind it. Selling in the shop is one click and cannot be undone.

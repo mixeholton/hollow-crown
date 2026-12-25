@@ -20,8 +20,6 @@ namespace HollowCrown.View
         public const int Voices = 24;
         /// <summary>Of the whole: how loud the music is beside the rest.</summary>
         public const float MusicShare = 0.8f;
-        private const string VolumeKey = "volume", MusicKey = "music";
-        private const float Step = 0.1f, FirstVolume = 0.8f;
 
         private struct Voice
         {
@@ -36,9 +34,12 @@ namespace HollowCrown.View
         private readonly AudioSource[] _layers = new AudioSource[MusicScene.Layers];
         private readonly SoundRoom _room = new SoundRoom();
         private readonly InputAction? _music, _quieter, _louder;
+        private readonly GameSettings _settings;
 
-        public SoundView(Transform parent, SoundBook book, InputActionMap? keys = null)
+        /// <param name="settings">How loud the player has it, also while it plays; as at first when null.</param>
+        public SoundView(Transform parent, SoundBook book, InputActionMap? keys = null, GameSettings? settings = null)
         {
+            _settings = settings ?? new GameSettings();
             if (book == null) throw new ArgumentNullException(nameof(book));
             _root = new GameObject("Sound");
             _root.transform.SetParent(parent, false);
@@ -61,14 +62,9 @@ namespace HollowCrown.View
             _music = keys?.FindAction(ControlBindings.Music);
             _quieter = keys?.FindAction(ControlBindings.Quieter);
             _louder = keys?.FindAction(ControlBindings.Louder);
-            Volume = PlayerPrefs.GetFloat(VolumeKey, FirstVolume);
-            MusicOn = PlayerPrefs.GetInt(MusicKey, 1) != 0;
             Focused = Application.isFocused;
         }
 
-        /// <summary>0 to 1: everything.</summary>
-        public float Volume { get; private set; }
-        public bool MusicOn { get; private set; }
         public bool Focused { get; set; }
         /// <summary>Voices sounding now.</summary>
         public int Sounding { get; private set; }
@@ -107,16 +103,17 @@ namespace HollowCrown.View
             for (int i = 0; i < Voices; i++) _voices[i].Left -= seconds;
             for (int i = 0; i < scene.Count; i++) Play(in scene[i]);
             Sounding = 0;
+            float sounds = _settings.SoundShare;
             for (int i = 0; i < Voices; i++)
             {
                 if (_voices[i].Left <= 0f) continue;
                 Sounding++;
-                _voices[i].Source.volume = _voices[i].Gain * _room.For(_voices[i].Rank);
+                _voices[i].Source.volume = _voices[i].Gain * _room.For(_voices[i].Rank) * sounds;
             }
-            float share = MusicOn ? MusicShare * _room.For(SoundRank.Ambience) : 0f;
+            float share = _settings.MusicShare * MusicShare * _room.For(SoundRank.Ambience);
             for (int i = 0; i < _layers.Length; i++)
-                _layers[i].volume = music.Gain((MusicLayer)i) * ((MusicLayer)i == MusicLayer.Wind ? 1f : share);
-            AudioListener.volume = Focused && !Application.isBatchMode ? Volume * Volume : 0f;
+                _layers[i].volume = music.Gain((MusicLayer)i) * ((MusicLayer)i == MusicLayer.Wind ? sounds : share);
+            AudioListener.volume = Focused && !Application.isBatchMode ? _settings.Volume : 0f;
         }
 
         private void Play(in SceneSound s)
@@ -135,7 +132,7 @@ namespace HollowCrown.View
             v.Source.clip = clip;
             v.Source.pitch = s.Pitch;
             v.Source.panStereo = s.Pan;
-            v.Source.volume = s.Gain * _room.For(s.Rank);
+            v.Source.volume = s.Gain * _room.For(s.Rank) * _settings.SoundShare;
             v.Source.Play();
         }
 
@@ -153,18 +150,11 @@ namespace HollowCrown.View
 
         private void Keys()
         {
-            if (_music != null && _music.WasPressedThisFrame()) Set(Volume, !MusicOn);
-            if (_quieter != null && _quieter.WasPressedThisFrame()) Set(Volume - Step, MusicOn);
-            if (_louder != null && _louder.WasPressedThisFrame()) Set(Volume + Step, MusicOn);
-        }
-
-        /// <summary>Remembered for the next game.</summary>
-        public void Set(float volume, bool music)
-        {
-            Volume = Mathf.Clamp01(Mathf.Round(volume * 10f) / 10f);
-            MusicOn = music;
-            PlayerPrefs.SetFloat(VolumeKey, Volume);
-            PlayerPrefs.SetInt(MusicKey, music ? 1 : 0);
+            int before = _settings.Version;
+            if (_music != null && _music.WasPressedThisFrame()) _settings.ToggleMusic();
+            if (_quieter != null && _quieter.WasPressedThisFrame()) _settings[Setting.Loudness]--;
+            if (_louder != null && _louder.WasPressedThisFrame()) _settings[Setting.Loudness]++;
+            if (_settings.Version != before) _settings.Save();
         }
 
         public void Dispose()

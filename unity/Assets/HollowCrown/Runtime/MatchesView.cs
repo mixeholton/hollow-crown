@@ -90,7 +90,7 @@ namespace HollowCrown.View
                 if (i >= _page.Shown) continue;
                 MatchRow row = _page[i];
                 (_results[i].text, _who[i].text, _lengths[i].text, _when[i].text) = (row.Result, row.Who, row.Length, row.When);
-                _results[i].style.color = row.Match.Won ? ChooseView.Friend : row.Match.IsDraw ? OwnHudView.Text : ChooseView.Foe;
+                _results[i].style.color = row.Match.Won ? SideColours.Friend : row.Match.IsDraw ? OwnHudView.Text : SideColours.Foe;
                 _rows[i].style.opacity = row.Plays ? 1f : 0.5f;
                 OwnHudView.Border(_rows[i], _rows[i] == _over ? Glow : OwnHudView.Trim);
             }

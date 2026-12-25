@@ -79,7 +79,7 @@ namespace HollowCrown.View
                 Board.Add(column);
                 Label total = _totals[team];
                 total.style.fontSize = 18;
-                total.style.color = (Color)(team == 0 ? UnitBarsView.AllyColour : UnitBarsView.EnemyColour);
+                total.style.color = (Color)(team == 0 ? SideColours.Ally : SideColours.Enemy);
                 total.style.unityFontStyleAndWeight = FontStyle.Bold;
                 total.style.marginBottom = 6;
                 column.Add(total);
@@ -193,7 +193,7 @@ namespace HollowCrown.View
             tally.style.fontSize = 22;
             tally.style.unityFontStyleAndWeight = FontStyle.Bold;
             tally.style.unityTextAlign = TextAnchor.MiddleCenter;
-            tally.style.color = (Color)(own ? UnitBarsView.AllyColour : UnitBarsView.EnemyColour);
+            tally.style.color = (Color)(own ? SideColours.Ally : SideColours.Enemy);
             screen.Add(tally);
             return tally;
         }

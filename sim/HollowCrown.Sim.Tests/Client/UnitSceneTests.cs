@@ -329,5 +329,15 @@ public class UnitSceneTests
         Assert.That((scene.Count, scene.AppearedCount, scene.GoneCount), Is.EqualTo((0, 0, shown)));
         scene.Update(link.Interpolator);
         Assert.That((scene.Count, scene.AppearedCount, scene.GoneCount), Is.EqualTo((shown, shown, 0)), "and back");
+
+        scene.TellAgain();
+        scene.Update(link.Interpolator);
+        Assert.That((scene.Count, scene.AppearedCount, scene.GoneCount), Is.EqualTo((shown, shown, 0)), "everyone has come, and nobody is told to have left");
+        Assert.That(Enumerable.Range(0, shown).Select(scene.Appeared), Is.EquivalentTo(Enumerable.Range(0, shown).Select(i => scene[i].Id)));
+        scene.Update(link.Interpolator);
+        Assert.That((scene.AppearedCount, scene.GoneCount), Is.EqualTo((0, 0)), "once");
+        scene.TellAgain();
+        scene.Update(empty);
+        Assert.That((scene.AppearedCount, scene.GoneCount), Is.EqualTo((0, shown)), "who did leave is told");
     }
 }

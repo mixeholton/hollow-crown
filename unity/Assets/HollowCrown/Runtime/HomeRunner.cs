@@ -35,6 +35,11 @@ namespace HollowCrown.View
         /// <summary>The match the player is in, or asks to be; null on the page.</summary>
         public ClientRunner? Match { get; private set; }
 
+        /// <summary>How the player has the game: set before the object starts, or else read from its folder.</summary>
+        public GameSettings? Settings { get; set; }
+        /// <summary>The settings over the page.</summary>
+        public SettingsDoor? Door { get; private set; }
+
         /// <summary>The server; before the object starts.</summary>
         /// <param name="seats">Where the seat is remembered, for the game started again; the game's own folder when null.</param>
         public void At(string host, int port, string? seats = null) => (_host, _port, _seats) = (host, port, seats ?? "");
@@ -44,6 +49,9 @@ namespace HollowCrown.View
             Application.runInBackground = true;
             string own = _seats.Length == 0 ? Application.persistentDataPath : _seats;
             _shelf = System.IO.Path.Combine(own, MatchShelf.Name); // one for all copies of the game
+            Settings ??= GameSettings.Load(own);
+            ScreenSettings.Apply(Settings);
+            Door = new SettingsDoor(transform, Settings);
             _folder = SeatFolder.Take(own);
             _seats = _folder.Folder;
             // The game's ear is the page's, which outlasts every match: a match finds it and makes none (SoundView).
@@ -64,6 +72,7 @@ namespace HollowCrown.View
             if (Page == null || View == null || _driver == null) return;
             Hear(Keyboard.current);
             if (Match != null) Follow(Match, Page, View);
+            else if (Door!.IsOpen) Door.Frame(_keyboard, Mouse.current, Screen.width, Screen.height);
             else if (List != null) Look(List);
             else if (Asked(Page, View) is MatchWish wish) Go(wish);
             View.Apply();
@@ -80,7 +89,7 @@ namespace HollowCrown.View
 
         private void Typed(char letter)
         {
-            if (Match == null && List == null) Page?.Type(letter);
+            if (Match == null && List == null && Door is { IsOpen: false }) Page?.Type(letter);
         }
 
         private MatchWish? Asked(HomePage page, HomeView view)
@@ -97,6 +106,7 @@ namespace HollowCrown.View
             MatchWish? wish = view.Click(at.Value, out bool quit);
             if (quit) Application.Quit();
             if (view.Matches.worldBound.Contains(at.Value)) OpenList();
+            if (view.Settings.worldBound.Contains(at.Value) && !page.Waits) Door!.Open();
             return wish;
         }
 
@@ -112,6 +122,7 @@ namespace HollowCrown.View
             var holder = new GameObject("Client");
             holder.SetActive(false); // it joins when it starts
             Match = holder.AddComponent<ClientRunner>();
+            Match.Settings = Settings;
             how(Match);
             holder.SetActive(true);
         }
@@ -163,7 +174,8 @@ namespace HollowCrown.View
                 return;
             }
             ClientSession session = match.Connection.Session;
-            if (session.State == ClientState.Refused) Leave(match, match.Connection.Notice.Detail);
+            if (match.Menu is { Door: { Leaves: true } }) Leave(match, "");
+            else if (session.State == ClientState.Refused) Leave(match, match.Connection.Notice.Detail);
             else if (_driver!.CancelPressed && (session.State != ClientState.Joined || session.IsOver)) Leave(match, "");
             else if (!_inside && (session.State == ClientState.Choosing || session.State == ClientState.Joined))
             {
@@ -189,6 +201,7 @@ namespace HollowCrown.View
             _map?.Disable();
             _map?.Dispose();
             _map = null;
+            Door?.Dispose();
             _folder?.Dispose();
             _folder = null;
             (_driver, View, Page) = (null, null, null); // its document is a child of this object and goes with it

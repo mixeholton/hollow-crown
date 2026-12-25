@@ -22,7 +22,6 @@ namespace HollowCrown.View
         /// <summary>A Claimant's own abilities, in the first slots.</summary>
         private const int Kit = 4;
         private const float TileWidth = 92f, TileHeight = 138f, Gap = 7f, Left = 44f, RightWidth = 800f;
-        internal static readonly Color Friend = new Color(0.36f, 0.58f, 0.95f), Foe = new Color(0.90f, 0.33f, 0.28f);
 
         private readonly ChoosePage _page;
         private readonly ClaimantPortraits _portraits;
@@ -45,7 +44,7 @@ namespace HollowCrown.View
             _page = page ?? throw new ArgumentNullException(nameof(page));
             _portraits = portraits ?? throw new ArgumentNullException(nameof(portraits));
             _looks = looks ?? throw new ArgumentNullException(nameof(looks));
-            for (int s = 0; s < _keys.Length; s++) _keys[s] = keys.FindAction(ControlBindings.Ability(s), true).GetBindingDisplayString();
+            for (int s = 0; s < _keys.Length; s++) _keys[s] = KeyPress.NameOf(keys.FindAction(ControlBindings.Ability(s), true));
             Screen = PageParts.Page(root, "choose");
             Screen.Add(Head = At(Line("Choose your Claimant", 34, OwnHudView.Gold, bold: true), Left, 22));
             Strip = new SeatsStrip(Screen, copy);
@@ -194,8 +193,8 @@ namespace HollowCrown.View
             Color colour = by switch
             {
                 Chooser.Own => OwnHudView.Gold,
-                Chooser.Ally => Friend,
-                Chooser.Enemy => Foe,
+                Chooser.Ally => SideColours.Friend,
+                Chooser.Enemy => SideColours.Foe,
                 _ => i == _page.Looked || i == _hovered && !_page.Ready ? Glow : OwnHudView.Trim,
             };
             OwnHudView.Border(_tiles[i], colour);

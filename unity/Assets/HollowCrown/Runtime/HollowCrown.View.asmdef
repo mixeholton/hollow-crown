@@ -5,7 +5,9 @@
     "HollowCrown.Sim",
     "HollowCrown.Net",
     "HollowCrown.Client",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

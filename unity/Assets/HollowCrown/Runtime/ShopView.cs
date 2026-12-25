@@ -59,7 +59,7 @@ namespace HollowCrown.View
             Window.style.display = DisplayStyle.None;
             screen.Add(Window);
 
-            var title = new Label("Regalia (" + keys.FindAction(ControlBindings.Shop, true).GetBindingDisplayString() + ")");
+            var title = new Label("Regalia (" + KeyPress.NameOf(keys.FindAction(ControlBindings.Shop, true)) + ")");
             title.style.fontSize = 20;
             title.style.color = OwnHudView.Gold;
             title.style.unityFontStyleAndWeight = FontStyle.Bold;

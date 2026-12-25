@@ -169,17 +169,20 @@ namespace HollowCrown.Tests
         }
 
         [Test]
-        public void New_controls_for_a_new_claimant_keep_the_cast_modes_and_the_marker_serial_grows()
+        public void New_controls_for_a_new_claimant_cast_as_the_player_has_set_it_and_the_marker_serial_grows()
         {
             var wire = new WireContent(Content);
-            var controls = new ClientControls(new ClaimantKits(Content, wire), new ControlsDriver(_map));
+            var settings = new GameSettings();
+            var controls = new ClientControls(new ClaimantKits(Content, wire), new ControlsDriver(_map), settings);
             Assert.That(controls.Ready(UnitId.None, TeamId.Team1), Is.Null);
 
             var first = new UnitId(3, 1);
             PlayerControls one = controls.Ready(first, TeamId.Team1)!;
             Assert.That(controls.Ready(first, TeamId.Team1), Is.SameAs(one), "the same Claimant keeps its controls");
-            one.Modes[2] = CastMode.Quick;
-            one.QuickAttackMove = true;
+            settings.SetCast(2, CastMode.Quick);
+            settings[Setting.QuickAttackMove] = 1;
+            controls.Ready(first, TeamId.Team1);
+            Assert.That((one.Modes[2], one.Modes[1], one.QuickAttackMove), Is.EqualTo((CastMode.Quick, CastMode.Normal, true)), "at once");
             one.Frame(0, Vec2.Zero, true, new Vec2(5, 5), Pointed.None);
             one.Secondary();
             one.Secondary();

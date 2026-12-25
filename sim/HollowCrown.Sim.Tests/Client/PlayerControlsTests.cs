@@ -225,7 +225,7 @@ public class PlayerControlsTests
         c.Primary();
         Command cast = Only(c);
         Assert.That((cast.Type, cast.Unit, cast.Slot, cast.Target, cast.Point), Is.EqualTo((CommandType.Cast, Me, 0, Foe, AtFoe.Position)));
-        Assert.That(c.Aiming, Is.EqualTo(-1));
+        Assert.That((c.Aiming, c.IsAiming), Is.EqualTo((-1, false)));
         Assert.That(c.Marker.Kind, Is.EqualTo(MarkerKind.None), "a cast is no click marker: the indicator showed it");
     }
 
@@ -343,9 +343,9 @@ public class PlayerControlsTests
         PlayerControls c = Grael(AtFoe);
         c.AbilityDown(0, false);
         c.AttackMoveKey();
-        Assert.That((c.Aiming, c.AimingAttackMove), Is.EqualTo((-1, true)), "attack-move takes over the aim");
+        Assert.That((c.Aiming, c.AimingAttackMove, c.IsAiming), Is.EqualTo((-1, true, true)), "attack-move takes over the aim");
         c.AbilityDown(1, false);
-        Assert.That((c.Aiming, c.AimingAttackMove), Is.EqualTo((1, false)));
+        Assert.That((c.Aiming, c.AimingAttackMove, c.IsAiming), Is.EqualTo((1, false, true)));
         c.AbilityDown(99, false);
         c.AbilityDown(-1, false);
         Assert.That(c.Aiming, Is.EqualTo(1), "a slot there is not changes nothing");

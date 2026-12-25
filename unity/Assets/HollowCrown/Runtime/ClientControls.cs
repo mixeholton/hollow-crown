@@ -17,10 +17,13 @@ namespace HollowCrown.View
     public sealed class ClientControls
     {
         private readonly ClaimantKits _kits;
+        private readonly GameSettings _settings;
         private int _serialBase;
 
-        public ClientControls(ClaimantKits kits, ControlsDriver driver)
+        /// <param name="settings">How the player casts; as at first when null.</param>
+        public ClientControls(ClaimantKits kits, ControlsDriver driver, GameSettings? settings = null)
         {
+            _settings = settings ?? new GameSettings();
             _kits = kits ?? throw new ArgumentNullException(nameof(kits));
             Driver = driver ?? throw new ArgumentNullException(nameof(driver));
         }
@@ -46,22 +49,25 @@ namespace HollowCrown.View
         }
 
         /// <summary>
-        /// The controls for this Claimant: the same ones while it is the same, new ones (keeping the cast modes) when
+        /// The controls for this Claimant: the same ones while it is the same, new ones when
         /// it changes. Null for no Claimant.
         /// </summary>
         public PlayerControls? Ready(UnitId me, TeamId team)
         {
             if (me.IsNone) return null;
-            if (Controls != null && Controls.Me == me && Controls.Team == team) return Controls;
+            if (Controls != null && Controls.Me == me && Controls.Team == team) return Heed(Controls);
             var made = new PlayerControls(_kits, me, team);
-            if (Controls != null)
-            {
-                Array.Copy(Controls.Modes, made.Modes, made.Modes.Length);
-                made.QuickAttackMove = Controls.QuickAttackMove;
-                _serialBase += Controls.Marker.Serial;
-            }
+            if (Controls != null) _serialBase += Controls.Marker.Serial;
             Controls = made;
-            return made;
+            return Heed(made);
+        }
+
+        /// <summary>Casts as the player has it set now.</summary>
+        private PlayerControls Heed(PlayerControls controls)
+        {
+            for (int slot = 0; slot < KeyTable.Abilities; slot++) controls.Modes[slot] = _settings.Cast(slot);
+            controls.QuickAttackMove = _settings.QuickAttackMove;
+            return controls;
         }
 
         /// <summary>

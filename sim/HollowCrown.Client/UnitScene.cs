@@ -176,6 +176,7 @@ namespace HollowCrown.Client
         private readonly UnitId[] _appeared = new UnitId[Snapshot.MaxUnits];
         private readonly UnitId[] _gone = new UnitId[2 * Snapshot.MaxUnits];
         private readonly bool[] _fell = new bool[2 * Snapshot.MaxUnits];
+        private bool _anew;
 
         public UnitScene(UnitLooks looks)
         {
@@ -225,6 +226,12 @@ namespace HollowCrown.Client
             return _fell[index];
         }
 
+        /// <summary>
+        /// Whoever draws it starts with nothing: the next update tells everyone drawn as come. Nobody is told as gone for it,
+        /// since nobody left.
+        /// </summary>
+        public void TellAgain() => _anew = true;
+
         /// <param name="interpolator">Every unit's place and facing this frame.</param>
         /// <param name="own">The player's own Claimant's instead, once it has one.</param>
         public void Update(SnapshotInterpolator interpolator, OwnMotion? own = null)
@@ -272,11 +279,13 @@ namespace HollowCrown.Client
 
                 int slot = i.Id.Index;
                 _drawn[slot] = true;
-                if (_shown[slot] == i.Id) continue;
-                if (!_shown[slot].IsNone) _gone[GoneCount++] = _shown[slot];
+                bool stays = _shown[slot] == i.Id;
+                if (stays && !_anew) continue;
+                if (!stays && !_shown[slot].IsNone) _gone[GoneCount++] = _shown[slot];
                 _shown[slot] = i.Id;
                 _appeared[AppearedCount++] = i.Id;
             }
+            _anew = false;
             for (int slot = 0; slot < _shown.Length; slot++)
             {
                 if (_drawn[slot]) _drawn[slot] = false;

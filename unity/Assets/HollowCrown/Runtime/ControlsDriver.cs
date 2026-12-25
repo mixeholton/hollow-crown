@@ -15,7 +15,7 @@ namespace HollowCrown.View
     public sealed class ControlsDriver
     {
         private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _shop, _score, _cameraCentre, _cameraLock;
-        private readonly InputAction[] _abilities = new InputAction[ControlBindings.AbilityKeys.Length];
+        private readonly InputAction[] _abilities = new InputAction[KeyTable.Abilities];
 
         public ControlsDriver(InputActionMap map)
         {

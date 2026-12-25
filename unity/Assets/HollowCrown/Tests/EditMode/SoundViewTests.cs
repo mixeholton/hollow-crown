@@ -110,23 +110,27 @@ namespace HollowCrown.Tests
         }
 
         [Test]
-        public void The_volume_goes_by_tenths_and_is_remembered()
+        public void The_volume_and_the_music_go_by_the_settings_while_they_play()
         {
-            float volume = _view.Volume;
-            bool music = _view.MusicOn;
-            try
+            var settings = new GameSettings();
+            using var view = new SoundView(_parent.transform, Book, null, settings);
+            var sounds = new SoundScene(Book, new EffectLooks(Content, Wire));
+            var music = new MusicScene();
+            (float Drone, float Wind) Heard()
             {
-                _view.Set(0.3f, false);
-                using (var next = new SoundView(_parent.transform, Book)) Assert.That((next.Volume, next.MusicOn), Is.EqualTo((0.3f, false)));
-                _view.Set(-1f, true);
-                Assert.That((_view.Volume, _view.MusicOn), Is.EqualTo((0f, true)));
-                _view.Set(1.04f, true);
-                Assert.That(_view.Volume, Is.EqualTo(1f));
+                for (int i = 0; i < 600; i++) music.Update(1f / 30f, true, false, 300.0, 0f, BarSide.Neutral);
+                view.Apply(sounds, music, 1f / 30f);
+                return (view.LayerVolume(MusicLayer.Drone), view.LayerVolume(MusicLayer.Wind));
             }
-            finally
-            {
-                _view.Set(volume, music);
-            }
+            (float drone, float wind) = Heard();
+            Assert.That(drone > 0.05f && wind > 0.05f, Is.True);
+            settings[Setting.Music] = 5;
+            Assert.That((double)Heard().Drone, Is.EqualTo(drone / 4.0).Within(1e-4));
+            Assert.That((double)Heard().Wind, Is.EqualTo(wind).Within(1e-4), "the wind is no music");
+            settings[Setting.Sounds] = 0;
+            Assert.That((Heard().Wind, Heard().Drone > 0f), Is.EqualTo((0f, true)));
+            settings.ToggleMusic();
+            Assert.That(Heard().Drone, Is.Zero);
         }
 
         private sealed class Match

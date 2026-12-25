@@ -134,7 +134,7 @@ namespace HollowCrown.Tests
             rig.Run(0f);
             Assert.That((rig.View.Cell(1).Own.text, Up(rig.View.Cell(1).Own), Up(rig.View.Cell(1).Enemy)), Is.EqualTo(("×1", true, false)));
             Assert.That((rig.View.Cell(0).Enemy.text, Up(rig.View.Cell(0).Own), Up(rig.View.Cell(0).Enemy)), Is.EqualTo(("3:00", false, true)));
-            Assert.That((rig.View.Title.text, rig.View.Title.resolvedStyle.color), Is.EqualTo(("The enemy has killed the Gaoler of Lashes", (Color)UnitBarsView.EnemyColour)));
+            Assert.That((rig.View.Title.text, rig.View.Title.resolvedStyle.color), Is.EqualTo(("The enemy has killed the Gaoler of Lashes", (Color)SideColours.Enemy)));
         }
 
         [TestCase(1920, 1080)]

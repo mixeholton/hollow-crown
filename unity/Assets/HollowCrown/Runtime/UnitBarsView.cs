@@ -21,8 +21,7 @@ namespace HollowCrown.View
     {
         public static readonly Color32
             Frame = new Color32(10, 9, 14, 225), ShieldColour = new Color32(222, 224, 236, 255), ResourceColour = new Color32(46, 80, 196, 255),
-            OwnColour = new Color32(92, 200, 92, 255), AllyColour = new Color32(104, 188, 255, 255), EnemyColour = new Color32(214, 62, 54, 255),
-            NeutralColour = new Color32(226, 158, 62, 255), ProtectedColour = new Color32(140, 140, 148, 255),
+            ProtectedColour = new Color32(140, 140, 148, 255),
             MarkColour = new Color32(250, 250, 255, 255), MarkedColour = new Color32(255, 116, 96, 255);
 
         /// <summary>
@@ -110,10 +109,10 @@ namespace HollowCrown.View
 
         public static Color32 Colour(BarSide side) => side switch
         {
-            BarSide.Own => OwnColour,
-            BarSide.Ally => AllyColour,
-            BarSide.Enemy => EnemyColour,
-            BarSide.Neutral => NeutralColour,
+            BarSide.Own => SideColours.Own,
+            BarSide.Ally => SideColours.Ally,
+            BarSide.Enemy => SideColours.Enemy,
+            BarSide.Neutral => SideColours.Neutral,
             _ => ProtectedColour,
         };
 

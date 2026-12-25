@@ -165,8 +165,8 @@ namespace HollowCrown.View
                 cell.Root.Add(label);
             }
             cell.Time.style.unityFontStyleAndWeight = cell.Own.style.unityFontStyleAndWeight = cell.Enemy.style.unityFontStyleAndWeight = FontStyle.Bold;
-            cell.Own.style.color = (Color)UnitBarsView.AllyColour;
-            cell.Enemy.style.color = (Color)UnitBarsView.EnemyColour;
+            cell.Own.style.color = (Color)SideColours.Ally;
+            cell.Enemy.style.color = (Color)SideColours.Enemy;
             cell.Own.style.display = cell.Enemy.style.display = DisplayStyle.None;
             return cell;
         }

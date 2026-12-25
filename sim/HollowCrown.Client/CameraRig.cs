@@ -65,6 +65,9 @@ namespace HollowCrown.Client
         /// <summary>Follow the own Claimant while it lives. Off at first: the owner's wish after the first playtest.</summary>
         public bool Locked { get; set; }
 
+        /// <summary>How fast it pans beside the usual: 0 not at all.</summary>
+        public float PanSpeed { get; set; } = 1f;
+
         /// <summary>
         /// The next frame looks here, whatever else would move it: a click on the minimap, called again each frame while
         /// the button is held. After the last, a locked camera goes back to the own Claimant and a free one stays.
@@ -107,7 +110,7 @@ namespace HollowCrown.Client
                 _following = false;
                 CutTo(own!.Value);
             }
-            else Pan(MathF.Min(seconds, MaxFrameSeconds), pan * PanMetresPerSecond);
+            else Pan(MathF.Min(seconds, MaxFrameSeconds), pan * (PanMetresPerSecond * PanSpeed));
         }
 
         private void CutTo(Vec2 own)

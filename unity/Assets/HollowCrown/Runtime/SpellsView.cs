@@ -67,7 +67,7 @@ namespace HollowCrown.View
             for (int p = 0; p < _places.Length; p++)
             {
                 (_places[p], _pictures[p], _names[p]) = Card();
-                Label key = Line(keys.FindAction(ControlBindings.Ability(SpellCatalogue.FirstSlot + p), true).GetBindingDisplayString(), 15, OwnHudView.Text, bold: true);
+                Label key = Line(KeyPress.NameOf(keys.FindAction(ControlBindings.Ability(SpellCatalogue.FirstSlot + p), true)), 15, OwnHudView.Text, bold: true);
                 key.style.position = Position.Absolute;
                 key.style.right = 6;
                 key.style.top = 22;

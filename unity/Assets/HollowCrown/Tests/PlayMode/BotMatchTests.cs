@@ -69,6 +69,7 @@ namespace HollowCrown.Tests
             _server = null;
             if (Directory.Exists(_seats)) Directory.Delete(_seats, true);
             (Application.targetFrameRate, QualitySettings.vSyncCount) = (_frameRate, _vSync);
+            SideColours.Use(false);
             base.TearDown();
         }
 
@@ -209,9 +210,14 @@ namespace HollowCrown.Tests
             Assert.That((runner.Notice!.Shown, _other.Session.State), Is.EqualTo((false, ClientState.Joined)));
             yield return Tap(_keyboard.escapeKey);
             yield return null;
-            Assert.That(home.Match, Is.SameAs(runner), "Escape is not the way out of a match that runs");
+            Assert.That((home.Match == runner, runner.Menu!.Door.IsOpen), Is.EqualTo((true, true)), "Escape alone is not the way out of a match that runs");
+            yield return null;
+            yield return Click(runner.Menu.Door.View!.Screen, runner.Menu.Door.View.Leave.worldBound.center, _mouse.leftButton);
+            yield return Until(5, "out of it", () => home.Match == null);
+            yield return null;
+            Assert.That((home.Page.Left, home.View.Screen.resolvedStyle.display), Is.EqualTo((code, DisplayStyle.Flex)), "and it can be come back to");
+            Assert.That(Object.FindObjectsByType<UIDocument>().Length, Is.EqualTo(1));
 
-            Object.Destroy(runner.gameObject);
             Object.Destroy(home.gameObject);
             yield return null;
             yield return null;
@@ -282,6 +288,64 @@ namespace HollowCrown.Tests
             yield return Tap(_keyboard.escapeKey);
             yield return null;
             Assert.That((home.List, home.Match), Is.EqualTo(((MatchesView?)null, (ClientRunner?)null)));
+            Assert.That(_warnings, Is.Empty);
+        }
+
+        /// <summary>
+        /// M10: Escape opens the settings over a match that goes on; a key, a colour and the camera are set there with the mouse,
+        /// hold as they close, and are there in the game's next match. Meanwhile the keys are the page's alone.
+        /// </summary>
+        [UnityTest, Timeout(60_000)]
+        public IEnumerator The_game_is_set_in_the_middle_of_a_match()
+        {
+            yield return Join(1, TeamId.Team1, 0);
+            ClientRunner runner = _runner!;
+            SettingsDoor door = runner.Menu!.Door;
+            yield return Tap(_keyboard.aKey);
+            Assert.That(runner.Controls!.Controls!.IsAiming, Is.True);
+            yield return Tap(_keyboard.escapeKey);
+            yield return null;
+            Assert.That((runner.Controls.Controls.IsAiming, door.IsOpen), Is.EqualTo((false, false)), "it had an aim to end");
+            Color red = FindMap().Materials.Team2!.color;
+
+            yield return Tap(_keyboard.escapeKey);
+            yield return null;
+            Assert.That(door.IsOpen, Is.True);
+            SettingsView view = door.View!;
+            int snapshots = runner.Connection!.Link.Snapshots, sent = runner.Controls.Sent;
+            IEnumerator On(VisualElement box) => Click(view.Screen, box.worldBound.center, _mouse.leftButton);
+            yield return On(view.More(Setting.Colours));
+            yield return On(view.More(Setting.CameraLocked));
+            Assert.That(runner.View!.Rig.Locked, Is.True, "at once");
+            yield return On(view.Keys);
+            yield return null;
+            int attack = KeyTable.IndexOf(ControlBindings.AttackMove);
+            yield return On(view.KeyBox(attack));
+            Assert.That(view.KeyWords(attack).text, Is.EqualTo("..."));
+            yield return Tap(_keyboard.sKey); // where Stop is
+            yield return On(view.KeyBox(0));
+            yield return Tap(_keyboard.gKey);
+            Assert.That((view.KeyWords(attack).text, view.KeyWords(0).text, runner.Controls.Sent), Is.EqualTo(("S", "G", sent)));
+            Assert.That(runner.Connection.Link.Snapshots, Is.GreaterThan(snapshots), "the match goes on");
+            yield return On(view.KeyBox(1));
+            yield return Tap(_keyboard.escapeKey);
+            Assert.That((door.IsOpen, door.Page!.Asking), Is.EqualTo((true, -1)), "Escape leaves the key as it is, and then the page");
+            yield return Tap(_keyboard.escapeKey);
+            Assert.That(door.IsOpen, Is.False);
+            yield return Until(5, "the match again", () => runner.Hud is { Shown: true } && runner.Views!.TryGet(runner.Connection.Session.Claimant, out _));
+            Assert.That(runner.Hud!.Ability(0).Key.text, Is.EqualTo("G"), "made anew");
+            Assert.That((red, FindMap().Materials.Team2!.color), Is.EqualTo((red, (Color)SideColours.Enemy)));
+            Assert.That((SideColours.AreClear, runner.View!.Rig.Locked, Object.FindObjectsByType<UIDocument>().Length), Is.EqualTo((true, true, 1)));
+            yield return Tap(_keyboard.sKey);
+            Assert.That(runner.Controls!.Controls!.AimingAttackMove, Is.True);
+
+            Object.Destroy(runner.gameObject);
+            yield return null;
+            yield return null;
+            Assert.That(FindMap().Materials.Team2!.color, Is.EqualTo(red), "the scene's own are as they were");
+            yield return StartGame(Port, TeamId.Team1, 0);
+            yield return InTheMatch();
+            Assert.That((_runner!.Hud!.Ability(0).Key.text, _runner.View!.Rig.Locked, SideColours.AreClear), Is.EqualTo(("G", true, true)));
             Assert.That(_warnings, Is.Empty);
         }
 

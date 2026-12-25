@@ -87,6 +87,7 @@ namespace HollowCrown.Tests
                 ControlBindings.Recall, "<Keyboard>/b", ControlBindings.Shop, "<Keyboard>/p",
                 ControlBindings.Score, "<Keyboard>/tab", ControlBindings.Music, "<Keyboard>/f9",
                 ControlBindings.Quieter, "<Keyboard>/f10", ControlBindings.Louder, "<Keyboard>/f11",
+                ControlBindings.SelfCast, "<Keyboard>/alt", ControlBindings.LevelUp, "<Keyboard>/ctrl",
             };
             for (int i = 0; i < expected.Length; i += 2)
             {
@@ -94,14 +95,6 @@ namespace HollowCrown.Tests
                 Assert.That(action.bindings.Count, Is.EqualTo(1), expected[i]);
                 Assert.That(action.bindings[0].path, Is.EqualTo(expected[i + 1]), expected[i]);
             }
-            InputAction self = _map.FindAction(ControlBindings.SelfCast, true);
-            Assert.That(self.bindings.Count, Is.EqualTo(2));
-            Assert.That(self.bindings[0].path, Is.EqualTo("<Keyboard>/leftAlt"));
-            Assert.That(self.bindings[1].path, Is.EqualTo("<Keyboard>/rightAlt"));
-            InputAction level = _map.FindAction(ControlBindings.LevelUp, true);
-            Assert.That(level.bindings.Count, Is.EqualTo(2));
-            Assert.That(level.bindings[0].path, Is.EqualTo("<Keyboard>/leftCtrl"));
-            Assert.That(level.bindings[1].path, Is.EqualTo("<Keyboard>/rightCtrl"));
             Assert.That(_map.actions.Count, Is.EqualTo(24));
         }
 
@@ -274,16 +267,74 @@ namespace HollowCrown.Tests
         }
 
         [Test]
-        public void A_binding_override_moves_an_ability_to_another_key()
+        public void A_key_of_ones_own_does_what_the_first_one_did()
         {
-            _map.FindAction(ControlBindings.Ability(0), true).ApplyBindingOverride("<Keyboard>/z");
+            var settings = new GameSettings();
+            settings.SetKey(0, "<Keyboard>/z");
+            settings.SetKey(KeyTable.IndexOf(ControlBindings.LevelUp), "<Keyboard>/shift");
+            using InputActionMap map = ControlBindings.CreateDefault(settings);
+            map.Enable();
+            var driver = new ControlsDriver(map);
             PlayerControls controls = Controls("claimant.quill");
             Press(_keyboard.qKey);
-            _driver.Apply(controls);
+            driver.Apply(controls);
             Assert.That(controls.Aiming, Is.EqualTo(-1), "Q no longer aims slot 0");
             Press(_keyboard.zKey);
-            _driver.Apply(controls);
+            driver.Apply(controls);
             Assert.That(controls.Aiming, Is.EqualTo(0));
+            Release(_keyboard.zKey);
+            Press(_keyboard.rightShiftKey);
+            Press(_keyboard.zKey);
+            driver.Apply(controls);
+            Assert.That(Only(controls).Type, Is.EqualTo(CommandType.LevelUp), "either of the two");
+            map.Disable();
+        }
+
+        [Test]
+        public void The_keys_for_the_sound_set_it_and_it_is_kept()
+        {
+            string folder = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath, "sound-" + System.Guid.NewGuid().ToString("N"));
+            GameSettings settings = GameSettings.Load(folder);
+            settings[Setting.Music] = 5;
+            var parent = new UnityEngine.GameObject("Test");
+            var book = new SoundBook(Content, Wire);
+            using var view = new SoundView(parent.transform, book, _map, settings);
+            var sounds = new SoundScene(book, new EffectLooks(Content, Wire));
+            var music = new MusicScene();
+            void Tap(UnityEngine.InputSystem.Controls.ButtonControl key)
+            {
+                Press(key);
+                view.Apply(sounds, music, 0.03f);
+                Release(key);
+                view.Apply(sounds, music, 0.03f);
+            }
+            Tap(_keyboard.f9Key);
+            Assert.That((settings[Setting.Music], GameSettings.Load(folder)[Setting.Music]), Is.EqualTo((0, 0)));
+            Tap(_keyboard.f9Key);
+            Tap(_keyboard.f10Key);
+            Tap(_keyboard.f10Key);
+            Tap(_keyboard.f11Key);
+            Assert.That((settings[Setting.Music], GameSettings.Load(folder)[Setting.Loudness]), Is.EqualTo((5, 7)));
+            System.IO.Directory.Delete(folder, true);
+            UnityEngine.Object.DestroyImmediate(parent);
+        }
+
+        [Test]
+        public void The_key_that_goes_down_is_told_once_and_by_its_name()
+        {
+            Assert.That(KeyPress.Next(_keyboard, _mouse), Is.Null);
+            Press(_keyboard.kKey);
+            Assert.That(KeyPress.Next(_keyboard, _mouse), Is.EqualTo("<Keyboard>/k"));
+            InputSystem.Update();
+            Assert.That(KeyPress.Next(_keyboard, _mouse), Is.Null, "it is held");
+            Press(_keyboard.leftShiftKey);
+            Assert.That(KeyPress.Next(_keyboard, _mouse), Is.EqualTo("<Keyboard>/leftShift"));
+            Press(_mouse.leftButton);
+            Assert.That(KeyPress.Next(null, _mouse), Is.Null);
+            Press(_mouse.backButton);
+            Assert.That((KeyPress.Next(null, _mouse), KeyPress.Next(null, null)), Is.EqualTo(("<Mouse>/backButton", (string?)null)));
+            Assert.That((KeyPress.NameOf("<Keyboard>/k"), KeyPress.NameOf("<Mouse>/backButton"), KeyPress.NameOf("<Keyboard>/f9")), Is.EqualTo(("K", "Mouse 4", "F9")));
+            foreach (KeyEntry entry in KeyTable.All) Assert.That(InputSystem.FindControl(entry.Path), Is.Not.Null, entry.Action);
         }
 
         /// <summary>The pointer on the panel: neither button orders, an aim waits, and the keys go on working.</summary>

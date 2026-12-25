@@ -25,7 +25,8 @@ public class LaunchOptionsTests
         LaunchOptions o = Parse("HollowCrown.exe -hc-join match.example:9000 -screen-width 5 -hc-other thing -hc-seat 2-3 -hc-window 1280x720 -hc-picture p.png -hc-picture-after 45 -logFile x");
         Assert.That((o.Host, o.Port, o.Team, o.Pick, o.Width, o.Height, o.Picture, o.PictureAfter), Is.EqualTo(("match.example", 9000, TeamId.Team2, 2, 1280, 720, "p.png", 45)));
         o = Parse("-hc-join 10.0.0.5");
-        Assert.That((o.Host, o.Port), Is.EqualTo(("10.0.0.5", 7770)));
+        Assert.That((o.Host, o.Port, o.Settings), Is.EqualTo(("10.0.0.5", 7770, (string?)null)));
+        Assert.That(Parse("-hc-settings mine -hc-picture p.png").Settings, Is.EqualTo("mine"));
     }
 
     /// <summary>The name given is the Claimant whose seat it is in the line-up the server plays.</summary>

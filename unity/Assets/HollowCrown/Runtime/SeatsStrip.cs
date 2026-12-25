@@ -100,8 +100,8 @@ namespace HollowCrown.View
                 OwnHudView.Border(_seats[i], seat.Who switch
                 {
                     Chooser.Own => OwnHudView.Gold,
-                    Chooser.Ally => ChooseView.Friend,
-                    Chooser.Enemy => ChooseView.Foe,
+                    Chooser.Ally => SideColours.Friend,
+                    Chooser.Enemy => SideColours.Foe,
                     _ => i == hovered ? Glow : OwnHudView.Trim,
                 });
             }

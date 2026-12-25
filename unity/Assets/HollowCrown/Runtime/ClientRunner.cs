@@ -42,6 +42,7 @@ namespace HollowCrown.View
         private GreyboxMaterials? _plain;
         private UIDocument? _document;
         private FirstSights? _sights;
+        private bool _lock;
 
         public ClientConnection? Connection { get; private set; }
         public StructuresView? Structures { get; private set; }
@@ -70,8 +71,8 @@ namespace HollowCrown.View
         public ScoreView? Score { get; private set; }
         public EventsView? Events { get; private set; }
         public NoticeView? Notice { get; private set; }
-        public SoundView? Sound { get; private set; }
-        private SoundScene? _sounds;
+        private MatchSound? _heard;
+        public SoundView? Sound => _heard?.View;
         private readonly MusicScene _music = new MusicScene();
         private HudInput? _hudInput;
         private GameContent? _content;
@@ -103,6 +104,11 @@ namespace HollowCrown.View
             (_film, _team) = (film, film.Session.Team);
         }
 
+        /// <summary>How the player has the game: set before the object starts, or else read from beside the seats.</summary>
+        public GameSettings? Settings { get; set; }
+        /// <summary>The settings over the match, which Escape opens; null over a film.</summary>
+        public MatchMenu? Menu { get; private set; }
+
         /// <summary>The buttons under a film; null in a match.</summary>
         public FilmDeck? Deck { get; private set; }
 
@@ -120,7 +126,10 @@ namespace HollowCrown.View
             string seats = _seats ?? Application.persistentDataPath;
             Connection = _film != null ? new ClientConnection(_content, _film)
                 : new ClientConnection(_content, _host, _port, _team, _pick, seats, _wish, _shelf ?? System.IO.Path.Combine(seats, MatchShelf.Name));
+            Settings ??= GameSettings.Load(seats);
+            ScreenSettings.Apply(Settings);
             Build(Connection, _content);
+            if (_film == null) Menu = new MatchMenu(transform, Settings, _wish != null ? "Leave the match" : "Leave the game");
             if (_film == null) return;
             Deck = new FilmDeck(_content, _film);
             UIDocument bar = OwnHudView.CreateDocument(transform);
@@ -137,9 +146,9 @@ namespace HollowCrown.View
             Casts = new CastGroundView(transform, materials, connection.Looks);
             _motes = new MoteScene(connection.Looks);
             Motes = new MoteView(transform);
-            _map = ControlBindings.CreateDefault();
+            _map = ControlBindings.CreateDefault(Settings);
             _map.Enable();
-            Controls = new ClientControls(connection.Kits, new ControlsDriver(_map));
+            Controls = new ClientControls(connection.Kits, new ControlsDriver(_map), Settings);
             Marker = new ClickMarkerView(transform);
             Aim = new AimView(transform);
             Towers = new TowersView(transform, materials, _team);
@@ -163,8 +172,7 @@ namespace HollowCrown.View
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
             _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score);
-            _sounds = new SoundScene(new SoundBook(content, new WireContent(content)), connection.Looks);
-            Sound = new SoundView(transform, _sounds.Book, _map);
+            _heard = new MatchSound(transform, content, connection.Looks, _music, _map, Settings!);
             _root = root;
             Cursor.lockState = CursorLockMode.Confined;
         }
@@ -174,7 +182,7 @@ namespace HollowCrown.View
         {
             MapView? map = _grounds = FindAnyObjectByType<MapView>();
             _plain = map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault();
-            GreyboxMaterials materials = _materials = _plain.SeenBy(_team);
+            GreyboxMaterials materials = _materials = SideColours.Seen(_plain, _team);
             if (map != null)
             {
                 map.Materials = materials;
@@ -197,17 +205,21 @@ namespace HollowCrown.View
             if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null || Shop == null || _hudInput == null) return;
             Costs?.Begin();
             double real = Time.realtimeSinceStartupAsDouble, now = _film == null ? real : Wind(_film);
+            bool set = Menu != null && Menu.Frame(Connection.Session, Controls.Driver, Shop.Shown || Controls.Controls is { IsAiming: true });
+            if (Menu is { Renews: true }) Connection.Scene.TellAgain();
+            if (Menu is { Renews: true }) Turn(Connection, _content!, repaint: Menu.Door.ColoursChanged);
+            if (Menu is { Door: { Leaves: true } } && _wish == null) Application.Quit();
             Vec2 ground = Vec2.Zero, lean = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
-            bool clicks = !_hudInput!.Frame(Controls!.Driver, _film == null ? Controls.Controls : null, Connection!.Link.Hud, Screen.width, Screen.height);
+            bool clicks = !_hudInput!.Frame(Controls!.Driver, _film == null ? Controls.Controls : null, Connection!.Link.Hud, Screen.width, Screen.height) && !set;
             if (_film == null) Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean, Connection.Link.Hud.Stats, Connection.Link.Hud);
             Costs?.Lap(FramePart.Input);
             Connection.Frame(now);
             // The frame goes on with what was made anew: the scenes say once who has come, and it may have been in this one.
             if (Connection.Link.View.Team != _team) Turn(Connection, _content!);
             Costs?.Lap(FramePart.Match);
-            if (View != null) View.Shake = Connection.Hits.Shake;
-            if (_camera != null) View?.Frame(real, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
+            if (View != null) Heed(View, Settings!);
+            if (_camera != null) View?.Frame(real, Controls.Driver, Application.isFocused && !set, Connection.Scene, Connection.Session.Claimant);
             // Units and camera have moved since the input was taken: whom it means and the aim are drawn from where they are
             // now. Not with the pointer on the panel or the map, where a click hits and casts nothing.
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
@@ -246,7 +258,7 @@ namespace HollowCrown.View
             _filmView?.Apply();
             Choosing(now);
             Costs?.Lap(FramePart.Panel);
-            Listen();
+            _heard?.Frame(Connection, View?.Rig.Focus ?? Vec2.Zero);
             Costs?.Lap(FramePart.Sound);
         }
 
@@ -257,27 +269,35 @@ namespace HollowCrown.View
             film.Advance(Time.unscaledDeltaTime);
             Time.timeScale = film.IsPaused ? 0f : film.Rate; // smoke and flames go as it goes
             if (film.Session == Connection!.Session) return film.Now;
-            bool locked = View?.Rig.Locked ?? true;
-            Vec2? stood = View?.Rig.Focus;
             Connection = new ClientConnection(_content!, film);
             Turn(Connection, _content!);
-            if (View == null) return film.Now;
-            View.Rig.Locked = locked;
-            if (!locked && stood is Vec2 there) View.Rig.Look(there);
             return film.Now;
         }
 
-        /// <summary>The seat is on the other side: what was made for this one goes, and the match goes on.</summary>
-        private void Turn(ClientConnection connection, GameContent content)
+        /// <summary>The camera as the player has it set.</summary>
+        private void Heed(PlayerCamera view, GameSettings settings)
         {
+            view.Shake = settings.Shakes ? Connection!.Hits.Shake : 0f;
+            view.Rig.PanSpeed = settings.PanSpeed;
+            if (settings.CameraLocked != _lock) view.Rig.Locked = _lock = settings.CameraLocked; // just set; its key goes on working
+        }
+
+        /// <summary>The seat is on the other side, or the player has other keys or colours: what was made goes, the match goes on, and the camera stays.</summary>
+        private void Turn(ClientConnection connection, GameContent content, bool repaint = false)
+        {
+            bool locked = View?.Rig.Locked ?? true;
+            Vec2? stood = View != null && View.Rig.IsPlaced ? View.Rig.Focus : (Vec2?)null;
             GameObject panel = _document!.gameObject;
             Clear();
             panel.SetActive(false);
             Destroy(panel);
-            if (connection.Link.View.Team == _team) Views!.Empty();
+            if (connection.Link.View.Team == _team && !repaint) Views!.Empty();
             else Strike();
             _team = connection.Link.View.Team;
             Build(connection, content);
+            if (View == null) return;
+            View.Rig.Locked = locked;
+            if (!locked && stood is Vec2 there) View.Rig.Look(there);
         }
 
         /// <summary>The page comes with the server's first word that it gathers, and goes once the match has let the player in.</summary>
@@ -311,24 +331,10 @@ namespace HollowCrown.View
             _portraits = null;
         }
 
-        /// <summary>What is heard: things on the map from where the camera looks.</summary>
-        private void Listen()
-        {
-            if (Connection == null || _sounds == null || Sound == null) return;
-            ClientLink link = Connection.Link;
-            _sounds.Update(link.Interpolator, Connection.Scene, Connection.Session.Latest, Connection.Hits, link.Hud, link.Events, View?.Rig.Focus ?? Vec2.Zero);
-            BarSide crown = Wearer(link);
-            float seconds = Mathf.Min(0.1f, Time.unscaledDeltaTime);
-            _music.Update(seconds, link.Hud.IsShown, link.Hud.IsDead, link.Hud.MatchSeconds, _sounds.Fight, crown);
-            Sound.Apply(_sounds, _music, seconds);
-        }
-
-        private static BarSide Wearer(ClientLink link) =>
-            link.View.News.CrownStatus != Sim.Objectives.CrownStatus.Carried ? BarSide.Neutral : link.View.News.CrownHolder == link.View.Team ? BarSide.Ally : BarSide.Enemy;
-
         private void OnDestroy()
         {
             Cursor.lockState = CursorLockMode.None;
+            Menu?.Door.Dispose();
             Clear();
             Strike();
             Connection?.Dispose();
@@ -357,9 +363,8 @@ namespace HollowCrown.View
             View = null;
             _hudInput = null;
             ClosePage();
-            Sound?.Dispose();
-            Sound = null;
-            _sounds = null;
+            _heard?.Dispose();
+            _heard = null;
             Map?.Dispose();
             Map = null;
             (Hud, Shop, Bars, Marks, Numbers) = (null, null, null, null, null);

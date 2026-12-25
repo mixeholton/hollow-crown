@@ -37,7 +37,7 @@ namespace HollowCrown.View
             if (Application.isBatchMode) return;
             // The last game's size is remembered by Windows for the next: said anew each time.
             if (_options.Width > 0) Screen.SetResolution(_options.Width, _options.Height, FullScreenMode.Windowed);
-            else Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+            else ScreenSettings.Fill(GameSettings.Load(_options.Settings ?? Application.persistentDataPath).Windowed);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -82,9 +82,13 @@ namespace HollowCrown.View
             holder.SetActive(false); // it joins when it starts
             var runner = holder.AddComponent<ClientRunner>();
             runner.Join(options.Host, options.Port, options.Team, options.Pick, seats);
+            runner.Settings = Checked(options);
             holder.SetActive(true);
             return runner;
         }
+
+        /// <summary>The settings it was told to go by. A check of a build goes by the game as it is at first, and leaves the player's own alone.</summary>
+        private static GameSettings? Checked(LaunchOptions options) => options.Settings != null ? GameSettings.Load(options.Settings) : options.Picture != null || options.Measure != null ? new GameSettings() : null;
 
         /// <summary>The page of a server of private matches, in the scene that is loaded.</summary>
         public static HomeRunner StartHome(LaunchOptions options, string? seats = null)
@@ -94,6 +98,7 @@ namespace HollowCrown.View
             holder.SetActive(false);
             var home = holder.AddComponent<HomeRunner>();
             home.At(options.Host, options.Port, seats);
+            home.Settings = Checked(options);
             holder.SetActive(true);
             return home;
         }

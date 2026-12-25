@@ -67,6 +67,9 @@ namespace HollowCrown.Client
         /// <summary>The attack-move key was pressed and a left click will send it.</summary>
         public bool AimingAttackMove { get; private set; }
 
+        /// <summary>Something waits for a click, or for its key to be let go.</summary>
+        public bool IsAiming => Aiming >= 0 || AimingAttackMove;
+
         public ClickMarker Marker { get; private set; }
 
         public int CommandCount { get; private set; }

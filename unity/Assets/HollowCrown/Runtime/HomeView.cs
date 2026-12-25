@@ -61,7 +61,9 @@ namespace HollowCrown.View
             Quit.Add(Line("Leave the game", 19, OwnHudView.Text));
             Screen.Add(Matches = At(PageParts.Button(220, 54), 44, 990));
             Matches.Add(Line("Your matches", 19, OwnHudView.Text));
-            _pressed = new[] { Open, Join, Quit, Matches, _bots[0], _bots[1], _bots[2] };
+            Screen.Add(Settings = At(PageParts.Button(220, 54), 280, 990));
+            Settings.Add(Line("Settings", 19, OwnHudView.Text));
+            _pressed = new[] { Open, Join, Quit, Matches, Settings, _bots[0], _bots[1], _bots[2] };
         }
 
         public VisualElement Screen { get; }
@@ -75,6 +77,8 @@ namespace HollowCrown.View
         public VisualElement Quit { get; }
         /// <summary>To the matches one has played (<see cref="MatchesView"/>), which the page's owner opens.</summary>
         public VisualElement Matches { get; }
+        /// <summary>To how the game is set, which the page's owner opens too.</summary>
+        public VisualElement Settings { get; }
         public VisualElement Bots(BotTier tier) => _bots[(int)tier];
         public VisualElement LetterBox(int index) => _letters[index];
         public Label Letter(int index) => _letterWords[index];
@@ -124,6 +128,7 @@ namespace HollowCrown.View
             ReturnWords.text = "Back to your match " + _page.Left;
             OwnHudView.Border(Quit, Quit == _over ? Glow : OwnHudView.Trim);
             OwnHudView.Border(Matches, Matches == _over ? Glow : OwnHudView.Trim);
+            OwnHudView.Border(Settings, Settings == _over ? Glow : OwnHudView.Trim);
             Message.text = _page.Message;
         }
 

@@ -16,7 +16,7 @@ namespace HollowCrown.Client
     {
         public const int DefaultPort = 7770;
         public const string Usage =
-            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|CODE  -hc-film FILE  -hc-measure FILE";
+            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|CODE  -hc-film FILE  -hc-measure FILE  -hc-settings FOLDER";
 
         private const string Own = "-hc-";
 
@@ -48,6 +48,9 @@ namespace HollowCrown.Client
         /// <summary>The match to be in without that page being pressed (a check of a build): its number, 0 for one of its own; null to let the player.</summary>
         public uint? Room { get; private set; }
 
+        /// <summary>The folder with the settings to go by (<see cref="GameSettings"/>) in place of the player's own; null for those.</summary>
+        public string? Settings { get; private set; }
+
         /// <exception cref="ArgumentException">What is wrong, in words for whoever typed it.</exception>
         /// <param name="others">Flags of the game's that something else reads, each with its one value.</param>
         public static LaunchOptions Parse(IReadOnlyList<string> args, params string[] others)
@@ -70,6 +73,7 @@ namespace HollowCrown.Client
                     case "-hc-picture": o.Picture = Value(); break;
                     case "-hc-film": o.Film = Value(); break;
                     case "-hc-measure": o.Measure = Value(); break;
+                    case "-hc-settings": o.Settings = Value(); break;
                     case "-hc-picture-after": o.PictureAfter = Whole(flag, Value(), 0, 3600); break;
                     default:
                         if (Array.IndexOf(others, flag) < 0) throw new ArgumentException($"unknown option {flag}");

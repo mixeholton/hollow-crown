@@ -51,8 +51,9 @@ namespace HollowCrown.View
             Seconds.style.color = Color.white;
             OwnHudView.Shadowed(Seconds);
 
-            Key.text = key.GetBindingDisplayString();
+            Key.text = KeyPress.NameOf(key);
             Corner(Key, top: true);
+            if (Key.text.Length > 2) Key.style.fontSize = 11; // no letter: Space, Mouse 4
             Key.style.left = 0;
             Key.style.unityFontStyleAndWeight = FontStyle.Bold;
             Corner(Cost, top: false);
