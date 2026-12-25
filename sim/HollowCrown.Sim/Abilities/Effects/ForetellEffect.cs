@@ -20,7 +20,7 @@ namespace HollowCrown.Sim.Abilities
         public void Apply(in EffectContext ctx)
         {
             Unit? target = ctx.Target;
-            if (target == null || target.IsDead || target.Team == ctx.Caster.Team || target.Hidden.IsActive) return;
+            if (target == null || target.IsDead || target.Team == ctx.Caster.Team || target.Hidden.IsActive || EffectTargets.Swallowed(ctx, target)) return;
             long expires = ctx.World.Tick + System.Math.Max(1, SimInfo.SecondsToTicks(Duration.At(ctx.Rank)));
             target.Prophecy.Speak(ctx.Caster.Id, this, ctx.Rank, expires, Share.At(ctx.Rank) * target.Stats.Get(StatId.MaxHealth));
         }

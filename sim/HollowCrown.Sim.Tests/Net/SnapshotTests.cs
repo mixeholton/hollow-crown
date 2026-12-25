@@ -95,7 +95,7 @@ public class SnapshotTests
         Assert.That(Wire.ArchetypeIndex("claimant.nobody"), Is.Zero);
         var ids = Enumerable.Range(1, Wire.ArchetypeCount - 1).Select(Wire.Archetype).ToList();
         Assert.That(ids, Is.EqualTo(ids.OrderBy(x => x, StringComparer.Ordinal).ToList()));
-        Assert.That(ids, Has.Count.EqualTo(Content.Claimants.Count + Content.Levies.Ids.Count + Content.Structures.Ids.Count + Content.Monsters.MonsterIds.Count + Content.Devices.Count));
+        Assert.That(ids, Has.Count.EqualTo(Content.Claimants.Count + Content.Levies.Ids.Count + Content.Structures.Ids.Count + Content.Monsters.MonsterIds.Count + Content.Devices.Count + 8), "and the rat, the looking glass, the rod, the grave, the hawk, the loaf, the doll and the snare");
         for (int i = 0; i < Wire.ArchetypeCount; i++)
         {
             Assert.That(again.Archetype(i), Is.EqualTo(Wire.Archetype(i)));
@@ -593,6 +593,7 @@ public class SnapshotTests
             w.WriteVarUInt(radius);
         }
         w.WriteRanged(0, 0, Snapshot.MaxWalls);
+        w.WriteVarBits(0, 4); // no marks
         w.WriteVarBits(0, 4); // no strikes
         w.WriteVarBits(0, 4); // no casts
         w.WriteRanged(s.Count, 0, Snapshot.MaxUnits);

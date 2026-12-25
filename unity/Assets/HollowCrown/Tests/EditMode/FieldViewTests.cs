@@ -184,6 +184,22 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void A_curtain_hangs_in_folds_where_the_sim_has_it_and_soot_is_darkness()
+        {
+            Assert.That(_world.Terrain.Raise(null, new Vec2(20f, 10f), new Vec2(1f, 0f), 5f, 0.4f, _world.Tick + 30, TeamId.Team2, cloth: true), Is.True);
+            Assert.That(_world.Terrain.Raise(null, new Vec2(30f, 10f), new Vec2(1f, 0f), 5f, 1f, _world.Tick + 9, TeamId.Team1), Is.True);
+            foreach (Vec2 at in new[] { new Vec2(18f, 8f), new Vec2(28f, 8f) }) Spawn(TeamId.Team2, at);
+            foreach (var effect in Content.Abilities.Get("corvin.soot").Effects) effect.Apply(new EffectContext(_world, _mine, 1, _mine.Position, _mine));
+            Play(2);
+            FieldView.Block curtain = _view.BlockAt(0), stone = _view.BlockAt(1);
+            Assert.That((curtain.Shape.sharedMesh.name, stone.Shape.sharedMesh.name), Is.EqualTo(("Curtain", "Raised wall")));
+            Assert.That(curtain.Stone.sharedMaterial.color, Is.EqualTo(FieldView.Rgb(FieldView.CurtainColour)));
+            Bounds hung = curtain.Stone.bounds;
+            Assert.That((hung.size.z > 4.9f || hung.size.x > 4.9f, Mathf.Min(hung.size.x, hung.size.z) < 0.45f), Is.EqualTo((true, true)), "as long and as thin as it stops shots");
+            Assert.That(_view.CircleAt(0).Material.GetFloat("_Kind"), Is.EqualTo(FieldView.IsDark));
+        }
+
+        [Test]
         public void Kinds_share_a_material_and_objects_are_used_again()
         {
             var seen = new HashSet<Material>();

@@ -9,92 +9,8 @@ namespace HollowCrown.Client
     /// <see cref="Shapes"/>, laid with its middle at x, y, a size of 100 as it is written, turned clockwise in degrees.
     /// A number after the tone is the width of a line; without it the shape is filled. <see cref="Picture"/> reads it.
     /// </summary>
-    public static class PictureBook
+    public static partial class PictureBook
     {
-        /// <summary>The same in the shop and on the button that sets it down.</summary>
-        private const string
-            WatchCandle = "deep M20 84 L80 84 L70 95 L30 95 Z|own M37 50 L63 50 L65 84 L35 84 Z|deep M37 50 Q42 68 47 50 Z|fire @flame 50 30 36 0|pale4 M16 46 Q16 18 38 7|pale4 M84 46 Q84 18 62 7",
-            RustyShackle = "own9 M28 62 Q14 24 50 14 Q86 24 72 62|deep M24 56 L76 56 L80 72 L20 72 Z|pale @thorn 34 50 24 0|pale @thorn 50 48 28 0|pale @thorn 66 50 24 0|deep5 O 50 82 8|own5 O 64 89 7|deep5 O 79 90 6";
-
-        /// <summary>Written round their middle, 100 across.</summary>
-        internal static readonly Dictionary<string, string> Shapes = new Dictionary<string, string>
-        {
-            ["sword"] = "M0 -50 L7 -39 L7 16 L-7 16 L-7 -39 Z M-20 16 L20 16 L20 23 L-20 23 Z M-4 23 L4 23 L4 42 L-4 42 Z O 0 45 6",
-            ["broad"] = "M-13 -48 L13 -48 L13 18 L-13 18 Z M-26 18 L26 18 L26 25 L-26 25 Z M-4 25 L4 25 L4 48 L-4 48 Z",
-            ["knife"] = "M0 -50 Q11 -28 8 10 L-6 10 L-6 -30 Z M-13 10 L13 10 L13 17 L-13 17 Z M-5 17 L5 17 L6 44 L-6 44 Z",
-            ["needle"] = "M0 -50 L5 12 L-5 12 Z M-15 12 L15 12 L15 17 L-15 17 Z M-4 17 L4 17 L4 38 L-4 38 Z O 0 42 7",
-            ["arrow"] = "M0 -50 L11 -28 L3 -32 L3 26 L12 38 L12 50 L3 42 L-3 42 L-12 50 L-12 38 L-3 26 L-3 -32 L-11 -28 Z",
-            ["shield"] = "M-36 -42 Q0 -52 36 -42 L36 2 Q34 32 0 50 Q-34 32 -36 2 Z",
-            ["bell"] = "M0 -46 Q9 -46 9 -38 Q28 -32 29 -4 Q30 18 43 30 L43 36 L-43 36 L-43 30 Q-30 18 -29 -4 Q-28 -32 -9 -38 Q-9 -46 0 -46 Z O 0 41 9",
-            ["flame"] = "M2 -50 Q32 -16 28 14 Q24 44 0 46 Q-26 44 -28 16 Q-28 -2 -14 -16 Q-12 -4 -4 -2 Q6 -20 2 -50 Z",
-            ["star"] = "M0 -50 L11 -13 L50 0 L11 13 L0 50 L-11 13 L-50 0 L-11 -13 Z",
-            ["burst"] = "M0 -50 L9 -20 L32 -38 L22 -10 L50 0 L22 10 L32 38 L9 20 L0 50 L-9 20 L-32 38 L-22 10 L-50 0 L-22 -10 L-32 -38 L-9 -20 Z",
-            ["scroll"] = "M-30 -44 L30 -44 Q40 -44 40 -34 Q40 -26 32 -26 L28 -26 L28 30 Q28 44 14 44 L-34 44 Q-24 42 -24 32 L-24 -30 Q-24 -36 -30 -36 Q-38 -36 -38 -41 Q-36 -44 -30 -44 Z",
-            ["chevron"] = "M-40 22 L0 -20 L40 22 L40 42 L0 2 L-40 42 Z",
-            ["candle"] = "M-15 -8 L15 -8 L15 48 L-15 48 Z M-1.5 -18 L1.5 -18 L1.5 -8 L-1.5 -8 Z",
-            ["crown"] = "M-44 34 L-44 -20 L-22 6 L0 -34 L22 6 L44 -20 L44 34 Z",
-            ["drop"] = "M0 -50 Q30 0 30 18 Q28 48 0 50 Q-28 48 -30 18 Q-30 0 0 -50 Z",
-            ["smoke"] = "O -20 10 20 O 14 14 24 O 2 -12 20 O 32 -4 12",
-            ["leaf"] = "M0 -50 Q34 -14 0 50 Q-34 -14 0 -50 Z",
-            ["thorn"] = "M-12 14 L0 -30 L12 14 Z",
-            ["foot"] = "M-14 -40 Q0 -56 14 -40 Q22 -16 11 6 L-9 6 Q-22 -16 -14 -40 Z M-9 14 L11 14 Q15 38 1 42 Q-13 38 -9 14 Z",
-            ["boot"] = "M-24 -48 L12 -48 L12 10 Q36 14 44 30 L44 44 L-24 44 Z",
-            ["eye"] = "M-50 0 Q0 -46 50 0 Q0 46 -50 0 Z",
-            ["cloak"] = "M0 -50 Q18 -48 20 -30 L42 40 Q24 34 14 46 L0 38 L-14 46 Q-24 34 -42 40 L-20 -30 Q-18 -48 0 -50 Z",
-            ["hammer"] = "M-34 -44 L34 -44 L34 -14 L-34 -14 Z M-6 -14 L6 -14 L6 50 L-6 50 Z",
-            ["brick"] = "M-24 -12 L24 -12 L24 12 L-24 12 Z",
-            ["bow"] = "M-8 -50 Q44 -28 44 0 Q44 28 -8 50 L-4 42 Q32 24 32 0 Q32 -24 -4 -42 Z",
-        };
-
-        /// <summary>The colours of the Regalia; an ability has its own from <see cref="EffectLooks"/>.</summary>
-        internal static readonly Dictionary<string, int> Metals = new Dictionary<string, int>
-        {
-            ["regalia.iron_band"] = 0x8E939C,
-            ["regalia.quick_gauntlet"] = 0xA98B5E,
-            ["regalia.ember_shard"] = 0xC98A52,
-            ["regalia.ward_plate"] = 0xA6A28E,
-            ["regalia.hollow_veil"] = 0x8D7FA8,
-            ["regalia.ruby_heart"] = 0xA8487F,
-            ["regalia.pilgrim_boots"] = 0x94714C,
-            ["regalia.kingsbane"] = 0x8C8F99,
-            ["regalia.ashen_scepter"] = 0xA59C93,
-            ["regalia.gaolers_mantle"] = 0x6F7A5C,
-            ["regalia.wraith_cowl"] = 0x8A8F9E,
-            ["regalia.courier_greaves"] = 0x5C9C92,
-            ["regalia.tallow_candle"] = 0xC9BE9A,
-            ["regalia.votive_wick"] = 0xB79A6B,
-            ["regalia.hourglass"] = 0xB0A07A,
-            ["regalia.mended_band"] = 0xA3795C,
-            ["regalia.regicide"] = 0x9AA0AA,
-            ["regalia.notched_axe"] = 0x9A8C7C,
-            ["regalia.broken_oath"] = 0x8F97A0,
-            ["regalia.twin_stilettos"] = 0xA9A6B4,
-            ["regalia.pyre_scepter"] = 0xB58A6A,
-            ["regalia.lasting_taper"] = 0xD0C7AE,
-            ["regalia.vigil_censer"] = 0xA8905A,
-            ["regalia.black_ledger"] = 0x7D7468,
-            ["regalia.dungeon_plate"] = 0x808A74,
-            ["regalia.royal_shroud"] = 0x9385A6,
-            ["regalia.hollow_heart"] = 0xA15A74,
-            ["regalia.abbey_chalice"] = 0xB5A269,
-            ["regalia.mourning_rosary"] = 0x8E8272,
-            ["regalia.choir_bell"] = 0xB08F55,
-            ["regalia.skinning_knife"] = 0xA39A88,
-            ["regalia.boar_spear"] = 0x9B8468,
-            ["regalia.moor_lantern"] = 0xA8B08A,
-            ["regalia.wolf_mantle"] = 0x7F776E,
-            ["regalia.iron_sabatons"] = 0x868C93,
-            ["regalia.vigil_boots"] = 0xA08A5C,
-            ["regalia.gate_breaker"] = 0xA9763F,
-            ["regalia.silver_snuffer"] = 0xB9BDC6,
-            ["regalia.shrouded_boots"] = 0x77678C,
-            ["regalia.wrath_cordial"] = 0xB5764A,
-            ["regalia.candle_cordial"] = 0xC2AE7C,
-            ["regalia.gaolers_stout"] = 0x7E8A6C,
-            ["regalia.watch_candle"] = 0xD0B98A,
-            ["regalia.rusty_shackle"] = 0x9C6A4A,
-        };
-
         internal static readonly Dictionary<string, string> Pages = new Dictionary<string, string>
         {
             // Brakka, the Royal Mason
@@ -172,6 +88,197 @@ namespace HollowCrown.Client
             ["blaise.standard"] = "pale M20 6 L27 6 L27 98 L20 98 Z|own M27 10 L92 10 L78 32 L92 56 L27 56 Z|pale @crown 50 33 30 0|pale O 23 6 6",
             ["blaise.to_me"] = "pale O 50 40 11|own M32 72 Q34 54 50 54 Q66 54 68 72 Z|fire @chevron 50 88 34 0|fire @chevron 16 48 34 90|fire @chevron 84 48 34 270|fire @chevron 50 12 34 180",
             ["blaise.kings_silence"] = "own @crown 50 46 88 0|own M12 82 L88 82 L88 94 L12 94 Z|dark16 M14 88 L86 10|pale7 M14 88 L86 10",
+            // Bram, the Tanner
+            ["bram.fleshing_beam"] = "deep M6 88 Q50 40 94 88 L94 98 Q50 52 6 98 Z|own M4 30 Q50 58 96 30 L92 46 Q50 74 8 46 Z|pale4 M10 45 Q50 72 90 45|deep M0 22 L12 26 L10 44 L0 40 Z|deep M100 22 L88 26 L90 44 L100 40 Z",
+            ["bram.salt_cure"] = "own M50 4 L64 16 L88 10 L80 34 L96 52 L78 66 L84 94 L60 84 L50 98 L40 84 L16 94 L22 66 L4 52 L20 34 L12 10 L36 16 Z|deep3 M50 18 L50 84|pale O 34 38 5|pale O 62 32 4|pale O 66 56 5|pale O 38 62 4|pale O 52 48 4",
+            ["bram.tenterhooks"] = "deep M4 78 L96 78 L96 92 L4 92 Z|own6 M16 78 L16 40 Q16 20 32 22|own6 M44 78 L44 32 Q44 10 62 12|own6 M72 78 L72 40 Q72 20 90 22|pale M36 14 L40 30 L26 26 Z|pale M66 4 L70 20 L56 16 Z|pale M94 14 L98 30 L84 26 Z",
+            ["bram.strip_the_bark"] = "deep M34 2 L66 2 L70 98 L30 98 Z|own M34 2 L50 2 L48 40 Q40 66 10 78 Q28 50 32 30 Z|own M66 2 L58 2 L60 34 Q66 58 92 66 Q76 44 70 26 Z|pale4 M52 12 L52 90|pale3 M42 74 L42 94|pale3 M62 66 L62 92",
+            // Maud, the Ratcatcher
+            ["maud.sack_of_rats"] = "own M30 26 Q4 60 16 92 L70 92 Q80 58 56 26 Z|deep5 M26 26 L60 26|deep M30 24 L24 6 L42 14 L58 4 L56 24 Z|pale @rat 72 78 54 0|pale @rat 40 66 40 0",
+            ["maud.tainted_knife"] = "own @knife 42 46 96 36|pale @drop 74 60 24 0|own @drop 84 84 18 0|own @drop 58 86 16 0",
+            ["maud.scurry"] = "own @rat 58 52 84 0|pale4 M2 34 L26 34|pale4 M0 78 L30 78|pale4 M4 90 L20 90",
+            ["maud.the_reckoning"] = "pale M6 6 L62 6 L62 40 L6 40 Z|deep3 M14 16 L54 16|deep3 M14 24 L54 24|deep3 M14 32 L38 32|own @rat 34 60 54 0|own @rat 72 70 54 0|deep @rat 38 86 54 0",
+            // Aldous, the Alchemist
+            ["aldous.vitriol"] = "deep M36 6 L64 6 L64 14 L58 14 L58 34 L88 80 Q92 94 78 94 L22 94 Q8 94 12 80 L42 34 L42 14 L36 14 Z|own M32 56 L68 56 L82 80 Q86 88 76 88 L24 88 Q14 88 18 80 Z|pale O 42 72 6|pale O 60 66 4|pale O 58 80 5",
+            ["aldous.fire_pot"] = "own O 50 64 32|deep M38 26 L62 26 L64 38 L36 38 Z|deep4 M22 58 Q50 72 78 58|fire @flame 50 16 32 0|fire4 M12 24 L24 32|fire4 M88 24 L76 32",
+            ["aldous.fumes"] = "deep M24 74 L76 74 L70 96 L30 96 Z|own @smoke 44 44 76 0|pale @smoke 60 26 50 180|own4 M18 70 L82 70",
+            ["aldous.aqua_regia"] = "own M4 72 Q26 58 50 72 Q74 86 96 72 L96 96 L4 96 Z|deep @crown 50 50 72 -12|own M20 60 L30 40 L36 62 Z|own M64 62 L72 34 L80 58 Z|pale O 26 22 6|pale O 48 12 5|pale O 74 18 7",
+            // Lenore, the Bloodletter
+            ["lenore.lancet"] = "deep M20 64 L36 80 L18 98 L2 82 Z|own M28 58 L42 72 L96 4 Z|pale3 M36 64 L90 12|deep @drop 76 70 28 0|deep @drop 58 88 18 0",
+            ["lenore.open_vein"] = "pale M2 36 Q40 24 98 38 L98 66 Q40 56 2 66 Z|own6 M10 50 Q34 38 50 50 Q68 60 92 48|deep6 M50 38 L50 62|own @drop 50 84 30 0",
+            ["lenore.cupping_glass"] = "own M22 78 Q10 8 50 8 Q90 8 78 78 Z|deep M28 78 Q26 52 50 50 Q74 52 72 78 Z|deep M12 78 L88 78 L88 90 L12 90 Z|pale5 M32 60 Q26 28 44 18|fire @flame 50 34 22 0",
+            ["lenore.bleed_white"] = "own @drop 50 32 58 0|own @drop 18 40 28 0|own @drop 82 40 28 0|pale M4 74 L96 74 Q90 98 50 98 Q10 98 4 74 Z|deep4 M10 74 L90 74",
+            // Perrin, the Glazier
+            ["perrin.shaft_of_light"] = "own M4 88 L52 32 L62 42 L12 96 Z|own M58 34 L92 72 L84 80 L52 42 Z|pale4 M46 14 L76 44|fire @star 58 30 34 0",
+            ["perrin.looking_glass"] = "deep M50 2 Q82 4 82 42 Q82 78 50 80 Q18 78 18 42 Q18 4 50 2 Z|own M50 10 Q72 12 72 42 Q72 70 50 72 Q28 70 28 42 Q28 12 50 10 Z|deep M44 78 L56 78 L60 92 L74 98 L26 98 L40 92 Z|pale4 M38 48 L58 22|pale4 M46 56 L62 34",
+            ["perrin.dazzle"] = "own @burst 50 50 100 0|deep @eye 50 50 66 0|dark O 50 50 11|pale6 M22 76 L78 24",
+            ["perrin.burning_glass"] = "own8 O 38 34 28|pale O 38 34 20|own8 M58 54 L84 82|deep4 M28 26 Q34 20 42 20|fire3 M30 54 L22 78|fire3 M44 56 L26 78|fire @flame 22 84 28 0",
+            // Wat, the Miller
+            ["wat.millstone"] = "own O 54 50 42|deep O 54 50 11|deep4 M54 14 L54 34|deep4 M54 66 L54 86|deep4 M18 50 L38 50|deep4 M70 50 L90 50|deep4 M29 25 L43 39|deep4 M65 61 L79 75|pale4 M2 26 L12 32|pale4 M0 80 L14 74",
+            ["wat.sackcloth"] = "own M22 26 Q8 60 18 94 L82 94 Q92 60 78 26 Z|deep M22 24 L14 6 L38 14 L50 4 L62 14 L86 6 L78 24 Z|deep6 M22 27 L78 27|pale4 M36 50 L64 78|pale4 M64 50 L36 78",
+            ["wat.grind"] = "deep M8 66 Q50 54 92 66 L92 86 Q50 98 8 86 Z|own M14 44 Q50 32 86 44 L86 62 Q50 74 14 62 Z|pale6 M72 40 L82 8|pale O 82 8 7|pale4 M26 56 Q50 64 74 56",
+            ["wat.the_mill_turns"] = "own M46 44 L30 2 L48 2 L54 44 Z|own M56 46 L98 30 L98 48 L56 54 Z|own M54 56 L70 98 L52 98 L46 56 Z|own M44 54 L2 70 L2 52 L44 46 Z|deep O 50 50 10|pale3 M39 4 L49 42|pale3 M96 39 L58 50",
+            ["wat.third_blow"] = "own @hammer 56 48 84 32|pale @star 24 22 30 0|pale4 M8 60 L20 62|pale4 M12 78 L24 74",
+            // Corvin, the Chimney Sweep
+            ["corvin.flue_brush"] = "deep6 M96 96 L46 46|own @burst 34 34 72 20|deep O 34 34 9",
+            ["corvin.soot"] = "own @smoke 44 40 88 0|own @smoke 60 66 80 180|pale @eye 48 52 40 0|own O 48 52 7",
+            ["corvin.up_the_flue"] = "deep M20 96 L20 30 L12 30 L12 18 L88 18 L88 30 L80 30 L80 96 Z|dark M34 96 L34 40 L66 40 L66 96 Z|pale @boot 52 74 36 0|pale @smoke 50 12 50 0|pale4 M40 50 L50 40 L60 50",
+            ["corvin.chimney_fire"] = "deep M20 98 L20 58 L12 58 L12 46 L88 46 L88 58 L80 58 L80 98 Z|fire @flame 50 26 58 0|fire @flame 28 34 30 -14|fire @flame 72 34 30 14|dark M36 98 L36 70 L64 70 L64 98 Z",
+            // Lambert, the Clockmaker
+            ["lambert.pendulum"] = "deep5 M50 4 L76 70|own O 78 76 18|pale O 78 76 8|deep4 M50 4 L24 70|own5 O 22 76 14|deep M38 0 L62 0 L62 8 L38 8 Z",
+            ["lambert.mark_the_hour"] = "own O 50 50 44|deep O 50 50 36|pale4 M50 20 L50 26|pale4 M50 74 L50 80|pale4 M20 50 L26 50|pale4 M74 50 L80 50|pale6 M50 50 L50 28|pale6 M50 50 L66 60|own O 50 50 6",
+            ["lambert.wind_the_spring"] = "own6 M50 50 Q58 40 64 52 Q66 70 46 70 Q26 66 30 44 Q38 22 62 26 Q86 34 82 62 Q76 90 44 90|deep M70 4 L90 4 L90 18 L84 18 L84 34 L76 34 L76 18 L70 18 Z",
+            ["lambert.the_clock_stops"] = "own O 50 50 46|pale O 50 50 38|deep6 M50 50 L50 20|deep6 M50 50 L50 34|dark5 M30 4 L44 34 L34 48 L52 66 L42 96|deep O 50 50 6",
+            // Piers, the Fletcher
+            ["piers.fan_of_five"] = "own @arrow 24 62 60 -50|own @arrow 33 46 74 -26|pale @arrow 50 42 80 0|own @arrow 67 46 74 26|own @arrow 76 62 60 50",
+            ["piers.fletch"] = "own M50 4 Q78 26 66 68 L50 82 Z|pale M50 4 Q22 26 34 68 L50 82 Z|deep4 M50 2 L50 98|deep3 M50 40 L64 30|deep3 M50 56 L66 46|deep3 M50 40 L36 30|deep3 M50 56 L34 46",
+            ["piers.side_step"] = "own @boot 58 50 80 0|pale4 M2 30 L26 30|pale4 M0 52 L22 52|pale4 M6 74 L24 74",
+            ["piers.three_on_a_string"] = "own @bow 62 50 92 0|deep3 M55 6 L55 94|pale @arrow 44 32 80 90|pale @arrow 44 50 80 90|pale @arrow 44 68 80 90",
+            ["piers.bodkin"] = "own M50 0 L60 46 L50 62 L40 46 Z|deep M44 60 L56 60 L56 98 L44 98 Z|pale3 M50 8 L50 54",
+            ["piers.broadhead"] = "own M50 0 L86 66 L56 52 L56 60 L44 60 L44 52 L14 66 Z|deep M44 60 L56 60 L56 98 L44 98 Z|pale3 M50 10 L50 50|own @drop 84 84 22 0",
+            ["piers.blunt"] = "own M26 8 L74 8 L78 36 L60 48 L40 48 L22 36 Z|deep M44 48 L56 48 L56 98 L44 98 Z|pale4 M30 18 L70 18",
+            // Edith, the Draper
+            ["edith.pin"] = "own M8 96 L70 26 L76 32 Z|pale O 78 24 14|deep4 M10 44 Q34 36 44 56 Q52 76 76 68|pale O 74 20 5",
+            ["edith.curtain"] = "deep M2 6 L98 6 L98 14 L2 14 Z|own M8 14 L30 14 Q24 54 32 94 L8 94 Z|own M34 14 L66 14 Q60 54 68 94 L32 94 Q40 54 34 14 Z|own M70 14 L92 14 L92 94 L68 94 Q76 54 70 14 Z|deep3 M20 20 L18 92|deep3 M50 20 L50 92|deep3 M82 20 L82 92",
+            ["edith.bolster"] = "own M8 40 Q50 22 92 40 Q100 56 92 74 Q50 90 8 74 Q0 56 8 40 Z|deep4 M22 38 Q16 56 22 76|deep4 M78 38 Q84 56 78 76|pale O 6 57 6|pale O 94 57 6|pale4 M38 46 L62 46",
+            ["edith.drop_cloth"] = "own M50 10 Q88 22 98 94 L80 82 L64 96 L50 82 L36 96 L20 82 L2 94 Q12 22 50 10 Z|pale O 50 10 6|deep3 M50 18 L50 78|deep3 M40 20 Q28 50 26 78|deep3 M60 20 Q72 50 74 78",
+            // Hob, the Potter
+            ["hob.thrown_pot"] = "deep M36 34 L70 28 L72 38 L38 44 Z|own M40 42 L70 36 Q98 56 84 82 Q70 100 48 90 Q26 74 40 42 Z|pale4 M46 60 Q62 68 86 56|fire4 M2 40 L26 48|fire4 M4 66 L28 68|fire4 M14 92 L34 84",
+            ["hob.kiln"] = "own M8 96 L8 52 Q12 10 50 10 Q88 10 92 52 L92 96 Z|deep M40 0 L60 0 L60 14 L40 14 Z|dark M26 96 L26 62 Q28 38 50 38 Q72 38 74 62 L74 96 Z|fire @flame 50 72 50 0|deep4 M12 44 L28 50|deep4 M88 44 L72 50",
+            ["hob.potters_wheel"] = "deep M6 64 Q50 48 94 64 L94 76 Q50 92 6 76 Z|deep M44 80 L56 80 L60 98 L40 98 Z|own M34 62 Q18 36 38 20 L36 8 L64 8 L62 20 Q82 36 66 62 Q50 68 34 62 Z|pale4 M30 38 Q50 46 70 38|pale4 M6 40 Q2 26 12 14|pale4 M94 40 Q98 26 88 14",
+            ["hob.shatter"] = "fire @burst 50 50 62 0|own M2 16 L30 4 L40 30 L18 42 Z|own M64 4 L96 18 L80 40 L60 30 Z|own M4 62 L30 58 L38 82 L14 96 Z|own M66 62 L98 60 L88 92 L62 84 Z|pale4 M8 20 L28 12|pale4 M70 12 L88 20|pale4 M12 68 L26 66",
+            // Rolf, the Butcher
+            ["rolf.cleaver"] = "deep M60 58 L72 50 L98 88 L86 98 Z|pale M4 26 L56 2 L78 48 L26 74 Q12 50 4 26 Z|own M4 26 Q12 50 26 74 L34 70 Q20 46 12 22 Z|dark O 58 18 5|own @drop 22 88 20 0|own @drop 44 84 14 0",
+            ["rolf.leather_apron"] = "deep5 M32 12 Q50 -8 68 12|own M32 10 L68 10 L72 40 L92 46 L86 96 L14 96 L8 46 L28 40 Z|deep4 M10 48 L0 54|deep4 M90 48 L100 54|deep M32 62 L68 62 L66 82 L34 82 Z|pale3 M34 18 L66 18|deep @drop 24 74 12 0|deep @drop 78 84 10 0",
+            ["rolf.after_them"] = "own @boot 60 46 84 0|deep4 M44 70 L98 76|own @drop 22 88 18 90|own @drop 6 62 14 90|own @drop 30 60 12 90|pale4 M0 24 L26 24|pale4 M4 40 L30 40",
+            ["rolf.on_the_hook"] = "deep M4 0 L96 0 L96 12 L4 12 Z|pale8 M50 12 L50 40 Q84 48 76 74 Q66 96 42 90 Q26 84 26 66|pale M26 46 L36 70 L16 70 Z|deep5 O 50 22 7|own @drop 26 90 18 0|own @drop 84 92 12 0",
+            // Emeric, the Steeplejack
+            ["emeric.rod"] = "deep M20 86 L80 86 L86 98 L14 98 Z|own M46 22 L54 22 L56 88 L44 88 Z|own M50 0 L58 24 L42 24 Z|own4 M50 40 L24 22|own4 M50 40 L76 22|own O 24 20 6|own O 76 20 6|deep4 M38 60 L62 60|deep4 M36 74 L64 74",
+            ["emeric.lightning"] = "deep5 M12 98 L12 24|deep5 M88 98 L88 24|deep O 12 20 9|deep O 88 20 9|own M12 14 L42 34 L36 44 L62 40 L56 54 L90 14 L70 72 L62 60 L44 78 L46 58 L22 62 Z|pale3 M16 22 L44 42 L42 52 L66 48 L66 56 L86 26",
+            ["emeric.flash"] = "own @burst 50 50 104 11|pale @star 50 50 74 0|deep O 50 50 15|pale O 50 50 8",
+            ["emeric.thunderhead"] = "own O 26 34 22|own O 54 24 24|own O 78 38 19|own M8 36 L94 40 Q92 56 78 56 L22 56 Q8 54 8 36 Z|deep5 M14 48 L88 48|fire M52 50 L70 50 L58 70 L72 70 L40 100 L50 78 L36 78 Z|pale4 M22 62 L16 82|pale4 M84 62 L78 82",
+            // Rafe, the Knife-grinder
+            ["rafe.thrown_blade"] = "own @knife 60 40 96 52|pale3 M50 40 L86 14|deep3 M4 60 L28 48|deep3 M0 78 L26 70|deep3 M10 94 L36 84",
+            ["rafe.whetstone"] = "deep M4 68 L70 50 L96 64 L30 84 Z|own M4 68 L30 84 L30 98 L4 82 Z|own M30 84 L96 64 L96 78 L30 98 Z|pale @knife 52 34 92 66|fire4 M12 40 L4 28|fire4 M22 32 L20 16",
+            ["rafe.sparks"] = "deep O 18 80 23|deep5 M30 62 L94 88|own M34 58 L96 4 L66 48 Z|fire M38 62 L100 34 L62 62 Z|own M40 66 L100 64 L62 74 Z|fire O 58 18 5|fire O 86 50 4|own O 74 82 5|pale O 38 36 4",
+            ["rafe.the_great_wheel"] = "own O 46 48 44|deep O 46 48 36|own O 46 48 30|deep5 M46 18 L46 78|deep5 M16 48 L76 48|deep O 46 48 9|deep4 M20 98 L46 54|deep4 M72 98 L46 54|fire @star 90 20 24 0|fire @star 94 48 16 0|fire3 M78 14 L96 2",
+            // Joan, the Laundress
+            ["joan.slops"] = "deep4 M52 6 Q86 -6 98 26|deep M36 14 L92 34 L66 70 L30 52 Z|own M36 14 Q28 30 30 52 Q44 56 40 70 L34 84 L58 74 L52 88 L80 86 Q72 98 46 98 Q18 98 4 84 L22 86 L10 70 L26 74 Q14 34 36 14 Z|pale O 30 66 5|pale O 38 88 4|own O 88 74 6|own O 8 56 5|own O 72 80 4",
+            ["joan.wash"] = "deep M10 48 L90 48 L82 96 L18 96 Z|deep4 M4 50 L96 50|own O 26 40 16|own O 50 32 20|own O 76 40 15|pale O 44 24 6|pale O 22 34 4|pale O 74 34 4|own O 84 14 8|own O 14 12 6|pale4 M28 62 L72 62|pale4 M26 78 L74 78",
+            ["joan.starch"] = "own M30 8 L42 14 Q50 22 58 14 L70 8 L98 30 L84 48 L74 40 L74 96 L26 96 L26 40 L16 48 L2 30 Z|deep3 M50 22 L50 94|deep3 M38 44 L38 94|deep3 M62 44 L62 94|pale4 M12 30 L24 22|pale4 M88 30 L76 22",
+            ["joan.great_wash_day"] = "deep4 M2 14 Q50 30 98 14|own M8 18 L34 22 L32 72 L10 68 Z|own M40 23 L62 23 L64 82 L38 82 Z|own M68 22 L92 18 L90 66 L70 72 Z|deep M14 12 L20 12 L20 26 L14 26 Z|deep M48 16 L54 16 L54 30 L48 30 Z|deep M80 12 L86 12 L86 26 L80 26 Z|pale O 20 86 6|pale O 78 88 8|pale O 58 94 5",
+            // Osric, the Smith
+            ["osric.hammer"] = "own @hammer 58 46 84 -38|deep M4 78 L52 78 L46 88 L10 88 Z|fire @burst 26 66 46 0|fire4 M4 52 L14 58|fire4 M52 62 L62 58|fire4 M12 40 L20 50",
+            ["osric.bellows"] = "deep M34 20 L88 8 Q98 30 90 50 L34 62 Z|own M30 14 L84 -2 Q98 0 96 12 L40 34 Z|own M30 68 L84 84 Q98 82 96 70 L40 48 Z|own M34 26 L34 56 L6 46 L6 36 Z|dark4 M58 26 L58 56|dark4 M74 20 L74 62|pale3 M2 30 L-4 26|pale3 M2 52 L-4 56|deep5 M84 84 L98 96",
+            ["osric.leather_and_iron"] = "deep @shield 50 52 98 0|own @shield 50 50 78 0|dark5 M22 28 L78 72|dark5 M78 28 L22 72|pale O 50 50 9|pale O 50 22 4|pale O 50 78 4|pale O 28 50 4|pale O 72 50 4",
+            ["osric.the_forge"] = "fire @flame 50 28 62 0|deep M2 50 L78 50 Q98 50 100 42 L100 56 Q88 68 66 68 L64 80 L76 96 L24 96 L36 80 L34 68 Q12 66 2 50 Z|own M22 46 L82 46 L82 54 L22 54 Z|fire4 M8 36 L16 26|fire4 M92 32 L84 22",
+            // Wilmot, the Gravedigger
+            ["wilmot.spade"] = "deep7 M88 10 L48 52|deep6 M78 0 L98 20|own M34 40 L62 68 Q50 96 6 96 Q4 52 34 40 Z|pale4 M36 52 L18 82|dark3 M44 58 L58 72",
+            ["wilmot.dig"] = "own M2 62 L98 62 L98 96 L2 96 Z|dark M24 62 L76 62 L70 90 L30 90 Z|deep M70 62 Q78 34 92 40 L98 62 Z|deep5 M36 58 L52 14|deep5 M44 10 L60 16|own M28 42 L46 48 Q44 62 32 72 Q24 58 28 42 Z|pale O 82 48 3|pale O 88 56 3",
+            ["wilmot.up_again"] = "own M40 74 L38 44 L30 30 Q28 24 34 24 L42 34 L40 10 Q42 4 47 10 L50 30 L52 4 Q56 -2 60 4 L59 30 L64 10 Q69 6 71 12 L66 40 Q66 56 62 74 Z|deep M0 78 Q24 62 50 72 Q78 62 100 78 L100 96 L0 96 Z|dark M28 80 Q50 68 74 80 Q50 90 28 80 Z|pale4 M16 60 L22 50|pale4 M84 60 L78 50",
+            ["wilmot.open_ground"] = "own O 50 50 48|dark M40 6 L60 6 L62 38 L38 38 Z|dark M10 62 L24 48 L44 68 L28 84 Z|dark M90 62 L76 48 L56 68 L72 84 Z|deep4 M50 40 L50 60|deep4 M50 60 L36 66|deep4 M50 60 L64 66|pale3 M40 6 L60 6|pale3 M10 62 L24 48|pale3 M90 62 L76 48",
+            ["wilmot.grave"] = "own M22 78 L22 34 Q24 4 50 4 Q76 4 78 34 L78 78 Z|deep M4 78 Q50 62 96 78 L96 94 Q50 100 4 94 Z|dark5 M50 20 L50 56|dark5 M36 32 L64 32|pale3 M30 34 Q32 14 48 12",
+            ["wilmot.fallen_in"] = "deep M2 54 L98 54 L98 96 L2 96 Z|dark M18 54 L82 54 L74 92 L26 92 Z|own @boot 50 34 62 24|pale4 M18 40 L10 30|pale4 M82 38 L90 28|pale4 M50 74 L50 86",
+            // Isolde, the Weaver
+            ["isolde.shuttle"] = "own M4 84 Q14 38 52 20 Q76 8 98 6 Q94 32 80 52 Q58 86 4 84 Z|dark M32 66 Q36 46 54 36 L70 32 Q64 48 52 58 Q42 66 32 66 Z|pale4 M36 60 L64 36|pale4 M42 64 L68 40|pale3 M4 84 Q-2 96 12 98 Q30 98 40 92",
+            ["isolde.thread"] = "deep M4 20 L34 20 L34 30 L4 30 Z|deep M4 70 L34 70 L34 80 L4 80 Z|own M10 30 L28 30 L28 70 L10 70 Z|deep M66 20 L96 20 L96 30 L66 30 Z|deep M66 70 L96 70 L96 80 L66 80 Z|own M72 30 L90 30 L90 70 L72 70 Z|pale4 M28 42 Q50 66 72 42|dark3 M10 40 L28 44|dark3 M10 52 L28 56|dark3 M72 44 L90 40|dark3 M72 56 L90 52",
+            ["isolde.draw_tight"] = "own @chevron 24 50 60 90|own @chevron 76 50 60 -90|deep O 50 50 13|pale4 M2 50 L98 50|pale4 M42 40 Q58 50 42 60|pale4 M58 40 Q42 50 58 60",
+            ["isolde.the_loom"] = "pale3 M28 14 L28 88|pale3 M39 14 L39 88|pale3 M50 14 L50 88|pale3 M61 14 L61 88|pale3 M72 14 L72 88|own M24 56 L76 56 L76 86 L24 86 Z|deep M8 2 L18 2 L18 98 L8 98 Z|deep M82 2 L92 2 L92 98 L82 98 Z|deep M2 8 L98 8 L98 18 L2 18 Z|deep M2 84 L98 84 L98 92 L2 92 Z|dark3 M24 66 L76 66|dark3 M24 76 L76 76",
+            // Fulk, the Falconer
+            ["fulk.loose"] = "own @hawk 50 46 100 16|dark O 57 18 3|deep4 M46 66 L36 92|pale4 M4 74 Q12 84 24 86|pale4 M84 78 Q80 86 72 90",
+            ["fulk.aloft"] = "own @hawk 50 26 84 0|pale @eye 50 74 88 0|dark O 50 74 15|deep3 M10 48 L18 56|deep3 M90 48 L82 56",
+            ["fulk.lure"] = "deep4 M92 4 Q40 0 32 46|own @leaf 22 64 60 28|own @leaf 48 68 56 -18|dark O 34 46 7|pale3 M14 84 L30 52|pale3 M54 88 L42 54|pale4 M70 40 Q86 54 78 74|pale4 M84 32 Q104 54 92 82",
+            ["fulk.the_stoop"] = "own M66 98 Q48 92 42 66 L12 14 Q32 18 46 34 L44 6 Q60 16 64 38 L88 30 Q82 58 72 72 Q74 88 66 98 Z|dark O 62 82 4|deep4 M50 40 L58 64|pale4 M24 2 L30 12|pale4 M64 2 L66 16|pale4 M94 14 L88 24|pale4 M2 24 L10 32",
+            ["fulk.talons"] = "deep M30 -2 L70 -2 L66 26 L34 26 Z|own M34 20 L46 22 Q40 60 14 84 Q14 50 34 20 Z|own M44 22 L56 22 Q62 66 50 100 Q38 66 44 22 Z|own M54 22 L66 20 Q86 50 86 84 Q60 60 54 22 Z|pale3 M34 32 Q24 52 20 70|pale3 M50 34 L50 78|pale3 M66 32 Q76 52 80 70",
+            // Agnes, the Beekeeper
+            ["agnes.jar"] = "deep M28 8 L72 8 L72 20 L28 20 Z|own M30 20 L70 20 Q86 32 86 48 L82 94 L18 94 L14 48 Q14 32 30 20 Z|dark @bee 38 52 30 -20|dark @bee 62 70 30 30|dark @bee 60 40 22 10|pale4 M22 44 L26 82",
+            ["agnes.guards"] = "deep @shield 50 52 88 0|own @bee 50 54 60 0|dark4 M41 56 L59 56|dark4 M42 66 L58 66|own @bee 10 20 26 -40|own @bee 90 20 26 40|own @bee 8 78 22 -100|own @bee 92 78 22 100",
+            ["agnes.honey"] = "deep7 M94 6 L60 40|own O 42 56 27|dark4 M30 32 L66 68|dark4 M20 42 L56 78|dark4 M40 26 L72 56|own @drop 20 88 26 0|own @drop 44 96 14 0|pale O 34 46 5",
+            ["agnes.the_whole_hive"] = "own M50 2 Q82 8 88 50 Q92 78 92 92 L8 92 Q8 78 12 50 Q18 8 50 2 Z|deep4 M24 26 Q50 36 76 26|deep4 M14 46 Q50 58 86 46|deep4 M10 68 Q50 80 90 68|dark M40 92 L40 80 Q50 68 60 80 L60 92 Z|pale @bee 8 20 24 -40|pale @bee 94 18 24 40|pale @bee 72 58 20 20",
+            // Cuthbert, the Cooper
+            ["cuthbert.barrel"] = "own M28 4 L72 4 Q94 50 72 96 L28 96 Q6 50 28 4 Z|dark3 M42 4 Q34 50 42 96|dark3 M58 4 Q66 50 58 96|deep M20 20 L80 20 L84 32 L16 32 Z|deep M16 68 L84 68 L80 80 L20 80 Z|pale4 M26 40 Q22 50 26 60|pale3 M2 30 Q-2 50 2 70|pale3 M98 30 Q102 50 98 70",
+            ["cuthbert.stave_in"] = "own M20 24 L38 16 L42 92 L30 98 Q14 62 20 24 Z|own M80 24 L62 16 L58 92 L70 98 Q86 62 80 24 Z|own M4 40 L14 34 L20 88 L12 94 Z|own M96 40 L86 34 L80 88 L88 94 Z|pale @burst 50 44 62 0|deep5 M50 26 L50 -2|deep6 M36 0 L64 0|pale @drop 50 86 20 0",
+            ["cuthbert.hoops"] = "own8 O 50 50 44|deep8 O 50 50 29|own7 O 50 50 14|pale3 M18 26 Q26 14 38 10|pale3 M30 34 Q34 28 40 26|dark O 50 94 3|dark O 50 79 3|dark O 6 50 3|dark O 94 50 3",
+            ["cuthbert.the_great_tun"] = "own O 50 48 46|dark3 M28 10 L28 86|dark3 M42 4 L42 92|dark3 M58 4 L58 92|dark3 M72 10 L72 86|deep8 O 50 48 42|deep M4 88 L30 82 L34 98 L4 98 Z|deep M96 88 L70 82 L66 98 L96 98 Z|pale M44 60 L56 60 L56 68 L62 68 L62 78 L56 78 L56 74 L44 74 Z|pale4 M40 56 L60 56|fire @drop 59 88 14 0",
+            // Dunstan, the Ploughman
+            ["dunstan.furrow"] = "own M0 34 L100 34 L100 98 L0 98 Z|dark M44 34 L56 34 L72 98 L28 98 Z|deep M28 34 L44 34 L28 98 L2 98 Z|deep M72 34 L56 34 L72 98 L98 98 Z|pale3 M44 36 L30 94|pale3 M56 36 L70 94|deep4 M50 34 L50 6|deep4 M50 12 L34 2|deep4 M50 12 L66 2",
+            ["dunstan.harrow"] = "deep M4 20 L96 20 L96 32 L4 32 Z|deep M4 50 L96 50 L96 62 L4 62 Z|deep M22 8 L34 8 L34 72 L22 72 Z|deep M66 8 L78 8 L78 72 L66 72 Z|own M8 62 L20 62 L14 98 Z|own M32 62 L44 62 L38 98 Z|own M56 62 L68 62 L62 98 Z|own M80 62 L92 62 L86 98 Z|pale O 28 26 4|pale O 72 26 4|pale O 28 56 4|pale O 72 56 4",
+            ["dunstan.put_to_the_plough"] = "deep7 M2 12 Q30 20 48 54|deep7 M10 -2 Q42 10 60 48|deep7 M38 52 L98 40|own M34 50 L66 46 L82 86 Q56 92 34 74 Z|pale4 M44 60 L70 80|deep O 88 60 13|dark O 88 60 5|dark M0 88 L100 84 L100 98 L0 98 Z",
+            ["dunstan.break_the_field"] = "own M4 26 L96 26 L104 98 L-4 98 Z|dark M20 26 L28 26 L22 98 L4 98 Z|dark M46 26 L54 26 L60 98 L40 98 Z|dark M72 26 L80 26 L96 98 L78 98 Z|pale3 M30 28 L26 96|pale3 M56 28 L63 96|fire O 50 14 10|fire4 M34 14 L24 14|fire4 M66 14 L76 14|fire4 M50 0 L50 -5",
+            // Cecily, the Organist
+            ["cecily.deep_pipe"] = "own M30 0 L70 0 L70 62 L58 98 L42 98 L30 62 Z|dark M36 62 L64 62 L60 74 L40 74 Z|pale4 M38 6 L38 54|deep3 M30 14 L70 14|pale4 M18 22 Q4 38 18 54|pale4 M82 22 Q96 38 82 54|pale3 M8 12 Q-10 38 8 64|pale3 M92 12 Q110 38 92 64",
+            ["cecily.middle_voice"] = "own M16 14 L38 14 L38 66 L31 90 L23 90 L16 66 Z|own M62 14 L84 14 L84 66 L77 90 L69 90 L62 66 Z|dark M20 62 L34 62 L32 70 L22 70 Z|dark M66 62 L80 62 L78 70 L68 70 Z|pale4 M0 98 Q25 86 50 98 Q75 110 100 98|pale4 M22 20 L22 54|pale4 M68 20 L68 54|pale4 M44 34 Q50 24 56 34|pale4 M44 48 Q50 38 56 48|deep4 M8 4 L92 4",
+            ["cecily.high_reed"] = "own M40 20 L60 20 L56 66 L56 96 L44 96 L44 66 Z|dark3 M50 26 L50 62|pale @star 50 8 26 0|pale4 M26 16 Q14 34 26 52|pale4 M74 16 Q86 34 74 52|pale3 M12 6 Q-6 34 12 62|pale3 M88 6 Q106 34 88 62|deep M36 66 L64 66 L64 76 L36 76 Z",
+            ["cecily.full_organ"] = "deep M2 66 L98 66 L98 98 L2 98 Z|own M4 34 L16 34 L16 70 L4 70 Z|own M20 20 L32 20 L32 70 L20 70 Z|own M36 4 L48 4 L48 70 L36 70 Z|own M52 4 L64 4 L64 70 L52 70 Z|own M68 20 L80 20 L80 70 L68 70 Z|own M84 34 L96 34 L96 70 L84 70 Z|dark M7 56 L13 56 L13 62 L7 62 Z M23 54 L29 54 L29 60 L23 60 Z M39 52 L45 52 L45 58 L39 58 Z M55 52 L61 52 L61 58 L55 58 Z M71 54 L77 54 L77 60 L71 60 Z M87 56 L93 56 L93 62 L87 62 Z|pale M14 78 L86 78 L86 90 L14 90 Z|dark3 M28 78 L28 90|dark3 M42 78 L42 90|dark3 M56 78 L56 90|dark3 M70 78 L70 90",
+            // Tamsin, the Tinker
+            ["tamsin.punch"] = "own M58 4 L86 26 L46 62 L30 82 L22 76 L34 52 Z|deep M52 -2 L64 -4 L94 20 L92 32 L84 30 L56 8 Z|pale4 M58 16 L38 54|dark O 16 88 10|pale4 M4 74 L-2 68|pale4 M30 96 L38 100|pale4 M6 98 L0 102",
+            ["tamsin.clatter"] = "own O 38 54 34|deep7 O 38 54 28|deep8 M66 72 L96 96|own @hammer 74 26 56 40|pale4 M22 44 Q26 36 34 34|fire4 M46 14 L42 2|fire4 M30 14 L22 4|fire4 M94 54 L102 58",
+            ["tamsin.pack_up"] = "own M20 26 Q50 10 80 26 L88 92 L12 92 Z|deep M18 26 L82 26 L86 54 Q50 68 14 54 Z|dark M44 52 L56 52 L56 68 L44 68 Z|deep5 M32 20 Q34 2 50 2 Q66 2 68 20|pale4 M22 70 L22 84|own5 M90 40 L102 22|own5 M8 40 L-2 24",
+            ["tamsin.a_whole_box"] = "deep M6 50 L94 50 L88 98 L12 98 Z|own M2 44 L98 44 L98 56 L2 56 Z|pale5 M24 44 L18 12|pale6 M10 14 L26 9|pale5 M42 44 L42 2|pale6 M33 2 L51 2|pale5 M60 44 L66 8|pale6 M58 6 L75 9|pale5 M78 44 L88 18|pale6 M80 14 L96 21|dark3 M20 76 L80 76",
+            // Beatrice, the Baker
+            ["beatrice.loaf"] = "own M4 66 Q2 26 50 24 Q98 26 96 66 Q96 84 50 84 Q4 84 4 66 Z|deep5 M26 36 L36 58|deep5 M46 32 L54 56|deep5 M66 34 L74 56|pale4 M14 52 Q18 40 28 34|pale3 M30 16 Q24 8 32 0|pale3 M50 14 Q44 6 52 -2|pale3 M70 16 Q64 8 72 0",
+            ["beatrice.hot_coals"] = "deep7 M98 8 L62 44|deep M12 38 L66 38 L58 66 L22 66 Z|fire O 26 36 11|fire O 42 30 12|fire O 56 36 9|own O 30 80 10|own O 52 88 9|own O 12 92 7|dark O 28 78 4|fire4 M30 14 L26 4|fire4 M48 12 L52 0",
+            ["beatrice.flour"] = "own O 26 34 24|own O 56 26 26|own O 80 44 18|own O 48 50 20|deep M34 60 L72 52 L84 98 L30 98 Z|deep6 M30 60 L76 50|pale4 M44 72 L48 90|own O 8 62 5|own O 94 74 4|own O 14 80 4",
+            ["beatrice.the_long_table"] = "own M-2 52 L102 52 L102 64 L-2 64 Z|deep M8 64 L20 64 L16 98 L6 98 Z|deep M80 64 L92 64 L94 98 L84 98 Z|pale M4 52 Q4 34 20 34 Q36 34 36 52 Z|pale M34 52 Q34 28 50 28 Q66 28 66 52 Z|pale M64 52 Q64 34 80 34 Q96 34 96 52 Z|dark3 M46 34 L50 44|dark3 M16 40 L20 48|dark3 M78 40 L82 48|fire @flame 50 10 26 0",
+            ["beatrice.bread"] = "deep M10 38 Q0 8 34 8 L66 8 Q100 8 90 38 L90 96 L10 96 Z|own M18 38 Q12 16 36 16 L64 16 Q88 16 82 38 L82 88 L18 88 Z|deep O 36 38 4|deep O 60 32 3|deep O 66 58 5|deep O 40 66 4|deep O 52 50 3|pale4 M26 32 Q26 24 34 23",
+            // Godwin, the Turnkey
+            ["godwin.ring_of_keys"] = "own8 O 50 30 24|deep O 50 6 6|own M24 44 L34 40 L46 84 L36 88 Z|own M34 78 L18 84 L16 74 L30 68 Z|own M54 50 L66 48 L72 96 L60 98 Z|own M68 90 L84 88 L82 76 L68 78 Z|own M78 34 L88 28 L104 62 L94 66 Z|pale4 M32 20 Q40 10 52 10|pale4 M60 54 L64 86",
+            ["godwin.shackle"] = "own9 O 26 30 20|own8 M44 44 Q58 40 60 52 Q60 64 46 62 Q36 56 44 44|own8 M60 58 Q76 54 78 66 Q78 78 64 76 Q54 70 60 58|own8 M78 74 Q94 72 94 84 Q92 96 80 92 Q72 84 78 74|deep M12 44 L26 50 L22 60 L8 54 Z|pale4 M14 22 Q20 14 32 14|pale3 M64 58 L74 60",
+            ["godwin.iron_door"] = "own M18 98 L18 34 Q18 2 50 2 Q82 2 82 34 L82 98 Z|dark M34 28 L66 28 L66 46 L34 46 Z|own5 M42 28 L42 46|own5 M50 28 L50 46|own5 M58 28 L58 46|deep6 M18 58 L82 58|deep6 M18 84 L82 84|dark O 70 70 5|pale O 26 58 3|pale O 74 58 3|pale O 26 84 3|pale O 74 84 3|pale4 M26 30 Q28 12 44 8",
+            ["godwin.nobody_leaves"] = "own7 O 50 50 46|dark O 50 50 34|own M42 34 Q42 24 50 24 Q58 24 58 34 Q58 40 54 43 L60 70 L40 70 L46 43 Q42 40 42 34 Z|deep7 M50 4 L50 16|deep7 M50 84 L50 96|deep7 M4 50 L16 50|deep7 M84 50 L96 50|pale4 M18 24 Q28 12 42 8",
+            // Hedda, the Furrier
+            ["hedda.skinning_knife"] = "own M6 44 Q34 6 84 10 Q96 34 60 56 Q34 66 6 44 Z|deep M52 54 L66 48 L94 88 L80 98 Z|pale4 M18 40 Q40 18 78 18|dark3 M70 70 L82 62|dark3 M78 82 L90 74|fire @drop 22 78 22 0",
+            ["hedda.put_it_on"] = "own M50 6 L70 14 L96 6 L88 40 L78 40 L82 82 L64 76 L50 98 L36 76 L18 82 L22 40 L12 40 L4 6 L30 14 Z|deep M36 20 Q50 34 64 20 L60 60 L50 72 L40 60 Z|pale4 M14 14 L22 34|pale4 M86 14 L78 34|dark O 50 14 5",
+            ["hedda.down_the_run"] = "own M50 42 Q72 40 74 62 Q74 84 50 84 Q26 84 26 62 Q28 40 50 42 Z|own O 20 34 11|own O 40 18 11|own O 62 18 11|own O 82 34 11|deep4 M-4 62 L14 62|deep4 M-4 78 L18 78|deep4 M86 62 L104 62|deep4 M82 78 L104 78|pale3 M36 58 Q42 50 52 50",
+            ["hedda.the_whole_hunt"] = "deep M20 30 L4 4 L36 18 L64 18 L96 4 L80 30 L84 60 L50 98 L16 60 Z|own M26 34 L16 14 L38 26 L62 26 L84 14 L74 34 L76 56 L50 88 L24 56 Z|fire O 38 46 5|fire O 62 46 5|dark M42 66 L58 66 L50 76 Z|pale M34 72 L38 88 L42 78 Z|pale M66 72 L62 88 L58 78 Z",
+            ["hedda.homespun"] = "own M10 10 L90 10 L90 90 L10 90 Z|deep4 M10 26 L90 26|deep4 M10 50 L90 50|deep4 M10 74 L90 74|deep4 M26 10 L26 90|deep4 M50 10 L50 90|deep4 M74 10 L74 90|pale3 M10 98 L14 90|pale3 M50 98 L54 90|pale3 M82 98 L86 90",
+            ["hedda.wolfskin"] = "own M22 40 L12 2 L36 20 L64 20 L88 2 L78 40 L72 64 L58 92 L42 92 L28 64 Z|deep M20 18 L28 24 L26 36 Z|deep M80 18 L72 24 L74 36 Z|fire O 38 48 5|fire O 62 48 5|dark M42 78 L58 78 L50 90 Z|pale4 M50 28 L50 62",
+            ["hedda.stoneskin"] = "own M30 6 L70 4 L94 34 L86 78 L54 98 L16 82 L6 38 Z|deep M30 6 L46 34 L22 52 L6 38 Z|deep M70 4 L62 36 L78 54 L94 34 Z|dark3 M46 34 L62 36 L78 54 L54 98|dark3 M22 52 L46 66 L62 36|pale4 M34 12 L64 10",
+            ["hedda.feathers"] = "own M12 96 Q4 40 40 2 Q56 46 24 96 Z|own M44 98 Q48 44 86 14 Q90 62 56 98 Z|dark3 M18 94 Q22 48 38 12|dark3 M50 96 Q60 54 82 24|deep3 M22 60 L36 48|deep3 M20 74 L34 62|deep3 M62 70 L78 60|deep3 M60 82 L74 74|pale3 M14 60 Q18 34 32 18",
+            ["hedda.boarhide"] = "own M14 28 L24 6 L38 20 L62 20 L76 6 L86 28 L88 62 Q74 96 50 96 Q26 96 12 62 Z|deep M34 60 Q50 50 66 60 L64 82 Q50 90 36 82 Z|dark O 44 70 4|dark O 56 70 4|fire O 32 42 4|fire O 68 42 4|pale M24 66 Q10 60 14 40 Q22 52 32 60 Z|pale M76 66 Q90 60 86 40 Q78 52 68 60 Z",
+            // Griselda, the Dollmaker
+            ["griselda.long_needle"] = "own M98 0 L104 6 L22 84 L4 98 L18 78 Z|dark M84 14 L90 20 L80 30 L74 24 Z|deep4 M82 22 Q50 -4 34 24 Q22 50 48 50 Q74 52 70 76 Q66 96 44 92|pale4 M66 40 L28 76",
+            ["griselda.likeness"] = "own O 50 24 20|own M34 42 L66 42 L74 92 L26 92 Z|own M34 46 L8 62 L14 72 L36 60 Z|own M66 46 L92 62 L86 72 L64 60 Z|dark O 42 22 4|deep4 M54 18 L62 26|deep4 M62 18 L54 26|dark3 M42 34 L58 34|deep3 M50 46 L50 88|pale4 M44 56 L56 56|pale4 M44 70 L56 70",
+            ["griselda.pins"] = "deep M12 98 Q8 60 50 58 Q92 60 88 98 Z|own4 M24 72 L14 22|own O 14 16 9|own4 M40 66 L38 14|own O 38 6 9|own4 M58 66 L64 16|own O 64 8 9|own4 M76 72 L88 26|own O 90 20 9|pale O 11 13 3|pale O 35 3 3|pale O 61 5 3|pale O 87 17 3",
+            ["griselda.pull_the_strings"] = "deep M4 8 L96 8 L96 18 L4 18 Z|deep M44 -2 L56 -2 L56 28 L44 28 Z|pale3 M12 18 L26 62|pale3 M88 18 L74 62|pale3 M50 28 L50 44|own O 50 52 12|own M40 64 L60 64 L66 92 L34 92 Z|own6 M40 68 L26 60|own6 M60 68 L74 60|own6 M42 92 L38 102|own6 M58 92 L62 102|dark O 46 51 2|dark O 54 51 2",
+            // Ambrose, the Moneylender
+            ["ambrose.call_it_in"] = "deep M8 14 L50 22 L92 14 L92 86 L50 94 L8 86 Z|own M14 8 Q34 6 50 18 L50 88 Q34 76 14 78 Z|own M86 8 Q66 6 50 18 L50 88 Q66 76 86 78 Z|dark3 M50 18 L50 88|deep3 M22 26 L42 30|deep3 M22 40 L42 44|deep3 M22 54 L42 58|deep3 M58 30 L78 26|deep3 M58 44 L78 40|fire6 M58 66 L78 58",
+            ["ambrose.handful_of_coin"] = "own O 26 26 18|own O 66 18 16|own O 84 54 15|own O 46 56 20|own O 18 72 14|deep3 O 26 26 11|deep3 O 66 18 9|deep3 O 84 54 8|deep3 O 46 56 12|deep3 O 18 72 7|pale3 M16 18 Q20 12 28 12|pale3 M34 48 Q38 40 48 40|deep4 M60 96 L74 80|deep4 M80 100 L92 84",
+            ["ambrose.out_of_the_back"] = "deep M8 4 L56 4 L56 98 L8 98 Z|dark M16 12 L48 12 L48 98 L16 98 Z|own M48 12 L82 0 L82 104 L48 98 Z|pale O 74 54 4|own O 30 40 7|own M20 50 L42 50 L38 74 L44 96 L34 96 L30 80 L24 96 L16 96 L24 72 Z|pale4 M88 40 L104 40|pale4 M88 60 L104 60",
+            ["ambrose.foreclosure"] = "own M12 4 L74 4 L88 18 L88 96 L12 96 Z|deep M74 4 L74 18 L88 18 Z|deep4 M24 28 L72 28|deep4 M24 42 L76 42|deep4 M24 56 L60 56|fire O 66 76 14|dark @star 66 76 16 0|pale3 M18 10 L18 88|deep6 M30 70 L42 88|deep6 M42 70 L30 88",
+            // Gisela, the Alewife
+            ["gisela.small_ale"] = "own M14 26 L68 26 L64 96 L18 96 Z|own7 M68 40 Q94 38 90 62 Q88 80 66 78|pale O 22 22 12|pale O 40 16 13|pale O 58 22 12|deep5 M28 44 L30 86|deep5 M42 44 L42 86|deep5 M56 44 L54 86",
+            ["gisela.strong_ale"] = "own M30 30 L70 30 L84 60 L78 98 L22 98 L16 60 Z|deep M38 8 L62 8 L64 30 L36 30 Z|dark M40 0 L60 0 L60 10 L40 10 Z|dark5 M34 56 L46 70|dark5 M46 56 L34 70|dark5 M54 56 L66 70|dark5 M66 56 L54 70|pale4 M26 58 L30 86|dark4 M36 84 Q50 76 64 84",
+            ["gisela.froth"] = "own O 28 50 22|own O 56 34 24|own O 78 58 19|own O 52 64 22|deep M12 66 L88 66 L84 98 L16 98 Z|pale O 22 42 6|pale O 50 24 7|pale O 74 50 5|own O 16 16 6|own O 88 20 7|own O 34 8 5|pale4 M24 76 L26 92",
+            ["gisela.on_the_house"] = "own M8 40 L40 32 L48 84 L18 92 Z|own M92 40 L60 32 L52 84 L82 92 Z|own6 M10 52 Q-6 56 0 72 Q4 82 16 80|own6 M90 52 Q106 56 100 72 Q96 82 84 80|pale O 16 34 9|pale O 32 28 9|pale O 68 28 9|pale O 84 34 9|fire @burst 50 14 34 0",
+            ["gisela.leans_left"] = "own M4 40 L36 10 L36 30 Q92 30 92 92 L72 92 Q72 52 36 52 L36 70 Z|pale4 M14 40 L30 25|pale4 M42 37 Q78 38 84 74",
+            ["gisela.leans_right"] = "own M96 40 L64 10 L64 30 Q8 30 8 92 L28 92 Q28 52 64 52 L64 70 Z|pale4 M86 40 L70 25|pale4 M58 37 Q22 38 16 74",
+            // Hugh, the Wheelwright
+            ["hugh.spoke"] = "own9 O 40 58 36|own6 M40 58 L40 26|own6 M40 58 L12 74|own6 M40 58 L68 74|deep O 40 58 10|pale4 M12 44 Q20 28 36 24|own M60 30 L92 -2 L102 8 L70 40 Z|deep5 M62 6 L72 14|deep5 M84 36 L94 44",
+            ["hugh.grease"] = "own M14 40 L78 40 L72 96 L20 96 Z|deep M14 40 Q46 28 78 40 Q46 54 14 40 Z|deep5 M16 62 L76 62|deep5 M18 82 L74 82|pale M40 38 Q36 8 62 4 Q84 2 90 22 Q94 40 84 44 Q80 30 66 28 Q54 28 54 40 Z|dark3 M66 6 L98 -4",
+            ["hugh.iron_tyre"] = "own10 O 50 50 42|dark4 O 50 50 34|deep5 O 50 50 26|pale4 M16 34 Q26 14 46 9|pale O 50 8 3|pale O 92 50 3|pale O 50 92 3|pale O 8 50 3|deep O 50 50 9",
+            ["hugh.the_great_wheel"] = "own9 O 54 46 40|own6 M54 8 L54 84|own6 M16 46 L92 46|own5 M28 20 L80 72|own5 M80 20 L28 72|deep O 54 46 12|dark O 54 46 5|deep4 M-4 98 L104 98|deep4 M-4 70 L10 70|deep4 M-4 84 L22 84|pale4 M22 30 Q32 12 50 8",
+            // Nell, the Poacher
+            ["nell.billhook"] = "own M34 2 L70 2 Q98 10 92 40 Q82 28 66 34 L66 54 L34 54 Z|deep M42 54 L58 54 L62 100 L38 100 Z|pale4 M40 10 L40 46|dark3 M42 66 L60 66|dark3 M41 82 L61 82",
+            ["nell.snare"] = "own5 O 56 38 30|own5 M56 68 Q48 80 28 76|deep M10 60 L22 56 L32 98 L20 102 Z|dark4 M18 70 L32 74|pale4 M34 22 Q44 10 60 10|own3 M50 66 L62 72|deep4 M0 92 Q10 82 20 92|deep4 M60 96 Q72 84 84 96|deep4 M80 88 Q90 78 100 88",
+            ["nell.through_the_hedge"] = "deep O 18 40 22|deep O 50 26 26|deep O 82 42 22|deep O 20 74 22|deep O 82 76 22|dark M34 98 Q30 46 50 40 Q70 46 66 98 Z|own @foot 44 82 30 10|own @foot 58 60 26 10|pale @leaf 14 26 16 30|pale @leaf 60 14 16 -40|pale @leaf 88 60 16 20",
+            ["nell.wire_everywhere"] = "own4 O 50 20 16|own4 O 80 42 16|own4 O 69 80 16|own4 O 31 80 16|own4 O 20 42 16|deep4 M50 36 L50 50|deep4 M66 46 L50 50|deep4 M60 68 L50 50|deep4 M40 68 L50 50|deep4 M34 46 L50 50|pale3 M40 10 Q46 4 54 5|dark O 50 50 6",
+            ["nell.caught"] = "own @boot 46 40 78 0|dark5 M20 62 Q46 72 74 60|own4 M20 68 Q46 80 74 66|own4 M74 64 L98 92|pale4 M30 16 L30 44|deep O 98 94 6",
+            // Pell, the Jester
+            ["pell.juggling_pin"] = "own M42 4 Q50 -4 58 4 L58 26 Q74 44 70 72 Q66 96 50 98 Q34 96 30 72 Q26 44 42 26 Z|deep5 M42 22 L58 22|deep7 M31 60 L69 60|pale4 M42 40 Q36 52 38 64|deep4 M10 20 Q2 50 12 78|deep4 M90 20 Q98 50 88 78",
+            ["pell.change_places"] = "own O 22 26 16|own M4 80 Q4 46 22 46 Q40 46 40 80 Z|deep O 78 26 16|deep M60 80 Q60 46 78 46 Q96 46 96 80 Z|pale5 M30 6 Q50 -6 70 6|pale M66 -2 L80 10 L64 14 Z|pale5 M70 94 Q50 106 30 94|pale M34 88 L20 90 L34 102 Z",
+            ["pell.jack_in_the_box"] = "own M12 58 L88 58 L88 100 L12 100 Z|deep M12 58 L4 40 L40 48 L50 58 Z|dark5 M50 58 L38 50 L62 44 L38 38 L58 32|pale O 50 20 14|own M36 14 Q24 -4 10 8 Q26 8 34 22 Z|own M64 14 Q76 -4 90 8 Q74 8 66 22 Z|own M42 8 Q50 -8 58 8 Z|dark O 45 18 2|dark O 55 18 2|deep6 M12 78 L88 78",
+            ["pell.everybody_change"] = "own M50 14 L62 40 L38 40 Z|own M86 74 L58 74 L70 50 Z|own M14 74 L42 74 L30 50 Z|pale5 M60 8 Q92 18 92 52|pale M84 46 L100 46 L92 62 Z|pale5 M78 90 Q50 106 22 90|pale M30 82 L14 82 L20 98 Z|pale5 M8 52 Q8 18 38 8|pale M32 0 L48 6 L36 18 Z|deep O 50 56 8",
+            // Osmund, the Drover
+            ["osmund.crack"] = "deep M6 98 L-2 88 L30 56 L40 66 Z|own6 M36 60 Q60 34 40 22 Q18 12 30 0 Q58 -4 76 26 Q82 40 96 44|fire @burst 94 44 22 0|dark3 M8 82 L18 92|dark3 M18 72 L28 82|pale3 M42 50 Q52 38 46 30",
+            ["osmund.goad"] = "deep M4 98 L-2 90 L70 18 L78 26 Z|own M66 18 L98 -4 L84 32 Z|own M62 30 Q60 48 76 48 L78 40 Q70 40 72 30 Z|dark3 M14 70 L28 84|dark3 M34 50 L48 64|pale3 M80 12 L90 6|fire4 M92 40 L104 46|fire4 M58 -2 L52 -6",
+            ["osmund.head_them_off"] = "own @boot 34 40 60 0|own @boot 70 58 60 0|deep4 M-4 70 L18 70|deep4 M-4 86 L36 86|pale4 M22 18 L22 44|pale4 M58 36 L58 62|deep5 M8 100 L98 100",
+            ["osmund.stampede"] = "own M18 26 Q50 14 78 28 L96 24 L102 44 L86 52 Q84 66 70 68 L22 66 Q8 48 18 26 Z|deep M22 64 L34 64 L26 94 L16 94 Z|deep M44 66 L54 66 L62 94 L52 94 Z|deep M68 64 L78 60 L92 88 L82 92 Z|pale4 M92 26 Q104 10 90 2|pale4 M84 28 Q82 10 70 8|dark O 92 38 3|deep4 M-4 40 L8 40|deep4 M-4 56 L10 56|deep4 M-4 98 L104 98",
+            // Mabel, the Chandler
+            ["mabel.hot_wax"] = "deep M58 2 L98 14 L90 44 L50 32 Z|own M50 32 Q28 30 22 54 Q18 74 32 74 Q42 74 44 58 Q50 48 70 38 Z|own @drop 26 92 20 0|own @drop 50 84 24 0|own @drop 74 72 18 0|fire O 32 62 6|pale4 M64 10 L90 18",
+            ["mabel.taper"] = "own M40 38 L60 38 L60 90 L40 90 Z|deep M18 88 L82 88 L74 100 L26 100 Z|own M40 46 Q32 48 34 62 Q38 66 40 58 Z|fire @flame 50 16 38 0|pale3 M46 46 L46 82|deep4 M80 88 Q96 82 90 70 Q82 66 78 76",
+            ["mabel.snuffer"] = "own M50 6 L74 60 L26 60 Z|deep M24 58 L76 58 L78 68 L22 68 Z|deep5 M50 8 Q70 -4 98 8|pale M42 78 L58 78 L58 102 L42 102 Z|dark3 M50 76 Q42 72 50 68|pale4 M46 22 L36 48|deep3 M8 40 Q0 28 10 18|deep3 M16 52 Q6 46 10 34",
+            ["mabel.every_candle"] = "deep M8 84 L92 84 L84 98 L16 98 Z|own M12 50 L26 50 L26 84 L12 84 Z|own M43 36 L57 36 L57 84 L43 84 Z|own M74 50 L88 50 L88 84 L74 84 Z|own M28 62 L40 62 L40 84 L28 84 Z|own M60 62 L72 62 L72 84 L60 84 Z|fire @flame 19 36 26 0|fire @flame 50 18 34 0|fire @flame 81 36 26 0|fire @flame 34 52 18 0|fire @flame 66 52 18 0",
             // Regalia: one thing each
             ["regalia.iron_band"] = "own M10 38 Q50 58 90 38 L90 62 Q50 84 10 62 Z|deep M10 38 Q50 18 90 38 Q50 58 10 38 Z|pale O 30 60 4|pale O 50 64 4|pale O 70 60 4",
             ["regalia.quick_gauntlet"] = "own M28 96 L28 60 L18 44 Q18 34 28 38 L34 46 L34 18 L46 14 L48 40 L50 10 L62 10 L62 40 L66 16 L77 20 L74 60 L74 96 Z|deep4 M28 74 L74 74|deep4 M28 84 L74 84|pale4 M4 20 L22 20|pale4 M2 60 L14 60",

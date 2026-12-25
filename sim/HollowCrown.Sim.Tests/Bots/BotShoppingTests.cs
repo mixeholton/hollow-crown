@@ -73,6 +73,16 @@ public class BotShoppingTests
         Assert.That(Drinks(500, 18, 0), Is.EqualTo(Regalia.Get("regalia.iron_band").Index), "first what stays");
     }
 
+    /// <summary>Lambert holds people and hurts them with magic, in that order: he buys what makes the magic hurt.</summary>
+    [Test]
+    public void To_hold_people_is_bought_for_only_by_those_who_are_good_at_nothing_else()
+    {
+        string First(string id) => Regalia.BuildFor(Content.Claimants.Get("claimant." + id).Strengths)[1].Id;
+        Assert.That((First("lambert"), First("quill"), First("perrin")), Is.EqualTo(("regalia.lasting_taper", "regalia.lasting_taper", "regalia.choir_bell")));
+        Assert.That(Regalia.BuildFor(new[] { ClaimantStrength.Control, ClaimantStrength.Scout }), Is.SameAs(Regalia.BuildFor(new[] { ClaimantStrength.Control })));
+        Assert.That(Regalia.BuildFor(new[] { ClaimantStrength.Scout }), Is.Empty);
+    }
+
     [TestCaseSource(nameof(Everyone))]
     public void Every_Claimant_has_a_build_of_six_that_suits_it_and_a_purse_that_fills_ends_with_all_of_it(ClaimantDefinition claimant)
     {

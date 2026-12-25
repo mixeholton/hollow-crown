@@ -99,11 +99,20 @@ public class AbilityTextTests
     [TestCase("tobias.last_bell", 1, "3 times 1 s apart, enemies within 5 m take 97 (70 + 30% ability power + 1.5% max health) magic damage and are thrown into the air for 0.4 s.")]
     [TestCase("linnet.stiletto", 1, "If the enemy does not see you, or has for less than 1.5 s, the target takes 173 (85 + 110% attack damage) physical damage and cannot use abilities for 0.75 s. Otherwise the target takes 114 (50 + 80% attack damage) physical damage.")]
     [TestCase("linnet.word_in_the_dark", 1, "You dash up to 5 m to the target. If the enemy does not see you, or has for less than 1.5 s, the target takes 372 (260 + 140% attack damage) physical damage. Otherwise the target takes 250 (170 + 100% attack damage) physical damage.")]
-    [TestCase("ysolt.foretell", 1, "You foretell that the target loses 15% of its max health within 4 s. Come true: the target takes 120 (90 + 75% ability power) magic damage and is stunned for 1 s. If not: the target is slowed by 25% for 1 s.")]
-    [TestCase("ysolt.conjunction", 1, "After 0.4 s, 3 times 0.6 s apart, enemies within 3.5 m of the spot take 160 (140 + 50% ability power) magic damage.")]
+    [TestCase("ysolt.foretell", 1, "You foretell that the target loses 15% of its max health within 4 s. Come true: the target takes 106 (80 + 65% ability power) magic damage and is stunned for 1 s. If not: the target is slowed by 25% for 1 s.")]
+    [TestCase("ysolt.conjunction", 1, "After 0.4 s, 3 times 0.6 s apart, enemies within 3.5 m of the spot take 122 (105 + 42% ability power) magic damage.")]
     [TestCase("gawen.arrow_storm", 1, "After 0.6 s, a circle of 4 m lasts for 2.9 s: enemies in it take 120 (80 + 50% attack damage) physical damage a second and are slowed by 25%.")]
     [TestCase("blaise.standard", 1, "A circle of 4 m lasts for 6 s: allies in it have +8% attack damage and +8 armor. It works only while no more enemy Claimants than your own stand in it, and falls to enemies alone in it.")]
     [TestCase("blaise.to_me", 1, "You and allies within 6 m gain a shield of 64 (50 + 35% ability power) and have +15% move speed for 2.5 s.")]
+    [TestCase("wat.the_mill_turns", 1, "3 times 0.8 s apart, enemies within 5 m take 80 (60 + 2% max health) physical damage and are drawn 1.6 m in.")]
+    [TestCase("corvin.soot", 1, "Darkness lies 3 m around you for 3 s: nobody outside sees into it, and enemies in it are slowed by 25%.")]
+    [TestCase("corvin.up_the_flue", 1, "Darkness lies 2 m around you for 1.5 s: nobody outside sees into it. You dash 4.5 m. You have +15% move speed for 2 s.")]
+    [TestCase("lambert.pendulum", 1, "Enemies it hits take 70 (50 + 50% ability power) magic damage. Then it swings back to where you stand and may hit each of them once more.")]
+    [TestCase("lambert.mark_the_hour", 1, "Marks where the target stands. 2.5 s later it is thrown back there, 5 m at most, and it takes 95 (75 + 50% ability power) magic damage.")]
+    [TestCase("piers.fan_of_five", 1, "5 fly side by side, and of each the first enemy it hits takes 49 (25 + 30% attack damage) physical damage.")]
+    [TestCase("piers.three_on_a_string", 1, "For 5 s each of your attacks carries all three heads at once. You have +15 attack damage for 5 s.")]
+    [TestCase("edith.curtain", 1, "A curtain 5 m long hangs across the way for 4 s. Anyone may walk through it, nobody sees through it, and it stops the enemy's shots, but not attacks.")]
+    [TestCase("perrin.shaft_of_light", 1, "Enemies it hits take 80 (60 + 50% ability power) magic damage. Allies it hits are healed for 56 (40 + 40% ability power). Where it meets your looking glass it leaps on, up to 7 m, at the nearest enemy.")]
     public void Every_kind_of_effect_has_its_words(string id, int rank, string text) => Assert.That(Words(id, rank), Is.EqualTo(text));
 
     /// <summary>What no ability of today has: poison, a weakening, a line, a circle of exactly three beats, the same change twice.</summary>
@@ -121,7 +130,7 @@ public class AbilityTextTests
         Assert.That(AbilityText.Of(ability, 1, Stats), Does.EndWith("s, reaches 8 m\n\n" +
             "3 times 1 s apart, enemies within 2 m of the spot take 10 true damage. " +
             "Enemies on a line of 6 m take 10 true damage and take 4.5 magic damage every 0.5 s for 2 s. " +
-            "Enemies within 4 m of the spot have -20 armor for 2 s.\n\nNext rank: damage 10 to 20"));
+            "Enemies within 4 m of the spot lose 20 armor for 2 s.\n\nNext rank: damage 10 to 20"));
     }
 
     [Test]
@@ -135,6 +144,73 @@ public class AbilityTextTests
         static string Next(string id, int rank) =>
             AbilityText.Of(Ability(id == "march" ? "mordaunt.march_to_the_block" : id), rank, Stats).Split("\n\nNext rank: ")[1];
     }
+
+    [TestCase("osric.hammer", "Enemies on a line of 3 m take 60 (60 + 70% attack damage) physical damage. White hot, your iron is quenched in it: enemies on a line of 3 m take 45 (45 + 50% attack damage) physical damage and take 10 magic damage every 0.5 s for 2 s.")]
+    [TestCase("osric.bellows", "Your iron is hotter by 2. You have +25% attack speed for 4 s and +15% move speed for 2 s.")]
+    [TestCase("wilmot.dig", "A grave lies open there for 40 s, or until struck 2 times. The first enemy Claimant to set foot in one falls in. Of more than 3 the oldest is filled in.")]
+    [TestCase("wilmot.up_again", "You go down and come up out of the one of your graves nearest to the spot, up to 14 m from you, and it is filled in. There, enemies within 2.6 m of you take 60 (60 + 2% max health) magic damage. You gain a shield of 60 (60 + 4% max health) for 3 s. Without a grave in reach, or while you cannot move, nothing happens.")]
+    [TestCase("isolde.thread", "The target takes 55 (55 + 35% ability power) magic damage and is tied to the nearest other enemy within 6 m of it, a Claimant if there is one, for 5 s: 30% of what hurts one hurts the other too, until they are over 8 m apart.")]
+    [TestCase("isolde.draw_tight", "Everyone you have tied is thrown together with the one at the other end of the thread, which is gone, and takes 50 (50 + 35% ability power) magic damage and is stunned for 0.7 s. You have +20% move speed for 2 s.")]
+    [TestCase("fulk.loose", "The target takes 40 (40 + 50% attack damage) physical damage. Your hawk sits on it for 7 s, or until struck 2 times: your side sees 3 m around it, and it strikes with each of your attacks.")]
+    [TestCase("agnes.guards", "The ally has +12% move speed for 2 s and has your bees about it for 5 s: at most every 0.8 s, whoever hurts it from within 8 m takes 22 (22 + 12% ability power) magic damage and is slowed by 20% for 1 s.")]
+    [TestCase("agnes.the_whole_hive", "You and allies within 6 m are healed for 90 (90 + 40% ability power) and have your bees about them for 6 s: at most every 0.6 s, whoever hurts one of them from within 8 m takes 35 (35 + 15% ability power) magic damage and is slowed by 30% for 1 s.")]
+    public void What_the_fifth_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
+
+    [TestCase("cuthbert.stave_in", "Enemies within 3 m take 50 (50 + 3% max health) physical damage and 90% of what is in your cask besides, which is empty then.")]
+    [TestCase("cuthbert.the_great_tun", "For 5 s 60% of every enemy blow runs into your cask. Enemies within 3.5 m take 100 (100 + 4% max health) physical damage and are stunned for 0.9 s.")]
+    [TestCase("dunstan.furrow", "Enemies on a line of 6 m take 55 (55 + 70% attack damage) physical damage. A furrow 6 m long lies open for 4 s. Every 0.5 s allies in it have +20% move speed for 0.6 s. Enemies in it are slowed by 25% for 0.6 s.")]
+    [TestCase("dunstan.harrow", "Enemies within 2.6 m take 45 (45 + 50% attack damage) physical damage. Whoever of them stands in a furrow of yours also takes 25 (25 + 30% attack damage) physical damage and cannot walk for 0.8 s.")]
+    [TestCase("dunstan.break_the_field", "Enemies on a line of 8 m take 140 (140 + 70% attack damage) physical damage. 3 furrows 8 m long lie open side by side for 6 s. Every 0.5 s allies in it have +25% move speed for 0.6 s. Enemies in it are slowed by 35% for 0.6 s and take 10 (10 + 5% attack damage) physical damage.")]
+    [TestCase("cecily.deep_pipe", "You play a low note. The first 4 enemies it hits take 78 (78 + 65% ability power) magic damage.")]
+    [TestCase("cecily.full_organ", "Enemies within 3.5 m of the spot take 120 (120 + 50% ability power) magic damage. The last three notes you played sound with it, and are gone. One, two or three low ones: enemies within 3.5 m of the spot take 70/140/230 (70/140/230 + 25% ability power) magic damage. One, two or three middle ones: enemies within 3.5 m of the spot are stunned for 0.6/1.1/1.6 s. One, two or three high ones: allies within 3.5 m of the spot gain a shield of 80/170/270 (80/170/270 + 30% ability power) for 4 s.")]
+    [TestCase("tamsin.a_whole_box", "For 6 s your nails spring on up to 3 times, each time with 70% of the damage before. You have +12 attack damage for 6 s.")]
+    [TestCase("beatrice.loaf", "A fresh loaf lies there for 30 s. Once it has cooled for 0.5 s, the first hurt Claimant of your side to step on one eats it; an enemy who gets there first spoils it. Of more than 5 the oldest goes.")]
+    [TestCase("beatrice.the_long_table", "You and allies within 5.5 m are healed for 90 (90 + 40% ability power). 5 fresh loaves lie in a ring 2.8 m from you for 30 s. Once it has cooled for 0.5 s, the first hurt Claimant of your side to step on one eats it; an enemy who gets there first spoils it. Of more than 5 the oldest goes.")]
+    public void What_the_sixth_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
+
+    [TestCase("godwin.ring_of_keys", "Enemies on a line of 3.2 m take 60 (60 + 60% attack damage) physical damage and are slowed by 25% for 1.2 s.")]
+    [TestCase("godwin.shackle", "The target takes 40 (40 + 2% max health) physical damage and is chained to you for 3.5 s: at most every 1 s, one who is over 4 m away is jerked back to you and takes 25 (25 + 1% max health) physical damage and is slowed by 30% for 0.8 s. A dash breaks the chain.")]
+    [TestCase("godwin.iron_door", "You gain a shield of 70 (70 + 5% max health) and have +12 armor for 3.5 s.")]
+    [TestCase("godwin.nobody_leaves", "Enemies within 4.2 m take 120 (120 + 3% max health) physical damage and are chained to you for 4 s: at most every 1 s, one who is over 4.2 m away is jerked back to you and takes 40 (40 + 1% max health) physical damage and is stunned for 0.4 s. A dash breaks the chain.")]
+    [TestCase("hedda.skinning_knife", "Enemies on a line of 2.8 m take 55 (55 + 70% attack damage) physical damage and take 6 physical damage every 0.5 s for 2 s.")]
+    [TestCase("hedda.put_it_on", "You put on the skin of the last beast you killed.")]
+    [TestCase("hedda.down_the_run", "You dash 5 m. You have +10 attack damage for 3 s.")]
+    [TestCase("hedda.the_whole_hunt", "You put on the skins of all four beasts at once, 2 ranks finer than this ability. Enemies within 3 m take 90 (90 + 60% attack damage) physical damage.")]
+    [TestCase("griselda.long_needle", "The first 3 enemies it hits take 70 (70 + 60% ability power) magic damage.")]
+    [TestCase("griselda.likeness", "The target takes 40 (40 + 30% ability power) magic damage. A doll made after it stands beside you for 5 s: the enemy feels 60% of what your side does to the doll. It breaks when an enemy Claimant treads on it, or when the one it is made after is over 14 m away.")]
+    [TestCase("griselda.pins", "After 0.55 s, enemies within 2.2 m of the spot take 60 (60 + 50% ability power) magic damage and cannot walk for 0.9 s.")]
+    [TestCase("griselda.pull_the_strings", "Enemies within 3.4 m of the spot take 160 (160 + 75% ability power) magic damage and are drawn 2.6 m in.")]
+    [TestCase("ambrose.call_it_in", "Enemies within 8 m who owe you anything take 25 (25 + 30% attack damage) physical damage and 80% of what they owe, and are quit of it.")]
+    [TestCase("ambrose.handful_of_coin", "5 fly side by side, and of each the first enemy it hits takes 30 (30 + 30% attack damage) physical damage and owes you 15 more.")]
+    [TestCase("ambrose.out_of_the_back", "You dash 4 m. You have +20% attack speed for 4 s.")]
+    [TestCase("ambrose.foreclosure", "The first 6 enemies it hits owe you 120 more, take 130 (130 + 70% attack damage) physical damage and cannot walk for 1 s.")]
+    [TestCase("gisela.small_ale", "Allies within 2.4 m of the spot are healed for 60 (60 + 40% ability power). Enemies within 2.4 m of the spot take 55 (55 + 40% ability power) magic damage.")]
+    [TestCase("gisela.strong_ale", "The first 2 enemies it hits take 60 (60 + 45% ability power) magic damage, are tipsy, so that what they aim goes 18 degrees wide, left and right by turns, for 2.5 s and are slowed by 25% for 1.5 s.")]
+    [TestCase("gisela.froth", "The ally gains a shield of 70 (70 + 40% ability power) for 3 s and has +20% move speed for 2 s.")]
+    [TestCase("gisela.on_the_house", "Enemies within 5 m take 100 (100 + 50% ability power) magic damage and are tipsy, so that what they aim goes 18 degrees wide, left and right by turns, for 3 s. You and allies within 5 m are healed for 110 (110 + 50% ability power) and have +25% attack speed for 4 s.")]
+    public void What_the_seventh_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
+
+    [TestCase("hugh.spoke", "Enemies on a line of 3 m take 50 (50 + 60% attack damage) physical damage and take 5 physical damage more for each metre of your run, which is spent. From a full run, they are stunned for 0.8 s.")]
+    [TestCase("hugh.grease", "For 3 s neither a turn nor standing still costs you your run. You have +20% move speed for 3 s.")]
+    [TestCase("hugh.iron_tyre", "You gain a shield of 60 (60 + 4% max health) for 3 s. Enemies within 2.6 m take 40 (40 + 40% attack damage) physical damage.")]
+    [TestCase("hugh.the_great_wheel", "For 5 s you roll as if from a full run, and no blow uses it up. You have +20% move speed for 5 s. Enemies within 3.2 m take 100 (100 + 50% attack damage) physical damage.")]
+    [TestCase("nell.billhook", "Enemies on a line of 2.6 m take 60 (60 + 75% attack damage) physical damage.")]
+    [TestCase("nell.snare", "You set a snare there for 45 s. After 0.6 s a snare holds the first enemy Claimant or beast to tread in it. Enemies see it only from 3 m, and one blow breaks it. Of more than 8 the oldest goes.")]
+    [TestCase("nell.through_the_hedge", "You dash 5 m. You have +20% attack speed for 3 s.")]
+    [TestCase("nell.wire_everywhere", "Enemies within 3 m of the spot take 90 (90 + 60% attack damage) physical damage and are slowed by 40% for 1.5 s. You set 5 snares in a ring 2.4 m from the middle for 20 s. After 0.6 s a snare holds the first enemy Claimant or beast to tread in it. Enemies see it only from 3 m, and one blow breaks it. Of more than 8 the oldest goes.")]
+    [TestCase("pell.juggling_pin", "The first enemy it hits takes 75 (75 + 60% ability power) magic damage and is slowed by 20% for 1 s.")]
+    [TestCase("pell.change_places", "The first enemy it hits takes 45 (45 + 35% ability power) magic damage and changes places with you, unless it is a beast.")]
+    [TestCase("pell.jack_in_the_box", "After 1.1 s, enemies within 2.2 m take 70 (70 + 55% ability power) magic damage and are stunned for 0.8 s.")]
+    [TestCase("pell.everybody_change", "Enemies within 3.6 m of the spot take 140 (140 + 65% ability power) magic damage and cannot use abilities for 1 s. Enemy Claimants within 3.6 m of the spot change places, each to where the next stood; one alone changes places with you.")]
+    [TestCase("osmund.crack", "Enemies on a line of 6 m take 60 (60 + 70% attack damage) physical damage and are pushed 1.5 m away and turned round.")]
+    [TestCase("osmund.goad", "You have +25% attack speed and +10% move speed for 4 s.")]
+    [TestCase("osmund.head_them_off", "You dash 4.5 m. You have +8 attack damage for 3 s.")]
+    [TestCase("osmund.stampede", "The first 8 enemies it hits take 120 (120 + 70% attack damage) physical damage, are pushed 3 m away and turned round and are slowed by 30% for 1.5 s.")]
+    [TestCase("mabel.hot_wax", "Enemies within 1.8 m of the spot take 60 (60 + 45% ability power) magic damage and are slowed by 25% for 1.5 s.")]
+    [TestCase("mabel.taper", "The ally gains a shield of 40 (40 + 20% ability power) for 2 s and has a candle lit for it that heals 10 (10 + 7% ability power) every 0.5 s, each time 15% more, for 5 s. Any hit by an enemy Claimant puts it out.")]
+    [TestCase("mabel.snuffer", "The first 2 enemies it hits take 60 (60 + 40% ability power) magic damage and cannot use abilities for 1 s.")]
+    [TestCase("mabel.every_candle", "You and allies within 6 m are healed for 80 (80 + 35% ability power) and have a candle lit for them that heals 14 (14 + 7% ability power) every 0.5 s, each time 15% more, for 5 s. Nothing puts it out.")]
+    public void What_the_last_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
 
     [Test]
     public void Every_ability_at_every_rank_has_a_text_in_whole_sentences()
@@ -176,12 +252,12 @@ public class AbilityTextTests
                     for (int r = 0; r < rank; r++) me.Abilities.Learn(slot);
                     string text = AbilityText.Of(ability, rank, me.Stats.Get).Split("\n\n")[1];
                     System.Text.RegularExpressions.Match hurts = Regex.Match(text, @"takes? (\d+(?:\.\d)?) ");
-                    if (!hurts.Success || Regex.IsMatch(text, "a second|times|If |if |With|glyph")) continue;
+                    if (!hurts.Success || Regex.IsMatch(text, "a second|times|If |if |With|glyph|damage every|side by side|swings back|each plate|is struck once|whoever hurts|you have tied|in it: you gain|come up|skins of all four|owe you anything")) continue;
                     me.Position = new Vec2(108f, 64f);
                     foe.Position = new Vec2(109.6f, 64f);
                     session.Match.Step();
                     session.World.Commands.Enqueue(Command.Cast(me.Id, slot, foe.Position, ability.Targeting.Type == TargetingType.Unit ? foe.Id : UnitId.None));
-                    for (int t = 0; t < 60; t++) session.Match.Step();
+                    for (int t = 0; t < 100; t++) session.Match.Step();
                     float said = float.Parse(hurts.Groups[1].Value, CultureInfo.InvariantCulture), lost = foe.Stats.Get(StatId.MaxHealth) - foe.Health;
                     if (Math.Abs(said - lost) > 0.51f) wrong.Add($"{ability.Id} {rank}: says {said}, did {lost}");
                     tried++;
@@ -206,9 +282,23 @@ public class AbilityTextTests
     }
 
     [TestCase("claimant.brakka", "Strengths: Tank, Control")]
+    [TestCase("claimant.wat", "Strengths: Tank, Fighter, Control\n\nEvery third blow on the same enemy is heavy: it takes 12 (12 + 2.5% max health) physical damage and is stunned for 0.4 s. The count is lost with another enemy, or after 4 s.")]
     [TestCase("claimant.mordaunt", "Strengths: Fighter, Control\n\nSentence: 100% of the health you take from an enemy is its Sentence. It fades once you have not hurt that enemy for 4 s.")]
     [TestCase("claimant.ilse", "Strengths: Marksman, Control\n\nThreads: each attack ties a thread to its target, up to 3. They hold for 4 s.")]
     [TestCase("claimant.tobias", "Strengths: Tank, Protector\n\nThe bell: 30% of every enemy blow is stored in it, up to 20% of your max health. It dies away 5 s after the last blow.")]
+    [TestCase("claimant.hob", "Strengths: Tank\n\nFired clay: you wear 2 plates. Each swallows whole what one enemy's ability does to you, and breaks. A new one is fired every 14 s.")]
+    [TestCase("claimant.rafe", "Strengths: Marksman, Burst\n\nThe edge: sharp, your attacks deal 30% more. Every blow takes an equal part of that, until after 8 there is none. 1.5 s after your last attack it grinds itself sharp again in 2.5 s.")]
+    [TestCase("claimant.osric", "Strengths: Fighter, Burst\n\nHot iron: each of your attacks makes it hotter by 1. At 5 it is white hot, and the next ability that says so does more and quenches it. 5 s after it was last heated it cools by 1 a second.")]
+    [TestCase("claimant.wilmot", "Strengths: Tank, Builder\n\nThe parish dead: where somebody dies within 9 m of you a grave lies open, at most every 10 s. The first enemy Claimant to set foot in one falls in: it takes 50 (50 + 2% max health) magic damage and cannot walk for 0.9 s. All of it grows at levels 6, 11 and 16.")]
+    [TestCase("claimant.fulk", "Strengths: Marksman, Scout\n\nTalons: while your hawk sits on somebody, each of your attacks on them brings its talons too: it takes 10 (10 + 15% attack damage) physical damage. It grows at levels 6, 11 and 16.")]
+    [TestCase("claimant.cuthbert", "Strengths: Tank, Control, Fighter\n\nThe cask: 30% of every enemy blow does not hurt you at once but runs into your cask, and drips out of your health over 5 s.")]
+    [TestCase("claimant.tamsin", "Strengths: Marksman, Sweep\n\nBright nails: each of your attacks springs on from its target to the nearest other enemy within 4 m, with 45% of the damage.")]
+    [TestCase("claimant.hedda", "Strengths: Fighter, Trophies\n\nThe skin of the last beast you killed hangs over your shoulder, and you can put it on. A wolf's or a hound's: You have +30% attack speed for 4 s and +20% move speed for 2.5 s. A golem's: You gain a shield of 80 (80 + 40% attack damage) for 3.5 s and have +15 armor for 4 s. A raven's: Enemies within 3 m take 55 (55 + 50% attack damage) physical damage and are blinded, so that attacks miss, for 1 s. A boar's: You are healed for 70 (70 + 40% attack damage) and have +15 resist for 4 s. Before the first you have only homespun: You have +15% move speed for 2.5 s.")]
+    [TestCase("claimant.ambrose", "Strengths: Marksman, Patience\n\nOn loan: whomever you attack owes you 20% of the damage besides, 80 at most and 15 more a level. It grows by 12% a second, whoever hurts you works it off, and 6 s after the last loan it is written off.")]
+    [TestCase("claimant.hugh", "Strengths: Fighter, Momentum\n\nOn a roll: each metre you run straight on, up to 10, makes you 1% faster and your next attack 5% harder. A sharp turn loses it, and so does standing still for 0.8 s or being thrown.")]
+    [TestCase("claimant.nell", "Strengths: Assassin, Trapper\n\nWire: who treads in a snare of yours is caught: it takes 40 (40 + 30% attack damage) physical damage and cannot walk for 1 s. It grows at levels 6, 11 and 16. Your attacks deal 25% more to whoever cannot move.")]
+    [TestCase("claimant.osmund", "Strengths: Marksman, Pursuit, Control\n\nFrom behind: your attacks deal 30% more to whoever has their back to you.")]
+    [TestCase("claimant.beatrice", "Strengths: Healer, Builder\n\nFresh bread: a hurt friend, or you, who steps on a loaf of yours eats it: it is healed for 60 (60 + 35% ability power) and has +12% move speed for 1.5 s. It grows at levels 6, 11 and 16.")]
     [TestCase("claimant.gawen", "Strengths: Marksman\n\nLong shot: attacks hit 6% harder for each metre beyond 3, up to 24%.")]
     public void What_a_Claimant_can_by_nature(string id, string text) => Assert.That(StatsText.Nature(Content.Claimants.Get(id)), Is.EqualTo(text));
 }

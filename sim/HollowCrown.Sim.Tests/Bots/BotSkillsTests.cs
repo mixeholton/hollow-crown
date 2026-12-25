@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Bots;
@@ -9,6 +10,7 @@ using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Tests.Setup;
+using HollowCrown.Sim.Summons;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Tests.Bots;
@@ -27,6 +29,18 @@ public class BotSkillsTests
     [TestCase("brakka.mortar_skin", 6f)]
     [TestCase("wren.last_rites", 6f)]
     [TestCase("sorrel.dead_queens_garden", 6f)]
+    [TestCase("bram.strip_the_bark", 4f)]
+    [TestCase("aldous.fumes", 3f)]
+    [TestCase("lenore.open_vein", 6f)]
+    [TestCase("maud.the_reckoning", 6f)]
+    [TestCase("wat.the_mill_turns", 5f)]
+    [TestCase("corvin.soot", 3f)]
+    [TestCase("corvin.chimney_fire", 4.5f)]
+    [TestCase("edith.drop_cloth", 6f)]
+    [TestCase("hob.potters_wheel", 2.8f)]
+    [TestCase("hob.shatter", 4f)]
+    [TestCase("emeric.flash", 3f)]
+    [TestCase("joan.great_wash_day", 6f)]
     public void What_strikes_around_it_is_cast_only_on_whom_it_reaches(string id, float reach)
     {
         AbilityDefinition ability = MatchFactoryTests.Content().Abilities.Get(id);
@@ -43,6 +57,16 @@ public class BotSkillsTests
     [TestCase("ysolt", "falling_star")]
     [TestCase("ysolt", "conjunction")]
     [TestCase("sorrel", "bramble")]
+    [TestCase("lenore", "lancet")]
+    [TestCase("aldous", "vitriol")]
+    [TestCase("perrin", "shaft_of_light")]
+    [TestCase("lambert", "pendulum")]
+    [TestCase("lambert", "the_clock_stops")]
+    [TestCase("edith", "pin")]
+    [TestCase("hob", "thrown_pot")]
+    [TestCase("rafe", "thrown_blade")]
+    [TestCase("emeric", "thunderhead")]
+    [TestCase("joan", "slops")]
     public void Aimed_ahead_it_meets_who_walks(string who, string what)
     {
         Assert.That((Hits(who, what, walks: true, lead: 5), Hits(who, what, walks: true, lead: -1)), Is.EqualTo((true, false)));
@@ -59,6 +83,351 @@ public class BotSkillsTests
         Assert.That(BotSkills.Ahead(Vec2.Zero, in seen, storm, 1, 5), Is.EqualTo(new Vec2(10f, BotSkills.MostLead)));
         Assert.That((Casts("gawen", "arrow_storm", walks: true, lead: -1, 7.5f, off: true).Cast, Casts("gawen", "arrow_storm", walks: true, lead: 5, 7.5f, off: true).Cast),
             Is.EqualTo((true, false)), "he walks out of reach");
+    }
+
+    /// <summary>With rods at (5, 0) and (5, 5) from him, somebody on a line is struck at, and somebody off every line is not.</summary>
+    [TestCase(3f, 0f, true)]
+    [TestCase(5f, 3f, true)]
+    [TestCase(2f, 2.2f, true)]
+    [TestCase(2f, -1.3f, true)] // beside it, but the lightning is 1.8 m wide
+    [TestCase(2f, -1.5f, false)]
+    [TestCase(3.5f, 1.5f, false)]
+    [TestCase(-3f, 0f, false)]
+    public void It_lets_the_lightning_loose_only_at_who_stands_on_a_line(float east, float north, bool cast)
+    {
+        AbilityDefinition lightning = MatchFactoryTests.Content().Abilities.Get("emeric.lightning");
+        Assert.That(Casts(lightning, 3f), Is.False, "no rod, no line");
+        var arc = (global::HollowCrown.Sim.Summons.ArcEffect)lightning.Effects[0];
+        var ends = new[] { Vec2.Zero, new Vec2(5f, 0f), new Vec2(5f, 5f) };
+        Assert.That(arc.Crosses(ends, 1, new Vec2(east, north), 0.5f), Is.EqualTo(cast));
+        Assert.That(arc.Crosses(ends.AsSpan(0, 1), 1, Vec2.Zero, 0.5f), Is.False);
+        Assert.That(arc.Crosses(new[] { Vec2.Zero, new Vec2(8.1f, 0f) }, 1, new Vec2(3f, 0f), 0.5f), Is.False, "too far apart");
+    }
+
+    /// <summary>One rod between them: with his own he strikes, along the enemy's he does not try.</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Lightning_runs_along_his_own_rods_alone(bool own)
+    {
+        GameContent content = MatchFactoryTests.Content();
+        MatchConfig config = MatchConfig.Standard(1, 3);
+        config.Team1 = new[] { "claimant.emeric" };
+        MatchSession session = MatchFactory.Create(content, config);
+        Unit me = session.Team1[0], foe = session.Team2[0];
+        EconomySystem.GrantExperience(me, Progression.TotalExperienceFor(6));
+        me.Abilities.Learn(1);
+        (me.Position, foe.Position) = (new Vec2(103f, 64f), new Vec2(106f, 64f));
+        foreach (IEffect effect in content.Abilities.Get("emeric.rod").Effects) effect.Apply(new EffectContext(session.World, own ? me : foe, 1, new Vec2(108f, 64f), null));
+        var bot = new Once(me.Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        bot.Run = c =>
+        {
+            for (int i = 0; i < c.Perception.Count; i++)
+                if (c.Perception[i].Id == foe.Id && c.Perception[i].Visible) BotSkills.TryCast(c, c.Me, c.Perception[i]);
+        };
+        float mana = me.Resource;
+        bool cast = false;
+        for (int t = 0; t < 30; t++)
+        {
+            driver.Think();
+            session.Match.Step();
+            cast |= me.Resource < mana;
+        }
+        Assert.That(cast, Is.EqualTo(own));
+    }
+
+    [Test]
+    public void It_sets_a_rod_and_then_strikes_along_it()
+    {
+        Assert.That(Casts("emeric", "rod", walks: false, lead: -1, 6f).Cast, Is.True);
+        GameContent content = MatchFactoryTests.Content();
+        MatchConfig config = MatchConfig.Standard(1, 3);
+        config.Team1 = new[] { "claimant.emeric" };
+        MatchSession session = MatchFactory.Create(content, config);
+        Unit me = session.Team1[0], foe = session.Team2[0];
+        EconomySystem.GrantExperience(me, Progression.TotalExperienceFor(6));
+        for (int slot = 0; slot < 2; slot++) me.Abilities.Learn(slot);
+        (me.Position, foe.Position) = (new Vec2(103f, 64f), new Vec2(109f, 64f));
+        var bot = new Once(me.Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        bot.Run = c =>
+        {
+            for (int i = 0; i < c.Perception.Count; i++)
+                if (c.Perception[i].Id == foe.Id && c.Perception[i].Visible) BotSkills.TryCast(c, c.Me, c.Perception[i]);
+        };
+        for (int t = 0; t < 40; t++)
+        {
+            driver.Think();
+            session.Match.Step();
+        }
+        Assert.That((foe.Health < foe.Stats.Get(StatId.MaxHealth), me.Abilities[1].IsReady(session.World.Tick)), Is.EqualTo((true, false)));
+    }
+
+    /// <summary>What a bot of level 6 does with an enemy, or two, standing six metres off for so many ticks.</summary>
+    private static (MatchSession Session, Unit Me, Unit Foe) Fight(string who, int ticks, Action<MatchSession, Unit, Unit> before, float away = 6f)
+    {
+        MatchConfig config = MatchConfig.Standard(3, 3);
+        config.Team1 = new[] { "claimant." + who, config.Team1[1], config.Team1[2] };
+        MatchSession session = MatchFactory.Create(MatchFactoryTests.Content(), config);
+        Unit me = session.Team1[0], foe = session.Team2[0];
+        EconomySystem.GrantExperience(me, Progression.TotalExperienceFor(6));
+        for (int slot = 0; slot < AbilitySlots.Ultimate; slot++) me.Abilities.Learn(slot);
+        (me.Position, foe.Position, session.Team2[1].Position) = (new Vec2(103f, 64f), new Vec2(103f + away, 64f), new Vec2(103f + away, 67f));
+        before(session, me, foe);
+        var bot = new Once(me.Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        bot.Run = c =>
+        {
+            for (int i = 0; i < c.Perception.Count; i++)
+                if (c.Perception[i].Id == foe.Id && c.Perception[i].Visible) BotSkills.TryCast(c, c.Me, c.Perception[i]);
+        };
+        for (int t = 0; t < ticks; t++)
+        {
+            driver.Think();
+            session.Match.Step();
+        }
+        return (session, me, foe);
+    }
+
+    [Test]
+    public void It_draws_its_threads_tight_when_it_has_tied_some()
+    {
+        Assert.That(Casts(MatchFactoryTests.Content().Abilities.Get("isolde.draw_tight"), 3f), Is.False, "nobody is tied");
+        var (session, me, foe) = Fight("isolde", 45, (_, _, _) => { });
+        Assert.That((me.Abilities[1].IsReady(session.World.Tick), me.Abilities[2].IsReady(session.World.Tick)), Is.EqualTo((false, false)));
+        Assert.That(Vec2.Distance(foe.Position, session.Team2[1].Position), Is.LessThan(1.5f));
+    }
+
+    [Test]
+    public void It_comes_up_out_of_a_grave_only_beside_who_it_is_after()
+    {
+        void Dig(MatchSession s, Unit me, Vec2 at)
+        {
+            foreach (IEffect effect in s.World.Units.TryGet(me.Id, out Unit? by) ? MatchFactoryTests.Content().Abilities.Get("wilmot.dig").Effects : Array.Empty<IEffect>())
+                effect.Apply(new EffectContext(s.World, by!, 1, at, null));
+        }
+        static bool Up(Unit me, MatchSession s) => !me.Abilities[2].IsReady(s.World.Tick);
+        var (session, me, _) = Fight("wilmot", 30, (s, m, f) => Dig(s, m, f.Position + new Vec2(2f, 0f)), away: 8f);
+        Assert.That((Up(me, session), Vec2.Distance(me.Position, new Vec2(113f, 64f))), Is.EqualTo((true, 0f)).Within(0.5f));
+        (session, me, _) = Fight("wilmot", 30, (s, m, f) => Dig(s, m, m.Position + new Vec2(-3f, 0f)), away: 8f);
+        Assert.That(Up(me, session), Is.False, "no grave is near the enemy");
+        (session, me, _) = Fight("wilmot", 30, (s, m, f) => Dig(s, m, f.Position + new Vec2(2f, 0f)), away: 3f);
+        Assert.That(Up(me, session), Is.False, "it is there already");
+    }
+
+    [Test]
+    public void It_pays_with_its_health_only_while_enough_of_it_stays()
+    {
+        AbilityDefinition vein = MatchFactoryTests.Content().Abilities.Get("lenore.open_vein");
+        Assert.That((Casts(vein, 3f, 0.9f), Casts(vein, 3f, BotSkills.BloodKept)), Is.EqualTo((true, false)));
+        Assert.That(Casts(MatchFactoryTests.Content().Abilities.Get("wren.last_rites"), 3f, BotSkills.BloodKept), Is.True, "what costs mana, any time");
+    }
+
+    /// <summary>That ability is not to be had for the whole of the test.</summary>
+    private static void Spend(Unit u, int slot) => typeof(AbilitySlot).GetProperty("ReadyAtTick")!.SetValue(u.Abilities[slot], 9999L);
+
+    [Test]
+    public void It_staves_its_cask_in_only_when_there_is_something_in_it()
+    {
+        static bool Staved(MatchSession s, Unit me) => me.Casting.IsActive || !me.Abilities[1].IsReady(s.World.Tick);
+        var (session, me, _) = Fight("cuthbert", 6, (_, m, _) => Spend(m, 0), away: 2f);
+        Assert.That(Staved(session, me), Is.False, "nothing in it");
+        (session, me, _) = Fight("cuthbert", 6, (s, m, f) => { Spend(m, 0); s.World.Combat.Deal(f, m, global::HollowCrown.Sim.Combat.DamageType.True, 250f); }, away: 2f);
+        Assert.That(Staved(session, me), Is.True);
+    }
+
+    [Test]
+    public void It_calls_a_debt_in_when_it_has_grown()
+    {
+        static bool Called(float share)
+        {
+            var (session, me, _) = Fight("ambrose", 6, (s, m, f) =>
+            {
+                for (int slot = 1; slot < AbilitySlots.Ultimate; slot++) Spend(m, slot);
+                if (share > 0f) typeof(DebtState).GetMethod("Lend", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(f.Debt, new object[] { m, m.Usury.Limit(m.Stats.Level) * share, s.World.Tick });
+            }, away: 4f);
+            return me.Casting.IsActive || !me.Abilities[0].IsReady(session.World.Tick);
+        }
+        Assert.That((Called(0f), Called(0.3f), Called(0.7f)), Is.EqualTo((false, false, true)));
+    }
+
+    [Test]
+    public void It_strikes_the_doll_when_the_one_it_is_made_after_is_out_of_reach()
+    {
+        var (session, me, foe) = Fight("griselda", 60, (s, m, f) =>
+        {
+            Spend(m, 1);
+            foreach (global::HollowCrown.Sim.Abilities.IEffect e in MatchFactoryTests.Content().Abilities.Get("griselda.likeness").Effects) e.Apply(new global::HollowCrown.Sim.Abilities.EffectContext(s.World, m, 1, f.Position, f));
+        }, away: 9.5f);
+        Assert.That(foe.Health, Is.LessThan(foe.Stats.Get(global::HollowCrown.Sim.Stats.StatId.MaxHealth) - 20f), "needled from out of reach");
+        Assert.That(Vec2.Distance(me.Position, foe.Position), Is.GreaterThan(9f));
+    }
+
+    [Test]
+    public void It_puts_its_skin_on_close_by_only()
+    {
+        static bool Worn(float away)
+        {
+            var (session, me, _) = Fight("hedda", 6, (_, m, _) => { Spend(m, 0); Spend(m, 2); }, away);
+            return !me.Abilities[1].IsReady(session.World.Tick);
+        }
+        Assert.That((Worn(2f), Worn(8f)), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void It_sounds_the_organ_with_a_whole_chord()
+    {
+        static void Play(Unit u, int notes)
+        {
+            for (int i = 0; i < notes; i++) typeof(ChordState).GetMethod("Play", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(u.Chord, new object[] { OrganNote.Low });
+        }
+        static bool Sounded(int notes)
+        {
+            var (session, me, _) = Fight("cecily", 5, (_, m, _) =>
+            {
+                m.Abilities.Learn(AbilitySlots.Ultimate);
+                for (int slot = 0; slot < AbilitySlots.Ultimate; slot++) Spend(m, slot);
+                Play(m, notes);
+            });
+            return me.Casting.IsActive || !me.Abilities[AbilitySlots.Ultimate].IsReady(session.World.Tick);
+        }
+        Assert.That((Sounded(2), Sounded(3)), Is.EqualTo((false, true)));
+    }
+
+    /// <summary>A loaf goes under whoever needs it most, and nowhere while nobody does.</summary>
+    [Test]
+    public void It_bakes_for_the_hungriest_in_reach()
+    {
+        static List<Unit> Loaves(MatchSession s)
+        {
+            var found = new List<Unit>();
+            foreach (Unit u in s.World.Units) if (u.Summon.Kind == global::HollowCrown.Sim.Summons.SummonKind.Loaf) found.Add(u);
+            return found;
+        }
+        void Hurt(MatchSession s, Unit u, float left) => s.World.Combat.Deal(null, u, global::HollowCrown.Sim.Combat.DamageType.True, u.Health * (1f - left));
+        var (session, _, _) = Fight("beatrice", 10, (s, m, _) => (s.Team1[1].Position, s.Team1[2].Position) = (m.Position + new Vec2(-3f, 0f), m.Position + new Vec2(0f, 9f)));
+        Assert.That(Loaves(session), Is.Empty, "nobody is hurt");
+        Unit? wanted = null;
+        (session, _, _) = Fight("beatrice", 10, (s, m, _) =>
+        {
+            (s.Team1[1].Position, s.Team1[2].Position) = (m.Position + new Vec2(-3f, 0f), m.Position + new Vec2(0f, 9f));
+            Hurt(s, m, 0.7f);
+            Hurt(s, s.Team1[1], 0.5f);
+            Hurt(s, s.Team1[2], 0.2f); // too far off
+            wanted = s.Team1[1];
+        });
+        Assert.That(Loaves(session).Count, Is.EqualTo(1));
+        Assert.That(Vec2.Distance(Loaves(session)[0].Position, wanted!.Position), Is.LessThan(0.6f));
+        Unit? self = null;
+        (session, self, _) = Fight("beatrice", 10, (s, m, _) => Hurt(s, m, 0.7f));
+        Assert.That(Vec2.Distance(Loaves(session)[0].Position, self.Position), Is.LessThan(0.6f), "itself, when alone");
+    }
+
+    /// <summary>A curtain is hung halfway, for behind the enemy it hides nobody; stone goes where the enemy stands.</summary>
+    [TestCase("edith.curtain", 2f)]
+    [TestCase("brakka.raise_wall", 4f)]
+    public void It_hangs_a_curtain_between_itself_and_the_enemy(string id, float up)
+    {
+        var (session, _) = BotMatchTests.Seat(1, seed: 3);
+        Unit me = session.Team1[0], foe = session.Team2[0];
+        Vec2 from = me.Position;
+        foe.Position = from + new Vec2(0f, 4f);
+        AbilityDefinition ability = MatchFactoryTests.Content().Abilities.Get(id);
+        var bot = new Once(me.Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        for (int i = 0; i < 3; i++) session.Match.Step();
+        Vec2? aim = null;
+        bot.Run = c =>
+        {
+            for (int slot = 0; slot < AbilitySlots.Count; slot++) c.Me.Abilities[slot] = default;
+            c.Me.Abilities[1] = new BotAbility { Definition = ability, Rank = 1, ReadyAtTick = 0 };
+            c.Me.Resource = 1e6f;
+            c.Me.Casting = false;
+            Sighting target = Enumerable.Range(0, c.Perception.Count).Select(i => c.Perception[i]).Single(s => s.Id == foe.Id);
+            int before = c.Commands.Count;
+            BotSkills.TryCast(c, c.Me, target);
+            aim = c.Commands[before].Point;
+        };
+        driver.Think();
+        Assert.That(Vec2.Distance(aim!.Value, from + new Vec2(0f, up)), Is.LessThan(0.3f));
+    }
+
+    /// <summary>What a bot with this ability alone does with an enemy 4 m up and the others where they are put: at whom it casts, or null.</summary>
+    private static Command? WithOthers(string id, Action<Unit[], Unit[]> put)
+    {
+        var (session, _) = BotMatchTests.Seat(3, seed: 3);
+        Unit[] ours = session.Team1.ToArray(), theirs = session.Team2.ToArray();
+        Vec2 from = ours[0].Position;
+        for (int i = 1; i < 3; i++) ours[i].Position = theirs[i].Position = new Vec2(103f, 64f);
+        theirs[0].Position = from + new Vec2(0f, 4f);
+        put(ours, theirs);
+        var bot = new Once(ours[0].Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        for (int i = 0; i < 3; i++) session.Match.Step();
+        Command? cast = null;
+        bot.Run = c =>
+        {
+            for (int slot = 0; slot < AbilitySlots.Count; slot++) c.Me.Abilities[slot] = default;
+            c.Me.Abilities[1] = new BotAbility { Definition = MatchFactoryTests.Content().Abilities.Get(id), Rank = 1, ReadyAtTick = 0 };
+            c.Me.Resource = 1e6f;
+            c.Me.Casting = false;
+            Sighting target = Enumerable.Range(0, c.Perception.Count).Select(i => c.Perception[i]).Single(s => s.Id == theirs[0].Id);
+            int before = c.Commands.Count;
+            if (BotSkills.TryCast(c, c.Me, target)) cast = c.Commands[before];
+        };
+        driver.Think();
+        return cast;
+    }
+
+    [Test]
+    public void Pell_changes_places_only_to_bring_somebody_among_his_friends()
+    {
+        const string Change = "pell.change_places";
+        Assert.That(WithOthers(Change, (_, _) => { }), Is.Null, "alone he would stand where they do");
+        Assert.That(WithOthers(Change, (us, _) => us[1].Position = us[0].Position + new Vec2(-3f, 0f)), Is.Not.Null);
+        Assert.That(WithOthers(Change, (us, them) =>
+        {
+            us[1].Position = us[0].Position + new Vec2(-3f, 0f);
+            them[1].Position = them[0].Position + new Vec2(1f, 2f);
+        }), Is.Null, "he would land between two");
+        Assert.That(WithOthers("pell.juggling_pin", (_, _) => { }), Is.Not.Null);
+    }
+
+    [Test]
+    public void Mabel_lights_her_taper_for_the_one_who_needs_it_most()
+    {
+        const string Taper = "mabel.taper";
+        Unit worst = null!;
+        void Beside(Unit[] us) => (us[1].Position, us[2].Position) = (us[0].Position + new Vec2(-1.5f, 0f), us[0].Position + new Vec2(-4f, 0f));
+        void Hurt(Unit u, float share) => new global::HollowCrown.Sim.Combat.CombatService().Deal(null, u, global::HollowCrown.Sim.Combat.DamageType.True, u.Health * share);
+        Assert.That(WithOthers(Taper, (us, _) => Beside(us)), Is.Null, "nobody is hurt");
+        Command? cast = WithOthers(Taper, (us, _) =>
+        {
+            Beside(us);
+            Hurt(us[1], 0.2f);
+            Hurt(us[2], 0.5f);
+            worst = us[2];
+        });
+        Assert.That(cast!.Value.Target, Is.EqualTo(worst.Id));
+        cast = WithOthers(Taper, (us, _) =>
+        {
+            Beside(us);
+            Hurt(us[1], 0.2f);
+            Hurt(us[2], 0.5f);
+            us[2].Position = new Vec2(103f, 64f);
+            worst = us[1];
+        });
+        Assert.That(cast!.Value.Target, Is.EqualTo(worst.Id), "the other is too far");
+    }
+
+    [Test]
+    public void Nell_sets_her_snare_ahead_of_who_walks()
+    {
+        AbilityDefinition snare = MatchFactoryTests.Content().Abilities.Get("nell.snare");
+        var stands = new Sighting(new UnitId(1, 1), TeamId.Team2, UnitRole.Claimant, BrainKind.None, null, new Vec2(20f, 20f), 0.5f, 100f, 100f, 1f, false, 1, true, 0);
+        var walks = new Sighting(stands, new Vec2(0.1f, 0f));
+        Assert.That(BotSkills.Ahead(new Vec2(17f, 20f), stands, snare, 1, 0), Is.EqualTo(stands.Position));
+        Assert.That(BotSkills.Ahead(new Vec2(17f, 20f), walks, snare, 1, 0).X, Is.EqualTo(20f + 0.1f * (0.15f * 30f + SnareSystem.SetTicks)).Within(0.01f));
     }
 
     /// <summary>Whether what a bot casts hurts one who walks across its line at 5 m/s, or stands.</summary>
@@ -109,7 +478,7 @@ public class BotSkillsTests
     }
 
     /// <summary>Whether a bot with this ability alone casts it with an enemy Claimant so far away.</summary>
-    private static bool Casts(AbilityDefinition ability, float metres)
+    private static bool Casts(AbilityDefinition ability, float metres, float health = 1f)
     {
         var (session, _) = BotMatchTests.Seat(1, seed: 3);
         Unit me = session.Team1[0], foe = session.Team2[0];
@@ -123,6 +492,7 @@ public class BotSkillsTests
             for (int slot = 0; slot < AbilitySlots.Count; slot++) c.Me.Abilities[slot] = default;
             c.Me.Abilities[1] = new BotAbility { Definition = ability, Rank = 1, ReadyAtTick = 0 };
             c.Me.Resource = 1e6f;
+            c.Me.Health = health * c.Me.MaxHealth;
             c.Me.Casting = false;
             Sighting target = Enumerable.Range(0, c.Perception.Count).Select(i => c.Perception[i]).Single(s => s.Id == foe.Id);
             cast = BotSkills.TryCast(c, c.Me, target);

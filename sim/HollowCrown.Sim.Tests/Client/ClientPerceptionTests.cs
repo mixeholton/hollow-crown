@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Client;
 using HollowCrown.Net;
+using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
@@ -57,6 +58,9 @@ public class ClientPerceptionTests
         while (match.World.Tick < ticks && !match.World.IsOver)
         {
             match.Step();
+            if (match.World.Tick % 900 == 0) // whoever plays, there are rods to tell from other devices
+                foreach (Unit by in new[] { match.Session.Team1[0], match.Session.Team2[0] })
+                    foreach (IEffect effect in Content.Abilities.Get("emeric.rod").Effects) effect.Apply(new EffectContext(match.World, by, 1, by.Position, null));
             for (int t = 0; t < 2; t++)
             {
                 TeamPerception server = servers[t];
@@ -75,6 +79,7 @@ public class ClientPerceptionTests
                     Assert.That((c.Position, c.Health, c.MaxHealth, c.Radius),
                         Is.EqualTo((Quantize.Point(s.Position), (float)Quantize.ToWhole(s.Health), (float)Quantize.ToWhole(s.MaxHealth), s.Radius)), what);
                     Assert.That(c.Device, Is.SameAs(s.Device), what);
+                    Assert.That(c.Summon, Is.EqualTo(s.Summon), what);
                     if (s.Role == UnitRole.Claimant) Assert.That(c.Level, Is.EqualTo(s.Level), what);
                     else Assert.That(c.Level, Is.EqualTo(1), what);
                     if (s.Role != UnitRole.Claimant) Assert.That(c.AttackRange, Is.EqualTo(s.AttackRange), what);

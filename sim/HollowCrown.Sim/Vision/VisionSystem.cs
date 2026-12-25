@@ -25,6 +25,10 @@ namespace HollowCrown.Sim.Vision
             long tick = world.Tick;
             VisionSources lanterns = world.Lanterns;
             grid.BeginUpdate();
+            foreach (Areas.GroundArea area in world.Areas)
+                if (area.IsDark && tick < area.EndTick) grid.Shroud(area.Center, area.Radius, area.Slot);
+            for (int i = 0; i < world.Terrain.Capacity; i++)
+                if (world.Terrain.IsActive(i) && world.Terrain.IsCloth(i) && tick < world.Terrain.ExpiresAt(i)) grid.Curtain(world.Terrain.End(i, false), world.Terrain.End(i, true));
             foreach (Unit unit in world.Units)
             {
                 if (unit.IsDead || !(unit.SightRange > 0f)) continue;
@@ -64,7 +68,7 @@ namespace HollowCrown.Sim.Vision
         /// </summary>
         private static bool Finds(World world, TeamId team, Unit unit)
         {
-            float near = unit.Device.Definition?.HiddenBeyond ?? 0f;
+            float near = unit.Summon.Kind == Summons.SummonKind.Snare ? Summons.SnareSystem.HiddenBeyond : unit.Device.Definition?.HiddenBeyond ?? 0f;
             if (!(near > 0f)) return true;
             VisionSources lanterns = world.Lanterns;
             for (int i = 0; i < lanterns.Capacity; i++)

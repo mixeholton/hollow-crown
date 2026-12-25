@@ -272,6 +272,7 @@ every public type has one-line doc comment saying what it owns.
 | Server (as built, M5 a) | `HollowCrown.Server.MatchServer`: one match, the transport behind `IServerTransport`, one thread (the host polls the transport, then calls `Tick` 30 times a second). A client sends `Hello` (protocol version, content fingerprint, team and pick) and gets `Welcome` (its Claimant and the tick) or `Refusal` and a disconnect. Its inputs then become orders for that Claimant only, frame by frame (protocol 2, see the Client row): a frame already applied is skipped and counted, the first new frame must follow the last one applied or the whole message is refused, and a frame past the tick's 16-command allowance waits for a later tick (the tick's first frame always applies, so none is too big ever to apply); each snapshot carries `InputAck`, the last frame applied. Its snapshot acknowledgement only moves forward. Snapshots: one history per team, each client written against its own acknowledgement; deltas unreliable, full snapshots and deltas over one datagram reliable; until a client acknowledges one, a full snapshot every 15 ticks. Seats nobody holds are played by utility bots, which go quiet while a client holds the seat and play again when it leaves (reconnect rules come later). Every command goes through the replay recorder, so a networked match replays exactly. Over UDP (M5 b): `LiteNetTransport` (LiteNetLib 2.1.5, MIT) with the connection key `hollow-crown/<protocol version>` and a connection limit; deltas that fit one datagram unreliable-sequenced, the rest reliable-ordered; a refusal rides on the disconnect. `ServerHost` paces 30 Hz with `Pacer` (at most 5 ticks of catch-up, a longer backlog dropped and counted) and lingers a second after the end. `dotnet run --project sim/HollowCrown.Server -c Release -- [options]`: port, size, seed, bots, ticks, unpaced, replay file, simulated latency and loss (through `LinkProxy`: clients connect to the proxy on --port, the server listens behind it), content folder (an unknown option prints the usage). Waiting (M7): `--wait N` (`ServerOptions.WaitForPlayers`) holds the first tick until N clients are in seats at once, bots and all, so nobody finds their first gold spent; clients hear nothing after their welcome until then, frames sent early wait for the beginning, and a seat left before it is free for anyone. Once begun, the match waits for nobody. |
 | Client (as built, M5) | `HollowCrown.Client` (netstandard2.1 and net10.0, no UnityEngine, so the Unity client and headless bot clients share it). `ClientSession`: once the transport connects it sends `Hello` for the seat it was made for, then takes the `Welcome` (only for that seat) or the `Refusal` (as a message or as the disconnect's last data); states Connecting, Greeting, Joined, Refused, Disconnected. Joined, it keeps every snapshot in a `SnapshotHistory` (full or delta against its own copy; a late one fills its slot but never replaces the newest; a repeat is dropped and counted) and sends one `ClientInput` per frame or tick, **unreliably** (protocol 2): the newest tick it has as the snapshot acknowledgement, then every *frame* the server has not acknowledged, oldest first. A frame is the commands queued between two sends (at most 16, only commands with a wire form; their unit is ignored); its 16-bit number counts only frames that hold commands, so an idle client sends 5-byte acknowledgements and no frames. A message holds at most 16 frames and 32 commands; the client keeps up to 64 unacknowledged frames, and past that new orders wait in the queue (the acknowledgement still goes). Each snapshot's `InputAck` lets go of the frames up to it; an older one, or one naming a frame never sent, changes nothing. Why: inputs first went reliable-ordered, because a lost order would be lost for good. I called the head-of-line cost fine **[Likely]**; the chaos run refuted it **[Certain]**: at 75 ms each way and 5 % loss a client's inputs stalled for up to 69 ticks (2.3 s), past the 64-tick history. With redundancy, one lost message costs nothing: the next carries its frames. **[Certain]** measured, the same quiet paced 2-minute chaos run before → after: longest input stall 69 → 3 ticks, max lag after joining 14 → 7 ticks, datagrams down 57,877 → 38,414 (the server no longer acknowledges reliable inputs, **[Likely]** the cause), p99 lag 4 → 4, 1 full snapshot per client; 554 frames made and all applied once, 2,639 repeats skipped. `LiteNetClientTransport` is the UDP end (key `Protocol.ConnectionKey`, events only in `Poll`). **[Certain]** finding: LiteNetLib's link simulation (`SimulateLatency`, `SimulatePacketLoss`) is compiled only with DEBUG or SIMULATE_NETWORK, so the NuGet package ignores it (asked for 50 % loss and 300 ms, all 200 packets arrived in 6 ms). A lossy-link test that relied on it passed while proving nothing (a mutation that sent inputs unreliably survived it), so bad links go through `LinkProxy` (Link simulator row); a canary test fails if a package version turns the library's simulation on. **[Certain]** tested through the proxy at 20 to 40 ms each way and 10 % loss both ways, 30 Hz for 300 ticks with an order every other tick: all 150 frames applied exactly once and in the order given, repeats skipped, some messages lost, the client well inside the history. |
 | Client match view (as built, M6 a) | `HollowCrown.Client.ClientMatchView`: one team's view from its snapshots alone, for the HUD and a bot that plays as a client, so both read one model. It holds every unit of the latest snapshot; each enemy Claimant out of sight as last seen (statuses and cast too, stale) until seen again or seen to fall; and every enemy structure: the map places them, so the view spawns them itself the way the server does (first, into an empty pool of the same capacity, in map order), which gives the same ids; never seen means full health and tick 0. Where it differs from the server's `TeamPerception` on purpose: the fallen in sight are kept, flagged dead (a Claimant waiting to respawn, a Levy's last tick), and a structure seen to fall stays listed as rubble; a bot drops what is dead. A snapshot no newer than the last is refused (the view only moves forward). **[Certain]** checked against `TeamPerception` every tick of Medium 5v5s, both teams, from encoded snapshots: 5 minutes in the ordinary suite, 20 minutes in the full run (115,044 remembered Claimants, 646,215 fogged structures, 17,223 rubble remembered, all agreeing); updating allocates nothing. *News (M6 b2):* `ClientMatchView.News` is a `MatchNews`, the type the bots read, so a bot plays from a client unchanged. The view lays the map out as the server does (structures, then camps, then the Crown, in a world of the same capacity) and calls `MatchNews.Update` on it once for the layout (pit and camp places, the Bulwarks with their lanes and tiers, the dais); each snapshot then sets what changes through `MatchNews`' client setters (`SetPit`, `SetCamp`, `SetBulwark` + `EndBulwarks`, `SetTeams`, `SetCrown`). The Crowned one's place is its unit's in the snapshot (both teams see it); before the Crown appears, the dais. The enemy half of the jungle keeps the layout's values: it is never on the wire and no bot reads it. A snapshot whose news does not fit the layout (other counts of pits, own camps, Bulwarks) is refused with an exception: another map. **[Certain]** the same as the server's `MatchNews` every tick of the Medium 5v5s above, both teams (positions to the wire's centimetre), and through a staged 1v1 where the Crown is worn and a Gaoler kill gives a siege. *Self (M6 c1):* a bot reads its own Claimant as a `BotSelf` (`BotContext.Me`), a copy and never the live `Unit`: id, team, role, place, health and its maximum, resource, dead, level, skill points, gold, the tick it was last hit, its order, mid-cast, free to cast, each ability's definition, rank and ready tick, and its Regalia by slot; everything a player sees of their own Claimant. The server copies it from the unit before each think (`BotSelf.CopyFrom`, no allocation); a client fills the same fields from its snapshots (M6 c2). The shop's checks take plain values (`Shop.CanShop(role, team, place, dead)`, `Shop.PriceFor` over the Regalia by slot), shared with the unit's path. **[Certain]** a pure refactor: both golden replays match unchanged; the copy equals its Claimant field by field on every tick of a 3v3 of Medium bots from level 6 (which casts the wound-up ultimates, dies, is stunned, holds spare points and Regalia), and no `Unit` is reachable from `BotContext` or `BotSelf`; a bot is told of itself as it is on the tick it thinks, and mid-cast it starts no other cast. |
+| Marks (as built, protocol 23) | `Net/SnapshotMarks`, `Client.MarksScene`: what has been left on a unit and must be reckoned with, as whoever sees the unit is told it: Ysolt's prophecy, Lambert's hour (and where to), Aldous's acid, Ilse's threads, Wat's blows, Mordaunt's Sentence, Grael's oaths, Wren's vow, Tobias's bell, Hob's plates (bare is told too), Rolf's wound, Rafe's edge when it is not sharp, Joan's tub, Osric's heat, Isolde's thread (and to whom, if they see that one), Agnes's bees, Cuthbert's cask, Cecily's notes (one mark for each kind). That Linnet is unseen only her own team is told. Each says how much of how much and when it is over, so one that only waits costs one bit a message. Drawn as the ability's picture over the bar with pips or a line, a white rim when it is about to matter; the hour also as a circle where it throws back to |
 | Public news (as built, M6 b1) | `Net.PublicNews`, `Snapshot.News`: what the server's bots read from `MatchNews`, as one team may know it: both pits, the Gaoler's and the King's Hound's (up, next spawn tick, the monster while up), only the team's own half of the jungle (the bots read no other; an enemy timer on the wire would be a gift to a modified client), every Bulwark standing or not, Claimants alive, both teams' Hounds by kind, Gaolers and until when each gift of theirs lasts, and of which kind the next monster of either pit is and whether it is an old one (protocol 22), the Crown's spawn tick and holder (where it lies and who wears it were in the snapshot's state already). The snapshot fills it from a `MatchNews` per capturing thread (`MatchNews.Update` is public now). A full snapshot carries it whole (about 30 bytes); a delta one bit, and the whole news only when it changed. **[Certain]** measured over a Medium 5v5, both teams, a delta 4 ticks back: the news changed in 2 % of deltas (344 of 17,992 in 5 minutes, 1,654 of 79,992 in 22). Checked every tick against the server's `MatchNews`, through full snapshots and deltas; the Crown's holder in the Crown tests and a siege in the Gaoler test, since Medium bots take neither. |
 | Screen state on the wire (as built, M6 c2a, protocol 6) | What a player sees on screen that the bots read and the wire lacked. Every unit: its lane (`UnitView.Lane`, the map's lane index + 1 by `WireContent.LaneIndex`, 0 for none; Levies and Bulwarks), fixed for a unit's life, so sent only with the whole unit; and `Invulnerable` (an inner Bulwark while the one before it stands, a monster walking home to reset), a flag bit in the delta mask (now 12 bits). Own Claimants' private block: the order being carried out (type, slot for a cast, target, point quantised), sent whole when any part changes, and ticks since it was last hit (−1 if not since it spawned), taken to have counted up by the gap like the cooldowns count down. Private masks are 9 bits; an unchanged block costs 20 bits (was 18). The decoder refuses a lane the map does not have. **[Certain]** each field equal to the world's at 3:00 of a Medium 5v5, both teams (Levies in several lanes, Bulwarks both protected and not, orders and hits present), every decoded delta equal to the server's snapshot field by field, and the client view's lanes and in-sight protection equal to the server perception's every tick. Out of sight, a structure's protection still follows from which Bulwarks stand, so it is public (c2b: the view takes it from the news). **[Certain]** cost, the same Medium 5v5 at 200 ms as the Deltas row: mean 7.46 / 8.04 kB/s per client (was 7.1 / 7.7), 95th-percentile second 10.4 / 11.3, worst second 13.1 / 14.4, largest message 658 bytes; about 5 % more, still under the 12 kB/s average target. |
 | Attack-move (as built, M6 input a, protocol 7) | `Command.AttackMove(unit, point)` gives `OrderType.AttackMove` (point, target). `AttackMoveSystem` (AI phase) picks the nearest fair body within attack range (`Targeting.IsFairForPlayer`: alive, seen, not hidden or invulnerable, not an ally; monsters included, unlike the brains' `IsHostile`), keeps it within attack range + `LeashMargin` 3 m, and otherwise walks on; `UnitOrder.IsAttack` makes movement chase and attacks swing while there is a target. **[Guessing]** the 3 m leash and acquiring at attack range (not a wider radius) are first values for playtests: genre clients also prefer the unit nearest the cursor at the click, which the player controls can do by sending an Attack instead. The order value is last in `OrderType`, so protocol 7 only widens the own Claimant's order range (`Snapshot.LastOrder`). |
@@ -1248,7 +1249,7 @@ comes from `MatchConfig.WithPicks` (the server's `--pick`).
   and it is gone. Levies gain from it but do not count. Q Proclamation (skillshot with a push), E To Me! (shield and
   speed for allies within 6 m), R King's Silence (damage and silence for enemies, a shield for allies, within 6 m).
 
-**Group 2** (planned 2026-12-25; numbers are set by the bot matches)
+**Group 2** (made 2026-12-25; numbers are set by the bot matches)
 
 | Claimant | Role | Draws on | Signature mechanic |
 |---|---|---|---|
@@ -1258,12 +1259,172 @@ comes from `MatchConfig.WithPicks` (the server's `--pick`).
 | **Lenore, the Bloodletter** | Ranged carry | blood, piercing | Has no resource: her cuts are paid for in her own health, and won back from what she strikes. Counter-play is to strike when she has just paid. |
 | **Perrin, the Glazier** | Support | light, blinding flashes, stuns | Stands a looking-glass on the ground; a beam that meets it leaps on to the nearest enemy, and mends the friend it passes. A blinded enemy's attacks miss. The glass can be broken. |
 
+- **Bram** (passive `{"type":"Hide","flat":5,"perLevel":0.6,"most":0.28}`, `Combat/Hide`): each physical blow by an enemy loses
+  5 points and 0.6 more a level after armor, never more than 28% of itself; magic and true damage go through. Q Fleshing Beam (a line of
+  4 m, with a slow), W Salt Cure (mends him, armor and resist for 4 s), E Tenterhooks (4 s of hooks on a 2.5 m circle), R Strip the
+  Bark (stuns all within 4 m and takes 15 to 30 of their armor for 5 s).
+- **Maud** (`Summon` effect, `Summons/SummonSystem`): rats run at what she attacks, else at what they were let out at, else at the
+  nearest enemy within 6 m of her, never more than 10 m from her; six at most, each worth 6 gold. Their bites are hers: her kill, and her
+  quarrel with a Bulwark. They leave structures alone. Q Sack of Rats (two), W Tainted Knife (a cut that poisons for 3 s), E Scurry (a dash and
+  a faster hand), R The Reckoning (four to six stronger ones and a slow).
+- **Aldous** (`Corrode` and `Sear` effects, `Units/CorrosionState`): every half second in his acid eats 3% of armor and resist, up to 30%;
+  3 s out of it and all of it is back. Sear does 5% more for each splash and leaves them there. Q Vitriol (a pool), W Fire Pot (sears), E Fumes
+  (a cloud where he stands, slow and acid), R Aqua Regia (a 4 m pool that eats and sears for 5 s).
+- **Lenore** (`"paidIn": "Health"` on an ability; passive `{"type":"Leech","share":0.1}`): no resource. A cost can never be her last
+  health, and no shield pays it. She wins back 10% of the health she takes, not from structures nor of what a shield took. Q Lancet
+  (through four, and they bleed), W Open Vein (attack speed), E Cupping Glass (a slow), R Bleed White (4 s on a 3.5 m circle).
+- **Perrin** (`"leap"` on a missile, a `Glass` summon, `Blind` status): a shot that meets his own glass goes on at the nearest enemy in
+  sight within 7 m that it has not struck. The glass stands 14 s or three blows; one at a time. Attacks of the blinded land on
+  nothing, abilities work. Q Shaft of Light (hurts enemies, mends friends), W Looking-Glass, E Dazzle (blinds on a 2.5 m circle), R Burning Glass (stuns after 0.6 s on 3.5 m).
+
+**Group 3** (made 2026-12-25; numbers are set by the bot matches)
+
+| Claimant | Role | Draws on | Signature mechanic |
+|---|---|---|---|
+| **Wat, the Miller** | Solo lane tank | bludgeoning, thickness | Every third blow on the same enemy is heavy and stuns. Counter-play is to leave, or to send another in, before the third. |
+| **Corvin, the Chimney Sweep** | Jungle assassin | darkness, invisibility | Lays soot nobody outside sees into, as if he carried a bush with him. It is short, and whoever steps in sees him. |
+| **Lambert, the Clockmaker** | Mid mage | magic, stuns | Marks where an enemy stands; when the hour strikes it is thrown back there. Counter-play is to be somewhere harmless when marked, or a wall between. |
+| **Piers, the Fletcher** | Ranged carry | arrows, piercing, bludgeoning | Three arrowheads in turn: one eats armour, one leaves a bleeding wound, one slows; for a few seconds, all three on one shaft. |
+| **Edith, the Draper** | Support | darkness, piercing | Hangs a curtain one can walk through but not see through, and which stops the enemy's shots. Counter-play is to walk round it, or through. |
+
+- **Wat and Piers** (passive `Blows`, `Combat/BlowRota`, `Units/BlowState`): attacks that land on an enemy, not a structure, take the
+  next of a row of blows, each the effects of an ability of its own, a rank higher every five levels. With `"sameTarget"` another
+  enemy or 4 s without a blow starts the row over (Wat); without it the row goes on whoever is struck (Piers). `AllBlows` makes every blow all of them.
+- **Wat**: Q Millstone (rolls 7 m through six, and slows), W Sackcloth (a shield and armor), E Grind (attack speed), R The Mill Turns
+  (`Knockback` with `"toward"`: three turns on a 5 m circle, each draws all in 1.6 m, never past the middle).
+- **Corvin** (SpawnArea `"dark": true`): the circle is a bush until it ends (`VisionGrid.Shroud`): seen into only from inside, and
+  not seen through. Enemies are told of it while they see its rim. Q Flue-Brush (a sweep of 3 m), W Soot (3 m for 3 to 4 s, and a slow),
+  E Up the Flue (soot where he stood and a dash of 4.5 m), R Chimney Fire (4.5 m of soot that burns after 2 s).
+- **Lambert** (`MarkHour`, `Units/HourState`, `HourSystem`): after 2.5 s a knockback toward the marked place, 5 to 7 m at most; walls stop it, death ends
+  it. Q Pendulum (a missile with `"returns"`: it swings back to where he stands and strikes everyone once more), E Wind the Spring (a shield and speed),
+  R The Clock Stops (stuns after 0.8 s on 3.2 m).
+- **Piers** (missiles with `"count"` and `"fan"`): Q Fan of Five (five arrows, each into the first it meets, so more of them the nearer), W Fletch (attack
+  speed), E Side Step (a dash), R Three on a String (all three heads for 5 to 7 s).
+- **Edith** (RaiseWall `"cloth": true`, `VisionGrid.Curtain`): it shuts no ground, blinds both sides alike and stops only the other side's
+  skillshots; attacks go through. Q Pin (holds the first it meets), W Curtain (5 to 7 m for 4 s), E Bolster (an ally's shield and armor),
+  R Drop Cloth (5.5 m of darkness for 4 s, and a shield each second for friends in it).
+
+**Group 4** (made 2026-12-25; numbers are set by the bot matches)
+
+| Claimant | Role | Draws on | Signature mechanic |
+|---|---|---|---|
+| **Hob, the Potter** | Solo lane tank | thickness, bludgeoning, burning | Wears plates of fired clay; each swallows one enemy ability whole, great or small, and is gone; a new one is fired every 14 s. Counter-play is to spend something small on it first. |
+| **Rolf, the Butcher** | Jungle fighter | blood, slashing | His wounds open with every step: they hurt by the metre walked, not by the second. Counter-play is to stand and fight. |
+| **Emeric, the Steeplejack** | Mid mage | lightning, flash, stuns | Sets up to three rods; the lightning runs along the lines between them. Counter-play is to break a rod, or not to stand between two. |
+| **Rafe, the Knife-grinder** | Ranged carry | slashing, piercing | His edge dulls with every blow and is ground sharp again while he does not strike. Counter-play is to come when he is blunt. |
+| **Joan, the Laundress** | Support | poison, acid and the like, turned round | Washes what ails a friend off into her tub, and empties the tub over the enemy: what was in it, they have. Counter-play is to give her nothing to wash. |
+
+- **Hob** (passive `Plates`, `Units/PlateState`): two plates. One swallows all that one enemy's abilities do to him in half a second, asked in
+  `EffectTargets` and by the effects that find their target themselves (execution, prophecy, marked hour, reel); blows, and what the blows of others
+  carry, go past. Q Thrown Pot (into the first it meets, and slows), W Kiln (one plate more and a shield), E Potter's Wheel (throws all in 2.8 m back),
+  R Shatter (stuns in 4 m, and hurts the more for each plate he wears; then he is bare).
+- **Rolf** (`Wound`, `Units/WoundState`, `WoundSystem`): 8 damage at first (20 at the last rank) and 8 % of his attack damage for every whole metre walked, for 4 s; being thrown,
+  dashing and hiding are no walking. A new cut renews his own; another butcher's takes its place only if it is deeper. Q Cleaver (a line of 3 m), W Leather
+  Apron (a shield and attack speed), E After Them (a dash), R On the Hook (holds one, and the deepest wound, for 6 s).
+- **Emeric** (`Arc`, `Summons/ArcEffect`): rods are devices, struck twice and gone, 20 s at most, three at most. Lightning runs along every line of up to
+  8 m between him and his rods and from rod to rod, and strikes each enemy on them once. Q Rod, W Lightning, E Flash (blinds and throws back in 3 m),
+  R Thunderhead (three rods in a ring, and a stun within it after 0.7 s). The lines are drawn for both sides (`Client.ArcScene`). Bots let it loose only
+  at somebody on a line.
+- **Rafe** (passive `Edge`, `Units/EdgeState`): 30 % more on attacks when sharp, an eighth of that less with each, whole again 4 s after the last. Q Thrown
+  Blade (through four), W Whetstone (sharp at once, and speed), E Sparks (blinds and slows close by), R The Great Wheel (nothing dulls it for 5 to 7 s).
+- **Joan** (`Wash`, `Slops`, `Units/TubState`): takes off slows, stuns, silence, blindness, poison, acid, wounds and what an enemy took from the stats, not
+  a throw into the air; what is a status goes into the tub, four at most, for 12 s. Q Slops gives all of it to every enemy in 2.3 m for as long as was
+  left, 1.5 s at most. W Wash (and a heal), E Starch (a shield and resist), R Great Wash Day (all friends in 6 m).
+
+**Group 5** (made 2026-12-25; numbers are set by the bot matches)
+
+| Claimant | Role | Draws on | Signature mechanic |
+|---|---|---|---|
+| **Osric, the Smith** | Solo lane fighter | burning, bludgeoning | Every blow heats his iron; at five it is white hot, and the next hammer or apron does far more and quenches it. Counter-play is to break off before it glows. |
+| **Wilmot, the Gravedigger** | Jungle tank | thickness, darkness | Where somebody dies near him a grave lies open; the first enemy Claimant to set foot in one falls in, and he comes up out of any of his own. Counter-play is to walk round them, or fill them in with two blows. |
+| **Isolde, the Weaver** | Mid mage | magic, stuns | Ties two enemies with one thread: what hurts one hurts the other a little, and drawn tight they are thrown together. Counter-play is to walk apart until it snaps. |
+| **Fulk, the Falconer** | Ranged carry | small creatures, slashing | His hawk sits on whom he loosed it at, sees for him there and strikes with each of his attacks. Counter-play is to strike the hawk down: two blows. |
+| **Agnes, the Beekeeper** | Support | poison, small creatures | Her bees go with the friend she names and sting whoever hurts that friend. Counter-play is to change the target. |
+
+- **Osric** (passive `Heat`, `Units/HeatState`): attacks alone heat it, stone and set-down things do not; five seconds after the last it cools by one a
+  second. `Heat` adds, `Quench` holds what only white-hot iron does and spends it, so of two such abilities only the first gets it.
+- **Wilmot** (passive `Graves`, `Units/BurialState`, `Summons/GraveSystem`): a grave is a set-down thing in nobody's way, three at most, the oldest goes.
+  One opens for the dead of either side within 9 m of him, at most every ten seconds, a Claimant's before a creature's. Nobody falls into one dug under
+  their feet for ¾ s. `Rise` takes the nearest of his own to where he aims, in 14 m, and not while he is rooted.
+- **Isolde** (`Tie`, `Units/ThreadState`, `ThreadSystem`): the share is of what got through armor, as true damage, and never comes back along the thread or
+  goes on along a second one. Further apart than 8 m it snaps. The great loom ties all in it in a ring, each to the next. Both sides see the threads
+  (`Client.ArcScene`), and to whom only while they see that one.
+- **Fulk** (`Summon` of a `Hawk`, passive `Talons`): the hawk goes where its quarry goes and is gone when that one dies; loosed at another it leaves the first.
+- **Agnes** (`Swarm`, `Units/SwarmState`, `SwarmSystem`): bees answer the last who hurt the friend since they came, one sting for one hurt, not
+  further than 8 m off, and stone they leave alone.
+- **Bots** (`Bots/BotSkills`): Isolde's draws tight only while her own thread is fresh, Wilmot's goes down only for a grave within 3 m of the enemy
+  that is further than 3.5 m from him.
+
+**Group 6** (made 2026-12-25; numbers are set by the bot matches)
+
+| Claimant | Role | Draws on | Signature mechanic |
+|---|---|---|---|
+| **Cuthbert, the Cooper** | Solo lane tank | thickness, bludgeoning | Three tenths of every enemy blow run into his cask and drip out over five seconds; staved in, nine tenths of what is in it go over the enemy instead. Counter-play is to press on while it is full, or to stand off once it is. |
+| **Dunstan, the Ploughman** | Jungle fighter | slashing, spikes | His plough leaves furrows: friends run along them faster, enemies stumble in them, and his harrow holds whoever stands in one. Counter-play is to fight him on unbroken ground. |
+| **Cecily, the Organist** | Mid mage | magic, stuns | Each of her abilities is a note, and the last three make the chord that her great organ plays: low ones hurt, middle ones stun, high ones shield. Counter-play is to watch which notes she has played. |
+| **Tamsin, the Tinker** | Ranged carry | piercing, small objects | Her nails spring on from the one she strikes to the nearest other enemy, with less than half the damage. Counter-play is to stand apart, and away from the Levies. |
+| **Beatrice, the Baker** | Support | burning, small objects | Sets loaves down that mend the first hurt friend to come by. Counter-play is to tread on them: an enemy who gets there first spoils them. |
+
+- **Cuthbert** (passive `Cask`, `Units/CaskState`, `Combat/CaskSystem`): the share is of what got through armor and is his attacker's doing when it
+  drips, as true damage every half second. Another blow does not make it last longer, only drip faster. `Broach` staves it in, `Brim` opens it wide.
+- **Dunstan** (`Plough`, `Units/FurrowState`): a furrow is a row of ground areas; whoever is in several at once gets what one gives, twice a second.
+  `Bog` asks for a furrow of his own, not another ploughman's. Drawn as broken earth without an edge (`EffectLook.IsFurrow`).
+- **Cecily** (`Note`, `Chord`, `Units/ChordState`): three notes stay, a fourth drives the first out, the organ or her death clears them.
+  How much a kind of note does goes by how many of it there are, not by the rank of the organ. Both sides see them as marks.
+- **Tamsin** (passive `Spring`, `Nails`): the nail that springs on is no attack: it neither brings what attacks bring nor goes on to stone. In her great
+  ability it may come back to the one it came from.
+- **Beatrice** (passive `Bread`, `Summons/LoafSystem`): a loaf is a set-down thing in nobody's way. It cools for half a second; then the nearest
+  Claimant within 0.9 m has it, an enemy whole or hurt, a friend only if hurt.
+- **Bots** (`Bots/BotSkills`, `Bots/BotBaking`): Cuthbert's staves in from 5 % of his health in the cask, Cecily's sounds the organ with three notes,
+  Beatrice's sets each loaf under the friend with the least health. None goes looking for bread or for a furrow.
+
+**Group 7** (made 2026-12-25; numbers are set by the bot matches)
+
+| Claimant | Role | Draws on | Signature mechanic |
+|---|---|---|---|
+| **Godwin, the Turnkey** | Solo lane tank | thickness, bludgeoning | Chains an enemy to himself: one who gets further from him than the chain is long is jerked back. Counter-play is to stay within it, or to dash: that breaks it. |
+| **Hedda, the Furrier** | Jungle fighter | slashing, blood | Skins the last beast she killed and puts the skin on: a wolf's, a golem's, a raven's or a boar's, each of which does something else. Counter-play is to see which she carries, and to take her camps. |
+| **Griselda, the Dollmaker** | Mid mage | magic, piercing | Makes a doll after an enemy; what strikes the doll, that enemy feels, wherever they are. Counter-play is to tread on the doll, or to go far from it. |
+| **Ambrose, the Moneylender** | Ranged carry | piercing, small objects | Whoever he strikes owes him, and what is owed grows until he calls it in, or it lapses. Counter-play is to strike him: that works it off. |
+| **Gisela, the Alewife** | Support | stuns, magic | Her strong ale makes enemies tipsy: what they aim goes wide, to one side and then the other. Counter-play is to aim beside it, or to use what needs no aim. |
+
+- **Godwin** (`Chain`, `Units/ChainState`, `ChainSystem`): 4 m, from middle to middle; a jerk is a knockback toward him and brings its own damage, once a second at
+  most. Nobody is jerked in the middle of a dash; 3 m past its end the chain breaks. He drags whoever is on it along by walking.
+- **Hedda** (passive `Pelts`, `Units/PeltState`, `Summons/PeltSystem`, `Don`): the skin stays until she kills a beast of another kind, through her own death too.
+  Hounds are wolves of a kind; a Gaoler has no skin. Her great ability puts on all four at once, two ranks finer. Before her first beast she has homespun.
+- **Griselda** (`Summon` of a `Doll`, `Summons/DollSystem`): the doll stands on the enemy's side, so that all that strikes enemies strikes it; a share of
+  each blow goes to its original through that one's own armor. Nothing holds, heals or ties a doll. A Claimant of its side who treads on it breaks it, after half a second.
+- **Ambrose** (passive `Usury`, `Units/DebtState`, `Combat/DebtSystem`, `Lend`, `Collect`): a fifth of each attack is lent, 12 % interest a second, never more than 80 and 15 more a
+  level; written off six seconds after the last loan. One lender at a time.
+- **Gisela** (status `Tipsy`, `Abilities/Drink`): what is aimed at a place or a way goes off by 18 degrees, left and right by turns; the caster faces where it goes. What is cast at somebody
+  or about oneself goes where it should.
+- **Bots** (`Bots/BotSkills`): Ambrose's calls in once somebody owes half of the most he lends, Griselda's strikes the doll when its original is out of reach. No bot looks for
+  dolls to tread on.
+
+**Group 8** (made 2026-12-25; numbers are set by the bot matches)
+
+| Claimant | Role | Draws on | Signature mechanic |
+|---|---|---|---|
+| **Hugh, the Wheelwright** | Solo lane fighter | bludgeoning, thickness | The further he runs straight on, the faster he is and the harder his next blow; from a full run his spoke stuns. Counter-play is to slow him, to throw him, or to stand where he must turn. |
+| **Nell, the Poacher** | Jungle assassin | piercing, small objects, invisible | Sets snares the enemy does not see: the first to tread in one is held, and she strikes harder whoever cannot walk. Counter-play is a candle or a careful step: within 3 m they are seen, and one blow breaks them. |
+| **Pell, the Jester** | Mid mage | magic, stun | Changes places with whoever his trick hits, and shuffles all who stand together. Counter-play is to sidestep it, and to watch where he stands. |
+| **Osmund, the Drover** | Ranged carry | slashing | Hurts more whoever has their back to him, and his whip turns them round. Counter-play is to go at him, or to leave sideways. |
+| **Mabel, the Chandler** | Support | lightness, burning | Lights a candle for a friend that mends more the longer it burns. Counter-play is to strike that friend: any Claimant's blow puts it out. |
+
+- **Hugh** (passive `Roll`, `Units/RollState`, `Abilities/RollSystem`, `Crash`, `Grease`): 10 m at most, each worth 5 % on his next attack and 1 % speed. His heading
+  follows where he goes, so a wide bend keeps it; more than 45 degrees off, 0.8 s of standing, or being thrown loses it. Greased he may turn and stand; in his great ability he has all of it and no blow uses it up.
+- **Nell** (passive `Snares`, `Summon` of a `Snare`, `Summons/SnareSystem`): 0.6 s to set, 45 s to live, eight at most. Claimants and beasts are caught, Levies not. A quarter more on who is stunned, held or thrown.
+- **Pell** (`Swap`, `Shuffle`): a Claimant or a Levy, never a beast or stone. In his great ability each goes where the next stands; one alone changes with him. Whatever was carrying them ends.
+- **Osmund** (passive `Backs`, `Knockback` with `turns`): the back is what looks away by no more than 60 degrees to either side; three tenths more, his attacks only.
+- **Mabel** (`Taper`, `Units/TaperState`, `Abilities/TaperSystem`): every half second, each time 15 % of the first more. Levies, beasts and Bulwarks do not blow it out. Those of her great ability burn on whatever comes.
+- **Bots** (`Bots/BotSkills.Crafts`): Pell changes places only with a friend beside him and nobody else beside the other, Mabel's candle goes to who needs it most, Nell sets her wire ahead of who walks. No bot
+  runs up for Hugh, turns to face Osmund or looks for wire.
+
 What the seven groups after the first are to cover between them, so that nothing of the owner's list is left out or used
 twice over: thick hides, spikes, small creatures, poison, acid, burning, blood, piercing, light and flashes (group 2);
 darkness, arrows, bludgeoning, invisibility, stuns (group 3); then mixtures of these. One Claimant in ten at most hides from sight.
 
-Later ideas: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control) and **Pell, the Jester**
-(swaps places with whatever his juggling pins hit).
+Later idea: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control).
 
 ### Earlier name candidates (kept for the record)
 

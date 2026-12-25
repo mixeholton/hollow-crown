@@ -19,6 +19,12 @@ namespace HollowCrown.Sim.Vision
 
         private readonly bool[] _wall;
         private readonly ushort[] _brush;   // 0 = none, k = brush patch k - 1
+        /// <summary>Brush with this update's shrouds over it, and the cells to put back at the next.</summary>
+        private readonly ushort[] _patch;
+        private readonly int[] _covered;
+        private int _coveredCount;
+        private readonly int[] _curtainStamp; // the update in which a curtain hangs in the cell
+        private int _brushes;
         private readonly int[][] _seenStamp; // per team (index 0 = Team1, 1 = Team2): stamp of the last update that saw the cell
         private int _stamp;
 
@@ -29,6 +35,9 @@ namespace HollowCrown.Sim.Vision
             CellSize = cellSize;
             _wall = new bool[columns * rows];
             _brush = new ushort[columns * rows];
+            _patch = new ushort[columns * rows];
+            _covered = new int[columns * rows];
+            _curtainStamp = new int[columns * rows];
             _seenStamp = new[] { new int[columns * rows], new int[columns * rows] };
         }
 
@@ -55,6 +64,8 @@ namespace HollowCrown.Sim.Vision
                 for (int b = 0; b < map.Brush.Count; b++)
                     if (Geometry.Contains(map.Brush[b], c)) { grid._brush[cell] = (ushort)(b + 1); break; }
             }
+            grid._brush.CopyTo(grid._patch, 0);
+            grid._brushes = map.Brush.Count;
             return grid;
         }
 
@@ -90,7 +101,48 @@ namespace HollowCrown.Sim.Vision
         /// Starts a new update: everything becomes unseen until revealed again. The world's own grid is
         /// <see cref="VisionSystem"/>'s alone to update; a client keeps one of its own.
         /// </summary>
-        public void BeginUpdate() => _stamp++;
+        public void BeginUpdate()
+        {
+            _stamp++;
+            for (int i = 0; i < _coveredCount; i++) _patch[_covered[i]] = _brush[_covered[i]];
+            _coveredCount = 0;
+        }
+
+        /// <summary>
+        /// Until the next update the circle is a bush of its own, number <paramref name="slot"/>: seen into only from
+        /// inside, and not seen through. Before any <see cref="Reveal"/>. Where two meet the later one stands.
+        /// </summary>
+        public void Shroud(Vec2 center, float radius, int slot)
+        {
+            int c0 = Math.Max(0, (int)Math.Floor((center.X - radius) / CellSize)), c1 = Math.Min(Columns - 1, (int)Math.Floor((center.X + radius) / CellSize));
+            int r0 = Math.Max(0, (int)Math.Floor((center.Y - radius) / CellSize)), r1 = Math.Min(Rows - 1, (int)Math.Floor((center.Y + radius) / CellSize));
+            var patch = (ushort)(_brushes + 1 + slot);
+            for (int row = r0; row <= r1; row++)
+            for (int col = c0; col <= c1; col++)
+            {
+                int cell = row * Columns + col;
+                if (_wall[cell] || Vec2.DistanceSquared(new Vec2((col + 0.5f) * CellSize, (row + 0.5f) * CellSize), center) > radius * radius) continue;
+                if (_patch[cell] == _brush[cell]) _covered[_coveredCount++] = cell; // not covered yet by another
+                _patch[cell] = patch;
+            }
+        }
+
+        /// <summary>Until the next update nobody sees past the cells between the two ends, though what stands in them is seen.</summary>
+        public void Curtain(Vec2 from, Vec2 to)
+        {
+            Vec2 along = to - from;
+            int steps = Math.Max(1, (int)Math.Ceiling(along.Length / (CellSize * 0.25f)));
+            int before = -1;
+            for (int i = 0; i <= steps; i++)
+            {
+                if (!TryCell(from + along * (i / (float)steps), out int col, out int row)) continue;
+                int cell = row * Columns + col;
+                _curtainStamp[cell] = _stamp;
+                // A line of sight slips between two cells that touch by a corner: hang one beside them too.
+                if (before >= 0 && before / Columns != row && before % Columns != col) _curtainStamp[before / Columns * Columns + col] = _stamp;
+                before = cell;
+            }
+        }
 
         /// <summary>Reveals what a unit of <paramref name="team"/> at <paramref name="position"/> sees.</summary>
         public void Reveal(TeamId team, Vec2 position, float sight)
@@ -99,7 +151,7 @@ namespace HollowCrown.Sim.Vision
             if (t < 0 || !(sight > 0f) || !TryCell(position, out int oc, out int or)) return;
             int[] seen = _seenStamp[t];
             int origin = or * Columns + oc;
-            int ownBrush = _brush[origin];
+            int ownBrush = _patch[origin];
             seen[origin] = _stamp;
 
             int r = (int)Math.Ceiling(sight / CellSize);
@@ -114,7 +166,7 @@ namespace HollowCrown.Sim.Vision
                 if (seen[cell] == _stamp) continue; // a teammate already saw it this update
                 int dx = col - oc, dy = row - or;
                 if (dx * dx + dy * dy > limitSq) continue;
-                int brush = _brush[cell];
+                int brush = _patch[cell];
                 if (brush != 0 && brush != ownBrush) continue; // brush you are not in is never seen into
                 if (LineIsClear(oc, or, col, row, ownBrush)) seen[cell] = _stamp;
             }
@@ -134,8 +186,8 @@ namespace HollowCrown.Sim.Vision
                 if (e2 <= dx) { err += dx; y += sy; }
                 if (x == x1 && y == y1) return true;
                 int cell = y * Columns + x;
-                if (_wall[cell]) return false;
-                int brush = _brush[cell];
+                if (_wall[cell] || _curtainStamp[cell] == _stamp) return false;
+                int brush = _patch[cell];
                 if (brush != 0 && brush != ownBrush) return false;
             }
         }

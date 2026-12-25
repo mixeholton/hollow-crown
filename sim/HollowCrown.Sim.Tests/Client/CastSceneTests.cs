@@ -42,6 +42,7 @@ public class CastSceneTests
         public readonly SnapshotHistory Mine = new SnapshotHistory(), Theirs = new SnapshotHistory();
         public readonly UnitScene Units = new UnitScene(new UnitLooks(Content, Wire));
         public readonly CastScene Casts = new CastScene(Looks);
+        public readonly MarksScene Marks = new MarksScene();
         public readonly SnapshotInterpolator Now = new SnapshotInterpolator();
 
         public Rig(string claimant, bool fog = false)
@@ -94,7 +95,130 @@ public class CastSceneTests
             Assert.That(Now.Update(mine ? Mine : Theirs, (uint)World.Tick, at), Is.True);
             Units.Update(Now);
             Casts.Update(Now, Units, Newest(mine));
+            Marks.Update(Newest(mine), at);
         }
+    }
+
+    // ---------------------------------------------------------------- lightning
+
+    private static (float From, float To, float Strike)[] Lines(ArcScene arcs) =>
+        Enumerable.Range(0, arcs.Count).Select(i => arcs[i]).Select(a => (a.From.X - Rig.Home.X, a.To.X - Rig.Home.X, a.Strike)).ToArray();
+
+    private static void Rod(Rig r, float east, Unit? by = null)
+    {
+        foreach (IEffect effect in Content.Abilities.Get("emeric.rod").Effects) effect.Apply(new EffectContext(r.World, by ?? r.Me, 1, Rig.Home + new Vec2(east, 0f), null));
+    }
+
+    [Test]
+    public void The_lines_lightning_can_run_along_are_drawn_for_both_sides_and_light_up_as_it_does()
+    {
+        var r = new Rig("claimant.emeric");
+        var arcs = new ArcScene(Content, Wire);
+        r.Draw(r.World.Tick);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        Assert.That(arcs.Count, Is.Zero, "no rod, no line");
+        Assert.That(() => arcs[0], Throws.TypeOf<ArgumentOutOfRangeException>());
+        Rod(r, 3f);
+        Rod(r, 9f);
+        r.Tick(3);
+        foreach (bool mine in new[] { true, false })
+        {
+            r.Draw(r.World.Tick, mine);
+            arcs.Update(r.Units, r.Casts, r.Marks);
+            Assert.That(Lines(arcs), Is.EqualTo(new[] { (0f, 3f, 0f), (3f, 9f, 0f) }).Within(0.05f), "nine metres are too far for the third");
+            Assert.That((arcs[0].Team, arcs[0].Width), Is.EqualTo((TeamId.Team1, 1.8f)));
+        }
+        float health = r.Foe.Health;
+        r.Cast(1);
+        while (r.Foe.Health == health) r.Tick();
+        float struckAt = r.World.Tick;
+        r.Tick(12);
+        r.Draw(struckAt - 2, mine: false);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        Assert.That(Lines(arcs).Select(l => l.Strike), Is.All.Zero, "still winding up");
+        r.Draw(struckAt + 6, mine: false);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        Assert.That(Lines(arcs).Select(l => l.Strike), Is.All.EqualTo(0.5f).Within(0.1f));
+    }
+
+    [Test]
+    public void The_dead_hold_no_line_and_the_other_side_s_rods_are_no_end_of_his()
+    {
+        var r = new Rig("claimant.emeric");
+        var arcs = new ArcScene(Content, Wire);
+        Rod(r, 3f);
+        Rod(r, 5f, by: r.Foe);
+        r.Tick(3);
+        r.Draw(r.World.Tick);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        Assert.That(Lines(arcs), Is.EqualTo(new[] { (0f, 3f, 0f) }).Within(0.05f));
+        foreach (IEffect effect in Content.Abilities.Get("emeric.thunderhead").Effects.OfType<global::HollowCrown.Sim.Summons.SummonEffect>()) effect.Apply(new EffectContext(r.World, r.Foe, 1, Rig.Home + new Vec2(8f, 0f), null));
+        float health = r.Foe.Health;
+        r.Cast(1);
+        while (r.Foe.Health == health) r.Tick();
+        float struckAt = r.World.Tick;
+        r.Tick(12);
+        r.Draw(struckAt + 6);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        SceneArc[] all = Enumerable.Range(0, arcs.Count).Select(i => arcs[i]).ToArray();
+        Assert.That((all.Count(a => a.Team == TeamId.Team1), all.Count(a => a.Team == TeamId.Team2)), Is.EqualTo((1, 3)));
+        Assert.That(all.All(a => a.Strike > 0f == (a.Team == TeamId.Team1)), Is.True, "his lightning lights up his lines, not theirs");
+        r.World.Combat.Deal(null, r.Me, DamageType.True, 1e6f);
+        r.Tick(3);
+        r.Draw(r.World.Tick);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        Assert.That(Enumerable.Range(0, arcs.Count).Count(i => arcs[i].Team == TeamId.Team1), Is.Zero);
+    }
+
+    [Test]
+    public void A_thread_is_drawn_once_between_the_two_it_ties_and_strikes_nobody()
+    {
+        var r = new Rig("claimant.isolde");
+        var arcs = new ArcScene(Content, Wire);
+        foreach (IEffect effect in Content.Abilities.Get("isolde.thread").Effects) effect.Apply(new EffectContext(r.World, r.Me, 1, r.Foe.Position, r.Foe));
+        r.Tick(3);
+        foreach (bool mine in new[] { true, false })
+        {
+            r.Draw(r.World.Tick, mine);
+            arcs.Update(r.Units, r.Casts, r.Marks);
+            Assert.That(Lines(arcs).Select(l => (Math.Min(l.From, l.To), Math.Max(l.From, l.To), l.Strike)), Is.EqualTo(new[] { (1.6f, 4f, 0f) }).Within(0.05f));
+            Assert.That((arcs[0].Team, arcs[0].Width, arcs[0].IsThread), Is.EqualTo((TeamId.Team2, ArcScene.ThreadWidth, true)));
+        }
+        r.World.Combat.Deal(null, r.Far, DamageType.True, 1e6f);
+        r.Tick(3);
+        r.Draw(r.World.Tick);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        Assert.That(arcs.Count, Is.Zero);
+    }
+
+    /// <summary>Godwin's chain and the thread between a doll and the one it is made after are drawn like Isolde's.</summary>
+    [TestCase("claimant.godwin", "godwin.shackle")]
+    [TestCase("claimant.griselda", "griselda.likeness")]
+    public void So_is_a_chain_and_a_doll_s_thread(string who, string ability)
+    {
+        var r = new Rig(who);
+        var arcs = new ArcScene(Content, Wire);
+        foreach (IEffect effect in Content.Abilities.Get(ability).Effects) effect.Apply(new EffectContext(r.World, r.Me, 1, r.Foe.Position, r.Foe));
+        r.Tick(3);
+        r.Draw(r.World.Tick, false);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        Assert.That((arcs.Count, arcs[0].IsThread, arcs[0].Strike), Is.EqualTo((1, true, 0f)));
+    }
+
+    [Test]
+    public void The_loom_s_ring_has_a_thread_for_each_side_of_it()
+    {
+        var r = new Rig("claimant.isolde");
+        var arcs = new ArcScene(Content, Wire);
+        Unit third = ClaimantSetup.Spawn(r.World, Content.Claimants.Get("claimant.wat"), TeamId.Team2, Rig.Home + new Vec2(3f, 2f));
+        third.RestoreFullHealth();
+        r.Tick(3);
+        var tie = (TieEffect)((SpawnAreaEffect)Content.Abilities.Get("isolde.the_loom").Effects[0]).OnPulse[1];
+        tie.Apply(new EffectContext(r.World, r.Me, 1, Rig.Home + new Vec2(3f, 0f), null));
+        r.Tick(3);
+        r.Draw(r.World.Tick);
+        arcs.Update(r.Units, r.Casts, r.Marks);
+        Assert.That((arcs.Count, Enumerable.Range(0, 3).All(i => arcs[i].IsThread)), Is.EqualTo((3, true)));
     }
 
     // ---------------------------------------------------------------- every one
@@ -142,7 +266,7 @@ public class CastSceneTests
             Assert.That(c.Radius, circle ? Is.EqualTo(aimed.Radius) : Is.InRange(0.3f, 1f), "as wide as the aim said it would be");
             Vec2 there = a.Targeting.Type switch
             {
-                TargetingType.Point => Rig.Home + new Vec2(3f, 1f),
+                TargetingType.Point when ability != "wilmot.up_again" => Rig.Home + new Vec2(3f, 1f),
                 TargetingType.Unit => rig.Units[rig.Units.Find(v.Target)].Position,
                 _ => circle ? Rig.Home : rig.Units[rig.Units.Find(rig.Me.Id)].Position,
             };
@@ -487,6 +611,7 @@ public class CastSceneTests
         SnapshotNewsTests.WriteNoNews(w);
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxWalls);
+        w.WriteVarBits(0, 4); // no marks
         w.WriteVarBits(0, 4); // no strikes
         w.WriteVarBits((uint)casts.Length, 4);
         foreach (Action<BitWriter> cast in casts) cast(w);

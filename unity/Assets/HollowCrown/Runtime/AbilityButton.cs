@@ -57,11 +57,14 @@ namespace HollowCrown.View
             Key.style.unityFontStyleAndWeight = FontStyle.Bold;
             Corner(Cost, top: false);
             Cost.style.right = 0;
-            Cost.style.color = new Color(0.66f, 0.79f, 1f);
+            Cost.style.color = PaidInMana;
             Cost.style.display = DisplayStyle.None;
             Ranks();
             Plus(size);
         }
+
+        /// <summary>What it is paid in is told by the number's colour, and in words by the text over it.</summary>
+        internal static readonly Color PaidInMana = new Color(0.66f, 0.79f, 1f), PaidInHealth = new Color(1f, 0.62f, 0.56f);
 
         internal void Show(in HudAbility a, double now)
         {
@@ -75,6 +78,7 @@ namespace HollowCrown.View
                 _readyAt = double.NegativeInfinity;
             }
             else if (was.CooldownSeconds > 0f && !(a.CooldownSeconds > 0f)) _readyAt = now;
+            if (a.CostsHealth != was.CostsHealth) Cost.style.color = a.CostsHealth ? PaidInHealth : PaidInMana;
             if (a.Cost != was.Cost)
             {
                 Cost.text = a.Cost == 0 ? "" : a.Cost.ToString(CultureInfo.InvariantCulture);

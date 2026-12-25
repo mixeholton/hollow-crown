@@ -28,6 +28,8 @@ namespace HollowCrown.Tests
             return mesh.ToMesh(id);
         }
 
+        private static bool Flies(string id) => id == "monster.raven" || id == "summon.hawk";
+
         [Test]
         public void Every_unit_has_its_own_body_within_the_budget()
         {
@@ -44,7 +46,7 @@ namespace HollowCrown.Tests
                 Object.DestroyImmediate(mesh);
                 count++;
             }
-            Assert.That(count, Is.GreaterThanOrEqualTo(33), "fifteen Claimants, three Levies, thirteen monsters, and what is set down");
+            Assert.That(count, Is.GreaterThanOrEqualTo(75), "fifty Claimants, three Levies, thirteen monsters, what is set down and what is summoned");
         }
 
         [Test]
@@ -62,7 +64,7 @@ namespace HollowCrown.Tests
                     right = Mathf.Max(right, v.x);
                     if (new Vector2(v.x, v.z).magnitude < look.Radius) close++;
                 }
-                bool flies = look.Id == "monster.raven";
+                bool flies = Flies(look.Id);
                 Assert.That(low, flies ? Is.GreaterThan(0.5f) : Is.InRange(-0.01f, 0.1f), $"{look.Id}'s feet");
                 float says = BodyShapes.Height(look.Id);
                 Assert.That(high, Is.InRange(says * 0.8f, says * 1.1f), $"{look.Id}'s head, what is drawn over it stands at {says}");
@@ -118,7 +120,7 @@ namespace HollowCrown.Tests
                 }
                 bool walks = look.Id != "levy.mangonel" && look.Id != "monster.raven" && look.Kind != UnitKind.Device;
                 Assert.That((one, other), Is.EqualTo((walks, walks)), look.Id);
-                Assert.That((throws, flaps), Is.EqualTo((look.Id == "levy.mangonel", look.Id == "monster.raven")), look.Id);
+                Assert.That((throws, flaps), Is.EqualTo((look.Id == "levy.mangonel", Flies(look.Id))), look.Id);
                 Object.DestroyImmediate(mesh);
             }
         }

@@ -313,7 +313,7 @@ namespace HollowCrown.View
                 _resource = hud.Resource;
                 _maxResource = hud.MaxResource;
                 Scale(ResourceFill, hud.ResourceShare);
-                ResourceText.text = Of(_resource, _maxResource);
+                ResourceText.text = _maxResource > 0 ? Of(_resource, _maxResource) : ""; // Lenore pays with her health
             }
         }
 

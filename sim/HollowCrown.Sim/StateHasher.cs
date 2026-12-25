@@ -15,7 +15,7 @@ namespace HollowCrown.Sim
     /// reports. Every new piece of gameplay state must be added to <see cref="Write(World)"/>.
     /// Keep one hasher per thread and reuse it: its buffer grows once and is then reused.
     /// </summary>
-    public sealed class StateHasher
+    public sealed partial class StateHasher
     {
         private byte[] _buffer = new byte[4096];
         private int _length;
@@ -156,6 +156,24 @@ namespace HollowCrown.Sim
                 WriteFloat(unit.LongShot.From);
                 WriteFloat(unit.LongShot.PerMetre);
                 WriteFloat(unit.LongShot.Max);
+                WriteFloat(unit.Hide.Flat);
+                WriteFloat(unit.Hide.PerLevel);
+                WriteFloat(unit.Hide.Most);
+                WriteFloat(unit.Leech);
+                WriteInt((int)unit.Summon.Kind);
+                if (unit.Summon.IsActive)
+                {
+                    WriteInt(unit.Summon.Owner.Index);
+                    WriteInt(unit.Summon.Owner.Generation);
+                    WriteInt(unit.Summon.Quarry.Index);
+                    WriteInt(unit.Summon.Quarry.Generation);
+                    WriteLong(unit.Summon.SinceTick);
+                    WriteLong(unit.Summon.EndTick);
+                }
+                WriteInt(unit.Corrosion.Splashes);
+                WriteInt(unit.Corrosion.Most);
+                WriteFloat(unit.Corrosion.PerSplash);
+                WriteLong(unit.Corrosion.HealsAtTick);
                 WriteLong(unit.SeenSinceTick);
                 WriteInt(unit.Prophecy.IsActive ? 1 : 0);
                 if (unit.Prophecy.IsActive)
@@ -167,6 +185,29 @@ namespace HollowCrown.Sim
                     WriteFloat(unit.Prophecy.Owed);
                     WriteFloat(unit.Prophecy.Lost);
                 }
+                WriteInt(unit.Hour.IsActive ? 1 : 0);
+                if (unit.Hour.IsActive)
+                {
+                    WriteInt(unit.Hour.Clockmaker.Index);
+                    WriteInt(unit.Hour.Clockmaker.Generation);
+                    WriteInt(unit.Hour.Rank);
+                    WriteLong(unit.Hour.StrikesAt);
+                    WriteVec2(unit.Hour.Place);
+                }
+                WriteInt(unit.Blows.Rota?.Blows.Length ?? 0);
+                if (unit.Blows.Rota != null)
+                {
+                    WriteInt(unit.Blows.Next);
+                    WriteInt(unit.Blows.Target.Index);
+                    WriteInt(unit.Blows.Target.Generation);
+                    WriteLong(unit.Blows.ForgottenAt);
+                    WriteLong(unit.Blows.AllUntil);
+                }
+                WriteTrades(unit);
+                WriteGuilds(unit);
+                WriteCrafts(unit);
+                WriteCallings(unit);
+                WriteWays(unit);
                 WriteInt(unit.HasCrownAura ? 1 : 0);
                 for (int s = 0; s < Items.Inventory.Slots; s++)
                 {
@@ -275,6 +316,7 @@ namespace HollowCrown.Sim
                 if (!walls.IsActive(w)) continue;
                 WriteInt(w);
                 WriteLong(walls.ExpiresAt(w));
+                WriteInt(walls.IsCloth(w) ? 1 + (int)walls.TeamAt(w) : 0);
                 for (int k = 0; k < 4; k++) WriteVec2(walls.Corner(w, k));
             }
             WriteProjectiles(world.Projectiles);
@@ -331,9 +373,12 @@ namespace HollowCrown.Sim
                 WriteInt(p.Target.Generation);
                 WriteInt((int)p.DamageType);
                 WriteFloat(p.Amount);
+                WriteInt(p.Springs * 2 + (p.HasSprung ? 1 : 0));
                 WriteVec2(p.Direction);
                 WriteFloat(p.RangeLeft);
                 WriteFloat(p.Width);
+                WriteFloat(p.Leap);
+                WriteInt(p.Returns ? 1 : 0);
                 WriteInt(p.HitsLeft);
                 WriteInt((int)p.Affects);
                 WriteInt(p.Rank);
@@ -365,7 +410,7 @@ namespace HollowCrown.Sim
                 WriteInt(a.OnPulse.Length);
                 WriteInt(a.GlyphKind);
                 WriteFloat(a.TrampleRadius);
-                WriteInt(a.IsContested ? 1 : 0);
+                WriteInt((a.IsContested ? 1 : 0) + (a.IsDark ? 2 : 0));
             }
         }
 

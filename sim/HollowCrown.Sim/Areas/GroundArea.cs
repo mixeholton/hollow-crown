@@ -41,6 +41,9 @@ namespace HollowCrown.Sim.Areas
         /// </summary>
         public bool IsContested { get; internal set; }
 
+        /// <summary>Soot: nobody outside sees into it (<see cref="Vision.VisionGrid.Shroud"/>).</summary>
+        public bool IsDark { get; internal set; }
+
         internal GroundArea(int slot) => Slot = slot;
 
         /// <summary>Its place in the pool, fixed for life: a client's handle for "the same area" from tick to tick.</summary>

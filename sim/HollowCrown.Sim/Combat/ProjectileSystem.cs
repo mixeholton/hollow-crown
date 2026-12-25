@@ -32,12 +32,12 @@ namespace HollowCrown.Sim.Combat
                     continue;
                 }
 
-                if (p.Kind == ProjectileKind.Homing) StepHoming(world, p);
+                if (p.Kind == ProjectileKind.Homing) StepHoming(world, p, _nearby);
                 else StepLine(world, p, _nearby);
             }
         }
 
-        private static void StepHoming(World world, Projectile p)
+        private static void StepHoming(World world, Projectile p, List<Unit> nearby)
         {
             if (!world.Units.TryGet(p.Target, out Unit? target) || target.Health <= 0f)
             {
@@ -52,12 +52,33 @@ namespace HollowCrown.Sim.Combat
             if (distance - target.Radius <= step)
             {
                 world.Units.TryGet(p.Source, out Unit? source);
-                AttackSystem.Hit(world, source, target, p.Amount); // homing projectiles are auto-attacks
+                bool struck = target.Role != UnitRole.Device && target.Role != UnitRole.Structure; // from stone nothing springs
+                if (p.HasSprung) world.Combat.Deal(source, target, p.DamageType, p.Amount);
+                else AttackSystem.Hit(world, source, target, p.Amount); // homing projectiles are auto-attacks
                 world.Projectiles.Despawn(p);
+                if (p.Springs > 0 && struck && source != null) SpringOn(world, source, target, p.Speed, p.Amount, p.Springs - 1, nearby);
                 return;
             }
 
             p.Position += toTarget * (step / distance);
+        }
+
+        /// <summary>Tamsin's nail goes on to the enemy nearest to whom it struck, that her side sees.</summary>
+        private static void SpringOn(World world, Unit source, Unit from, float speed, float amount, int springs, List<Unit> nearby)
+        {
+            world.Spatial.QueryCircle(from.Position, source.Spring.Reach, nearby);
+            Unit? best = null;
+            float bestDistance = 0f;
+            for (int i = 0; i < nearby.Count; i++)
+            {
+                Unit u = nearby[i];
+                if (u == from || !EffectTargets.Matches(source.Team, u, Affects.Enemies) || u.Role == UnitRole.Structure || !world.CanSee(source.Team, u)) continue;
+                float distance = from.EdgeDistanceTo(u);
+                if (!Ai.Targeting.Beats(0, distance, u, 0, bestDistance, best)) continue;
+                best = u;
+                bestDistance = distance;
+            }
+            if (best != null) world.Projectiles.SpringOn(source, from.Position, best, speed, amount * source.Spring.ShareAt(world.Tick), springs);
         }
 
         private static void StepLine(World world, Projectile p, List<Unit> nearby)
@@ -71,17 +92,20 @@ namespace HollowCrown.Sim.Combat
             float step = p.Speed * StepSeconds;
             if (step > p.RangeLeft) step = p.RangeLeft;
             Vec2 start = p.Position;
-            if (world.Terrain.Count > 0 && world.Terrain.FirstHit(start, p.Direction, step, out float wallAt))
+            if (world.Terrain.Count > 0 && world.Terrain.FirstHit(start, p.Direction, step, out float wallAt, p.Team))
             {
                 step = wallAt; // hits before the wall still land; the wall stops the rest
                 p.RangeLeft = step;
+                p.Returns = false;
             }
             if (world.MapWalls != null && world.MapWalls.FirstHit(start, p.Direction, step, out float mapWallAt))
             {
                 step = mapWallAt; // the map's own walls stop it the same way
                 p.RangeLeft = step;
+                p.Returns = false;
             }
 
+            Unit? glass = p.Leap > 0f ? GlassOnTheWay(world, p, start, ref step) : null;
             while (p.HitsLeft > 0)
             {
                 Unit? next = FindNextHit(world, p, caster, start, step, nearby, out float along);
@@ -103,7 +127,48 @@ namespace HollowCrown.Sim.Combat
 
             p.Position = start + p.Direction * step;
             p.RangeLeft -= step;
-            if (p.RangeLeft <= 0f) world.Projectiles.Despawn(p);
+            if (glass != null) LeapOn(world, p, glass, nearby);
+            if (p.RangeLeft > 0f) return;
+            if (p.Returns) p.SwingBack(caster.Position);
+            else world.Projectiles.Despawn(p);
+        }
+
+        /// <summary>The caster's own looking-glass that this tick's path meets, and the step cut short there; null for none.</summary>
+        private static Unit? GlassOnTheWay(World world, Projectile p, Vec2 start, ref float step)
+        {
+            Unit? found = null;
+            foreach (Unit unit in world.Units)
+            {
+                if (unit.Summon.Kind != Summons.SummonKind.Glass || unit.Summon.Owner != p.Source || unit.IsDead) continue;
+                Vec2 offset = unit.Position - start;
+                float along = offset.X * p.Direction.X + offset.Y * p.Direction.Y, reach = p.Width * 0.5f + unit.Radius;
+                if (along < 0f || along > step || Vec2.DistanceSquared(unit.Position, start + p.Direction * along) > reach * reach) continue;
+                found = unit;
+                step = along;
+            }
+            return found;
+        }
+
+        /// <summary>From the glass at the nearest enemy its side sees that it has not struck yet; straight on if there is none.</summary>
+        private static void LeapOn(World world, Projectile p, Unit glass, List<Unit> nearby)
+        {
+            world.Spatial.QueryCircle(glass.Position, p.Leap, nearby);
+            Unit? best = null;
+            float bestDistance = 0f;
+            for (int i = 0; i < nearby.Count; i++)
+            {
+                Unit u = nearby[i];
+                if (!EffectTargets.Matches(p.Team, u, Affects.Enemies) || u.Role == UnitRole.Structure || p.HasHit(u.Id) || !world.CanSee(p.Team, u)) continue;
+                float distance = glass.EdgeDistanceTo(u);
+                if (!Ai.Targeting.Beats(0, distance, u, 0, bestDistance, best)) continue;
+                best = u;
+                bestDistance = distance;
+            }
+            if (best == null || best.Position == glass.Position) return;
+            p.Position = glass.Position;
+            p.Direction = (best.Position - glass.Position).Normalized;
+            p.RangeLeft = p.Leap;
+            p.Leap = 0f;
         }
 
         /// <summary>

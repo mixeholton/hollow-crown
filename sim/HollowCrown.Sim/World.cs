@@ -34,6 +34,8 @@ namespace HollowCrown.Sim
             Units = new UnitPool(unitCapacity);
             Spatial = new SpatialIndex(Units);
             TargetBuffer = new List<Unit>(unitCapacity);
+            ArcBuffer = new List<Unit>(unitCapacity);
+            StruckBuffer = new List<Unit>(unitCapacity);
             Rng = new Pcg32(seed, RngStream);
             Commands = new CommandQueue(commandCapacity);
             Combat = new CombatService(_siegeUntilTick, Score) { Sees = CanSee };
@@ -135,6 +137,9 @@ namespace HollowCrown.Sim
         /// never keep it or use it across calls.
         /// </summary>
         public List<Unit> TargetBuffer { get; }
+        /// <summary>For an effect that gathers its own targets and lands others on them, which use <see cref="TargetBuffer"/>.</summary>
+        internal List<Unit> ArcBuffer { get; }
+        internal List<Unit> StruckBuffer { get; }
 
         /// <summary>Last modifier source handed out; part of the state so ids repeat exactly in replays.</summary>
         public int LastModifierSource { get; private set; }

@@ -28,7 +28,7 @@ namespace HollowCrown.Client
         private readonly int[] _ranks = new int[AbilitySlots.Count];
         private readonly long[] _readyAt = new long[AbilitySlots.Count];
         private readonly AbilityDefinition?[] _kit = new AbilityDefinition?[AbilitySlots.Count];
-        private int _resource;
+        private int _resource, _health;
         private bool _canCast;
 
         public CastForecast(GameContent content, WireContent wire)
@@ -46,6 +46,7 @@ namespace HollowCrown.Client
                 ref readonly UnitView v = ref snapshot[p.View];
                 if (v.Id != claimant) continue;
                 _resource = v.Resource;
+                _health = v.Health;
                 _canCast = (v.Statuses & _blocking) == 0 && !p.Displaced;
                 for (int s = 0; s < AbilitySlots.Count; s++)
                 {
@@ -66,7 +67,7 @@ namespace HollowCrown.Client
             AbilityDefinition? ability = AbilitySlots.IsValidSlot(command.Slot) ? _kit[command.Slot] : null;
             if (ability == null || !_canCast) return 0;
             int rank = _ranks[command.Slot];
-            if (rank == 0 || _resource < ability.Cost.At(rank) || _readyAt[command.Slot] > tick + HeldCast.WaitTicks) return 0;
+            if (rank == 0 || !ability.CanPay(rank, _resource, _health) || _readyAt[command.Slot] > tick + HeldCast.WaitTicks) return 0;
 
             float gap = Vec2.Distance(from, command.Point) - ability.Targeting.Range;
             if (ability.Targeting.Type == TargetingType.Unit) gap -= LeastTargetRadius;

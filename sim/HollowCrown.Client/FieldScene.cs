@@ -35,6 +35,8 @@ namespace HollowCrown.Client
         /// <summary>0 as it is placed, 1 once it does what it does (a seed ripens first; most do at once).</summary>
         public float Ripe;
         public bool IsLantern;
+        /// <summary>Darkness: nobody outside sees into it.</summary>
+        public bool IsDark;
     }
 
     /// <summary>One wall raised during the match as the view draws it this frame.</summary>
@@ -44,6 +46,8 @@ namespace HollowCrown.Client
         /// <summary>The ends of its middle line, and how thick it is: the stone itself, which stops skillshots.</summary>
         public Vec2 From, To;
         public float Thickness;
+        /// <summary>A curtain, not a wall.</summary>
+        public bool Cloth;
         /// <summary>Seconds it still stands.</summary>
         public float Left;
     }
@@ -67,11 +71,13 @@ namespace HollowCrown.Client
         /// <summary>The fastest a missile that follows its target is taken to fly, in metres a tick (45 m/s; content has 25 at most).</summary>
         private const float FastestStep = 1.5f;
         private const float RoundingMetres = 0.05f;
+        /// <summary>The circle where a marked hour throws somebody back to.</summary>
+        public const float HourRadius = 0.7f;
 
         private readonly EffectLooks _looks;
         private readonly SceneShot[] _shots = new SceneShot[Snapshot.MaxProjectiles];
         private readonly SceneWall[] _walls = new SceneWall[Snapshot.MaxWalls];
-        private readonly SceneArea[] _areas = new SceneArea[Snapshot.MaxAreas + Snapshot.MaxLanterns];
+        private readonly SceneArea[] _areas = new SceneArea[Snapshot.MaxAreas + Snapshot.MaxLanterns + Snapshot.MaxMarks];
 
         public FieldScene(EffectLooks looks)
         {
@@ -109,7 +115,11 @@ namespace HollowCrown.Client
             if (interpolator == null) throw new ArgumentNullException(nameof(interpolator));
             if (units == null) throw new ArgumentNullException(nameof(units));
             ShotCount = AreaCount = WallCount = 0;
-            if (newest != null) Walls(newest);
+            if (newest != null)
+            {
+                Walls(newest);
+                Hours(newest, interpolator.RenderTick);
+            }
             Snapshot? from = interpolator.From;
             if (from == null) return;
             Shots(from, interpolator, units);
@@ -213,8 +223,33 @@ namespace HollowCrown.Client
                 w.From = v.From;
                 w.To = v.To;
                 w.Thickness = v.ThicknessCm / (float)Quantize.CoordinateScale;
+                w.Cloth = v.Cloth;
                 w.Left = (float)((v.Until - newest.Tick) * SimInfo.SecondsPerTick);
             }
+        }
+
+        /// <summary>Where a marked hour will throw somebody back to: a small circle that fills as the time runs out.</summary>
+        private void Hours(Snapshot newest, double renderTick)
+        {
+            for (int i = 0; i < newest.MarkCount; i++)
+            {
+                ref readonly MarkView v = ref newest.Mark(i);
+                if (v.Kind != MarkKind.Hour) continue;
+                ref SceneArea a = ref _areas[AreaCount++];
+                a = default;
+                a.Team = TeamOf(newest, v.Unit) == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1; // whose clock it is
+                a.Look = _looks.Hour;
+                a.Centre = v.Place;
+                a.Radius = HourRadius;
+                a.Left = (float)(Math.Max(0, v.Until - renderTick) * SimInfo.SecondsPerTick);
+                a.Ripe = Math.Max(0f, Math.Min(1f, 1f - a.Left / Math.Max(0.1f, (float)(v.Of * SimInfo.SecondsPerTick))));
+            }
+        }
+
+        private static TeamId TeamOf(Snapshot s, UnitId id)
+        {
+            for (int i = 0; i < s.Count; i++) if (s[i].Id == id) return s[i].Team;
+            return s.Team;
         }
 
         private void Areas(Snapshot from, double renderTick)
@@ -234,6 +269,7 @@ namespace HollowCrown.Client
                 float delay = look.DelayAt(v.Rank);
                 a.Ripe = delay <= 0f ? 1f : Math.Max(0f, Math.Min(1f, (look.DurationAt(v.Rank) - a.Left) / delay));
                 a.IsLantern = false;
+                a.IsDark = v.Dark;
             }
             for (int i = 0; i < from.LanternCount; i++)
             {
@@ -246,6 +282,7 @@ namespace HollowCrown.Client
                 a.Left = 0f;
                 a.Ripe = 1f;
                 a.IsLantern = true;
+                a.IsDark = false;
             }
         }
     }

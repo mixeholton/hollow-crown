@@ -48,13 +48,18 @@ namespace HollowCrown.Sim.Items
 
         /// <summary>
         /// The pieces that suit a Claimant with these strengths, in the order to buy them: by the first of them that has
-        /// a build. Empty if none has.
+        /// a build. That of Control is for those with no other: a mage who also holds people buys as a mage. Empty if none has.
         /// </summary>
         public IReadOnlyList<RegaliaDefinition> BuildFor(IReadOnlyList<ClaimantStrength> strengths)
         {
+            RegaliaDefinition[]? last = null;
             for (int i = 0; i < strengths.Count; i++)
-                if (_builds.TryGetValue(strengths[i], out RegaliaDefinition[]? build)) return build;
-            return Array.Empty<RegaliaDefinition>();
+            {
+                if (!_builds.TryGetValue(strengths[i], out RegaliaDefinition[]? build)) continue;
+                if (strengths[i] != ClaimantStrength.Control) return build;
+                last = build;
+            }
+            return last ?? Array.Empty<RegaliaDefinition>();
         }
 
         /// <summary>The piece of the hunt that suits a hunter with these strengths, by the first that has one; null if none has.</summary>

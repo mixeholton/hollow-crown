@@ -27,7 +27,7 @@ namespace HollowCrown.Net
         /// 20: which spells an own Claimant has chosen, and choosing them.
         /// 21: an own Claimant's role, and taking one; what it does to monsters.
         /// </summary>
-        public const uint Version = 22;
+        public const uint Version = 23;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

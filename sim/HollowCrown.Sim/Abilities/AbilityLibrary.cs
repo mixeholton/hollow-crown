@@ -110,6 +110,8 @@ namespace HollowCrown.Sim.Abilities
             RankedValue cost = r.OptionalRanked("cost", 0f);
             if (cost.Min < 0f) r.Error("cost cannot be negative");
 
+            bool costsHealth = r.OptionalEnum("paidIn", Payment.Resource) == Payment.Health;
+
             IEffect[] effects = registry.ParseList(r, "effects");
 
             r.ReportUnknownProperties();
@@ -122,7 +124,14 @@ namespace HollowCrown.Sim.Abilities
                 if (length != 1 && length != maxRank)
                     r.Error($"{path} has {length} values but the ability has {maxRank} ranks");
 
-            return new AbilityDefinition(id, targeting, castTime, maxRank, cooldown, cost, effects);
+            return new AbilityDefinition(id, targeting, castTime, maxRank, cooldown, cost, effects) { CostsHealth = costsHealth };
+        }
+
+        /// <summary>What a cost is taken from.</summary>
+        private enum Payment
+        {
+            Resource,
+            Health,
         }
 
         private static Targeting ReadTargeting(ObjectReader? r)

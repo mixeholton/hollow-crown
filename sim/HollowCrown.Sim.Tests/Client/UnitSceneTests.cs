@@ -1,3 +1,4 @@
+using HollowCrown.Sim.Summons;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -35,16 +36,21 @@ public class UnitSceneTests
 
         var kinds = Enumerable.Range(1, wire.ArchetypeCount - 1).GroupBy(i => looks[i].Kind).ToDictionary(g => g.Key, g => g.Count());
         Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.EqualTo(content.Claimants.Count));
-        Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.EqualTo(content.Levies.Ids.Count));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.EqualTo(content.Levies.Ids.Count + 1), "Maud's rat is as small a thing");
         Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.EqualTo(content.Structures.Ids.Count));
         Assert.That(kinds.GetValueOrDefault(UnitKind.Monster), Is.EqualTo(content.Monsters.MonsterIds.Count));
-        Assert.That(kinds.GetValueOrDefault(UnitKind.Device), Is.EqualTo(content.Devices.Count));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Device), Is.EqualTo(content.Devices.Count + 7), "Perrin's looking glass, Emeric's rod, Wilmot's grave, Beatrice's loaf, Griselda's doll and Nell's snare stand like one, and Fulk's hawk is struck like one");
         Assert.That(kinds.ContainsKey(UnitKind.Unknown), Is.False);
 
         for (int i = 1; i < wire.ArchetypeCount; i++)
         {
             UnitLook look = looks[i];
             Assert.That(look.Id, Is.EqualTo(wire.Archetype(i)));
+            if (SummonKinds.Of(look.Id) is SummonKind summon && summon != SummonKind.None)
+            {
+                Assert.That((look.Radius, look.Sight), Is.EqualTo((SummonKinds.Radius(summon), 0f)), look.Id);
+                continue;
+            }
             float radius = look.Kind switch
             {
                 UnitKind.Claimant => content.Claimants.Get(look.Id).Radius,

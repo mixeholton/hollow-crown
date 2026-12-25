@@ -69,6 +69,15 @@ public class AimPictureTests
         return Math.Min(best, bar);
     }
 
+    /// <summary>Five arrows part as they fly: drawn as wide as they are at the end, so nobody outside is hit.</summary>
+    [Test]
+    public void A_fan_is_drawn_as_wide_as_it_ends()
+    {
+        AimPicture p = AimPicture.At(Content.Claimants.Get("claimant.piers").Abilities[0], 1, Here, 0.35f, Here + new Vec2(3, 0));
+        Assert.That((p.BarFrom, p.BarTo, p.BarRound), Is.EqualTo((Here, Here + new Vec2(8, 0), true)));
+        Assert.That(p.BarWidth, Is.EqualTo(0.5f + 4 * 0.2f * 8f).Within(1e-4f));
+    }
+
     /// <summary>
     /// A body stands somewhere, the ability is cast, and the body feels it exactly when some of it is inside the picture:
     /// 150 places for each ability at its first and last rank, most of them near the edge.
@@ -77,7 +86,7 @@ public class AimPictureTests
     public void What_is_drawn_is_what_is_hit(string claimant, int slot, int rank)
     {
         AbilityDefinition ability = Content.Claimants.Get(claimant).Abilities[slot];
-        bool touches = ability.Effects.Any(e => e is IAreaEffect { Area: { Shape: AreaShape.Circle } } || e is SpawnAreaEffect || e is GlyphEffect || e is SpawnProjectileEffect);
+        bool touches = ability.Effects.Any(e => e is IAreaEffect { Area: { Shape: AreaShape.Circle } } || e is SpawnAreaEffect { UnderCaster: false } || e is GlyphEffect || e is SpawnProjectileEffect { Count: 1 });
         if (!touches) Assert.Pass("a wall, a dash or a light: see the other tests");
         bool heals = ability.Effects.Any(e => e is SpawnAreaEffect a && a.Affects == Affects.Allies);
         var rng = new Pcg32(17, 3);
@@ -174,7 +183,7 @@ public class AimPictureTests
         foreach (var (_, _, ability) in Aimed().Where(a => a.Ability.Targeting.Type != TargetingType.Unit))
         {
             AimPicture p = AimPicture.At(ability, 0, Here, 0.35f, Here + new Vec2(2, 1));
-            Assert.That(p.Radius > 0f || p.BarWidth > 0f, Is.True, ability.Id);
+            Assert.That(p.Radius > 0f || p.BarWidth > 0f, Is.EqualTo(ability.Id != "wilmot.up_again"), ability.Id + ": of his graves the nearest, wherever that is");
             Assert.That(p.Reach > 0f, Is.EqualTo(ability.Targeting.Type == TargetingType.Point), ability.Id);
             Assert.That(p.From, Is.EqualTo(Here));
         }

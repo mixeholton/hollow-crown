@@ -190,6 +190,7 @@ public class FallenTests
         }
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxWalls);
+        w.WriteVarBits(0, 4); // no marks
         w.WriteVarBits(0, 4);
         w.WriteVarBits(0, 4);
         w.WriteRanged(0, 0, Snapshot.MaxUnits);

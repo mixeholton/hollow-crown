@@ -306,6 +306,7 @@ public class HitSceneTests
         SnapshotNewsTests.WriteNoNews(w);
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxWalls);
+        w.WriteVarBits(0, 4); // no marks
         w.WriteVarBits((uint)strikes.Length, 4);
         foreach (var (age, amount, gold) in strikes)
         {

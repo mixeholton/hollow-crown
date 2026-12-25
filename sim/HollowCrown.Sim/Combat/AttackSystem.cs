@@ -1,6 +1,8 @@
 using System;
+using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Combat
@@ -74,12 +76,30 @@ namespace HollowCrown.Sim.Combat
         /// <summary>Melee hits instantly; ranged launches a homing projectile with damage fixed now.</summary>
         private static void LandAttack(World world, Unit unit, Unit target)
         {
-            float damage = unit.Stats.Get(StatId.AttackDamage) * unit.LongShot.Multiplier(unit.EdgeDistanceTo(target));
+            if (unit.Statuses.Has(StatusKind.Blind, world.Tick)) return; // it struck beside it
+            float damage = unit.Stats.Get(StatId.AttackDamage) * unit.LongShot.Multiplier(unit.EdgeDistanceTo(target)) * unit.Blade.Strike(world.Tick) * Opening(world, unit, target);
             float projectileSpeed = unit.AutoAttack.ProjectileSpeed;
             if (projectileSpeed > 0f)
-                world.Projectiles.SpawnHoming(unit, target, projectileSpeed, DamageType.Physical, damage);
+                world.Projectiles.SpawnHoming(unit, target, projectileSpeed, DamageType.Physical, damage, unit.Spring.Springs(world.Tick));
             else
                 Hit(world, unit, target, damage);
+        }
+
+        /// <summary>What Hugh's way, Nell's snares and Osmund's whip make of the moment: how many times the damage.</summary>
+        private static float Opening(World world, Unit unit, Unit target)
+        {
+            if (target.Role == UnitRole.Structure || target.Role == UnitRole.Device) return 1f;
+            float more = unit.Roll.Rule.PerMetre * unit.Roll.Spend(world.Tick);
+            if (unit.Snares != null && !target.CanMove(world.Tick)) more += unit.Snares.Held;
+            if (unit.Backs > 0f && TurnsItsBack(unit, target)) more += unit.Backs;
+            return 1f + more;
+        }
+
+        /// <summary>It looks away from him, by no more than 60 degrees to either side.</summary>
+        public static bool TurnsItsBack(Unit unit, Unit target)
+        {
+            Vec2 way = target.Position - unit.Position;
+            return target.Facing.X * way.X + target.Facing.Y * way.Y > 0.5f * way.Length;
         }
 
         /// <summary>
@@ -90,13 +110,44 @@ namespace HollowCrown.Sim.Combat
         {
             if (target.Role == UnitRole.Device)
             {
-                world.Combat.Deal(source, target, DamageType.True, 1f); // so many blows, whoever strikes them
+                if (target.Summon.Kind == Summons.SummonKind.Doll) world.Combat.Deal(source, target, DamageType.Physical, damage);
+                else world.Combat.Deal(source, target, DamageType.True, 1f); // so many blows, whoever strikes them
                 return;
             }
             if (source != null && source.Role == UnitRole.Claimant) damage += target.ClaimantAttackBonus;
+            // A creature's bite is its owner's doing: theirs the gold, and theirs the quarrel.
+            if (source != null && source.Summon.IsActive && world.Units.TryGet(source.Summon.Owner, out Unit? owner)) source = owner;
+            else owner = null;
             world.Combat.Deal(source, target, DamageType.Physical, damage);
+            if (owner != null) return;
             if (source != null && source.TetherLimit > 0 && source.Team != target.Team)
                 target.AddTether(source, world.Tick);
+            if (source?.Blows.Rota != null && source.Team != target.Team && target.Role != UnitRole.Structure) LandBlow(world, source, target);
+            if (source == null || source.Team == target.Team || target.Role == UnitRole.Structure) return;
+            source.Heat.Add(1, world.Tick);
+            target.Debt.Lend(source, damage * source.Usury.Share, world.Tick);
+            if (source.Talons != null && Summons.SummonSystem.HawkOf(world, source)?.Summon.Quarry == target.Id) Strike(world, source, target, source.Talons);
+        }
+
+        /// <summary>What comes with a blow, on one it has not brought down.</summary>
+        private static void Strike(World world, Unit source, Unit target, AbilityDefinition blow)
+        {
+            var ctx = new EffectContext(world, source, BlowRota.RankAt(blow, source.Stats.Level), target.Position, target, isBlow: true);
+            for (int i = 0; i < blow.Effects.Count && target.Health > 0f; i++) blow.Effects[i].Apply(ctx);
+        }
+
+        /// <summary>The next blow of the attacker's rota, or all of them, on one it has struck and not brought down.</summary>
+        private static void LandBlow(World world, Unit source, Unit target)
+        {
+            AbilityDefinition?[] blows = source.Blows.Rota!.Blows;
+            int due = source.Blows.Take(target.Id, world.Tick);
+            bool all = world.Tick < source.Blows.AllUntil;
+            for (int b = 0; b < blows.Length; b++)
+            {
+                AbilityDefinition? blow = blows[b];
+                if (blow == null || (b != due && !all)) continue;
+                Strike(world, source, target, blow);
+            }
         }
 
         /// <summary>Edge-to-edge distance is within the attacker's AttackRange stat.</summary>

@@ -19,7 +19,7 @@ namespace HollowCrown.Sim.Abilities
         public void Apply(in EffectContext ctx)
         {
             Unit? victim = ctx.Target;
-            if (victim == null) return;
+            if (victim == null || EffectTargets.Swallowed(ctx, victim)) return;
             if (CanExecute(ctx.Caster, victim))
             {
                 victim.Shields.Clear();

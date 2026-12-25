@@ -30,6 +30,40 @@ namespace HollowCrown.Sim.Claimants
         Scout,
         /// <summary>Outranges a Bulwark.</summary>
         Siege,
+        /// <summary>Wins health back from what they strike.</summary>
+        Leech,
+        /// <summary>Strips armor or resist.</summary>
+        Sunder,
+        /// <summary>Brings small creatures.</summary>
+        Swarm,
+        /// <summary>Makes a place enemies cannot see into.</summary>
+        Shadow,
+        /// <summary>Fights from what they have set up.</summary>
+        Builder,
+        /// <summary>Hurts most with the first blows.</summary>
+        Burst,
+        /// <summary>Takes off their friends what the enemy has put on them.</summary>
+        Cleanser,
+        /// <summary>Ties enemies to each other, or to himself.</summary>
+        Binder,
+        /// <summary>Strikes those beside whom they strike.</summary>
+        Sweep,
+        /// <summary>Hurts the more the longer they wait.</summary>
+        Patience,
+        /// <summary>Sends what enemies aim astray.</summary>
+        Muddle,
+        /// <summary>Turns into what the hunt has brought them.</summary>
+        Trophies,
+        /// <summary>Hits the harder the further they have run.</summary>
+        Momentum,
+        /// <summary>Lays what the enemy does not see.</summary>
+        Trapper,
+        /// <summary>Changes who stands where.</summary>
+        Trickster,
+        /// <summary>Hurts whoever turns their back.</summary>
+        Pursuit,
+        /// <summary>Mends the more the longer they are left alone.</summary>
+        Kindling,
     }
 
     /// <summary>One playable character, from content/claimants/claimants.json (docs/BLUEPRINT.md §13).</summary>
@@ -59,10 +93,43 @@ namespace HollowCrown.Sim.Claimants
         public float PealCap;
         /// <summary>Gawen's passive: more damage from further away.</summary>
         public Combat.LongShot LongShot;
+        /// <summary>Bram's passive: every physical blow loses a few points.</summary>
+        public Combat.Hide Hide;
+        /// <summary>Lenore's passive: the share of the health she takes from enemies that becomes hers.</summary>
+        public float Leech;
+        /// <summary>Wat's and Piers's passive: what their attacks do, blow after blow.</summary>
+        public Combat.BlowRota? Blows;
+        /// <summary>Hob's passive: the most plates he wears (0: none) and the seconds until a lost one is fired anew.</summary>
+        public int Plates;
+        public float PlateSeconds;
+        /// <summary>Rafe's passive: a blade that dulls with every attack.</summary>
+        public Combat.Edge Edge;
+        /// <summary>Osric's passive: iron that grows hot with his blows.</summary>
+        public Combat.Heat Heat;
+        /// <summary>Wilmot's passive: graves where someone dies near him, and what they do. Null for the others.</summary>
+        public Combat.Burial? Burial;
+        /// <summary>Fulk's passive: what his hawk does with each of his attacks on the one it sits on. Null for the others.</summary>
+        public AbilityDefinition? Talons;
+        /// <summary>Cuthbert's passive: the share of every blow that runs into his cask, and the seconds it takes to drip out.</summary>
+        public float CaskShare, CaskSeconds;
+        /// <summary>Tamsin's passive: the share of an attack that springs on, and how far, in metres.</summary>
+        public float SpringShare, SpringReach;
+        /// <summary>Beatrice's passive: what a loaf does to the friend who eats it. Null for the others.</summary>
+        public AbilityDefinition? Bread;
+        /// <summary>Hedda's passive: what each beast's skin does when she puts it on. Null for the others.</summary>
+        public Units.PeltRule? Pelts;
+        /// <summary>Ambrose's passive: the terms on which he lends.</summary>
+        public Units.Usury Usury;
+        /// <summary>Hugh's passive: what running straight on is worth; the default is none.</summary>
+        public Units.Rolling Roll;
+        /// <summary>Nell's passive; null for the others.</summary>
+        public Units.Snaring? Snares;
+        /// <summary>Osmund's passive: so much more, as a share, to one whose back is to him; 0 for the others.</summary>
+        public float Backs;
     }
 
     /// <summary>All Claimants. Strict loading against an ability library; every error at once.</summary>
-    public sealed class ClaimantCatalogue
+    public sealed partial class ClaimantCatalogue
     {
         /// <summary>How many roles there are.</summary>
         public const int Roles = (int)ClaimantRole.Support + 1;
@@ -129,7 +196,7 @@ namespace HollowCrown.Sim.Claimants
                 ReadStats(c, d);
                 ReadAbilities(c, d, abilities);
                 ObjectReader? passive = c.OptionalObject("passive");
-                if (passive != null) ReadPassive(passive, d);
+                if (passive != null) ReadPassive(passive, d, abilities);
                 c.ReportUnknownProperties();
                 if (d.Id.Length == 0) continue;
                 if (!ids.Add(d.Id)) c.Error($"duplicate claimant id '{d.Id}'");
@@ -138,37 +205,6 @@ namespace HollowCrown.Sim.Claimants
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
             return new ClaimantCatalogue(all.ToArray());
-        }
-
-        private static void ReadPassive(ObjectReader passive, ClaimantDefinition d)
-        {
-            string type = passive.RequireString("type");
-            switch (type)
-            {
-                case "Sentence":
-                    d.SentenceRatio = passive.RequireFloat("ratio");
-                    if (!(d.SentenceRatio > 0f)) passive.Error("ratio must be positive");
-                    break;
-                case "Tether":
-                    float max = passive.RequireFloat("max");
-                    d.TetherLimit = (int)max;
-                    d.TetherSeconds = passive.RequireFloat("seconds");
-                    if (d.TetherLimit < 1 || d.TetherLimit != max || !(d.TetherSeconds > 0f)) passive.Error("max must be a whole number from 1 and seconds positive");
-                    break;
-                case "Peal":
-                    d.PealRatio = passive.RequireFloat("ratio");
-                    d.PealCap = passive.RequireFloat("cap");
-                    if (!(d.PealRatio > 0f) || !(d.PealCap > 0f)) passive.Error("ratio and cap must be positive");
-                    break;
-                case "LongShot":
-                    d.LongShot = new Combat.LongShot(passive.RequireFloat("from"), passive.RequireFloat("perMetre"), passive.RequireFloat("max"));
-                    if (d.LongShot.From < 0f || !(d.LongShot.PerMetre > 0f) || !(d.LongShot.Max > 0f)) passive.Error("from must not be negative, perMetre and max must be positive");
-                    break;
-                default:
-                    passive.Error($"unknown passive '{type}' (known: Sentence, Tether, Peal, LongShot)");
-                    break;
-            }
-            passive.ReportUnknownProperties();
         }
 
         private static ClaimantStrength[] ReadStrengths(ObjectReader c)

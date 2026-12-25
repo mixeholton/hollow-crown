@@ -51,7 +51,7 @@ namespace HollowCrown.Sim.Abilities
             UnitOrder order = held.Order;
             AbilitySlot slot = unit.Abilities[order.Slot];
             AbilityDefinition? ability = slot.Definition;
-            if (ability == null || !slot.IsLearned || !slot.IsReady(tick) || !CanAct(unit, tick) || unit.Resource < ability.Cost.At(slot.Rank))
+            if (ability == null || !slot.IsLearned || !slot.IsReady(tick) || !CanAct(unit, tick) || !ability.CanPay(slot.Rank, unit.Resource, unit.Health))
             {
                 if (tick >= held.UntilTick) unit.HeldCast = default;
                 return;
@@ -75,7 +75,7 @@ namespace HollowCrown.Sim.Abilities
             AbilitySlot slot = unit.Abilities[order.Slot];
             AbilityDefinition? ability = slot.Definition;
             if (ability == null || !slot.IsLearned || !slot.IsReady(tick) || !CanAct(unit, tick) ||
-                unit.Resource < ability.Cost.At(slot.Rank) ||
+                !ability.CanPay(slot.Rank, unit.Resource, unit.Health) ||
                 !CastRules.TryResolveAim(world, unit, ability, order.Point, order.Target, out Vec2 point, out Unit? target))
             {
                 GoOn(unit);
@@ -84,6 +84,7 @@ namespace HollowCrown.Sim.Abilities
 
             if (!CastRules.InRange(unit, ability, point, target)) return; // walking into range
 
+            point = Drink.Aim(unit, ability, point, tick);
             Vec2 toAim = point - unit.Position;
             if (toAim.LengthSquared > 0f) unit.Facing = toAim.Normalized;
 
@@ -125,15 +126,15 @@ namespace HollowCrown.Sim.Abilities
         private static void Release(World world, Unit unit, AbilitySlot slot, AbilityDefinition ability, Vec2 point, Unit? target, long tick)
         {
             int rank = slot.Rank;
-            float cost = ability.Cost.At(rank);
             GoOn(unit);
-            if (unit.Resource < cost) // drained during the wind-up: fizzles, costs nothing
+            if (!ability.CanPay(rank, unit.Resource, unit.Health)) // drained during the wind-up: fizzles, costs nothing
             {
                 unit.Act = default;
                 return;
             }
 
-            unit.Resource -= cost;
+            if (ability.CostsHealth) unit.Health -= ability.Cost.At(rank); // no blow: nobody dealt it, and no shield takes it
+            else unit.Resource -= ability.Cost.At(rank);
             world.Casts.GoOff(unit, ability, point);
             slot.ReadyAtTick = tick + CastRules.CooldownTicks(ability, rank, unit.Stats);
 

@@ -38,6 +38,12 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>One chosen in the shop (<see cref="Spells.SpellCatalogue"/>): it grows by itself and takes no haste.</summary>
         public bool IsSpell { get; internal set; }
 
+        /// <summary>The cost is the caster's health, not its resource (Lenore's cuts); it can never be the last of it.</summary>
+        public bool CostsHealth { get; internal set; }
+
+        /// <summary>Whether one with so much resource and health has what a cast at this rank takes.</summary>
+        public bool CanPay(int rank, float resource, float health) => CostsHealth ? health > Cost.At(rank) : resource >= Cost.At(rank);
+
         /// <summary>How many of its effects deal physical and how many magic damage: what it says of its nature.</summary>
         public int PhysicalHits { get; internal set; }
         public int MagicHits { get; internal set; }

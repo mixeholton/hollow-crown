@@ -30,6 +30,8 @@ namespace HollowCrown.Sim.Bots
         public readonly bool Visible;
         /// <summary>What it is if somebody set it down; null for all else.</summary>
         public readonly Devices.DeviceDefinition? Device;
+        /// <summary>What it is if an ability brought it.</summary>
+        public readonly Summons.SummonKind Summon;
         /// <summary>When this information was true.</summary>
         public readonly long SeenAtTick;
         /// <summary>Metres a tick it was seen to walk; none for one that is thrown or dashes, or has only just come to sight.</summary>
@@ -44,8 +46,10 @@ namespace HollowCrown.Sim.Bots
 
         /// <summary>A sighting from what a client was shown (<c>ClientPerception</c>), field by field.</summary>
         public Sighting(UnitId id, TeamId team, UnitRole role, BrainKind brain, Lane? lane, Vec2 position, float radius,
-            float health, float maxHealth, float attackRange, bool isInvulnerable, int level, bool visible, long seenAtTick, Devices.DeviceDefinition? device = null)
+            float health, float maxHealth, float attackRange, bool isInvulnerable, int level, bool visible, long seenAtTick, Devices.DeviceDefinition? device = null,
+            Summons.SummonKind summon = Summons.SummonKind.None)
         {
+            Summon = summon;
             Device = device;
             Id = id;
             Team = team;
@@ -72,6 +76,7 @@ namespace HollowCrown.Sim.Bots
         /// <summary>As last seen: the place, health, maximum health and level of then.</summary>
         internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health, float maxHealth, int level)
         {
+            Summon = u.Summon.Kind;
             Id = u.Id;
             Team = u.Team;
             Role = u.Role;

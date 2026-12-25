@@ -30,8 +30,12 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>Aimed unit for Unit targeting; otherwise null.</summary>
         public readonly Unit? Target;
 
-        public EffectContext(World world, Unit caster, int rank, Vec2 point, Unit? target)
+        /// <summary>It comes with an attack that landed, not with an ability cast.</summary>
+        public readonly bool IsBlow;
+
+        public EffectContext(World world, Unit caster, int rank, Vec2 point, Unit? target, bool isBlow = false)
         {
+            IsBlow = isBlow;
             World = world;
             Caster = caster;
             Rank = rank;

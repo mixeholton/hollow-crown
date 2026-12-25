@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using System.Text;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
 {
@@ -79,8 +81,70 @@ namespace HollowCrown.Client
                        $"It dies away {N(PealSystem.FadeDelaySeconds, "0.#")} s after the last blow.";
             if (c.LongShot.Max > 0f)
                 return $"Long shot: attacks hit {Percent(c.LongShot.PerMetre)} harder for each metre beyond {N(c.LongShot.From, "0.#")}, up to {Percent(c.LongShot.Max)}.";
+            if (c.Leech > 0f)
+                return $"Blood for blood: {Percent(c.Leech)} of the health you take from enemies becomes yours. Your abilities cost health, not mana.";
+            if (c.Hide.Most > 0f)
+                return $"Thick hide: every physical blow that lands on you loses {N(c.Hide.Flat, "0.#")} damage, and {N(c.Hide.PerLevel, "0.#")} more for each level, but never more than {Percent(c.Hide.Most)} of itself.";
+            if (c.Plates > 0)
+                return $"Fired clay: you wear {c.Plates} plates. Each swallows whole what one enemy's ability does to you, and breaks. A new one is fired every {N(c.PlateSeconds, "0.#")} s.";
+            if (c.Edge.Bonus > 0f)
+                return $"The edge: sharp, your attacks deal {Percent(c.Edge.Bonus)} more. Every blow takes an equal part of that, until after {c.Edge.Blows} there is none. " +
+                       $"{N(c.Edge.AfterTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s after your last attack it grinds itself sharp again in {N(c.Edge.GrindTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s.";
+            if (c.Heat.Most > 0)
+                return $"Hot iron: each of your attacks makes it hotter by 1. At {c.Heat.Most} it is white hot, and the next ability that says so does more and quenches it. " +
+                       $"{N(c.Heat.AfterTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s after it was last heated it cools by 1 a second.";
+            if (c.Burial != null)
+                return $"The parish dead: where somebody dies within {N(c.Burial.Within, "0.#")} m of you a grave lies open, at most every {N(c.Burial.EveryTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s. " +
+                       $"The first enemy Claimant to set foot in one falls in: {Short(c.Burial.Fall)}. All of it grows at levels 6, 11 and 16.";
+            if (c.Talons != null)
+                return $"Talons: while your hawk sits on somebody, each of your attacks on them brings its talons too: {Short(c.Talons)}. It grows at levels 6, 11 and 16.";
+            if (c.CaskShare > 0f)
+                return $"The cask: {Percent(c.CaskShare)} of every enemy blow does not hurt you at once but runs into your cask, and drips out of your health over {N(c.CaskSeconds, "0.#")} s.";
+            if (c.SpringShare > 0f)
+                return $"Bright nails: each of your attacks springs on from its target to the nearest other enemy within {N(c.SpringReach, "0.#")} m, with {Percent(c.SpringShare)} of the damage.";
+            if (c.Bread != null)
+                return $"Fresh bread: a hurt friend, or you, who steps on a loaf of yours eats it: {Short(c.Bread).Replace("the ally", "it", StringComparison.OrdinalIgnoreCase)}. It grows at levels 6, 11 and 16.";
+            if (c.Pelts != null)
+                return "The skin of the last beast you killed hangs over your shoulder, and you can put it on. " +
+                       string.Join(" ", new[] { Pelt.Wolf, Pelt.Stone, Pelt.Raven, Pelt.Boar }.Select(p => $"{PeltName(p)}: {Short(c.Pelts[p])}.")) +
+                       $" Before the first you have only homespun: {Short(c.Pelts[Pelt.Homespun])}.";
+            if (c.Usury.IsAny)
+                return $"On loan: whomever you attack owes you {Percent(c.Usury.Share)} of the damage besides, {N(c.Usury.Most, "0")} at most and {N(c.Usury.PerLevel, "0")} more a level. " +
+                       $"It grows by {Percent(c.Usury.Interest)} a second, whoever hurts you works it off, and {N(c.Usury.LapseTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s after the last loan it is written off.";
+            if (c.Roll.IsAny)
+                return $"On a roll: each metre you run straight on, up to {N(c.Roll.Most, "0")}, makes you {Percent(c.Roll.Speed)} faster and your next attack {Percent(c.Roll.PerMetre)} harder. " +
+                       $"A sharp turn loses it, and so does standing still for {N(Sim.Units.RollState.StandsTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s or being thrown.";
+            if (c.Snares != null)
+                return $"Wire: who treads in a snare of yours is caught: {Short(c.Snares.Caught)}. It grows at levels 6, 11 and 16. Your attacks deal {Percent(c.Snares.Held)} more to whoever cannot move.";
+            if (c.Backs > 0f)
+                return $"From behind: your attacks deal {Percent(c.Backs)} more to whoever has their back to you.";
+            if (c.Blows != null) return Blows(c.Blows);
             return "";
         }
+
+        private static string PeltName(Pelt pelt) => pelt switch
+        {
+            Pelt.Wolf => "A wolf's or a hound's",
+            Pelt.Stone => "A golem's",
+            Pelt.Raven => "A raven's",
+            Pelt.Boar => "A boar's",
+            _ => "Homespun",
+        };
+
+        /// <summary>What each blow of a rota does, at its first rank.</summary>
+        private static string Blows(Sim.Combat.BlowRota rota)
+        {
+            string text = rota.SameTarget ? $"Every {Ordinal(rota.Blows.Length)} blow on the same enemy is heavy" : $"Your attacks carry {rota.Blows.Length} heads in turn";
+            for (int i = 0; i < rota.Blows.Length; i++)
+                if (rota.Blows[i] is Sim.Abilities.AbilityDefinition blow)
+                    text += (rota.SameTarget ? ": " : i == 0 ? ": " : "; ") + Short(blow);
+            return text + (rota.SameTarget ? $". The count is lost with another enemy, or after {N(rota.Ticks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s." : ".");
+        }
+
+        /// <summary>What an ability nobody casts does at its first rank, of someone named already.</summary>
+        private static string Short(Sim.Abilities.AbilityDefinition ability) => AbilityText.Does(ability, 1).Replace("The target", "it").TrimEnd('.');
+
+        private static string Ordinal(int n) => n == 2 ? "second" : n == 3 ? "third" : n + "th";
 
         private static string Percent(float share) => N(share * 100f, "0.#") + "%";
     }

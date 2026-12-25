@@ -197,6 +197,7 @@ public class MatchScoreTests
     [TestCase("{ \"type\": \"ApplyStatus\", \"status\": \"Slow\", \"magnitude\": 0.3, \"duration\": 1 }")]
     [TestCase("{ \"type\": \"ModifyStat\", \"stat\": \"armor\", \"kind\": \"Flat\", \"value\": -5, \"duration\": 1, \"affects\": \"Enemies\" }")]
     [TestCase("{ \"type\": \"Knockback\", \"distance\": 1, \"speed\": 10, " + Area + " }")]
+    [TestCase("{ \"type\": \"MarkHour\", \"seconds\": 2, \"most\": 5, \"speed\": 30, \"onStrike\": [ { \"type\": \"Damage\", \"damageType\": \"Magic\", \"amount\": 1 } ] }")]
     public void Whatever_a_Claimant_does_to_the_victim_earns_an_assist(string effect)
     {
         Cast(effect, _ours[1], _theirs[0]);

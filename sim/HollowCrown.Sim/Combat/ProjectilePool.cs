@@ -28,7 +28,7 @@ namespace HollowCrown.Sim.Combat
         public long Dropped { get; private set; }
 
         /// <summary>Launches a shot that chases <paramref name="target"/>. Returns false if the pool is full.</summary>
-        public bool SpawnHoming(Unit source, Unit target, float speed, DamageType type, float amount)
+        public bool SpawnHoming(Unit source, Unit target, float speed, DamageType type, float amount, int springs = 0)
         {
             Projectile? p = Launch(source, speed);
             if (p == null) return false;
@@ -36,7 +36,22 @@ namespace HollowCrown.Sim.Combat
             p.Target = target.Id;
             p.DamageType = type;
             p.Amount = amount;
+            p.Springs = springs;
             return true;
+        }
+
+        /// <summary>A nail of Tamsin's sets out again from whom it has just struck.</summary>
+        internal void SpringOn(Unit source, Vec2 from, Unit target, float speed, float amount, int springs)
+        {
+            Projectile? p = Launch(source, speed);
+            if (p == null) return;
+            p.Position = from;
+            p.Kind = ProjectileKind.Homing;
+            p.Target = target.Id;
+            p.DamageType = DamageType.Physical;
+            p.Amount = amount;
+            p.Springs = springs;
+            p.HasSprung = true;
         }
 
         /// <summary>
@@ -45,7 +60,7 @@ namespace HollowCrown.Sim.Combat
         /// full or the values cannot fly.
         /// </summary>
         public bool SpawnLine(Unit source, Vec2 direction, float speed, float range, float width, int maxHits,
-            Affects affects, int rank, IEffect[] onHit, string ability = "")
+            Affects affects, int rank, IEffect[] onHit, string ability = "", float leap = 0f, bool returns = false)
         {
             if (!(speed > 0f) || !(range > 0f) || width < 0f || maxHits < 1 || direction.LengthSquared <= 0f) return false;
             Projectile? p = Launch(source, speed);
@@ -54,6 +69,8 @@ namespace HollowCrown.Sim.Combat
             p.Direction = direction.Normalized;
             p.RangeLeft = range;
             p.Width = width;
+            p.Leap = leap;
+            p.Returns = returns;
             p.HitsLeft = maxHits < Projectile.MaxHits ? maxHits : Projectile.MaxHits;
             p.Affects = affects;
             p.Rank = rank;

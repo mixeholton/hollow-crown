@@ -49,6 +49,10 @@ namespace HollowCrown.Client
             _period = period;
             _team = snapshot.Team;
             _grid.BeginUpdate();
+            for (int i = 0; i < snapshot.AreaCount; i++)
+                if (snapshot.Area(i).Dark) _grid.Shroud(snapshot.Area(i).Center, snapshot.Area(i).RadiusCm / (float)Quantize.CoordinateScale, snapshot.Area(i).Slot);
+            for (int i = 0; i < snapshot.WallCount; i++)
+                if (snapshot.Wall(i).Cloth) _grid.Curtain(snapshot.Wall(i).From, snapshot.Wall(i).To);
             for (int i = 0; i < snapshot.Count; i++)
             {
                 ref readonly UnitView v = ref snapshot[i];

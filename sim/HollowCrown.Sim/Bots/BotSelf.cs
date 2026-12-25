@@ -50,6 +50,12 @@ namespace HollowCrown.Sim.Bots
         /// <summary>How long the draught it is under still works; 0 for none.</summary>
         public long DraughtTicks;
 
+        /// <summary>Health still to drip out of its cask, and how many notes stand in its organ.</summary>
+        public float Cask;
+        public int Notes;
+        /// <summary>What the worst of Ambrose's debtors owes him, as a share of the most he lends.</summary>
+        public float LentOut;
+
         public BotAbility[] Abilities => _abilities;
         /// <summary>Its Regalia by inventory slot; null for an empty slot.</summary>
         public RegaliaDefinition?[] Regalia => _regalia;
@@ -75,6 +81,9 @@ namespace HollowCrown.Sim.Bots
             Casting = unit.Casting.IsActive;
             CanCast = unit.CanCast(tick);
             DraughtTicks = unit.Regalia.DraughtTicks(tick);
+            Cask = unit.Cask.Pool;
+            Notes = unit.Chord.Count;
+            LentOut = unit.Usury.IsAny ? unit.LentOut / unit.Usury.Limit(unit.Stats.Level) : 0f;
             for (int slot = 0; slot < AbilitySlots.Count; slot++)
             {
                 AbilitySlot a = unit.Abilities[slot];

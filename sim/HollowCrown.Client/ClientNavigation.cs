@@ -87,13 +87,13 @@ namespace HollowCrown.Client
                 Vec2 along = w.To - w.From;
                 float length = along.Length;
                 along *= 1f / length;
-                _walls.Raise(Grid, (w.From + w.To) * 0.5f, new Vec2(along.Y, -along.X), length, w.ThicknessCm / (float)Quantize.CoordinateScale, w.Until, w.Team);
+                _walls.Raise(Grid, (w.From + w.To) * 0.5f, new Vec2(along.Y, -along.X), length, w.ThicknessCm / (float)Quantize.CoordinateScale, w.Until, w.Team, w.Cloth);
                 _raised[i] = w;
             }
             return true;
         }
 
         private static bool Same(in WallView a, in WallView b) =>
-            a.From == b.From && a.To == b.To && a.ThicknessCm == b.ThicknessCm && a.Until == b.Until;
+            a.From == b.From && a.To == b.To && a.ThicknessCm == b.ThicknessCm && a.Until == b.Until && a.Cloth == b.Cloth;
     }
 }

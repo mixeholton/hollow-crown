@@ -59,6 +59,9 @@ namespace HollowCrown.Net
             bool walls = !SameWalls(baseline); // told by when they fall, so a standing one costs nothing
             w.WriteBool(walls);
             if (walls) WriteWalls(w);
+            bool marks = !SameMarks(baseline);
+            w.WriteBool(marks);
+            if (marks) WriteMarks(w);
             // The baseline's strikes that are still told, then the new ones: so each is sent until it is acknowledged, not
             // for as long as it is told. All of them if that is not what there is (more than fit).
             int kept = KeptStrikes(baseline);
@@ -120,6 +123,15 @@ namespace HollowCrown.Net
             {
                 _readWallCount = baseline.WallCount;
                 Array.Copy(baseline._walls, _walls, _readWallCount);
+            }
+            if (r.ReadBool())
+            {
+                if (!ReadMarks(r, tick)) return false;
+            }
+            else
+            {
+                _readMarkCount = baseline.MarkCount;
+                Array.Copy(baseline._marks, _marks, _readMarkCount);
             }
             _readStrikeCount = 0;
             bool strikes = r.ReadBool();
@@ -721,7 +733,7 @@ namespace HollowCrown.Net
                 CrownCarrier != other.CrownCarrier || Count != other.Count || ProjectileCount != other.ProjectileCount ||
                 AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || LanternCount != other.LanternCount || WallCount != other.WallCount ||
                 StrikeCount != other.StrikeCount || CastCount != other.CastCount ||
-                !SameFallen(other) || !_news.ContentEquals(other._news) || !_score.ContentEquals(other._score)) return false;
+                !SameFallen(other) || !SameMarks(other) || !_news.ContentEquals(other._news) || !_score.ContentEquals(other._score)) return false;
             for (int i = 0; i < Count; i++)
                 if (!UnitEquals(in _units[i], in other._units[i])) return false;
             for (int i = 0; i < ProjectileCount; i++)

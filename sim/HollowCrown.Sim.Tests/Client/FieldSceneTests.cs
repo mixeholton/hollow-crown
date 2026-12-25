@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using HollowCrown.Client;
 using HollowCrown.Net;
@@ -411,6 +412,42 @@ public class FieldSceneTests
         Near(lantern.Centre, new Vec2(14, 12), 0.01f);
     }
 
+    [Test]
+    public void A_marked_hour_is_a_circle_that_fills_where_it_throws_back_to()
+    {
+        var rig = new Rig();
+        foreach (IEffect effect in Content.Abilities.Get("lambert.mark_the_hour").Effects) effect.Apply(new EffectContext(rig.World, rig.Archer, 1, rig.Target.Position, rig.Target));
+        Vec2 marked = rig.Target.Position;
+        double placed = rig.World.Tick;
+        rig.Target.Position = marked + new Vec2(0f, 1.5f);
+        for (int t = 0; t < 31; t++) rig.Tick();
+        rig.Draw(placed + 30);
+        SceneArea a = rig.Field.Area(0);
+        Assert.That((rig.Field.AreaCount, a.Team, a.Look.Ability, a.Radius, a.IsLantern, a.IsDark), Is.EqualTo((1, TeamId.Team1, "lambert.mark_the_hour", FieldScene.HourRadius, false, false)), "his clock, on whomever");
+        Near(a.Centre, marked, 0.01f);
+        Assert.That((a.Ripe, a.Left), Is.EqualTo((0.4f, 1.5f)).Within(1e-3f));
+
+        rig = new Rig();
+        foreach (IEffect effect in Content.Abilities.Get("ysolt.foretell").Effects) effect.Apply(new EffectContext(rig.World, rig.Archer, 1, rig.Target.Position, rig.Target));
+        rig.Tick();
+        rig.Draw(rig.World.Tick);
+        Assert.That(rig.Field.AreaCount, Is.Zero, "no other mark is a circle");
+    }
+
+    [Test]
+    public void Darkness_is_darkness_and_a_curtain_a_curtain()
+    {
+        var rig = new Rig();
+        Place(rig, "rook.caltrops");
+        Place(rig, "corvin.soot");
+        Place(rig, "vesper.lantern");
+        Place(rig, "edith.curtain");
+        rig.Tick();
+        rig.Draw(rig.World.Tick);
+        Assert.That(Enumerable.Range(0, rig.Field.AreaCount).Select(i => rig.Field.Area(i).IsDark), Is.EqualTo(new[] { false, true, false }));
+        Assert.That((rig.Field.WallCount, rig.Field.Wall(0).Cloth), Is.EqualTo((1, true)));
+    }
+
     // ---------------------------------------------------------------- looks
 
     /// <summary>Each has a colour somebody chose, and none that could be taken for a side: blue and red are the teams'.</summary>
@@ -440,7 +477,8 @@ public class FieldSceneTests
             float most = Math.Max(r, Math.Max(g, b)), least = Math.Min(r, Math.Min(g, b)), strong = most - least;
             Assert.That(b - Math.Max(r, g) > 0.25f && r < 0.6f && g > r || r - Math.Max(g, b) > 0.35f && strong > 0.45f, Is.False, $"{look.Ability} looks like a team");
         }
-        Assert.That((launched, laid), Is.EqualTo((8, 14)));
+        Assert.That((launched, laid), Is.EqualTo((30, 36)));
+        Assert.That(Enumerable.Range(0, looks.Count).Where(i => looks[i].IsFurrow).Select(i => looks[i].Ability), Is.EquivalentTo(new[] { "dunstan.furrow", "dunstan.put_to_the_plough", "dunstan.break_the_field" }));
         Assert.That(looks[0].Colour, Is.EqualTo(EffectLooks.AttackColour));
         Assert.That(looks[9999], Is.SameAs(looks[0]));
     }

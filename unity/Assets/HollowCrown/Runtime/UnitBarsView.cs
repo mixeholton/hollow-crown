@@ -169,7 +169,7 @@ namespace HollowCrown.View
                 left += LevelWidth;
                 width -= LevelWidth;
                 height -= ResourceHeight + Line;
-                Put(new Rect(left, frame.yMax - Line - ResourceHeight, width * bar.Resource, ResourceHeight), ResourceColour);
+                if (bar.Resource > 0f) Put(new Rect(left, frame.yMax - Line - ResourceHeight, width * bar.Resource, ResourceHeight), ResourceColour);
                 if (_levelCount < _levels.Length)
                 {
                     int at = _levelCount++;

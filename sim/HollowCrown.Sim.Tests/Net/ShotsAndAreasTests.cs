@@ -346,6 +346,7 @@ public class ShotsAndAreasTests
         SnapshotNewsTests.WriteNoNews(w);
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxWalls);
+        w.WriteVarBits(0, 4); // no marks
         w.WriteVarBits(0, 4); // no strikes
         w.WriteVarBits(0, 4); // no casts
         w.WriteRanged(0, 0, Snapshot.MaxUnits);
@@ -365,6 +366,7 @@ public class ShotsAndAreasTests
             {
                 w.WriteVarUInt(200);
                 w.WriteVarUInt(30);
+                w.WriteBool(true);
             }
             else if (homing) w.WriteBool(false); // no target shown
             else w.WriteBits(7, Quantize.AngleBits);

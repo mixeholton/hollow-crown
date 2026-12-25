@@ -17,7 +17,7 @@ namespace HollowCrown.Sim.Abilities
             List<Unit> near = ctx.World.TargetBuffer;
             ctx.World.Spatial.QueryCircle(ctx.Point, Radius.At(ctx.Rank), near);
             for (int i = 0; i < near.Count; i++)
-                if (near[i].Role == UnitRole.Device && near[i].Team != ctx.Caster.Team && !near[i].IsDead) ctx.World.Units.Despawn(near[i].Id);
+                if (near[i].Device.Definition != null && near[i].Team != ctx.Caster.Team && !near[i].IsDead) ctx.World.Units.Despawn(near[i].Id);
         }
 
         public static PutOutEffect Read(ObjectReader r)

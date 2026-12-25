@@ -46,6 +46,7 @@ namespace HollowCrown.Sim.Combat
         {
             if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount) || target.IsInvulnerable)
                 return DamageResult.None;
+            if (target.Summon.Kind == Summons.SummonKind.Doll) return Feel(source, target, type, amount);
 
             var damage = new DamageInfo { Source = source, Target = target, Type = type, Amount = amount };
 
@@ -60,6 +61,8 @@ namespace HollowCrown.Sim.Combat
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].AfterMitigation(ref damage);
 
             float mitigated = float.IsNaN(damage.Amount) ? 0f : Math.Max(0f, damage.Amount);
+            if (target.Hide.Most > 0f && damage.Type == DamageType.Physical && source != null && source.Team != target.Team)
+                mitigated = target.Hide.Through(mitigated, target.Stats.Level);
             Unit? partner = target.Vow.LivingPartner;
             if (partner != null && mitigated > 0f)
             {
@@ -68,8 +71,21 @@ namespace HollowCrown.Sim.Combat
                 Land(source, partner, share);
                 mitigated -= share;
             }
+            Unit? tied = target.Thread.LivingOther;
+            if (tied != null && mitigated > 0f && (source == null || source.Team != tied.Team)) Land(source, tied, mitigated * target.Thread.Share); // Isolde's thread; it goes no further
+            if (target.Cask.Share > 0f && mitigated > 0f && source != null && source.Team != target.Team) mitigated -= target.Cask.Take(mitigated, source.Id, Tick);
             return Land(source, target, mitigated);
         }
+
+        /// <summary>What strikes Griselda's doll is felt by whom it is made after, through that one's own armor; the doll takes no harm.</summary>
+        private DamageResult Feel(Unit? source, Unit doll, DamageType type, float amount)
+        {
+            Unit? original = doll.Thread.LivingOther;
+            return original == null || source == null || source.Team == original.Team ? DamageResult.None : Deal(source, original, type, amount * doll.Thread.Share);
+        }
+
+        /// <summary>What drips from Cuthbert's cask (<see cref="CaskSystem"/>): it was weighed when it ran in, and is lost as it is.</summary>
+        internal void Drip(Unit? source, Unit target, float amount) => Land(source, target, amount);
 
         /// <summary>Mitigated damage reaching a unit: the attacker is remembered, then shields, health and the kill.</summary>
         private DamageResult Land(Unit? source, Unit target, float mitigated)
@@ -82,6 +98,7 @@ namespace HollowCrown.Sim.Combat
                 target.LastAttackedAtTick = Tick;
                 if (target.Brain.Kind == BrainKind.Monster) target.Brain.Struck.Note(source.Id, Tick);
                 _score.Acted(source, target, Tick);
+                source.Debt.PayBack(target.Id, mitigated);
                 if (target.Peal.Ratio > 0f) target.Peal.Ring(mitigated, target.Stats.Get(StatId.MaxHealth), Tick);
             }
             float absorbed = target.Shields.Absorb(mitigated);
@@ -98,6 +115,8 @@ namespace HollowCrown.Sim.Combat
             }
 
             if (source != null && target.Brain.Kind == BrainKind.Monster) Heal(source, source, healthLost * source.Stats.Get(StatId.MonsterMending) / 100f);
+
+            if (source != null && source.Leech > 0f && source.Team != target.Team && target.Role != UnitRole.Structure) Heal(source, source, healthLost * source.Leech);
 
             bool killed = healthLost > 0f && target.Health <= 0f;
             if (killed)
@@ -130,7 +149,7 @@ namespace HollowCrown.Sim.Combat
         /// <summary>
         /// 100 / (100 + defence) for positive defence (100 armor halves damage);
         /// 2 − 100 / (100 − defence) for negative defence, so shredding armor raises damage smoothly. What the source
-        /// pierces comes off a positive defence first.
+        /// pierces, and what acid has eaten, comes off a positive defence first.
         /// </summary>
         public static float MitigationMultiplier(Unit target, DamageType type, Unit? source = null)
         {
@@ -138,6 +157,7 @@ namespace HollowCrown.Sim.Combat
 
             bool physical = type == DamageType.Physical;
             float defence = target.Stats.Get(physical ? StatId.Armor : StatId.Resist);
+            if (defence > 0f) defence *= target.Corrosion.Left;
             if (source != null && defence > 0f) defence *= 1f - Math.Clamp(source.Stats.Get(physical ? StatId.ArmorPierce : StatId.ResistPierce) / 100f, 0f, MostPierced);
             return Mitigation(defence);
         }

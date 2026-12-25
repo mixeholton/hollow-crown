@@ -29,6 +29,7 @@ namespace HollowCrown.Net
             ids.AddRange(content.Structures.Ids);
             ids.AddRange(content.Monsters.MonsterIds);
             for (int i = 0; i < content.Devices.Count; i++) ids.Add(content.Devices[i].Id);
+            ids.AddRange(Sim.Summons.SummonKinds.Ids);
             (_archetypes, _archetypeIndex) = Number(ids, "archetype");
             (_abilities, _abilityIndex) = Number(new List<string>(content.Abilities.Ids), "ability");
             _spells = content.Spells;

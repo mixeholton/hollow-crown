@@ -35,6 +35,7 @@ namespace HollowCrown.Sim.Statuses
                         unit.ClampHealth();
                 }
                 statuses.RemoveExpired(tick);
+                if (unit.Corrosion.Splashes > 0 && tick >= unit.Corrosion.HealsAtTick) unit.Corrosion.Clear();
                 unit.Shields.RemoveExpired(tick);
             }
         }

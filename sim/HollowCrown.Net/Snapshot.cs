@@ -103,6 +103,8 @@ namespace HollowCrown.Net
         /// <summary>Radius in centimetres.</summary>
         public int RadiusCm;
         public int TicksLeft;
+        /// <summary>Nobody outside sees into it.</summary>
+        public bool Dark;
     }
 
     /// <summary>One of the team's own lanterns (<see cref="VisionSources"/>): a circle it sees whoever stands there.</summary>
@@ -120,6 +122,8 @@ namespace HollowCrown.Net
         public Vec2 From, To;
         /// <summary>Thickness in centimetres.</summary>
         public int ThicknessCm;
+        /// <summary>A curtain: one walks through it.</summary>
+        public bool Cloth;
         /// <summary>The first tick it no longer stands on.</summary>
         public uint Until;
     }
@@ -230,7 +234,7 @@ namespace HollowCrown.Net
         /// <summary>The statuses a client draws, in bit order. Damage over time and stat changes show in numbers instead.</summary>
         public static readonly StatusKind[] ShownStatuses =
         {
-            StatusKind.Stun, StatusKind.Root, StatusKind.Slow, StatusKind.Silence, StatusKind.KnockUp, StatusKind.Nearsight,
+            StatusKind.Stun, StatusKind.Root, StatusKind.Slow, StatusKind.Silence, StatusKind.KnockUp, StatusKind.Nearsight, StatusKind.Blind, StatusKind.Tipsy,
         };
 
         /// <summary>A status's bit in <see cref="UnitView.Statuses"/>; 0 for one that is not shown.</summary>
@@ -421,6 +425,7 @@ namespace HollowCrown.Net
             CaptureAreas(world, team, content);
             CaptureLanterns(world.Lanterns, team);
             CaptureWalls(world, team);
+            CaptureMarks(world, team);
             CaptureStrikes(world.Combat.Hits, team, tick);
             CaptureCasts(world, team, content, tick);
             CaptureFallen(world.Fallen, team, tick);
@@ -486,7 +491,21 @@ namespace HollowCrown.Net
             }
         }
 
-        /// <summary>Areas are sent while their centre is in this team's sight.</summary>
+        /// <summary>True if the team sees any of eight points just outside the circle: how it knows of soot it cannot see into.</summary>
+        private static bool SeesRim(World world, TeamId team, Vec2 center, float radius)
+        {
+            float far = radius + 1.5f, slant = far * 0.7071f;
+            for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++)
+            {
+                if (i == 0 && j == 0) continue;
+                float reach = i == 0 || j == 0 ? far : slant;
+                if (SeesPoint(world, team, center + new Vec2(i * reach, j * reach))) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Areas are sent while their centre is in this team's sight, dark ones while their rim is.</summary>
         private void CaptureAreas(World world, TeamId team, WireContent content)
         {
             AreaCount = 0;
@@ -494,7 +513,7 @@ namespace HollowCrown.Net
             foreach (GroundArea a in world.Areas)
             {
                 if (a.Slot >= MaxAreas) continue;
-                if (a.Team != team && !SeesPoint(world, team, a.Center)) continue;
+                if (a.Team != team && !SeesPoint(world, team, a.Center) && !(a.IsDark && SeesRim(world, team, a.Center, a.Radius))) continue;
                 ref AreaView v = ref _areas[AreaCount++];
                 v.Slot = a.Slot;
                 v.Team = a.Team;
@@ -504,6 +523,7 @@ namespace HollowCrown.Net
                 v.Center = Quantize.Point(a.Center);
                 v.RadiusCm = (int)Math.Min(int.MaxValue, Math.Ceiling(a.Radius * Quantize.CoordinateScale));
                 v.TicksLeft = (int)Math.Min(int.MaxValue, Math.Max(0, a.EndTick - tick));
+                v.Dark = a.IsDark;
             }
         }
 
@@ -533,6 +553,7 @@ namespace HollowCrown.Net
                 v.From = Quantize.Point(from);
                 v.To = Quantize.Point(to);
                 v.ThicknessCm = (int)MathF.Round(walls.Thickness(i) * Quantize.CoordinateScale);
+                v.Cloth = walls.IsCloth(i);
                 v.Until = (uint)Math.Min(uint.MaxValue, walls.ExpiresAt(i));
             }
         }
@@ -625,6 +646,7 @@ namespace HollowCrown.Net
             WriteFallen(w, 0);
             WriteLanterns(w);
             WriteWalls(w);
+            WriteMarks(w);
             WriteStrikes(w, 0);
             WriteCasts(w, 0);
             w.WriteRanged(Count, 0, MaxUnits);
@@ -657,7 +679,7 @@ namespace HollowCrown.Net
             if (!_readScore.Read(r, content)) return false;
             _readFallenCount = 0;
             if (!ReadFallen(r, tick)) return false;
-            if (!ReadLanterns(r) || !ReadWalls(r, tick)) return false;
+            if (!ReadLanterns(r) || !ReadWalls(r, tick) || !ReadMarks(r, tick)) return false;
             _readStrikeCount = 0;
             _readCastCount = 0;
             if (!ReadStrikes(r, tick) || !ReadCasts(r, content, tick)) return false;
@@ -699,7 +721,7 @@ namespace HollowCrown.Net
         private void Invalidate()
         {
             IsValid = false;
-            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = WallCount = StrikeCount = CastCount = FallenCount = 0;
+            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = WallCount = StrikeCount = CastCount = FallenCount = MarkCount = 0;
         }
 
         // The fields read before the lists are kept here until the whole message has been read and checked.
@@ -768,6 +790,7 @@ namespace HollowCrown.Net
             PrivateCount = privateCount;
             LanternCount = _readLanternCount;
             WallCount = _readWallCount;
+            MarkCount = _readMarkCount;
             StrikeCount = _readStrikeCount;
             CastCount = _readCastCount;
             FallenCount = _readFallenCount;
@@ -918,6 +941,7 @@ namespace HollowCrown.Net
                 WritePoint(w, _walls[i].From);
                 WritePoint(w, _walls[i].To);
                 w.WriteVarUInt((uint)_walls[i].ThicknessCm);
+                w.WriteBool(_walls[i].Cloth);
                 w.WriteVarUInt(_walls[i].Until - Tick);
             }
         }
@@ -933,6 +957,7 @@ namespace HollowCrown.Net
                 v.From = ReadPoint(r);
                 v.To = ReadPoint(r);
                 if (!ReadInt(r, out v.ThicknessCm) || v.ThicknessCm == 0 || v.From == v.To) return false;
+                v.Cloth = r.ReadBool();
                 uint left = r.ReadVarUInt();
                 if (left == 0 || left > uint.MaxValue - tick) return false;
                 v.Until = tick + left;
@@ -1062,6 +1087,7 @@ namespace HollowCrown.Net
             WritePoint(w, v.Center);
             w.WriteVarUInt((uint)v.RadiusCm);
             w.WriteVarUInt((uint)v.TicksLeft);
+            w.WriteBool(v.Dark);
         }
 
         private static bool ReadArea(BitReader r, WireContent content, ref AreaView v)
@@ -1072,7 +1098,9 @@ namespace HollowCrown.Net
             v.Rank = r.ReadRanged(0, MaxAbilityRank);
             v.Source = ReadOptionalId(r);
             v.Center = ReadPoint(r);
-            return ReadInt(r, out v.RadiusCm) && ReadInt(r, out v.TicksLeft);
+            if (!ReadInt(r, out v.RadiusCm) || !ReadInt(r, out v.TicksLeft)) return false;
+            v.Dark = r.ReadBool();
+            return true;
         }
 
         /// <summary>A speed to the nearest millimetre a second, within what the wire carries (a bad number is 0).</summary>

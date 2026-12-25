@@ -9,6 +9,8 @@ namespace HollowCrown.Sim.Terrain
     /// their cells on the navigation grid (grown by the grid's clearance, as static walls are), so units walk around
     /// them and are pushed out of them, and the stone itself stops line
     /// projectiles (skillshots) of both teams. Homing projectiles (auto-attacks, Bulwark shots) and sight pass over.
+    /// A curtain (Edith's) shuts no ground: it stops the other side's skillshots only, and everyone's sight
+    /// (<see cref="Vision.VisionSystem"/>).
     /// A fixed number of slots, so raising one never allocates. Hashed.
     /// </summary>
     public sealed class TerrainWalls
@@ -21,6 +23,7 @@ namespace HollowCrown.Sim.Terrain
         private readonly long[] _expiresAt;
         private readonly bool[] _active;
         private readonly TeamId[] _team;
+        private readonly bool[] _cloth;
 
         public TerrainWalls(int capacity = DefaultCapacity)
         {
@@ -34,6 +37,7 @@ namespace HollowCrown.Sim.Terrain
             _expiresAt = new long[capacity];
             _active = new bool[capacity];
             _team = new TeamId[capacity];
+            _cloth = new bool[capacity];
         }
 
         public int Capacity => _active.Length;
@@ -44,7 +48,9 @@ namespace HollowCrown.Sim.Terrain
         public bool IsActive(int slot) => _active[slot];
         public long ExpiresAt(int slot) => _expiresAt[slot];
         public Vec2 Corner(int slot, int corner) => _corners[slot][corner];
-        /// <summary>Whose wall it is. It stops both sides alike: for clients to draw it, not hashed.</summary>
+        /// <summary>True for a curtain, false for stone.</summary>
+        public bool IsCloth(int slot) => _cloth[slot];
+        /// <summary>Whose wall it is. Stone stops both sides alike.</summary>
         public TeamId TeamAt(int slot) => _team[slot];
         /// <summary>The two ends of its middle line.</summary>
         public Vec2 End(int slot, bool far) => far ? (_corners[slot][1] + _corners[slot][2]) * 0.5f : (_corners[slot][0] + _corners[slot][3]) * 0.5f;
@@ -56,7 +62,7 @@ namespace HollowCrown.Sim.Terrain
         /// <paramref name="expiresAt"/>. Returns false if every slot is in use.
         /// </summary>
         public bool Raise(NavGrid? nav, Vec2 centre, Vec2 facing, float length, float thickness, long expiresAt,
-            TeamId team = TeamId.Neutral)
+            TeamId team = TeamId.Neutral, bool cloth = false)
         {
             int slot = -1;
             for (int i = 0; i < _active.Length && slot < 0; i++) if (!_active[i]) slot = i;
@@ -70,9 +76,10 @@ namespace HollowCrown.Sim.Terrain
             Rectangle(_shut[slot], centre, facing, length + grow, thickness + grow);
             _expiresAt[slot] = expiresAt;
             _team[slot] = team;
+            _cloth[slot] = cloth;
             _active[slot] = true;
             Count++;
-            nav?.SetBlocked(_shut[slot], true);
+            if (!cloth) nav?.SetBlocked(_shut[slot], true);
             return true;
         }
 
@@ -94,18 +101,21 @@ namespace HollowCrown.Sim.Terrain
                 if (!_active[i] || tick < _expiresAt[i]) continue;
                 _active[i] = false;
                 Count--;
-                nav?.SetBlocked(_shut[i], false);
+                if (!_cloth[i]) nav?.SetBlocked(_shut[i], false);
             }
         }
 
-        /// <summary>How far along a segment the first standing wall is; false if the segment misses them all.</summary>
-        public bool FirstHit(Vec2 start, Vec2 dir, float length, out float along)
+        /// <summary>
+        /// How far along a segment the first standing wall is that stops a shot of <paramref name="team"/>'s; false if the
+        /// segment misses them all.
+        /// </summary>
+        public bool FirstHit(Vec2 start, Vec2 dir, float length, out float along, TeamId team = TeamId.Neutral)
         {
             along = float.MaxValue;
             bool hit = false;
             for (int i = 0; i < _active.Length; i++)
             {
-                if (!_active[i] || !Geometry.SegmentEntersConvex(start, dir, length, _corners[i], out float t) || t >= along) continue;
+                if (!_active[i] || (_cloth[i] && _team[i] == team) || !Geometry.SegmentEntersConvex(start, dir, length, _corners[i], out float t) || t >= along) continue;
                 along = t;
                 hit = true;
             }

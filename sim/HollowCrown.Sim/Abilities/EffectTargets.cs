@@ -67,7 +67,7 @@ namespace HollowCrown.Sim.Abilities
             if (area.Shape == AreaShape.None)
             {
                 Unit single = ctx.Target ?? caster;
-                if (IsAffected(caster, single, affects)) results.Add(single);
+                if (IsAffected(caster, single, affects) && !Swallowed(ctx, single)) results.Add(single);
                 return;
             }
 
@@ -85,10 +85,18 @@ namespace HollowCrown.Sim.Abilities
                 Unit unit = results[i];
                 if (!IsAffected(caster, unit, affects)) continue;
                 if (area.Shape != AreaShape.Circle && !InLine(origin, direction, area, unit)) continue;
+                if (Swallowed(ctx, unit)) continue;
                 results[kept++] = unit;
             }
             results.RemoveRange(kept, results.Count - kept);
         }
+
+        /// <summary>
+        /// Whether what an enemy's ability does to this unit is lost in one of Hob's plates (<see cref="PlateState"/>): asked only
+        /// of whom it does land on, for it breaks the plate. What finds its target by itself asks here.
+        /// </summary>
+        public static bool Swallowed(in EffectContext ctx, Unit unit) =>
+            unit.Plates.Most > 0 && !ctx.IsBlow && unit.Team != ctx.Caster.Team && unit.Plates.Swallows(ctx.Caster, ctx.World.Tick);
 
         private static bool InLine(Vec2 origin, Vec2 direction, in Area area, Unit unit)
         {
@@ -104,7 +112,8 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>True if <paramref name="unit"/> is alive and on the side <paramref name="affects"/> picks for <paramref name="team"/>.</summary>
         public static bool Matches(TeamId team, Unit unit, Affects affects)
         {
-            if (!unit.IsAlive || unit.IsDead || unit.Health <= 0f || unit.Hidden.IsActive || unit.Role == UnitRole.Device) return false; // nothing reaches inside a Levy, and only a blow breaks a device
+            if (!unit.IsAlive || unit.IsDead || unit.Health <= 0f || unit.Hidden.IsActive) return false; // nothing reaches inside a Levy
+            if (unit.Role == UnitRole.Device) return unit.Summon.Kind == Summons.SummonKind.Doll && affects == Affects.Enemies && unit.Team != team; // only a blow breaks a device
             switch (affects)
             {
                 case Affects.Enemies: return unit.Team != team;

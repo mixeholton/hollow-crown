@@ -151,7 +151,7 @@ namespace HollowCrown.Client
             string reach = ability.Targeting.Type == TargetingType.Self || ability.Targeting.Range >= AcrossTheMap ? "" : $", reaches {Number(ability.Targeting.Range, "0.#")} m";
             return string.Format(CultureInfo.InvariantCulture, "{0}\n{1}, again after {2:0.#} s{3}",
                 ability.IsSpell ? "A spell of your choice" : ability.IsCarried ? (rank < 1 ? "None left: sold at the shop" : $"{rank} left") : rank < 1 ? "Not learned yet" : $"Rank {rank} of {ability.MaxRank}",
-                cost > 0f ? "Costs " + cost.ToString("0", CultureInfo.InvariantCulture) : "Costs nothing", again, reach);
+                cost > 0f ? "Costs " + cost.ToString("0", CultureInfo.InvariantCulture) + (ability.CostsHealth ? " health" : "") : "Costs nothing", again, reach);
         }
 
         /// <summary>Minutes and seconds: "37:30".</summary>

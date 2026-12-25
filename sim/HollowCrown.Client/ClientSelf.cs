@@ -46,6 +46,7 @@ namespace HollowCrown.Client
                 ref readonly UnitView v = ref snapshot[p.View];
                 if (v.Id != claimant) continue;
                 Fill(self, in v, p, snapshot.Tick);
+                Marks(self, snapshot);
                 return true;
             }
             return false;
@@ -73,6 +74,20 @@ namespace HollowCrown.Client
             for (int s = 0; s < AbilitySlots.Count; s++)
                 self.Abilities[s] = new BotAbility { Definition = _kits.At(v.Archetype, s, p), Rank = p.Ranks[s], ReadyAtTick = tick + p.CooldownTicks[s] };
             for (int s = 0; s < Inventory.Slots; s++) self.Regalia[s] = p.Regalia[s] == 0 ? null : _regalia[p.Regalia[s] - 1];
+        }
+
+        /// <summary>What it has in its cask and its organ is told as marks, to everyone who sees it.</summary>
+        private static void Marks(BotSelf self, Snapshot snapshot)
+        {
+            (self.Cask, self.Notes, self.LentOut) = (0f, 0, 0f);
+            for (int i = 0; i < snapshot.MarkCount; i++)
+            {
+                ref readonly MarkView m = ref snapshot.Mark(i);
+                if (m.Unit != self.Id) continue;
+                if (m.Kind == MarkKind.Cask) self.Cask = m.Amount * 0.01f * Snapshot.CaskFull * self.MaxHealth;
+                else if (m.Kind == MarkKind.Ledger) self.LentOut = m.Amount * 0.01f;
+                else if (m.Kind >= MarkKind.LowNotes && m.Kind <= MarkKind.HighNotes) self.Notes += m.Amount;
+            }
         }
 
         private static UnitOrder Order(ClaimantPrivate p) => p.Order switch

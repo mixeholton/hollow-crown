@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Summons;
 
 namespace HollowCrown.Client
 {
@@ -64,10 +65,14 @@ namespace HollowCrown.Client
                 {
                     case IAreaEffect e when e.Area.Shape == AreaShape.Circle: p.Circle(e.Area.Radius); break;
                     case IAreaEffect e when e.Area.Shape == AreaShape.Line: p.Bar(self, self + way * e.Area.Length, e.Area.Width, false); break;
+                    case SpawnAreaEffect e when e.UnderCaster: break; // under his own feet: nothing to aim
                     case SpawnAreaEffect e: p.Circle(e.Radius.At(rank)); break;
                     case GlyphEffect e: p.Circle(e.Radius.At(rank)); break;
+                    case SummonEffect e when SummonKinds.Stands(e.Kind) && e.Kind != SummonKind.Doll && e.Count.At(rank) <= 1f: p.Circle(SummonKinds.Radius(e.Kind)); break; // a ring of them comes with what strikes in it
                     case RevealEffect e: p.Circle(e.Radius.At(rank)); break;
-                    case SpawnProjectileEffect e: p.Bar(self, self + way * e.Range.At(rank), e.Width.At(rank), true); break;
+                    case SpawnProjectileEffect e: // a fan: as wide as it is at its end
+                        p.Bar(self, self + way * e.Range.At(rank), e.Width.At(rank) + (e.Count - 1) * e.Fan * e.Range.At(rank), true);
+                        break;
                     case RaiseWallEffect e:
                         Vec2 half = new Vec2(-way.Y, way.X) * (e.Length.At(rank) * 0.5f);
                         p.Bar(ground - half, ground + half, e.Thickness.At(rank), false);

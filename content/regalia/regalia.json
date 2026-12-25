@@ -117,7 +117,8 @@
     "marksman": ["regalia.courier_greaves", "regalia.regicide", "regalia.notched_axe", "regalia.twin_stilettos", "regalia.broken_oath", "regalia.royal_shroud", "regalia.wrath_cordial"],
     "mage": ["regalia.vigil_boots", "regalia.lasting_taper", "regalia.pyre_scepter", "regalia.vigil_censer", "regalia.black_ledger", "regalia.choir_bell", "regalia.candle_cordial"],
     "healer": ["regalia.vigil_boots", "regalia.choir_bell", "regalia.mourning_rosary", "regalia.vigil_censer", "regalia.lasting_taper", "regalia.pyre_scepter", "regalia.candle_cordial"],
-    "protector": ["regalia.vigil_boots", "regalia.mourning_rosary", "regalia.choir_bell", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.hollow_heart", "regalia.gaolers_stout"]
+    "protector": ["regalia.vigil_boots", "regalia.mourning_rosary", "regalia.choir_bell", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.hollow_heart", "regalia.gaolers_stout"],
+    "control": ["regalia.vigil_boots", "regalia.choir_bell", "regalia.mourning_rosary", "regalia.royal_shroud", "regalia.dungeon_plate", "regalia.lasting_taper", "regalia.candle_cordial"]
   },
   "hunts": {
     "tank": "regalia.wolf_mantle", "protector": "regalia.wolf_mantle",

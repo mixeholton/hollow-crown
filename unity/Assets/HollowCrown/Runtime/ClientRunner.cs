@@ -46,12 +46,14 @@ namespace HollowCrown.View
         public CrownView? Crown { get; private set; }
         public PassagesView? Passages { get; private set; }
         public TowersView? Towers { get; private set; }
+        public ArcsView? Arcs { get; private set; }
         public DangerView? Danger { get; private set; }
         public GreyedWorld? Grey { get; private set; }
         public DarkWorld? Dark { get; private set; }
         public OwnHudView? Hud { get; private set; }
         public ShopView? Shop { get; private set; }
         public UnitBarsView? Bars { get; private set; }
+        public MarksView? Marks { get; private set; }
         public MiniMapView? Map { get; private set; }
         public ScoreView? Score { get; private set; }
         public EventsView? Events { get; private set; }
@@ -95,6 +97,7 @@ namespace HollowCrown.View
             Marker = new ClickMarkerView(transform);
             Aim = new AimView(transform);
             Towers = new TowersView(transform, materials, _team);
+            Arcs = new ArcsView(transform, materials);
             Meant = new MeantView(transform, materials);
             Grey = new GreyedWorld();
             Dark = new DarkWorld(content.Map, Connection.Link.Fog);
@@ -104,6 +107,7 @@ namespace HollowCrown.View
             Hud = new OwnHudView(root, _map);
             Shop = new ShopView(Hud.Screen, Connection.Link.Hud, _map);
             Bars = new UnitBarsView(Hud.Screen);
+            Marks = new MarksView(Bars);
             Numbers = new HitNumbersView(Hud.Screen);
             Map = new MiniMapView(Hud.Screen, content.Map, Connection.Link.Map, Connection.Link.Fog);
             Danger = new DangerView(Hud.Screen);
@@ -147,6 +151,7 @@ namespace HollowCrown.View
             _motes?.Update(Connection.Link.Interpolator, Connection.Scene, Connection.Field, Connection.Casts, Connection.Hits, View?.Rig.Focus ?? Vec2.Zero);
             if (_motes != null) Motes?.Apply(_motes);
             Towers?.Apply(Connection.Towers, now);
+            Arcs?.Apply(Connection.Arcs);
             Grey?.Apply(Connection.Link.Hud.IsShown && Connection.Link.Hud.IsDead, now);
             Dark?.Apply(now);
             Crown.Apply(Connection.Link.View.News, Connection.Scene, now);
@@ -156,6 +161,7 @@ namespace HollowCrown.View
             Hud.Apply(Connection.Link.Hud, now);
             Danger?.Apply(Connection.Link.Hud);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team, Connection.Link.Hud);
+            if (_camera != null) Marks?.Apply(Connection.Marks);
             if (_camera != null) Numbers?.Apply(Connection.Hits, _camera);
             Shop.Apply(Connection.Link.Hud);
             Map?.Apply(_camera);
@@ -189,6 +195,7 @@ namespace HollowCrown.View
             Sound = null;
             _sounds = null;
             Bars = null;
+            Marks = null;
             Numbers = null;
             Map?.Dispose();
             Map = null;
@@ -206,6 +213,8 @@ namespace HollowCrown.View
             Meant = null;
             Towers?.Dispose();
             Towers = null;
+            Arcs?.Dispose();
+            Arcs = null;
             Grey?.Dispose();
             Grey = null;
             Dark?.Dispose();

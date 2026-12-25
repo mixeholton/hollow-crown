@@ -17,6 +17,38 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("RaiseWall", RaiseWallEffect.Read);
             registry.Register("Reveal", RevealEffect.Read);
             registry.Register("PutOut", PutOutEffect.Read);
+            registry.Register("Corrode", CorrodeEffect.Read);
+            registry.Register("Sear", SearEffect.Read);
+            registry.Register("Summon", Summons.SummonEffect.Read);
+            registry.Register("AllBlows", AllBlowsEffect.Read);
+            registry.Register("Wound", WoundEffect.Read);
+            registry.Register("Plate", PlateEffect.Read);
+            registry.Register("Shatter", ShatterEffect.Read);
+            registry.Register("Grind", GrindEffect.Read);
+            registry.Register("Wash", WashEffect.Read);
+            registry.Register("Slops", SlopsEffect.Read);
+            registry.Register("Heat", HeatEffect.Read);
+            registry.Register("Quench", r => QuenchEffect.Read(r, registry));
+            registry.Register("Tie", TieEffect.Read);
+            registry.Register("Tighten", r => TightenEffect.Read(r, registry));
+            registry.Register("Swarm", r => SwarmEffect.Read(r, registry));
+            registry.Register("Rise", r => RiseEffect.Read(r, registry));
+            registry.Register("Broach", BroachEffect.Read);
+            registry.Register("Brim", BrimEffect.Read);
+            registry.Register("Plough", r => PloughEffect.Read(r, registry));
+            registry.Register("Bog", r => BogEffect.Read(r, registry));
+            registry.Register("Note", NoteEffect.Read);
+            registry.Register("Chord", r => ChordEffect.Read(r, registry));
+            registry.Register("Nails", NailsEffect.Read);
+            registry.Register("Chain", r => ChainEffect.Read(r, registry));
+            registry.Register("Don", DonEffect.Read);
+            registry.Register("Lend", LendEffect.Read);
+            registry.Register("Collect", CollectEffect.Read);
+            registry.Register("Crash", r => CrashEffect.Read(r, registry));
+            registry.Register("Grease", GreaseEffect.Read);
+            registry.Register("Swap", SwapEffect.Read);
+            registry.Register("Shuffle", ShuffleEffect.Read);
+            registry.Register("Taper", TaperEffect.Read);
             // These carry nested effect lists, so they read with the registry itself.
             registry.Register("SpawnProjectile", r => SpawnProjectileEffect.Read(r, registry));
             registry.Register("SpawnArea", r => SpawnAreaEffect.Read(r, registry));
@@ -30,6 +62,8 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("Toll", r => TollEffect.Read(r, registry));
             registry.Register("Unseen", r => UnseenEffect.Read(r, registry));
             registry.Register("Foretell", r => ForetellEffect.Read(r, registry));
+            registry.Register("Arc", r => Summons.ArcEffect.Read(r, registry));
+            registry.Register("MarkHour", r => MarkHourEffect.Read(r, registry));
         }
     }
 }

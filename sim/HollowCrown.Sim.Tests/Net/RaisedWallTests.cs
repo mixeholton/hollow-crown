@@ -84,6 +84,29 @@ public class RaisedWallTests
     }
 
     [Test]
+    public void A_curtain_is_told_as_one_and_darkness_by_its_rim()
+    {
+        Unit edith = Spawn(TeamId.Team1, new Vec2(110f, 64f), 12f), far = Spawn(TeamId.Team2, new Vec2(117f, 64f), 12f);
+        foreach (IEffect effect in Content.Abilities.Get("edith.curtain").Effects) effect.Apply(new EffectContext(_world, edith, 1, new Vec2(110f, 70f), edith));
+        foreach (IEffect effect in Content.Abilities.Get("corvin.soot").Effects) effect.Apply(new EffectContext(_world, edith, 1, edith.Position, edith));
+        _match.Step();
+        _match.Step();
+        _match.Step();
+        Assert.That(_world.CanSee(TeamId.Team2, edith), Is.False);
+        foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
+        {
+            Snapshot sent = Seen(team), got = new Snapshot();
+            var w = new BitWriter(Buffer);
+            Assert.That(sent.Write(w), Is.True);
+            Assert.That(got.TryRead(new BitReader(Buffer, w.ByteCount), Wire), Is.True);
+            Assert.That((got.WallCount, got.Wall(0).Cloth, got.AreaCount, got.Area(0).Dark), Is.EqualTo((1, true, 1, true)), team.ToString());
+        }
+        far.Position = new Vec2(135f, 64f);
+        for (int i = 0; i < 3; i++) _match.Step();
+        Assert.That(Seen(TeamId.Team2).AreaCount, Is.Zero, "too far to see even its rim");
+    }
+
+    [Test]
     public void It_is_told_until_the_tick_it_falls()
     {
         Raise(new Vec2(110f, 64f), new Vec2(1f, 0f), ticks: 5);
@@ -222,7 +245,9 @@ public class RaisedWallTests
         foreach (float c in new[] { from.X, from.Y, to.X, to.Y })
             w.WriteQuantized(c, Quantize.CoordinateMin, Quantize.CoordinateMax, Quantize.CoordinateScale);
         w.WriteVarUInt(thickness);
+        w.WriteBool(false);
         w.WriteVarUInt(left);
+        w.WriteVarBits(0, 4); // no marks
         w.WriteVarBits(0, 4); // no strikes
         w.WriteVarBits(0, 4); // no casts
         w.WriteRanged(0, 0, Snapshot.MaxUnits);

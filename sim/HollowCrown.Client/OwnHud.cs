@@ -51,6 +51,8 @@ namespace HollowCrown.Client
         public int Rank;
         /// <summary>At this rank, or at the first before it is learned; rounded up.</summary>
         public int Cost;
+        /// <summary>It is paid in health, not mana.</summary>
+        public bool CostsHealth;
         /// <summary>A skill point may go here now.</summary>
         public bool CanLevel;
         /// <summary>Winding up.</summary>
@@ -288,6 +290,7 @@ namespace HollowCrown.Client
                 Definition = ability,
                 Rank = rank,
                 Cost = (int)MathF.Ceiling(ability.Cost.At(Math.Max(1, rank))),
+                CostsHealth = ability.CostsHealth,
                 CanLevel = SkillPoints > 0 && rank < ability.MaxRank && rank < Progression.MaxRankAt(s, Level),
                 Casting = casting,
                 CooldownSeconds = left / (float)SimInfo.TicksPerSecond,
@@ -296,7 +299,7 @@ namespace HollowCrown.Client
             a.State = rank == 0 ? (ability.IsCarried ? AbilityState.NoneCarried : AbilityState.Unlearned)
                 : left > 0 ? AbilityState.Cooling
                 : blocked ? AbilityState.Blocked
-                : Resource < a.Cost ? AbilityState.NoResource
+                : !ability.CanPay(Math.Max(1, rank), Resource, Health) ? AbilityState.NoResource
                 : AbilityState.Ready;
             return a;
         }

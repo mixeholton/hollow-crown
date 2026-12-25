@@ -98,8 +98,95 @@ namespace HollowCrown.Sim.Units
         /// <summary>What Ysolt foretold for this unit, if anything.</summary>
         public ProphecyState Prophecy { get; } = new ProphecyState();
 
+        /// <summary>Lambert's mark on this unit, if any.</summary>
+        public HourState Hour { get; } = new HourState();
+
+        /// <summary>What its attacks do besides their damage: Wat's third blow, Piers's arrowheads.</summary>
+        public BlowState Blows { get; } = new BlowState();
+
+        /// <summary>Hob's plates; none for everyone else.</summary>
+        public PlateState Plates { get; } = new PlateState();
+
+        /// <summary>How sharp Rafe's blade is.</summary>
+        public EdgeState Blade { get; } = new EdgeState();
+
+        /// <summary>A cut that opens with every step, if it has one.</summary>
+        public WoundState Wound { get; } = new WoundState();
+
+        /// <summary>What Joan has washed off her friends.</summary>
+        public TubState Tub { get; } = new TubState();
+
+        /// <summary>How hot Osric's iron is; without his passive never.</summary>
+        public HeatState Heat { get; } = new HeatState();
+
+        /// <summary>Isolde's thread from this unit to another.</summary>
+        public ThreadState Thread { get; } = new ThreadState();
+
+        /// <summary>Agnes's bees about this unit.</summary>
+        public SwarmState Swarm { get; } = new SwarmState();
+
+        /// <summary>Wilmot's graves; no rule for everyone else.</summary>
+        public BurialState Burial { get; } = new BurialState();
+
+        /// <summary>Fulk's passive: what his hawk does with each of his attacks on the one it sits on. Null for the others.</summary>
+        public Abilities.AbilityDefinition? Talons { get; internal set; }
+
+        /// <summary>Cuthbert's cask; no share for everyone else.</summary>
+        public CaskState Cask { get; } = new CaskState();
+
+        /// <summary>Dunstan's furrows, as this unit has trodden them.</summary>
+        public FurrowState Furrow { get; } = new FurrowState();
+
+        /// <summary>The notes Cecily has played.</summary>
+        public ChordState Chord { get; } = new ChordState();
+
+        /// <summary>Tamsin's nails; no share for everyone else.</summary>
+        public SpringState Spring { get; } = new SpringState();
+
+        /// <summary>Beatrice's passive: what a loaf of hers does to the friend who eats it. Null for the others.</summary>
+        public Abilities.AbilityDefinition? Bread { get; internal set; }
+
+        /// <summary>Godwin's chain on this unit.</summary>
+        public ChainState Chain { get; } = new ChainState();
+
+        /// <summary>The pelt Hedda carries; no rule for everyone else.</summary>
+        public PeltState Pelts { get; } = new PeltState();
+
+        /// <summary>Ambrose's terms (the default for everyone else), what this unit owes him, and what the worst of a lender's debtors owes.</summary>
+        public Usury Usury { get; internal set; }
+        public DebtState Debt { get; } = new DebtState();
+        public float LentOut { get; internal set; }
+        public bool CanOwe => Role != UnitRole.Structure && Role != UnitRole.Device;
+
+        /// <summary>To which side the next aim goes wrong while it is tipsy (<see cref="Abilities.Drink"/>).</summary>
+        public bool LeansRight { get; internal set; }
+
+        /// <summary>The way Hugh has gathered; no rule for everyone else.</summary>
+        public RollState Roll { get; } = new RollState();
+
+        /// <summary>Mabel's candle on this unit.</summary>
+        public TaperState Taper { get; } = new TaperState();
+
+        /// <summary>Nell's passive. Null for the others.</summary>
+        public Snaring? Snares { get; internal set; }
+
+        /// <summary>Osmund's passive: his attacks deal so much more, as a share, to one whose back is to him. 0 for the others.</summary>
+        public float Backs { get; internal set; }
+
         /// <summary>Gawen's passive; the default for everyone else.</summary>
         public Combat.LongShot LongShot { get; internal set; }
+
+        /// <summary>Lenore's passive: the share of the health she takes from enemies that becomes hers. 0 for the others.</summary>
+        public float Leech { get; internal set; }
+
+        /// <summary>Whose rat or looking-glass it is, if it is one.</summary>
+        public Summons.SummonState Summon { get; internal set; }
+
+        /// <summary>What acid has eaten of its armor and resist.</summary>
+        public CorrosionState Corrosion { get; } = new CorrosionState();
+
+        /// <summary>Bram's: every physical blow loses a few points in it.</summary>
+        public Combat.Hide Hide { get; internal set; }
 
         /// <summary>
         /// Claimants, with fog: the vision update since which the other team has seen this unit without a break; 0
@@ -368,7 +455,37 @@ namespace HollowCrown.Sim.Units
             Vow.Clear();
             Peal.Clear();
             Prophecy.Clear();
+            Hour.Clear();
+            Blows.Clear();
+            Plates.Clear();
+            Blade.Clear();
+            Wound.Clear();
+            Tub.Clear();
+            Heat.Clear();
+            Thread.Clear();
+            Swarm.Clear();
+            Burial.Clear();
+            Talons = null;
+            Cask.Clear();
+            Furrow.Clear();
+            Chord.Clear();
+            Spring.Clear();
+            Bread = null;
+            Chain.Clear();
+            Pelts.Clear();
+            Usury = default;
+            Debt.Clear();
+            LentOut = 0f;
+            LeansRight = false;
+            Roll.Clear();
+            Taper.Clear();
+            Snares = null;
+            Backs = 0f;
             LongShot = default;
+            Hide = default;
+            Leech = 0f;
+            Summon = default;
+            Corrosion.Clear();
             SeenSinceTick = 0;
             Hidden.Clear();
             Device.Clear();
@@ -401,7 +518,26 @@ namespace HollowCrown.Sim.Units
             PackBallista(0);
             ClearSentence();
             Peal.Silence();
+            Corrosion.Clear();
             Prophecy.Clear();
+            Hour.Clear();
+            Blows.Forget();
+            Plates.Refill();
+            Blade.Refill();
+            Wound.Clear();
+            Tub.Clear();
+            Heat.Quench();
+            Cask.Drain();
+            Furrow.Clear();
+            Chord.Clear();
+            Spring.Calm();
+            Chain.Clear();
+            Debt.Clear();
+            LeansRight = false;
+            Roll.Rest();
+            Taper.Clear();
+            Thread.Clear();
+            Swarm.Clear();
             SeenSinceTick = 0;
             ClearTethers();
             StopOrders();
@@ -457,8 +593,8 @@ namespace HollowCrown.Sim.Units
         public bool CanCast(long tick) =>
             !Statuses.Has(StatusKind.Stun, tick) && !Statuses.Has(StatusKind.Silence, tick) && !Statuses.Has(StatusKind.KnockUp, tick);
 
-        /// <summary>The MoveSpeed stat reduced by the strongest active slow.</summary>
-        public float MoveSpeed(long tick) => Stats.Get(StatId.MoveSpeed) * (1f - Statuses.StrongestSlow(tick));
+        /// <summary>The MoveSpeed stat, more for the way Hugh has gathered, reduced by the strongest active slow.</summary>
+        public float MoveSpeed(long tick) => Stats.Get(StatId.MoveSpeed) * (1f + Roll.Metres * Roll.Rule.Speed) * (1f - Statuses.StrongestSlow(tick));
 
         /// <summary>
         /// Applies a status (see <see cref="StatusList.Add"/>). Stun, root and knock-up also end a dash in progress;

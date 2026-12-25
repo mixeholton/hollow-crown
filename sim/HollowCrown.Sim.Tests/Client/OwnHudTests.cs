@@ -30,7 +30,7 @@ public class OwnHudTests
     /// <summary>A Claimant on the server and its HUD, a snapshot apart.</summary>
     private sealed class Rig
     {
-        public readonly MatchSession Session = MatchFactory.Create(Content, MatchConfig.Standard(1, 3));
+        public readonly MatchSession Session;
         public readonly OwnHud Hud = new OwnHud(Content, Wire);
         private readonly Snapshot _snapshot = new Snapshot();
 
@@ -40,7 +40,13 @@ public class OwnHudTests
         public Unit Me => Session.Team1[0];
         public World World => Session.World;
 
-        public Rig() => Show();
+        public Rig(string? who = null)
+        {
+            MatchConfig config = MatchConfig.Standard(1, 3);
+            if (who != null) config.Team1 = new[] { who };
+            Session = MatchFactory.Create(Content, config);
+            Show();
+        }
 
         public void Show()
         {
@@ -224,6 +230,18 @@ public class OwnHudTests
         Assert.That(rig.Me.Displacement.Start(DisplacementKind.Knockback, new Vec2(0f, 1f), 10f, 4f), Is.True);
         rig.Show();
         Assert.That(rig.Hud.Ability(0).State, Is.EqualTo(AbilityState.Blocked), "knocked back");
+    }
+
+    [Test]
+    public void What_is_paid_in_blood_is_dark_when_there_is_too_little_of_it()
+    {
+        var rig = new Rig("claimant.lenore");
+        rig.Me.Abilities.Learn(1);
+        rig.Show();
+        Assert.That(rig.Hud.Ability(1).State, Is.EqualTo(AbilityState.Ready));
+        rig.World.Combat.Deal(null, rig.Me, global::HollowCrown.Sim.Combat.DamageType.True, rig.Me.Health - rig.Hud.Ability(1).Cost + 1f);
+        rig.Show();
+        Assert.That(rig.Hud.Ability(1).State, Is.EqualTo(AbilityState.NoResource));
     }
 
     [Test]

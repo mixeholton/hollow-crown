@@ -123,6 +123,42 @@ namespace HollowCrown.Tests
             Assert.That(_view.Screen.IndexOf(_bars.Layer), Is.Zero);
         }
 
+        /// <summary>What has been left on somebody stands over their bar, in a row, and goes with it.</summary>
+        [Test]
+        public void Marks_stand_in_a_row_over_the_bar_of_whom_they_are_on()
+        {
+            Unit foe = _session.Team2[0];
+            (_me.Position, foe.Position) = (new Vec2(108f, 64f), new Vec2(110f, 64f));
+            PlayerCamera.Look(_camera, new Vec2(109f, 64f));
+            Play(3);
+            var view = new MarksView(_bars);
+            var marks = new MarksScene();
+            void Show()
+            {
+                Play(1);
+                Draw();
+                Assert.That(_history.TryGet((uint)_session.World.Tick, out Snapshot newest), Is.True);
+                marks.Update(newest, _session.World.Tick);
+                view.Apply(marks);
+            }
+            Show();
+            Assert.That(view.Count, Is.Zero);
+            foreach (string id in new[] { "ysolt.foretell", "lambert.mark_the_hour" })
+                foreach (var effect in Content.Abilities.Get(id).Effects)
+                    effect.Apply(new HollowCrown.Sim.Abilities.EffectContext(_session.World, _me, 1, foe.Position, foe));
+            Show();
+            Assert.That(view.Count, Is.EqualTo(2));
+            MarksView.Badge first = view.At(0), second = view.At(1);
+            Rect bar = _bars.FrameAt(BarOf(foe.Id));
+            Assert.That((first.Kind, second.Kind, first.HasPicture, second.HasPicture), Is.EqualTo((MarkKind.Prophecy, MarkKind.Hour, true, true)));
+            Assert.That(second.style.translate.value.x.value - first.style.translate.value.x.value, Is.EqualTo(MarksView.Side + MarksView.Gap).Within(1.01f));
+            Assert.That((first.style.translate.value.x.value + second.style.translate.value.x.value + MarksView.Side) / 2f, Is.EqualTo(bar.center.x).Within(1.5f), "over its middle");
+            Assert.That(first.style.translate.value.y.value + MarksView.Side + MarksView.Foot, Is.LessThan(bar.y));
+            foe.Position = new Vec2(160f, 64f); // off the screen
+            Show();
+            Assert.That((view.Count, first.style.display.value), Is.EqualTo((0, DisplayStyle.None)));
+        }
+
         /// <summary>A Levy wounded to just what the player's blow does is marked, one with a little more is not, nor any with no player.</summary>
         [Test]
         public void Whom_the_next_blow_kills_is_marked()

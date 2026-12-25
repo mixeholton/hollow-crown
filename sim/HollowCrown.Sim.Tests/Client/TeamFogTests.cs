@@ -124,6 +124,50 @@ public class TeamFogTests
         Assert.That(mine.LanternCount, Is.Zero, "a refused read keeps none");
     }
 
+    /// <summary>Soot and a curtain by the lane: both sides' fog is the server's, cell for cell, while they are there and after.</summary>
+    [Test]
+    public void Soot_and_curtains_blind_the_client_as_they_blind_the_server()
+    {
+        MatchSession session = MatchFactory.Create(Content, MatchConfig.Standard(1, 3));
+        World world = session.World;
+        Unit me = session.Team1[0], foe = session.Team2[0];
+        (me.Position, foe.Position) = (new Vec2(104f, 64f), new Vec2(112f, 64f));
+        void Do(string ability, Vec2 at)
+        {
+            foreach (global::HollowCrown.Sim.Abilities.IEffect effect in Content.Abilities.Get(ability).Effects)
+                effect.Apply(new global::HollowCrown.Sim.Abilities.EffectContext(world, me, 1, at, me));
+        }
+        void Same(string when)
+        {
+            for (int t = 0; t < 3; t++) session.Match.Step();
+            foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
+            {
+                TeamFog fog = Fog();
+                fog.Update(Sent(world, team));
+                int wrong = 0;
+                for (int row = 45; row < 85; row++)
+                    for (int column = 85; column < 130; column++)
+                    {
+                        var at = new Vec2(column + 0.5f, row + 0.5f);
+                        if (fog.Sees(at) != world.Vision!.Sees(team, at)) wrong++;
+                    }
+                Assert.That(wrong, Is.Zero, $"{when}, {team}");
+            }
+        }
+        Same("before");
+        bool seen = world.CanSee(TeamId.Team2, me);
+        Do("corvin.soot", me.Position);
+        Same("soot");
+        Assert.That((seen, world.CanSee(TeamId.Team2, me)), Is.EqualTo((true, false)));
+        for (int t = 0; t < 120; t++) session.Match.Step();
+        (me.Position, foe.Position) = (new Vec2(104f, 64f), new Vec2(112f, 64f));
+        Same("after");
+        Assert.That(world.CanSee(TeamId.Team2, me), Is.True);
+        Do("edith.curtain", new Vec2(108f, 64f));
+        Same("a curtain");
+        Assert.That(world.CanSee(TeamId.Team2, me), Is.False);
+    }
+
     [Test]
     public void In_the_dark_a_unit_lights_less_and_fallen_nothing()
     {

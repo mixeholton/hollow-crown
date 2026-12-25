@@ -40,6 +40,9 @@ namespace HollowCrown.Sim.Combat
         public DamageType DamageType { get; internal set; }
         /// <summary>Damage fixed at launch, before the target's defences.</summary>
         public float Amount { get; internal set; }
+        /// <summary>How often it springs on yet (<see cref="SpringState"/>), and whether it already has: then it is no attack any more.</summary>
+        public int Springs { get; internal set; }
+        public bool HasSprung { get; internal set; }
 
         // ---- Line ----
         /// <summary>Unit-length flight direction.</summary>
@@ -48,6 +51,10 @@ namespace HollowCrown.Sim.Combat
         public float RangeLeft { get; internal set; }
         /// <summary>Full width of the projectile, in metres.</summary>
         public float Width { get; internal set; }
+        /// <summary>Metres it leaps on from its caster's looking-glass; 0 for a shot that knows none, or has leapt.</summary>
+        public float Leap { get; internal set; }
+        /// <summary>It has yet to swing back to its caster (<see cref="SpawnProjectileEffect.Returns"/>).</summary>
+        public bool Returns { get; internal set; }
         /// <summary>Units it may still hit; it vanishes at 0.</summary>
         public int HitsLeft { get; internal set; }
         public Affects Affects { get; internal set; }
@@ -71,6 +78,16 @@ namespace HollowCrown.Sim.Combat
             if (HitCount < MaxHits) _hit[HitCount++] = id;
         }
 
+        /// <summary>From where it is back to <paramref name="caster"/>, with nobody struck yet.</summary>
+        internal void SwingBack(Vec2 caster)
+        {
+            Returns = false;
+            HitCount = 0;
+            HitsLeft = MaxHits;
+            RangeLeft = Vec2.Distance(caster, Position);
+            if (RangeLeft > 0f) Direction = (caster - Position).Normalized;
+        }
+
         internal void Reset()
         {
             JustSpawned = false;
@@ -83,9 +100,13 @@ namespace HollowCrown.Sim.Combat
             Target = UnitId.None;
             DamageType = default;
             Amount = 0f;
+            Springs = 0;
+            HasSprung = false;
             Direction = Vec2.Zero;
             RangeLeft = 0f;
             Width = 0f;
+            Leap = 0f;
+            Returns = false;
             HitsLeft = 0;
             Affects = Affects.Enemies;
             Rank = 0;
