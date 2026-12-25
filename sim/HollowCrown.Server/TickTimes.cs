@@ -13,11 +13,13 @@ namespace HollowCrown.Server
 
         public long Count { get; private set; }
         public double Worst { get; private set; }
+        /// <summary>Which one that was, from 1.</summary>
+        public long WorstAt { get; private set; }
 
         public void Add(double milliseconds)
         {
             Count++;
-            Worst = Math.Max(Worst, milliseconds);
+            if (milliseconds > Worst) (Worst, WorstAt) = (milliseconds, Count);
             _ticks[Math.Clamp((int)(milliseconds / Resolution), 0, Buckets - 1)]++;
         }
 

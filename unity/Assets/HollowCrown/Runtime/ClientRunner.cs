@@ -31,6 +31,7 @@ namespace HollowCrown.View
 
         private InputActionMap? _map;
         private string? _seats;
+        private FirstSights? _sights;
 
         public ClientConnection? Connection { get; private set; }
         public StructuresView? Structures { get; private set; }
@@ -97,6 +98,7 @@ namespace HollowCrown.View
                 if (map.Built != null) map.Build(content); // it started first, in the teams' own colours
             }
             Views = new UnitViews(transform, materials);
+            _sights = new FirstSights(Connection.Scene.Looks);
             Structures = new StructuresView(transform, materials, Connection.Scene.Looks);
             Field = new FieldView(transform, materials);
             Casts = new CastGroundView(transform, materials, Connection.Looks);
@@ -159,6 +161,7 @@ namespace HollowCrown.View
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             int meant = Controls.Controls?.Meant(Connection.Scene, aimed, ground, lean, Connection.Link.Hud.Stats) ?? -1;
             Costs?.Lap(FramePart.Input);
+            if (_sights!.Next(Connection.Session.Latest, out string coming, out TeamId side)) Views.Prepare(coming, side); // one a frame
             Views.Apply(Connection.Scene, now, Connection.Hits, meant >= 0 ? Connection.Scene[meant].Id : UnitId.None, Connection.Stops);
             Meant?.Apply(Connection.Scene, meant);
             Costs?.Lap(FramePart.Units);

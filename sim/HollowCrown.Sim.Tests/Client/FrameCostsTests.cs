@@ -49,6 +49,7 @@ public class FrameCostsTests
         FrameCosts costs = New();
         for (int i = 0; i < 100; i++) Frame(costs, 10 * (i * 37 % 100 + 1), 0, 0); // 1 to 100 ms
         costs.Begin();
+        Assert.That(costs.Last, Is.EqualTo(64f), "99 * 37 % 100 + 1");
         Assert.That((costs.Whole(0), costs.Whole(0.5), costs.Whole(0.95), costs.Whole(0.99), costs.Whole(1)), Is.EqualTo((1f, 50f, 95f, 99f, 100f)));
         Assert.That((costs.Over(90f), costs.Over(100f), costs.Over(0f)), Is.EqualTo((10, 0, 100)));
     }
@@ -74,8 +75,28 @@ public class FrameCostsTests
         string[] lines = costs.Report().Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.That(lines, Has.Length.EqualTo(2 + FrameCosts.Parts));
         Assert.That(lines[0], Does.StartWith("1 frames"));
-        Assert.That(lines[1].Split(' ', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[] { "whole", "1.500", "1.500", "1.500", "1.500" }));
+        Assert.That(lines[1].Split(' ', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[] { "whole", "1.500", "1.500", "1.500", "1.500", "0" }));
         Assert.That(lines.Skip(2).Select(l => l.Trim().Split(' ')[0]), Is.EqualTo(Enum.GetNames(typeof(FramePart)).Select(n => n.ToLowerInvariant())));
+    }
+
+    [Test]
+    public void Memory_is_whoevers_part_took_it_and_a_collection_takes_nothing()
+    {
+        long held = 1000;
+        var costs = new FrameCosts(2, () => _now, 1000, () => held);
+        for (int i = 0; i < 3; i++) // the third has no room
+        {
+            costs.Begin();
+            held += 40;
+            costs.Lap(FramePart.Input);
+            held -= 500; // collected
+            costs.Lap(FramePart.Units);
+            held += 10;
+        }
+        costs.Begin();
+        Assert.That((costs.Bytes(FramePart.Input), costs.Bytes(FramePart.Units), costs.Bytes(FramePart.Rest)), Is.EqualTo((40.0, 0.0, 10.0)));
+        Assert.That(costs.Report().Split('\n')[1], Does.EndWith(" 50"));
+        Assert.That((New().Bytes(FramePart.Input), New().Last), Is.EqualTo((0.0, 0f)));
     }
 
     [Test]

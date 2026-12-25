@@ -44,6 +44,7 @@ namespace HollowCrown.View
         private static void Begin()
         {
             if (_options == null) return;
+            Shader.WarmupAllShaders(); // now, not in the frame in which each is first needed
             ClientRunner runner = Start(_options);
             if (_options.Choose != null) runner.StartCoroutine(ChooseAlone(runner, _options.Choose, _options.Picture == null ? null : Path.ChangeExtension(_options.Picture, ".page.png")));
             if (_options.Measure != null)

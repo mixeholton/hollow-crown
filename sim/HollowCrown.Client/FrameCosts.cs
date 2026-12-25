@@ -34,16 +34,20 @@ namespace HollowCrown.Client
         private readonly float[][] _spent = new float[Parts][];
         private readonly float[] _whole;
         private readonly long[] _now = new long[Parts];
-        private long _begun = -1, _last;
+        private readonly Func<long>? _memory;
+        private readonly long[] _taken = new long[Parts];
+        private long _begun = -1, _last, _held;
 
         /// <param name="capacity">Frames there is room for; later ones are not counted.</param>
         /// <param name="ticksPerSecond">Of the clock.</param>
-        public FrameCosts(int capacity, Func<long> clock, long ticksPerSecond)
+        /// <param name="memory">Bytes of managed memory in use, to say which part takes how much; null not to ask.</param>
+        public FrameCosts(int capacity, Func<long> clock, long ticksPerSecond, Func<long>? memory = null)
         {
             if (capacity < 1) throw new ArgumentOutOfRangeException(nameof(capacity));
             if (ticksPerSecond < 1) throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _milliseconds = 1000.0 / ticksPerSecond;
+            _memory = memory;
             _whole = new float[capacity];
             for (int i = 0; i < Parts; i++) _spent[i] = new float[capacity];
         }
@@ -51,10 +55,13 @@ namespace HollowCrown.Client
         /// <summary>Whole frames counted.</summary>
         public int Count { get; private set; }
         public bool IsFull => Count == _whole.Length;
+        /// <summary>The last whole frame's milliseconds; 0 before there is one.</summary>
+        public float Last => Count > 0 ? _whole[Count - 1] : 0f;
 
         /// <summary>A frame begins, and with it the one before is over: what is left of that one is <see cref="FramePart.Rest"/>.</summary>
         public void Begin()
         {
+            Take(FramePart.Rest);
             long now = _clock();
             if (_begun >= 0 && !IsFull)
             {
@@ -70,10 +77,23 @@ namespace HollowCrown.Client
         /// <summary>The time since the last word was <paramref name="part"/>'s.</summary>
         public void Lap(FramePart part)
         {
+            Take(part);
             long now = _clock();
             _now[(int)part] += now - _last;
             _last = now;
         }
+
+        /// <summary>What was taken since the last word is this part's; what a collection gave back is nobody's.</summary>
+        private void Take(FramePart part)
+        {
+            if (_memory == null) return;
+            long held = _memory();
+            if (_begun >= 0 && held > _held && !IsFull) _taken[(int)part] += held - _held;
+            _held = held;
+        }
+
+        /// <summary>Bytes of managed memory this part takes in a frame, on average.</summary>
+        public double Bytes(FramePart part) => Count > 0 ? _taken[(int)part] / (double)Count : 0;
 
         /// <summary>The milliseconds that this share of the frames (0 to 1) stays within; 0 before there are any.</summary>
         public float Whole(double share) => Within(_whole, share);
@@ -121,13 +141,15 @@ namespace HollowCrown.Client
         public string Report()
         {
             var text = new StringBuilder();
-            text.AppendFormat(CultureInfo.InvariantCulture, "{0} frames; ms        p50     p95     p99     max\n", Count);
-            Line(text, "whole", _whole);
-            for (int i = 0; i < Parts; i++) Line(text, ((FramePart)i).ToString().ToLowerInvariant(), _spent[i]);
+            text.AppendFormat(CultureInfo.InvariantCulture, "{0} frames; ms        p50     p95     p99     max   bytes\n", Count);
+            double all = 0;
+            for (int i = 0; i < Parts; i++) all += Bytes((FramePart)i);
+            Line(text, "whole", _whole, all);
+            for (int i = 0; i < Parts; i++) Line(text, ((FramePart)i).ToString().ToLowerInvariant(), _spent[i], Bytes((FramePart)i));
             return text.ToString();
         }
 
-        private void Line(StringBuilder text, string name, float[] all) => text.AppendFormat(CultureInfo.InvariantCulture,
-            "  {0,-12}  {1,7:0.000} {2,7:0.000} {3,7:0.000} {4,7:0.000}\n", name, Within(all, 0.5), Within(all, 0.95), Within(all, 0.99), Within(all, 1));
+        private void Line(StringBuilder text, string name, float[] all, double bytes) => text.AppendFormat(CultureInfo.InvariantCulture,
+            "  {0,-12}  {1,7:0.000} {2,7:0.000} {3,7:0.000} {4,7:0.000} {5,7:0}\n", name, Within(all, 0.5), Within(all, 0.95), Within(all, 0.99), Within(all, 1), bytes);
     }
 }

@@ -155,7 +155,7 @@ namespace HollowCrown.Server
         {
             var w = new StringWriter(CultureInfo.InvariantCulture);
             w.Write($"match: {server.World.Result} at tick {server.World.Tick} ({server.World.Tick / 1800.0:F1} min); " +
-                    $"tick p50 {host.Times.Within(0.5):F2} ms, p99 {host.Times.Within(0.99):F2}, worst {host.Times.Worst:F2}; {host.DroppedTicks} ticks dropped, {server.Refused} messages refused");
+                    $"tick p50 {host.Times.Within(0.5):F2} ms, p99 {host.Times.Within(0.99):F2}, worst {host.Times.Worst:F2} (the {host.Times.WorstAt}.); {host.DroppedTicks} ticks dropped, {server.Refused} messages refused");
             return w.ToString();
         }
 

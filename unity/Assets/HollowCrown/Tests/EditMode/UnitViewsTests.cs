@@ -78,6 +78,30 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void Whoever_was_made_ready_comes_without_anything_being_made()
+        {
+            var match = new Match(new MatchConfig { Seed = 3, Team1 = new[] { "claimant.tobias" }, Team2 = new[] { "claimant.vesper" } });
+            match.Tick(_views, () => { });
+            Assert.That(match.History.TryGet(1, out Snapshot first), Is.True);
+            var sights = new FirstSights(match.Scene.Looks);
+            while (sights.Next(first, out string id, out TeamId team)) _views.Prepare(id, team);
+            int bodies = _views.Bodies, models = _views.Models, made = _views.Created;
+            Assert.That((bodies > 30, models), Is.EqualTo((true, 1)), "Vesper has a model, everybody else is painted");
+            foreach (Transform child in _root.transform)
+                Assert.That(child.gameObject.activeSelf && child.name != "Unit", Is.False, "a model made ready is not seen");
+            int most = 0;
+            bool vesper = false;
+            for (int t = 0; t < 180 * 30 && !(vesper && most > 12); t++)
+                match.Tick(_views, () =>
+                {
+                    most = Math.Max(most, _views.Live);
+                    for (int i = 0; i < match.Scene.Count; i++) vesper |= match.Scene[i].Kind == UnitKind.Claimant && match.Scene.Looks[match.Scene[i].Archetype].Id == "claimant.vesper";
+                });
+            Assert.That((vesper, most > 12), Is.EqualTo((true, true)), $"the enemy and a wave were seen (at most {most} at once)");
+            Assert.That((_views.Bodies, _views.Models, _views.Created), Is.EqualTo((bodies, models, made)));
+        }
+
+        [Test]
         public void Every_frame_each_unit_in_the_scene_is_one_object_where_and_as_the_scene_says()
         {
             var match = new Match(new MatchConfig { Seed = 3, Team1 = new[] { "claimant.tobias" }, Team2 = new[] { "claimant.vesper" } });

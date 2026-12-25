@@ -60,19 +60,16 @@ namespace HollowCrown.View
         /// <param name="done">Told 0, or 5 when no match had begun 30 seconds after the start.</param>
         public static IEnumerator Run(ClientRunner runner, LaunchOptions options, Action<int> done)
         {
-            double start = Time.realtimeSinceStartupAsDouble;
-            while (runner.Hud is not { Shown: true })
+            while (runner.Views == null || runner.Hud == null) yield return null; // it starts with the scene
+            using (var measure = new FrameMeasure(runner, options.Width > 0 ? options.Width : DefaultWidth, options.Height > 0 ? options.Height : DefaultHeight))
             {
-                if (Time.realtimeSinceStartupAsDouble - start > 30)
+                yield return measure.Frames("before the match", 30);
+                if (!runner.Hud.Shown)
                 {
                     done(5);
                     yield break;
                 }
-                yield return null;
-            }
-            if (runner.View != null) runner.View.Rig.Locked = true;
-            using (var measure = new FrameMeasure(runner, options.Width > 0 ? options.Width : DefaultWidth, options.Height > 0 ? options.Height : DefaultHeight))
-            {
+                if (runner.View != null) runner.View.Rig.Locked = true;
                 yield return measure.Frames("the beginning", BeginningSeconds);
                 yield return measure.Frames("the fight", FightSeconds);
                 File.WriteAllText(options.Measure!, measure._text.ToString());
@@ -86,16 +83,21 @@ namespace HollowCrown.View
 
         private IEnumerator Frames(string name, int seconds)
         {
-            var costs = new FrameCosts(Room, Stopwatch.GetTimestamp, Stopwatch.Frequency);
+            var costs = new FrameCosts(Room, Stopwatch.GetTimestamp, Stopwatch.Frequency, () => GC.GetTotalMemory(false));
             var sums = new double[_recorders.Length];
             _runner.Costs = costs;
             _cameras = 0;
-            long units = 0, taken = 0, used = GC.GetTotalMemory(false);
+            long units = 0;
             int collections = GC.CollectionCount(0), frames = 0;
             double begun = Time.realtimeSinceStartupAsDouble;
-            while (Time.realtimeSinceStartupAsDouble - begun < seconds && !costs.IsFull)
+            bool shown = _runner.Hud!.Shown;
+            var news = new StringBuilder();
+            int noted = 0, before = Made, was = before;
+            while (Time.realtimeSinceStartupAsDouble - begun < seconds && !costs.IsFull && (shown || !_runner.Hud.Shown))
             {
                 yield return null;
+                if (costs.Last > 1000f / 144 && was != before && noted++ < Named) news.Append(FormattableString.Invariant($"  {Time.realtimeSinceStartupAsDouble - begun:0.00} s, {costs.Last:0.0} ms: {was - before} bodies, models or shots were made in it\n"));
+                (before, was) = (was, Made);
                 costs.Lap(FramePart.Rest);
                 _camera.Render();
                 costs.Lap(FramePart.Draw);
@@ -104,17 +106,17 @@ namespace HollowCrown.View
                 frames++;
                 units += _runner.Views!.Live;
                 for (int i = 0; i < _recorders.Length; i++) sums[i] += _recorders[i].Valid ? _recorders[i].LastValue : 0;
-                long now = GC.GetTotalMemory(false);
-                taken += Math.Max(0, now - used);
-                used = now;
             }
             _runner.Costs = null;
             Say(FormattableString.Invariant($"\n== {name}: {units / (double)frames:0.0} units drawn, {_cameras / (double)frames:0.00} cameras a frame, {costs.Over(1000f / 144)} frames over 6.9 ms, {costs.Over(1000f / 60)} over 16.7 ms"));
             for (int i = 0; i < _recorders.Length; i++)
                 if (_recorders[i].Valid) Say(FormattableString.Invariant($"{Counters[i].Name}: {sums[i] / frames:0.0} a frame"));
-            Say(FormattableString.Invariant($"managed memory: {taken / (double)frames:0} bytes a frame, {GC.CollectionCount(0) - collections} collections"));
-            _text.Append(costs.Report()).Append(costs.Slowest(1000f / 144, Named));
+            Say(FormattableString.Invariant($"{GC.CollectionCount(0) - collections} collections of memory"));
+            _text.Append(costs.Report()).Append(costs.Slowest(1000f / 144, Named)).Append(news);
         }
+
+        /// <summary>What has been made so far because somebody or something was seen.</summary>
+        private int Made => _runner.Views!.Created + _runner.Views.Bodies + _runner.Views.Models + _runner.Field!.MissilesMade + _runner.Field.CirclesMade;
 
         public void Dispose()
         {

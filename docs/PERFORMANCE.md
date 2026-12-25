@@ -13,8 +13,9 @@ No window and no sound; about a minute. The server plays a fight that never ends
 `Sim/Setup/TeamFight.cs`): ten Claimants of level 18 with 20,000 gold spent, hard bots on nine of them, face to face in the
 middle of the map, up to 24 Levies a side. Whoever falls stands again at once, and every 8 seconds all abilities are ready.
 The game (the same build as is played) draws the world and the panel into textures of that size and waits for the graphics
-card after every frame (`FrameMeasure`, `FrameCosts`). The report is `playtests/*.costs.txt`: first the 16 seconds from the
-start of the match, in which everything is seen for the first time, then 24 seconds of the fight.
+card after every frame (`FrameMeasure`, `FrameCosts`). The report is `playtests/*.costs.txt`: from the scene's first frame to
+the match, then the 16 seconds from the start of the match, in which everything is seen for the first time, then 24 seconds
+of the fight; each with the slowest frames, what they went to, and the managed memory each part takes.
 
 **A frame here is longer than in play:** the main thread and the graphics card take turns, where in a window they work side
 by side. Compare main thread (all but `graphics`) and `graphics` with the budget each on its own.
@@ -40,14 +41,30 @@ Four runs at 1440p gave medians of 5.02 to 5.05 ms.
 ## What it says
 
 - **144 frames a second at 1440p hold in the fight on this card**, with room: neither side takes more than about half its time.
-- **Not held: the first moments.** The first frame takes 49 to 132 ms, and in one run in two about ten more took 14 to 18 ms
-  while the graphics card saw things for the first time. As the fight begins, one to three frames take 9 to 13 ms: many
-  units and effects made at once.
-- **Not held: no memory a frame.** About 100 bytes a frame, some of which may be the measuring's own.
-- **The server's worst tick** is some 45 ms, once a run; 99 of 100 are under 3. **[Likely]** the first tick, before .NET has
-  compiled the code; not looked into yet.
+- **The first moments** were not held at first; see below.
+- **Memory:** about 105 bytes a frame, not the 0 of the budget. By part: 63 while waiting for the graphics card, which is the
+  measuring's own request; 16 in the engine's drawing; 12 in the rest of the engine; 11 in all of the game's scripts.
+- **The server's worst tick**, some 40 ms, is always its very first (the report says which), before .NET has compiled the
+  code and before anybody has moved. 99 of 100 take under 3.3.
 - **Health bars and Levies are cheap already.** All unit bodies together take 0.17 ms of scripts, the panel with its bars 0.04.
   Instancing the bars or baking the Levies' animation would win little here.
+
+## The first moments, mended the same day
+
+What a slow frame had in it told why: as the enemy came out of the dark, three bodies were painted and three models loaded in
+one frame. Now whom the match will show is known from its first snapshot (`FirstSights`: the ten Claimants, both sides'
+Levies and devices, the beasts), and one a frame is made ready while everybody stands at home (`UnitViews.Prepare`). The
+shaders are made ready before the game joins.
+
+| 1440p, one after the other | Before | After (three runs) |
+|---|---|---|
+| Worst frame of the first 16 seconds, not counting the first | 10 to 18 ms (five runs) | 7.1 to 7.4 ms |
+| Worst frame of the fight | 6.9 to 7.8 ms | 6.6 to 7.8 ms: no change |
+| First frame of the scene, before the match | 363 ms (one run) | 58, 60 and 172 ms |
+
+The scene's first frame is still long. It comes while the game loads, before anybody can press anything. The long first frame
+of the match in the baseline's reports was at least in part the measuring's own, which made its textures there; it now
+starts with the scene.
 
 ## Not measured
 

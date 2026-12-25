@@ -136,6 +136,12 @@ namespace HollowCrown.View
             return model;
         }
 
+        /// <summary>Loads and makes one that will be asked for, unless one is there.</summary>
+        public void Prepare(string id, Transform parent)
+        {
+            if (!_sources.ContainsKey(id)) PutAway(Take(id, parent));
+        }
+
         public void PutAway(UnitModel model)
         {
             model.Root.SetActive(false);

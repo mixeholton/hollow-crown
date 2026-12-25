@@ -19,7 +19,7 @@ public class TickTimesTests
         Assert.That(times.Within(0.98), Is.EqualTo(1.05).Within(1e-9));
         Assert.That(times.Within(0.985), Is.EqualTo(4.05).Within(1e-9), "98 of them are not that share");
         Assert.That(times.Within(0.99), Is.EqualTo(4.05).Within(1e-9));
-        Assert.That((times.Within(1), times.Worst), Is.EqualTo((41.234, 41.234)));
+        Assert.That((times.Within(1), times.Worst, times.WorstAt), Is.EqualTo((41.234, 41.234, 99L)));
     }
 
     [Test]

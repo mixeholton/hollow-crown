@@ -85,6 +85,9 @@ namespace HollowCrown.View
         /// <summary>Objects made so far, in use or put away.</summary>
         public int Created { get; private set; }
         public int Live => _live.Count;
+        /// <summary>Bodies painted and models made so far.</summary>
+        public int Bodies => _bodies.Count;
+        public int Models => _models.Created;
         public int Pooled => _free.Count;
         /// <summary>Levies and monsters lying where they were killed.</summary>
         public int Down => _down.Count;
@@ -101,8 +104,23 @@ namespace HollowCrown.View
             var mesh = new PaintedMesh(_ => BodyShapes.Candlelight);
             BodyShapes.Paint(mesh, id, _materials.SideColour(team));
             Mesh made = mesh.ToMesh($"{id} {team}");
+            made.UploadMeshData(false); // to the graphics card now, not as it is first drawn
             _sizes[made] = Size(made);
             return _bodies[(id, team)] = made;
+        }
+
+        /// <summary>Makes ready what one that will come needs: its model or its body, and an object to put it on.</summary>
+        public void Prepare(string id, TeamId team)
+        {
+            _free.Push(PutBy(Make()));
+            if (UnitModels.Has(id)) _models.Prepare(id, _parent);
+            else Body(id, team);
+        }
+
+        private static UnitObject PutBy(UnitObject view)
+        {
+            view.Root.SetActive(false);
+            return view;
         }
 
         /// <summary>The box round a body as it stands still: the mesh's own leaves room for its movements.</summary>
