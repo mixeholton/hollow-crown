@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HollowCrown.Net;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Summons;
 
@@ -39,6 +40,10 @@ namespace HollowCrown.Client
         public bool IsFurrow { get; internal set; }
         /// <summary>It does its own side good (a grove that heals), not the other harm.</summary>
         public bool Helps { get; internal set; }
+        /// <summary>A Claimant's last and greatest.</summary>
+        public bool IsUltimate { get; internal set; }
+        /// <summary>It can hurt an enemy as it goes off: not one that only helps, waits or takes its time.</summary>
+        public bool HurtsAtOnce { get; internal set; }
 
         private static int Rank(int rank) => Math.Max(1, rank);
         public float WidthAt(int rank) => Width.At(Rank(rank));
@@ -83,6 +88,7 @@ namespace HollowCrown.Client
                 look.OnSelf = ability.Targeting.Type == TargetingType.Self || ability.Targeting.Type == TargetingType.Direction;
                 foreach (IEffect effect in ability.Effects)
                 {
+                    look.HurtsAtOnce |= Hurts(effect);
                     switch (effect)
                     {
                         case SpawnProjectileEffect e: (look.Speed, look.Width) = (e.Speed, e.Width); break;
@@ -103,9 +109,25 @@ namespace HollowCrown.Client
                 }
                 _looks[i] = look;
             }
+            for (int i = 0; i < content.Claimants.Count; i++)
+            {
+                AbilityDefinition[] kit = content.Claimants[i].Abilities;
+                if (kit.Length == ClaimantCatalogue.MaxAbilities) _looks[wire.AbilityIndex(kit[kit.Length - 1].Id)].IsUltimate = true;
+            }
             Lantern = _looks[wire.AbilityIndex("vesper.lantern")];
             Hour = _looks[wire.AbilityIndex("lambert.mark_the_hour")];
         }
+
+        private static bool Hurts(IEffect effect) => effect switch
+        {
+            DamageEffect e => e.Affects == Affects.Enemies,
+            SpawnAreaEffect e => e.Affects == Affects.Enemies && e.Delay.At(1) <= 0f && Array.Exists(e.OnPulse, Hurts),
+            ExecuteEffect _ => true,
+            ShatterEffect _ => true,
+            SpawnProjectileEffect _ => true,
+            DashEffect _ => true,
+            _ => false,
+        };
 
         /// <summary>A lantern's: the wire has no ability for it, but only one hangs any.</summary>
         public EffectLook Lantern { get; }

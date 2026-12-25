@@ -126,9 +126,15 @@ public class SoundSceneTests
         Assert.That((Book.OfAbility(0), Book.OfAbility(-1), Book.OfAbility(Wire.AbilityCount)), Is.EqualTo((-1, -1, -1)));
         Assert.That(Book[Book.OfWindup(Wire.ArchetypeIndex("claimant.vesper"))], Is.EqualTo("cast.vesper"));
         Assert.That((Book.OfWindup(Wire.ArchetypeIndex("levy.footman")), Book.OfWindup(-1), Book.OfWindup(9999)), Is.EqualTo((-1, -1, -1)));
-        Assert.That(Enumerable.Range(0, Wire.AbilityCount).Count(Book.IsUltimate), Is.EqualTo(Content.Claimants.Count));
-        Assert.That((Book.IsUltimate(Wire.AbilityIndex("vesper.lights_out")), Book.IsUltimate(Wire.AbilityIndex("vesper.snuff"))), Is.EqualTo((true, false)));
-        Assert.That((Book.Shoots(Wire.ArchetypeIndex("claimant.vesper")), Book.Shoots(Wire.ArchetypeIndex("claimant.grael"))), Is.EqualTo((true, false)));
+        Assert.That(Book[Book.OfAttack(Wire.ArchetypeIndex("claimant.grael"))], Is.EqualTo("attack.grael"));
+        Assert.That((Book.OfAttack(Wire.ArchetypeIndex("levy.footman")), Book.OfAttack(-1), Book.OfAttack(9999)), Is.EqualTo((-1, -1, -1)));
+        Assert.That(names.Count(n => n.StartsWith("attack.")), Is.EqualTo(Content.Claimants.Count));
+        int attack = Book.OfAttack(Wire.ArchetypeIndex("claimant.grael")), cast = Book.OfWindup(Wire.ArchetypeIndex("claimant.wren"));
+        Assert.That(Book.Stray(attack), Is.GreaterThan(Book.Stray(cast)), "heard so often, it strays further");
+        Assert.That(Book.Gap(attack), Is.GreaterThan(Book.Gap(cast)));
+        var looks = new EffectLooks(Content, Wire);
+        Assert.That(Enumerable.Range(0, Wire.AbilityCount).Count(i => looks[i].IsUltimate), Is.EqualTo(Content.Claimants.Count));
+        Assert.That((looks[Wire.AbilityIndex("vesper.lights_out")].IsUltimate, looks[Wire.AbilityIndex("vesper.snuff")].IsUltimate), Is.EqualTo((true, false)));
     }
 
     // ---------------------------------------------------------------- blows
@@ -444,7 +450,7 @@ public class SoundSceneTests
         Run(5);
         heard.Clear();
         Run(200);
-        var swings = heard.Where(h => h.Rank == SoundRank.Mine && h.Name.StartsWith("swing")).Select(h => h.Tick).ToArray();
+        var swings = heard.Where(h => h.Rank == SoundRank.Mine && h.Name == "attack." + me.Archetype["claimant.".Length..]).Select(h => h.Tick).ToArray();
         var blows = Enumerable.Range(0, world.Combat.Hits.Count).Select(i => world.Combat.Hits[i]).Where(h => h.Source == me.Id && h.Tick > swings[0] - 2 && h.Tick <= world.Tick - 20).Select(h => h.Tick).ToArray();
         TestContext.Out.WriteLine($"{me.Archetype}: swings {string.Join(" ", swings)}; blows {string.Join(" ", blows)}");
         Assert.That(blows, Has.Length.GreaterThan(3));
@@ -526,7 +532,7 @@ public class SoundSceneTests
         Assert.That(casts, Is.GreaterThan(60));
         Assert.That(heard[-1], Is.GreaterThan(0.95 * casts));
         Assert.That(allocated, Is.Zero, "nothing allocated");
-        foreach (Cue cue in new[] { Cue.HitLevy, Cue.HitClaimant, Cue.HurtMe, Cue.SwingShot, Cue.SwingBlade, Cue.SwingBulwark, Cue.Step, Cue.FallLevy, Cue.Gold, Cue.Level, Cue.Learn, Cue.Buy, Cue.Event })
+        foreach (Cue cue in new[] { Cue.HitLevy, Cue.HitClaimant, Cue.HurtMe, Cue.SwingBulwark, Cue.Step, Cue.FallLevy, Cue.Gold, Cue.Level, Cue.Learn, Cue.Buy, Cue.Event })
             Assert.That(heard.ContainsKey(Of(cue)), Is.True, cue.ToString());
         Assert.That(heard[Of(Cue.Level)], Is.EqualTo(hud.Level - 1));
     }

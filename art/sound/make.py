@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 
+import attacks  # noqa: F401, it adds to effects.SOUNDS
 import effects
 import music
 from instruments import SR, chance, finish, loudness, room, save

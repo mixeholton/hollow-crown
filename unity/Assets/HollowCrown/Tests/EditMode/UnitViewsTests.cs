@@ -289,6 +289,39 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void Whom_an_ultimate_hits_shivers_beside_where_it_stands_and_only_it()
+        {
+            var match = new Match(MatchConfig.Standard(1, 3));
+            foreach (Unit u in new[] { match.Session.Team1[0], match.Session.Team2[0] }) u.Abilities.Learn(3); // theirs from the first
+            var hits = new HitScene();
+            var stops = new StopScene(new EffectLooks(Content, match.Wire));
+            int aside = 0, held = 0;
+            for (int tick = 0; tick < 5 * 60 * 30 && aside < 5; tick++)
+            {
+                match.Tick(_views, () =>
+                {
+                    match.History.TryGet((uint)match.Session.World.Tick, out Snapshot newest);
+                    hits.Update(match.Interpolator, match.Scene, newest, match.Session.Team1[0].Id);
+                    stops.Update(match.Interpolator, match.Scene, newest, hits);
+                    _views.Apply(match.Scene, match.Interpolator.RenderTick / 30, hits, default, stops);
+                    for (int i = 0; i < match.Scene.Count; i++)
+                    {
+                        SceneUnit u = match.Scene[i];
+                        _views.TryGet(u.Id, out UnitObject view);
+                        Transform t = view.Root.transform;
+                        Vector3 off = t.localPosition - MapSpace.ToWorld(u.Position);
+                        float shiver = u.Kind == UnitKind.Claimant ? stops.Shiver(u.Id) : 0f;
+                        if ((off - shiver * (t.localRotation * Vector3.right)).magnitude > 1e-4f) Assert.Fail($"{u.Kind} is {off} beside its place, shivering {shiver}");
+                        if (shiver != 0f) aside++;
+                        if (stops.Behind(u.Id) > 0f) held++;
+                    }
+                });
+            }
+            Debug.Log($"{aside} frames aside, {held} held, by tick {match.Session.World.Tick}");
+            Assert.That((aside >= 5, held > aside), Is.EqualTo((true, true)));
+        }
+
+        [Test]
         public void Who_only_went_out_of_sight_does_not_fall()
         {
             var match = new Match(MatchConfig.Standard(1, 3));

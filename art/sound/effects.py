@@ -212,14 +212,6 @@ def _(rg): return mix((0, 1, thud(rg, 68, 0.4, 0.5)), (0, 0.7, steel(rg, rg.unif
 def _(rg): return mix((0, 1, thud(rg, rg.uniform(80, 95), 0.25, 0.7)), (0, 0.6, wood(rg, 190, 0.05)), (0.01, 0.25, breath(rg, 0.2, False)))
 
 
-@sound("swing.blade", 4, -25)
-def _(rg): return slash(rg, rg.uniform(700, 1000), 0.2)
-
-
-@sound("swing.shot", 4, -23)
-def _(rg): return arrow(rg, rg.uniform(190, 250))
-
-
 @sound("swing.bulwark", 2, -18, 0.3, 1.2)
 def _(rg): return mix((0, 1, clunk(rg, 130)), (0.02, 0.8, twang(rg, D2, 0.6, 3)), (0.03, 0.6, slash(rg, 500, 0.4)))
 

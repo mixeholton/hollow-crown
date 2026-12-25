@@ -52,8 +52,10 @@ namespace HollowCrown.Tests
                 }
             }
             Assert.That(missing, Is.Empty);
-            foreach (Cue often in new[] { Cue.HitLevy, Cue.HitClaimant, Cue.HurtMe, Cue.Step, Cue.FallLevy, Cue.SwingBlade, Cue.SwingShot })
+            foreach (Cue often in new[] { Cue.HitLevy, Cue.HitClaimant, Cue.HurtMe, Cue.Step, Cue.FallLevy })
                 Assert.That(_view.Clips((int)often).Count, Is.GreaterThanOrEqualTo(3), often + " never sounds the same twice");
+            for (int i = 0; i < Content.Claimants.Count; i++)
+                Assert.That(_view.Clips(Book.OfAttack(Wire.ArchetypeIndex(Content.Claimants[i].Id))).Count, Is.EqualTo(3), Content.Claimants[i].Id);
             foreach (MusicLayer layer in Enum.GetValues(typeof(MusicLayer))) used.Add(MusicScene.Name(layer));
             Assert.That(Resources.LoadAll<AudioClip>(SoundView.Folder).Select(c => c.name).Where(n => !used.Contains(n)), Is.Empty);
         }

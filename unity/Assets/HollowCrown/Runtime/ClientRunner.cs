@@ -152,7 +152,7 @@ namespace HollowCrown.View
             // now. Not with the pointer on the panel or the map, where a click hits and casts nothing.
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             int meant = Controls.Controls?.Meant(Connection.Scene, aimed, ground, lean, Connection.Link.Hud.Stats) ?? -1;
-            Views.Apply(Connection.Scene, now, Connection.Hits, meant >= 0 ? Connection.Scene[meant].Id : UnitId.None);
+            Views.Apply(Connection.Scene, now, Connection.Hits, meant >= 0 ? Connection.Scene[meant].Id : UnitId.None, Connection.Stops);
             Meant?.Apply(Connection.Scene, meant);
             Structures?.Apply(Connection.Link.View, now, Connection.Hits);
             Field?.Apply(Connection.Field);

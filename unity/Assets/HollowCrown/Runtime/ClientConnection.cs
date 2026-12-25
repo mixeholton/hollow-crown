@@ -31,6 +31,7 @@ namespace HollowCrown.View
             Link = new ClientLink(content, Session);
             Scene = new UnitScene(new UnitLooks(content, wire));
             Looks = new EffectLooks(content, wire);
+            Stops = new StopScene(Looks);
             Field = new FieldScene(Looks);
             Casts = new CastScene(Looks);
             Arcs = new ArcScene(content, wire);
@@ -55,6 +56,8 @@ namespace HollowCrown.View
         public TowerScene Towers { get; }
         /// <summary>What shows that a hit landed, as of the last <see cref="Frame"/>.</summary>
         public HitScene Hits { get; } = new HitScene();
+        /// <summary>Who holds their breath as an ultimate hits, as of the last <see cref="Frame"/>.</summary>
+        public StopScene Stops { get; }
         public EffectLooks Looks { get; }
         /// <summary>What to tell the player over the game, as of the last <see cref="Frame"/>.</summary>
         public ClientNotice Notice { get; private set; }
@@ -76,6 +79,7 @@ namespace HollowCrown.View
             {
                 _reconnects = Session.Stats.Reconnects;
                 Hits.Reset(); // hurt while nobody looked
+                Stops.Reset();
             }
             Snapshot? newest = Session.Latest;
             Field.Update(Link.Interpolator, Scene, newest);
@@ -83,6 +87,7 @@ namespace HollowCrown.View
             Marks.Update(newest, Link.Interpolator.RenderTick);
             Arcs.Update(Scene, Casts, Marks);
             Hits.Update(Link.Interpolator, Scene, newest, Session.Claimant);
+            Stops.Update(Link.Interpolator, Scene, newest, Hits);
             Towers.Update(Scene, Session.Claimant, Link.Hud.AimedAtBy);
             Notice = ClientNotice.Of(Link, now);
             return drawn;

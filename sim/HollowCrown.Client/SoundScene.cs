@@ -197,7 +197,7 @@ namespace HollowCrown.Client
             if (k.Struck || u.ActAge < u.ActWindup) return;
             k.Struck = true;
             if (u.Kind == UnitKind.Structure) At(Cue.SwingBulwark, SoundRank.Ally, u.Position);
-            else if (u.Kind == UnitKind.Claimant) At(_book.Shoots(u.Archetype) ? Cue.SwingShot : Cue.SwingBlade, mine ? SoundRank.Mine : SoundRank.Ally, u.Position, mine ? 1f : 0.7f);
+            else if (u.Kind == UnitKind.Claimant) At(_book.OfAttack(u.Archetype), mine ? SoundRank.Mine : SoundRank.Ally, u.Position, mine ? 1f : 0.7f);
         }
 
         private void Walk(in SceneUnit u, ref Known k, bool mine)
@@ -227,7 +227,7 @@ namespace HollowCrown.Client
                 }
                 long off = c.Tick + c.Windup;
                 if (off <= before || off > _now) continue;
-                SoundRank rank = mine ? SoundRank.Mine : atMe ? SoundRank.Danger : foe && _book.IsUltimate(c.Ability) ? SoundRank.EnemyUltimate : SoundRank.Ally;
+                SoundRank rank = mine ? SoundRank.Mine : atMe ? SoundRank.Danger : foe && _looks[c.Ability].IsUltimate ? SoundRank.EnemyUltimate : SoundRank.Ally;
                 At(_book.OfAbility(c.Ability), rank, mine && me >= 0 && _looks[c.Ability].OnSelf ? units[me].Position : c.At, rank == SoundRank.Ally ? 0.75f : 1f);
                 if (atMe) _foughtAt = _now;
             }

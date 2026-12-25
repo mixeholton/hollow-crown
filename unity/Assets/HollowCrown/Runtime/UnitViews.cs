@@ -125,7 +125,8 @@ namespace HollowCrown.View
         /// <param name="now">The frame's time in seconds, for the clips.</param>
         /// <param name="hits">Who was just hurt; null for nobody.</param>
         /// <param name="meant">Whom a click would hit now, drawn lighter.</param>
-        public void Apply(UnitScene scene, double now, HitScene? hits = null, UnitId meant = default)
+        /// <param name="stops">Who holds their breath as an ultimate hits; null for nobody.</param>
+        public void Apply(UnitScene scene, double now, HitScene? hits = null, UnitId meant = default, StopScene? stops = null)
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
             _clips.Begin(now);
@@ -162,7 +163,8 @@ namespace HollowCrown.View
                 if (view.Kind == UnitKind.Unknown) Dress(view, in u, scene.Looks[u.Archetype].Id);
                 float flash = hits != null ? hits.Flash(u.Id) : 0f;
                 if (!meant.IsNone && u.Id == meant) flash = Mathf.Max(flash, MeantFlash);
-                Place(view, in u, now, flash);
+                if (stops == null || u.Kind != UnitKind.Claimant) Place(view, in u, now, flash, 0f);
+                else Place(view, stops.Held(in u), now, flash, stops.Shiver(u.Id));
                 Flash(view, Material(u), flash);
             }
         }
@@ -244,7 +246,7 @@ namespace HollowCrown.View
             else view.BodyMesh.sharedMesh = Body(id, u.Team);
         }
 
-        private void Place(UnitObject view, in SceneUnit u, double now, float flash)
+        private void Place(UnitObject view, in SceneUnit u, double now, float flash, float aside)
         {
             bool fresh = view.Kind == UnitKind.Unknown;
             view.Kind = u.Kind;
@@ -253,6 +255,7 @@ namespace HollowCrown.View
             // Facing is counter-clockwise from +X in the sim's plane; in the world that plane is x, z, so the direction
             // is (cos, 0, sin) and the rotation about +Y that turns +Z there.
             t.localRotation = Quaternion.LookRotation(new Vector3(Mathf.Cos(u.Facing), 0f, Mathf.Sin(u.Facing)), Vector3.up);
+            if (aside != 0f) t.localPosition += aside * (t.localRotation * Vector3.right);
 
             if (view.Model != null)
             {

@@ -124,7 +124,9 @@ if the enemy has it; F sharp, major, if your side does. The player hears who hol
 - **Where they come from:** made for the game, or licensed for it with the licence kept beside the file
   (`art/LICENCES.md`). Nothing taken from another game. **As built:** every sound and the whole music are worked out by
   the scripts in `art/sound` (`python art/sound/make.py`, with numpy and ffmpeg), so none has a licence to keep. A file's name is its sound's name
-  (`SoundBook`): an ability's own id, `cast.<claimant>` while one winds up, `music.<layer>`; `_1`, `_2` are variants.
+  (`SoundBook`): an ability's own id, `cast.<claimant>` while one winds up, `attack.<claimant>` as their own attack
+  lands or leaves the hand, `music.<layer>`; `_1`, `_2` are variants. The attack is the sound heard most, so it is the
+  tool of the trade, short, three times over, and strays in pitch: `art/sound/attacks.py`.
 
 ## 7. Not ours to use
 
