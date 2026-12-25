@@ -81,5 +81,6 @@ public class LaunchOptionsTests
     {
         Assert.That(LaunchOptions.Parse(new[] { "-hc-choose", "Nell" }).Choose, Is.EqualTo("claimant.nell"));
         Assert.That(LaunchOptions.Parse(System.Array.Empty<string>()).Choose, Is.Null);
+        Assert.That((LaunchOptions.Parse(new[] { "-hc-measure", "Costs.txt" }).Measure, LaunchOptions.Parse(System.Array.Empty<string>()).Measure), Is.EqualTo(("Costs.txt", (string?)null)));
     }
 }

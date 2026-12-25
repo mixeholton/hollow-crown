@@ -128,7 +128,7 @@ namespace HollowCrown.Server
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             _options = options ?? new ServerOptions();
             if (_options.FullSnapshotEveryTicks < 1) throw new ArgumentOutOfRangeException(nameof(options), "FullSnapshotEveryTicks");
-            _session = MatchFactory.Create(content, config);
+            _session = _options.Fight ? MatchFactory.Create(content, config, new TeamFight(content)) : MatchFactory.Create(content, config);
             _wire = new WireContent(content);
             _writer = new BitWriter(_buffer);
             TeamSize = _session.Team1.Count;
@@ -146,7 +146,7 @@ namespace HollowCrown.Server
             _bandwidth = new Bandwidth[2 * TeamSize];
             for (int i = 0; i < _bandwidth.Length; i++) _bandwidth[i] = new Bandwidth();
             for (int i = 0; i < _awaySince.Length; i++) _awaySince[i] = -1;
-            if (_options.RecordReplay) _recorder = new ReplayRecorder(_session, content, config, "server");
+            if (_options.RecordReplay && !_options.Fight) _recorder = new ReplayRecorder(_session, content, config, "server");
             if (_options.Bots != null)
             {
                 IBot[] inner = BotMatch.Seat(_session, content, config, _options.Bots);

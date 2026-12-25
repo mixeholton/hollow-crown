@@ -332,6 +332,8 @@ every public type has one-line doc comment saying what it owns.
 | Input latency | Click → move indicator → character turning in the same frame (predicted). |
 | Load | Match load ≤ 15 s on SSD. |
 
+Measured with `tools/play.sh --measure` (a staged fight that never ends, no window); method and results: [`PERFORMANCE.md`](PERFORMANCE.md).
+
 ### 4.1 Techniques that matter for this genre
 
 - **Minions (up to ~100 on screen):** GPU instancing with **vertex animation textures (VAT)** or GPU skinning

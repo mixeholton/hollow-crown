@@ -15,7 +15,7 @@ namespace HollowCrown.Server
     {
         public const string Usage =
             "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,... | --choose SECONDS] [--wait PLAYERS] [--ticks N] [--fast]\n" +
-            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
+            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input] [--fight]";
 
         public sealed class Options
         {
@@ -41,6 +41,8 @@ namespace HollowCrown.Server
             /// seats left are filled from the whole roster; −1: the line-ups are made here.
             /// </summary>
             public int Choose = -1;
+            /// <summary>One fight in the middle that never ends, to measure the game by, not to play.</summary>
+            public bool Fight;
             /// <summary>Seconds of match time between bandwidth lines (0: only the summary at the end).</summary>
             public int StatsEvery = 60;
         }
@@ -153,7 +155,7 @@ namespace HollowCrown.Server
         {
             var w = new StringWriter(CultureInfo.InvariantCulture);
             w.Write($"match: {server.World.Result} at tick {server.World.Tick} ({server.World.Tick / 1800.0:F1} min); " +
-                    $"worst tick {host.WorstTickMs:F2} ms, {host.DroppedTicks} ticks dropped, {server.Refused} messages refused");
+                    $"tick p50 {host.Times.Within(0.5):F2} ms, p99 {host.Times.Within(0.99):F2}, worst {host.Times.Worst:F2}; {host.DroppedTicks} ticks dropped, {server.Refused} messages refused");
             return w.ToString();
         }
 
@@ -161,6 +163,7 @@ namespace HollowCrown.Server
         {
             Bots = o.Bots ? (unit, seat, phase) => new UtilityBot(unit, seat, phase, BotProfile.For(o.Tier)) : (BotMatch.Factory?)null,
             WaitForPlayers = o.Choose < 0 ? o.Wait : 0, // whoever chose is in
+            Fight = o.Fight,
         };
 
         /// <summary>
@@ -188,6 +191,7 @@ namespace HollowCrown.Server
                     case "--no-bots": o.Bots = false; continue;
                     case "--fast": o.Fast = true; continue;
                     case "--stop-on-input": o.StopOnInput = true; continue;
+                    case "--fight": o.Fight = true; continue;
                 }
                 if (i + 1 >= args.Length) throw new ArgumentException($"{flag} needs a value");
                 string value = args[++i];
@@ -231,6 +235,7 @@ namespace HollowCrown.Server
                 }
             }
             if (o.Choose >= 0 && o.Picks.Length > 0) throw new ArgumentException("--pick chooses for the players, --choose lets them: not both");
+            if (o.Fight && o.Replay != null) throw new ArgumentException("--fight cannot be recorded: no replay plays it again");
             if (o.Wait > 2 * o.Size) throw new ArgumentException($"--wait {o.Wait}: a {o.Size}v{o.Size} has {2 * o.Size} seats");
             return o;
         }

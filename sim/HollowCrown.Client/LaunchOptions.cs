@@ -15,7 +15,7 @@ namespace HollowCrown.Client
     {
         public const int DefaultPort = 7770;
         public const string Usage =
-            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT";
+            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-measure FILE";
 
         private const string Own = "-hc-";
 
@@ -31,6 +31,9 @@ namespace HollowCrown.Client
         public string? Picture { get; private set; }
         /// <summary>How long into the match the picture is taken, in seconds.</summary>
         public int PictureAfter { get; private set; } = 20;
+
+        /// <summary>Where to write what the frames of the match cost (<see cref="FrameCosts"/>), after which the game ends; null to play.</summary>
+        public string? Measure { get; private set; }
 
         /// <summary>Whom the game chooses by itself where there is a page to choose on (a check of a build), as an id; null to let the player.</summary>
         public string? Choose { get; private set; }
@@ -53,6 +56,7 @@ namespace HollowCrown.Client
                     case "-hc-window": o.Window(Value()); break;
                     case "-hc-choose": o.Choose = "claimant." + Value().ToLowerInvariant(); break;
                     case "-hc-picture": o.Picture = Value(); break;
+                    case "-hc-measure": o.Measure = Value(); break;
                     case "-hc-picture-after": o.PictureAfter = Whole(flag, Value(), 0, 3600); break;
                     default:
                         if (Array.IndexOf(others, flag) < 0) throw new ArgumentException($"unknown option {flag}");

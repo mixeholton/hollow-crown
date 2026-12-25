@@ -46,7 +46,13 @@ namespace HollowCrown.View
             if (_options == null) return;
             ClientRunner runner = Start(_options);
             if (_options.Choose != null) runner.StartCoroutine(ChooseAlone(runner, _options.Choose, _options.Picture == null ? null : Path.ChangeExtension(_options.Picture, ".page.png")));
-            if (_options.Picture != null) runner.StartCoroutine(TakePicture(runner, _options.Picture, _options.PictureAfter, Application.Quit));
+            if (_options.Measure != null)
+                runner.StartCoroutine(FrameMeasure.Run(runner, _options, code =>
+                {
+                    if (code != 0 || _options.Picture == null) Application.Quit(code);
+                    else runner.StartCoroutine(TakePicture(runner, _options.Picture, 0, Application.Quit));
+                }));
+            else if (_options.Picture != null) runner.StartCoroutine(TakePicture(runner, _options.Picture, _options.PictureAfter, Application.Quit));
         }
 
         /// <summary>A client that joins as told, in the scene that is loaded.</summary>

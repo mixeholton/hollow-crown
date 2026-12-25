@@ -76,8 +76,12 @@ namespace HollowCrown.Sim.Levies
                 return;
             }
 
-            var start = team == TeamId.Team1 ? lane.Waypoints[0] : lane.Waypoints[lane.Waypoints.Length - 1];
-            Unit u = world.Units.Spawn(team, start, d.Radius);
+            SpawnAt(world, d, lane, team, minutes, team == TeamId.Team1 ? lane.Waypoints[0] : lane.Waypoints[lane.Waypoints.Length - 1]);
+        }
+
+        internal static void SpawnAt(World world, LevyDefinition d, Lane lane, TeamId team, int minutes, Core.Vec2 at)
+        {
+            Unit u = world.Units.Spawn(team, at, d.Radius);
             u.Role = UnitRole.Expendable;
             u.Archetype = d.Id;
             u.Stats.SetBase(StatId.MaxHealth, d.MaxHealth + d.HealthPerMinute * minutes);

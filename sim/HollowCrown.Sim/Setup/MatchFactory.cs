@@ -130,7 +130,8 @@ namespace HollowCrown.Sim.Setup
             new Vec2(0f, 0f), new Vec2(0f, 1.5f), new Vec2(0f, -1.5f), new Vec2(1.5f, 0.75f), new Vec2(1.5f, -0.75f),
         };
 
-        public static MatchSession Create(GameContent content, MatchConfig config)
+        /// <param name="extra">Systems beside the match's own (<see cref="TeamFight"/>); such a match is no longer what a replay can play again.</param>
+        public static MatchSession Create(GameContent content, MatchConfig config, params ISimSystem[] extra)
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (config == null) throw new ArgumentNullException(nameof(config));
@@ -153,7 +154,9 @@ namespace HollowCrown.Sim.Setup
 
             Unit[] team1 = SpawnTeam(world, content, map, TeamId.Team1, config.Team1);
             Unit[] team2 = SpawnTeam(world, content, map, TeamId.Team2, config.Team2);
-            return new MatchSession(world, new Match(world, Systems(content)), team1, team2);
+            var systems = new List<ISimSystem>(Systems(content));
+            systems.AddRange(extra);
+            return new MatchSession(world, new Match(world, systems), team1, team2);
         }
 
         /// <summary>Every system of a full match, in registration order (the match sorts them by phase).</summary>

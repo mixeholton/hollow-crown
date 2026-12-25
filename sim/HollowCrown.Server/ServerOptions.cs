@@ -11,6 +11,12 @@ namespace HollowCrown.Server
         public bool RecordReplay { get; set; } = true;
 
         /// <summary>
+        /// The whole match is one fight in the middle that never ends (<see cref="HollowCrown.Sim.Setup.TeamFight"/>), to measure a client by.
+        /// It cannot be recorded: <see cref="RecordReplay"/> does nothing.
+        /// </summary>
+        public bool Fight { get; set; }
+
+        /// <summary>
         /// A client with no acknowledged snapshot gets a full one this often, not every tick: it cannot use deltas
         /// yet, and a full snapshot every tick over the reliable channel would pile up behind a slow link.
         /// </summary>

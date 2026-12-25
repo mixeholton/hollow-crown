@@ -6,17 +6,21 @@
 # with --two there are two windows, one on each side, and both choose. One name: straight into the match as them. Two
 # names: a window for each. Bots are easy unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
 #   tools/play.sh --check   plays nothing: starts the same, without a window, and saves a picture 20 s into the match
+#   tools/play.sh --measure [WIDTHxHEIGHT]   plays nothing: a staged team fight without a window, and what its frames cost
+#                           (docs/PERFORMANCE.md); 2560x1440 unless told otherwise
 # Each match leaves its replay and its logs in playtests/ (ignored by git).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770 choose=0 two=0
-usage() { sed -n '4,9p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0 measure=
+usage() { sed -n '4,11p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
     --check) check=1; port=7771; shift ;;
     --two) two=1; shift ;;
+    --measure) check=1 port=7771 bots=hard measure=2560x1440; shift
+      case "${1:-}" in [0-9]*x[0-9]*) measure=$1; shift ;; esac ;;
     -*) usage ;;
     *) seats+=("$1"); shift ;;
   esac
@@ -24,6 +28,7 @@ done
 case "$bots" in easy|medium|hard) ;; *) usage ;; esac
 [ ${#seats[@]} -le 2 ] || usage
 [ "$two" -eq 0 ] || [ ${#seats[@]} -eq 0 ] || usage # with names there are as many windows as names
+[ -z "$measure" ] || [ ${#seats[@]} -gt 0 ] || seats=(vesper)
 if [ ${#seats[@]} -eq 0 ]; then
   # who they are is chosen in the game; a check chooses these by itself
   choose=1 seats=(nell)
@@ -52,8 +57,9 @@ windows() { command -v cygpath >/dev/null && cygpath -w "$1" || echo "$1"; } # a
 name="playtests/$(date +%Y-%m-%d_%H%M%S)"
 seed=$(( $(date +%s) % 100000 ))
 if [ "$choose" -eq 1 ]; then who=(--choose 0) up='^choosing: '; else who=(--pick "$(IFS=,; echo "${seats[*],,}")") up='^seats: '; fi
+if [ -n "$measure" ]; then kept=(--fight); else kept=(--replay "$(windows "$root/$name.hcr")"); fi
 coproc SERVER { exec dotnet "$(windows "$server")" --port "$port" --bots "$bots" --wait "${#seats[@]}" "${who[@]}" --seed "$seed" --stats-every 0 --stop-on-input \
-  --replay "$(windows "$root/$name.hcr")" --content "$(windows "$root/content")" > "$name.server.txt" 2>&1; }
+  "${kept[@]}" --content "$(windows "$root/content")" > "$name.server.txt" 2>&1; }
 server_pid=$SERVER_PID
 exec {to_server}>&"${SERVER[1]}"
 stop_server() { echo stop 2>/dev/null >&"$to_server" || true; wait "$server_pid" 2>/dev/null || true; }
@@ -80,6 +86,7 @@ play() {
   for i in "${!seats[@]}"; do
     options=(-hc-join "127.0.0.1:$port" -hc-seat "${places[$i]}" -logFile "$(windows "$root/$name.${seats[$i]}-$round.log")")
     [ ${#seats[@]} -eq 1 ] || options+=(-hc-window 1280x720)
+    [ -z "$measure" ] || options+=(-hc-window "$measure" -hc-measure "$(windows "$root/$name.costs.txt")")
     [ "$check$choose" != 11 ] || options+=(-hc-choose "${seats[$i]}")
     [ "$check" -eq 0 ] || options+=(-batchmode -hc-picture "$(windows "$root/$name.${seats[$i]}.png")")
     "$game" "${options[@]}" > /dev/null & # it writes its own log
@@ -103,6 +110,7 @@ if [ "$check" -eq 1 ]; then
     [ "$choose" -eq 0 ] || [ -f "$name.$seat.page.png" ] || code=1
     [ "$choose" -eq 0 ] || grep -q "^seats: .*$seat" "$name.server.txt" || code=1
   done
+  [ -z "$measure" ] || [ -s "$name.costs.txt" ] || code=1
   if [ "$code" -eq 0 ]; then echo "PLAY CHECK: PASS (pictures in playtests/)"; else echo "PLAY CHECK: FAIL"; exit 1; fi
   exit 0
 fi

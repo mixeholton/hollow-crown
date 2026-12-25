@@ -40,8 +40,8 @@ namespace HollowCrown.Server
         /// <summary>Ticks dropped because the host fell too far behind (paced runs only).</summary>
         public long DroppedTicks { get; private set; }
 
-        /// <summary>The slowest tick seen, in milliseconds (the server's own work, not the wait).</summary>
-        public double WorstTickMs { get; private set; }
+        /// <summary>How long the ticks took (the server's own work, not the wait).</summary>
+        public TickTimes Times { get; } = new TickTimes();
 
         /// <param name="paced">30 ticks a second; false runs ticks back to back, polling between each.</param>
         /// <param name="afterTick">Called after each tick on the host thread, for tests and logging.</param>
@@ -66,7 +66,7 @@ namespace HollowCrown.Server
                     long start = Stopwatch.GetTimestamp();
                     running = _server.Tick() && _server.World.Tick < maxTicks;
                     _transport.Flush();
-                    WorstTickMs = Math.Max(WorstTickMs, (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency);
+                    Times.Add((Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency);
                     afterTick?.Invoke(_server);
                     _transport.Poll();
                 }

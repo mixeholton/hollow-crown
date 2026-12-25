@@ -73,6 +73,9 @@ namespace HollowCrown.View
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
 
+        /// <summary>Told what each frame's time goes to while somebody measures it (<see cref="FrameMeasure"/>); null in play.</summary>
+        public FrameCosts? Costs { get; set; }
+
         /// <summary>Another server or seat than the scene's; before the object starts.</summary>
         /// <param name="seats">Where the seat is remembered, for the game started again; the game's own folder when null.</param>
         public void Join(string host, int port, TeamId team, int pick, string? seats = null)
@@ -140,25 +143,32 @@ namespace HollowCrown.View
         private void Update()
         {
             if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null || Shop == null || _hudInput == null) return;
+            Costs?.Begin();
             double now = Time.realtimeSinceStartupAsDouble;
             Vec2 ground = Vec2.Zero, lean = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             bool clicks = !_hudInput.Frame(Controls.Driver, Controls.Controls, Connection.Link.Hud, Screen.width, Screen.height);
             Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean, Connection.Link.Hud.Stats, Connection.Link.Hud);
+            Costs?.Lap(FramePart.Input);
             Connection.Frame(now);
+            Costs?.Lap(FramePart.Match);
             if (View != null) View.Shake = Connection.Hits.Shake;
             if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
             // Units and camera have moved since the input was taken: whom it means and the aim are drawn from where they are
             // now. Not with the pointer on the panel or the map, where a click hits and casts nothing.
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             int meant = Controls.Controls?.Meant(Connection.Scene, aimed, ground, lean, Connection.Link.Hud.Stats) ?? -1;
+            Costs?.Lap(FramePart.Input);
             Views.Apply(Connection.Scene, now, Connection.Hits, meant >= 0 ? Connection.Scene[meant].Id : UnitId.None, Connection.Stops);
             Meant?.Apply(Connection.Scene, meant);
+            Costs?.Lap(FramePart.Units);
             Structures?.Apply(Connection.Link.View, now, Connection.Hits);
             Field?.Apply(Connection.Field);
             Casts?.Apply(Connection.Casts);
+            Costs?.Lap(FramePart.World);
             _motes?.Update(Connection.Link.Interpolator, Connection.Scene, Connection.Field, Connection.Casts, Connection.Hits, View?.Rig.Focus ?? Vec2.Zero);
             if (_motes != null) Motes?.Apply(_motes);
+            Costs?.Lap(FramePart.Motes);
             Towers?.Apply(Connection.Towers, now);
             Arcs?.Apply(Connection.Arcs);
             Grey?.Apply(Connection.Link.Hud.IsShown && Connection.Link.Hud.IsDead, now);
@@ -167,6 +177,7 @@ namespace HollowCrown.View
             Passages?.Apply(Connection.Link.View.News);
             Marker.Apply(Controls.Marker, now);
             Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground, lean) ?? default);
+            Costs?.Lap(FramePart.World);
             Hud.Apply(Connection.Link.Hud, now);
             Danger?.Apply(Connection.Link.Hud);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team, Connection.Link.Hud);
@@ -178,7 +189,9 @@ namespace HollowCrown.View
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
             Notice?.Apply(Connection.Notice);
             Choosing(now);
+            Costs?.Lap(FramePart.Panel);
             Listen();
+            Costs?.Lap(FramePart.Sound);
         }
 
         /// <summary>The page comes with the server's first word that it gathers, and goes once the match has let the player in.</summary>
