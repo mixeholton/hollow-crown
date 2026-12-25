@@ -30,7 +30,7 @@ namespace HollowCrown.Server
         private readonly Dictionary<int, NetPeer> _peers = new Dictionary<int, NetPeer>();
         private readonly byte[] _receive = new byte[64 * 1024];
         private readonly int _maxConnections;
-        private MatchServer? _server;
+        private IServerEvents? _server;
 
         /// <param name="maxConnections">Connections accepted at once: the seats, and a few spare for refusals.</param>
         public LiteNetTransport(int maxConnections)
@@ -69,11 +69,14 @@ namespace HollowCrown.Server
         public int Connections => _manager.ConnectedPeersCount;
 
         /// <summary>Starts listening on <paramref name="port"/> (0 for any free port) and sends events to <paramref name="server"/>.</summary>
-        public void Start(MatchServer server, int port)
+        public void Start(IServerEvents server, int port)
         {
             _server = server ?? throw new ArgumentNullException(nameof(server));
             if (!_manager.Start(port)) throw new InvalidOperationException($"could not listen on port {port}");
         }
+
+        /// <summary>From now on events go to <paramref name="server"/>: the match, once everybody has chosen.</summary>
+        public void Serve(IServerEvents server) => _server = server ?? throw new ArgumentNullException(nameof(server));
 
         /// <summary>Hands every event that has arrived to the server, on this thread.</summary>
         public void Poll() => _manager.PollEvents();

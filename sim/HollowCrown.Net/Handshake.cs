@@ -26,8 +26,9 @@ namespace HollowCrown.Net
         /// 19: which Levies and monsters were killed just now, for showing them fall.
         /// 20: which spells an own Claimant has chosen, and choosing them.
         /// 21: an own Claimant's role, and taking one; what it does to monsters.
+        /// 24: choosing a Claimant before the match (<see cref="Choosing"/>, <see cref="Choice"/>).
         /// </summary>
-        public const uint Version = 23;
+        public const uint Version = 24;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;
@@ -84,6 +85,10 @@ namespace HollowCrown.Net
             w.WriteBits(Session, 32);
             return !w.Overflowed;
         }
+
+        /// <summary>What is wrong with who sends it, whatever seat it asks for: another version or other content; or nothing.</summary>
+        public RefusalReason Flaw(ulong fingerprint) =>
+            Version != Protocol.Version ? RefusalReason.Version : Fingerprint != fingerprint ? RefusalReason.Content : RefusalReason.None;
 
         /// <summary>False on anything malformed; never throws.</summary>
         public bool TryRead(BitReader r)

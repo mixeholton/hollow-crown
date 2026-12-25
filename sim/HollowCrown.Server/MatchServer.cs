@@ -59,7 +59,7 @@ namespace HollowCrown.Server
     /// does. Deltas go over the unreliable channel; full snapshots, deltas too big for one datagram, and the last tick's go reliable.
     /// Single-threaded: the host polls the transport, then calls <see cref="Tick"/>, 30 times a second.
     /// </summary>
-    public sealed class MatchServer
+    public sealed class MatchServer : IServerEvents
     {
         private sealed class Peer
         {
@@ -310,10 +310,8 @@ namespace HollowCrown.Server
         private void Greet(Peer p, byte[] data, int count)
         {
             _reader.Reset(data, count);
-            RefusalReason reason = RefusalReason.None;
-            if (!_hello.TryRead(_reader)) reason = RefusalReason.Malformed;
-            else if (_hello.Version != Protocol.Version) reason = RefusalReason.Version;
-            else if (_hello.Fingerprint != _wire.Fingerprint) reason = RefusalReason.Content;
+            RefusalReason reason = _hello.TryRead(_reader) ? _hello.Flaw(_wire.Fingerprint) : RefusalReason.Malformed;
+            if (reason != RefusalReason.None) { }
             else if (World.IsOver) reason = RefusalReason.MatchOver;
             else if (_hello.Pick >= TeamSize) reason = RefusalReason.NoSuchSeat;
             // A seat once claimed is its holder's: only its token takes it, even while the old connection lingers

@@ -53,6 +53,9 @@ internal sealed class Loopback : IServerTransport
     private readonly Pcg32 _random = new Pcg32(11, 5);
 
     public MatchServer? Server { get; set; }
+    /// <summary>Who serves the connections before the match does; the match once it is null.</summary>
+    public IServerEvents? First { get; set; }
+    private IServerEvents Events => First ?? Server!;
     /// <summary>Percent of unreliable messages lost, each way.</summary>
     public int LossPercent { get; set; }
     /// <summary>Delivers each pump's unreliable snapshots newest first, so every older one arrives late.</summary>
@@ -94,7 +97,7 @@ internal sealed class Loopback : IServerTransport
         Link link = _links.Find(l => l.Session == session)!;
         if (!link.Up) return;
         link.Up = false;
-        Server!.OnDisconnected(link.Peer);
+        Events.OnDisconnected(link.Peer);
         session.OnDisconnected(null, 0);
     }
 
@@ -108,7 +111,7 @@ internal sealed class Loopback : IServerTransport
             {
                 if (link.Up || link.Session!.State != ClientState.Connecting) continue;
                 link.Up = true;
-                Server!.OnConnected(link.Peer);
+                Events.OnConnected(link.Peer);
                 link.Session.OnConnected();
                 any = true;
             }
@@ -116,7 +119,7 @@ internal sealed class Loopback : IServerTransport
             _toServer.RemoveAll(m => m.Due <= Now);
             foreach (var (peer, data, count, _) in toServer)
             {
-                Server!.OnReceived(peer, data, count);
+                Events.OnReceived(peer, data, count);
                 if (data.Length == BufferBytes) _free.Push(data);
                 any = true;
             }
@@ -144,7 +147,7 @@ internal sealed class Loopback : IServerTransport
                 Link? link = _links.Find(l => l.Peer == peer);
                 if (link == null || !link.Up) continue;
                 link.Up = false;
-                Server!.OnDisconnected(peer);
+                Events.OnDisconnected(peer);
                 link.Session!.OnDisconnected(data, data?.Length ?? 0);
                 any = true;
             }

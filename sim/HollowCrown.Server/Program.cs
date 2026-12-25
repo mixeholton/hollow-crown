@@ -14,7 +14,7 @@ namespace HollowCrown.Server
     public static class Program
     {
         public const string Usage =
-            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,...] [--wait PLAYERS] [--ticks N] [--fast]\n" +
+            "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,... | --choose SECONDS] [--wait PLAYERS] [--ticks N] [--fast]\n" +
             "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
 
         public sealed class Options
@@ -36,6 +36,11 @@ namespace HollowCrown.Server
             public string? Content;
             /// <summary>Claimants that must be in the match; the standard line-ups give up the seats of their roles.</summary>
             public string[] Picks = Array.Empty<string>();
+            /// <summary>
+            /// The players choose in the game before the match is made, this many seconds long (0: as long as they like), and the
+            /// seats left are filled from the whole roster; −1: the line-ups are made here.
+            /// </summary>
+            public int Choose = -1;
             /// <summary>Seconds of match time between bandwidth lines (0: only the summary at the end).</summary>
             public int StatsEvery = 60;
         }
@@ -66,10 +71,11 @@ namespace HollowCrown.Server
                 return 2;
             }
             using var transport = new LiteNetTransport(maxConnections: 2 * o.Size + 4);
-            var server = new MatchServer(content, config, transport, MatchOptions(o));
+            var choosing = o.Choose < 0 ? null : new ChoosingServer(content, transport, new ChoosingOptions { TeamSize = o.Size, Seed = o.Seed, WaitForPlayers = Math.Max(1, o.Wait), Seconds = o.Choose });
+            MatchServer? server = choosing == null ? new MatchServer(content, config, transport, MatchOptions(o)) : null;
             // A bad link on purpose goes through a proxy in front of the server: clients connect to the proxy.
             bool simulated = o.MaxLatency > 0 || o.Loss > 0;
-            transport.Start(server, simulated ? 0 : o.Port);
+            transport.Start((IServerEvents?)choosing ?? server!, simulated ? 0 : o.Port);
             using LinkProxy? proxy = simulated
                 ? new LinkProxy(new IPEndPoint(IPAddress.Loopback, transport.Port), o.Port, o.MinLatency, o.MaxLatency, o.Loss, o.Seed)
                 : null;
@@ -77,7 +83,8 @@ namespace HollowCrown.Server
                               $"key {LiteNetTransport.Key}" + (o.Fast ? ", unpaced" : ", 30 Hz") +
                               (proxy != null ? $", through a link of {o.MinLatency}-{o.MaxLatency} ms each way and {o.Loss}% loss" : "") +
                               (o.Wait > 0 ? $"; waiting for {o.Wait} player{(o.Wait == 1 ? "" : "s")}" : ""));
-            Console.WriteLine(Seats(config));
+            if (choosing == null) Console.WriteLine(Seats(config));
+            else Console.WriteLine("choosing: in the game" + (o.Choose == 0 ? "" : $", {o.Choose} s"));
 
             using var cancel = new CancellationTokenSource();
             Console.CancelKeyPress += (_, e) =>
@@ -86,16 +93,25 @@ namespace HollowCrown.Server
                 cancel.Cancel();
             };
             if (o.StopOnInput) StopWith(Console.In, cancel);
-            var host = new ServerHost(server, transport);
-            var bandwidth = new BandwidthLog(server, transport);
+            if (choosing != null)
+            {
+                if (!ServerHost.Gather(choosing, transport, cancel.Token)) return 0;
+                config = choosing.Config();
+                server = new MatchServer(content, config, transport, MatchOptions(o));
+                transport.Serve(server);
+                choosing.HandOver(server);
+                Console.WriteLine(Seats(config));
+            }
+            var host = new ServerHost(server!, transport);
+            var bandwidth = new BandwidthLog(server!, transport);
             long every = (long)o.StatsEvery * ServerHost.TicksPerSecond;
             host.Run(o.Ticks, paced: !o.Fast, cancel.Token, TimeSpan.FromSeconds(1), s =>
             {
-                if (o.Wait > 0 && s.World.Tick == 1) Console.WriteLine($"match: begun with {s.Players} in");
+                if ((o.Wait > 0 || choosing != null) && s.World.Tick == 1) Console.WriteLine($"match: begun with {s.Players} in");
                 foreach (string line in StatsLines(bandwidth, s.World.Tick, every)) Console.WriteLine(line);
             });
 
-            Console.WriteLine(Summary(server, host));
+            Console.WriteLine(Summary(server!, host));
             foreach (string line in bandwidth.Final()) Console.WriteLine(line);
             if (proxy != null)
             {
@@ -105,7 +121,7 @@ namespace HollowCrown.Server
             }
             if (o.Replay != null)
             {
-                Replay replay = server.FinishReplay();
+                Replay replay = server!.FinishReplay();
                 using FileStream file = File.Create(o.Replay);
                 replay.Write(file);
                 Console.WriteLine($"replay: {o.Replay} ({replay.Commands.Count} commands)");
@@ -144,7 +160,7 @@ namespace HollowCrown.Server
         public static ServerOptions MatchOptions(Options o) => new ServerOptions
         {
             Bots = o.Bots ? (unit, seat, phase) => new UtilityBot(unit, seat, phase, BotProfile.For(o.Tier)) : (BotMatch.Factory?)null,
-            WaitForPlayers = o.Wait,
+            WaitForPlayers = o.Choose < 0 ? o.Wait : 0, // whoever chose is in
         };
 
         /// <summary>
@@ -209,10 +225,12 @@ namespace HollowCrown.Server
                         break;
                     case "--content": o.Content = value; break;
                     case "--pick": o.Picks = value.Split(',', StringSplitOptions.RemoveEmptyEntries); break;
+                    case "--choose": o.Choose = Whole(flag, value, 0, Net.Choosing.MostSeconds); break;
                     case "--stats-every": o.StatsEvery = Whole(flag, value, 0, 3600); break;
                     default: throw new ArgumentException($"unknown option {flag}");
                 }
             }
+            if (o.Choose >= 0 && o.Picks.Length > 0) throw new ArgumentException("--pick chooses for the players, --choose lets them: not both");
             if (o.Wait > 2 * o.Size) throw new ArgumentException($"--wait {o.Wait}: a {o.Size}v{o.Size} has {2 * o.Size} seats");
             return o;
         }

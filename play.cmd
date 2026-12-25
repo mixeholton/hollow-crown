@@ -1,5 +1,6 @@
 @echo off
-rem Play a match on this computer: double-click, or "play.cmd vesper quill" for two windows (docs/PLAYTEST.md).
+rem Play a match on this computer: double-click and choose who you are, "play.cmd vesper" to go straight in,
+rem "play.cmd vesper quill" or "play.cmd --two" for two windows (docs/PLAYTEST.md).
 setlocal
 set "BASH="
 for /f "delims=" %%g in ('where git 2^>nul') do if not defined BASH (

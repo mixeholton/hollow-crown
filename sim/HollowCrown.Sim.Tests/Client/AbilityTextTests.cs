@@ -151,7 +151,7 @@ public class AbilityTextTests
     [TestCase("wilmot.up_again", "You go down and come up out of the one of your graves nearest to the spot, up to 14 m from you, and it is filled in. There, enemies within 2.6 m of you take 60 (60 + 2% max health) magic damage. You gain a shield of 60 (60 + 4% max health) for 3 s. Without a grave in reach, or while you cannot move, nothing happens.")]
     [TestCase("isolde.thread", "The target takes 55 (55 + 35% ability power) magic damage and is tied to the nearest other enemy within 6 m of it, a Claimant if there is one, for 5 s: 30% of what hurts one hurts the other too, until they are over 8 m apart.")]
     [TestCase("isolde.draw_tight", "Everyone you have tied is thrown together with the one at the other end of the thread, which is gone, and takes 50 (50 + 35% ability power) magic damage and is stunned for 0.7 s. You have +20% move speed for 2 s.")]
-    [TestCase("fulk.loose", "The target takes 40 (40 + 50% attack damage) physical damage. Your hawk sits on it for 7 s, or until struck 2 times: your side sees 3 m around it, and it strikes with each of your attacks.")]
+    [TestCase("fulk.loose", "The target takes 50 (50 + 50% attack damage) physical damage. Your hawk sits on it for 7 s, or until struck 2 times: your side sees 3 m around it, and it strikes with each of your attacks.")]
     [TestCase("agnes.guards", "The ally has +12% move speed for 2 s and has your bees about it for 5 s: at most every 0.8 s, whoever hurts it from within 8 m takes 22 (22 + 12% ability power) magic damage and is slowed by 20% for 1 s.")]
     [TestCase("agnes.the_whole_hive", "You and allies within 6 m are healed for 90 (90 + 40% ability power) and have your bees about them for 6 s: at most every 0.6 s, whoever hurts one of them from within 8 m takes 35 (35 + 15% ability power) magic damage and is slowed by 30% for 1 s.")]
     public void What_the_fifth_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
@@ -192,7 +192,8 @@ public class AbilityTextTests
 
     [TestCase("hugh.spoke", "Enemies on a line of 3 m take 60 (60 + 60% attack damage) physical damage and take 5 physical damage more for each metre of your run, which is spent. From a full run, they are stunned for 0.8 s.")]
     [TestCase("hugh.grease", "For 3 s neither a turn nor standing still costs you your run. You have +20% move speed for 3 s.")]
-    [TestCase("hugh.iron_tyre", "You gain a shield of 70 (70 + 4% max health) for 3 s. Enemies within 2.6 m take 40 (40 + 40% attack damage) physical damage.")]
+    [TestCase("emeric.rod", "Enemies within 1.6 m of the spot take 30 (30 + 20% ability power) magic damage. You stand an iron rod there for 20 s, or until struck 2 times. Of more than 3 the oldest goes.")]
+    [TestCase("hugh.iron_tyre", "You gain a shield of 80 (80 + 4% max health) for 3 s. Enemies within 2.6 m take 40 (40 + 40% attack damage) physical damage.")]
     [TestCase("hugh.the_great_wheel", "For 5 s you roll as if from a full run, and no blow uses it up. You have +20% move speed for 5 s. Enemies within 3.2 m take 100 (100 + 50% attack damage) physical damage.")]
     [TestCase("nell.billhook", "Enemies on a line of 2.6 m take 60 (60 + 75% attack damage) physical damage.")]
     [TestCase("nell.snare", "You set a snare there for 45 s. After 0.6 s a snare holds the first enemy Claimant or beast to tread in it. Enemies see it only from 3 m, and one blow breaks it. Of more than 8 the oldest goes.")]

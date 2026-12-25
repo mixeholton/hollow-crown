@@ -16,6 +16,7 @@ namespace HollowCrown.View
     /// frame the player's input goes first, against the scene as last drawn (what the player saw when clicking), so
     /// the commands leave with this frame's input message; then the client runs, the camera moves with the own Claimant
     /// and the units, the Crown, the click marker and the player's panel are drawn; a click on the panel is no order.
+    /// While the match gathers the page to choose a Claimant on lies over all of it, and clicks are the page's.
     /// The pointer is kept in the window, so its edges pan. It runs on in the background: a client that stood still while
     /// its player looks at another window would lose its connection within seconds.
     /// </summary>
@@ -62,6 +63,13 @@ namespace HollowCrown.View
         private SoundScene? _sounds;
         private readonly MusicScene _music = new MusicScene();
         private HudInput? _hudInput;
+        private GameContent? _content;
+        private GreyboxMaterials? _materials;
+        private VisualElement? _root;
+        private ClaimantPortraits? _portraits;
+        /// <summary>The page a Claimant is chosen on, and what stands on it: there while the match gathers, null without.</summary>
+        public ChooseView? Choose { get; private set; }
+        public ChoosePage? Page { get; private set; }
         /// <summary>Null without a camera in the scene.</summary>
         public PlayerCamera? View { get; private set; }
 
@@ -119,6 +127,7 @@ namespace HollowCrown.View
             _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score);
             _sounds = new SoundScene(new SoundBook(content, new WireContent(content)), Connection.Looks);
             Sound = new SoundView(transform, _sounds.Book, _map);
+            (_content, _materials, _root) = (content, materials, root);
             Cursor.lockState = CursorLockMode.Confined;
         }
 
@@ -168,7 +177,39 @@ namespace HollowCrown.View
             Score?.Apply(Connection.Link.Score);
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
             Notice?.Apply(Connection.Notice);
+            Choosing(now);
             Listen();
+        }
+
+        /// <summary>The page comes with the server's first word that it gathers, and goes once the match has let the player in.</summary>
+        private void Choosing(double now)
+        {
+            ClientState state = Connection!.Session.State;
+            if (state == ClientState.Choosing)
+            {
+                if (Choose == null) OpenPage();
+                Choose!.Screen.style.display = DisplayStyle.Flex;
+                Choose.Frame(Controls!.Driver, Connection.Session, Screen.width, Screen.height, now);
+            }
+            else if (state == ClientState.Joined) ClosePage();
+            else if (Choose != null) Choose.Screen.style.display = DisplayStyle.None; // the notice says what is wrong
+        }
+
+        private void OpenPage()
+        {
+            Material side = _materials!.ForTeam(_team)!;
+            _portraits = new ClaimantPortraits(transform, Views!, side, _team);
+            Page = new ChoosePage(_content!, new WireContent(_content!));
+            Choose = new ChooseView(_root!, Page, _portraits, Connection!.Scene.Looks, _map!);
+        }
+
+        private void ClosePage()
+        {
+            Choose?.Screen.RemoveFromHierarchy();
+            Choose = null;
+            Page = null;
+            _portraits?.Dispose();
+            _portraits = null;
         }
 
         /// <summary>What is heard: things on the map from where the camera looks.</summary>
@@ -191,6 +232,7 @@ namespace HollowCrown.View
             Cursor.lockState = CursorLockMode.None;
             View = null;
             _hudInput = null;
+            ClosePage();
             Sound?.Dispose();
             Sound = null;
             _sounds = null;

@@ -43,6 +43,15 @@ public class EmericTests
     }
 
     [Test]
+    public void A_rod_strikes_where_it_comes_down()
+    {
+        Unit under = _rig.Foe(6f), beside = _rig.Foe(8.5f), friend = _rig.Friend(6.5f);
+        Set(V(6f));
+        Assert.That(Rods(), Has.Count.EqualTo(1));
+        Assert.That((under.Health, beside.Health, friend.Health == friend.Stats.Get(StatId.MaxHealth)), Is.EqualTo((4970f, 5000f, true)));
+    }
+
+    [Test]
     public void It_runs_from_him_to_each_rod_and_between_the_rods_and_strikes_each_once()
     {
         Set(V(6f));

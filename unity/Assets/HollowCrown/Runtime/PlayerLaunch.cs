@@ -45,6 +45,7 @@ namespace HollowCrown.View
         {
             if (_options == null) return;
             ClientRunner runner = Start(_options);
+            if (_options.Choose != null) runner.StartCoroutine(ChooseAlone(runner, _options.Choose, _options.Picture == null ? null : Path.ChangeExtension(_options.Picture, ".page.png")));
             if (_options.Picture != null) runner.StartCoroutine(TakePicture(runner, _options.Picture, _options.PictureAfter, Application.Quit));
         }
 
@@ -59,6 +60,24 @@ namespace HollowCrown.View
             runner.Join(options.Host, options.Port, options.Team, options.Pick, seats);
             holder.SetActive(true);
             return runner;
+        }
+
+        /// <summary>
+        /// Chooses without a player: once the page and everybody's portrait stand there, it saves a picture of it if
+        /// <paramref name="file"/> is one, looks at <paramref name="claimant"/> and says the last word.
+        /// </summary>
+        public static IEnumerator ChooseAlone(ClientRunner runner, string claimant, string? file)
+        {
+            while (runner.Choose == null || !runner.Choose.IsWhole) yield return null;
+            ChoosePage page = runner.Page!;
+            for (int i = 0; i < page.Count; i++)
+                if (page[i].Definition.Id == claimant) page.Look(i, runner.Connection!.Session);
+            if (page[page.Looked].Definition.Id != claimant) Debug.LogError($"Hollow Crown: {claimant} cannot be chosen");
+            yield return null;
+            if (file != null)
+                yield return Draw(runner, file, () => runner.Choose?.Craft.worldBound ?? default, (draws, letters) =>
+                    Debug.Log($"Hollow Crown: the page to choose on; {(letters ? "letters" : "NO LETTERS")} after {draws} draws; picture saved ({file})"));
+            page.Press(runner.Connection!.Session);
         }
 
         /// <summary>
@@ -86,7 +105,16 @@ namespace HollowCrown.View
                 frames++;
                 yield return null;
             }
+            yield return Draw(runner, file, () => runner.Hud!.Clock.worldBound, (draws, letters) =>
+            {
+                Debug.Log($"Hollow Crown: {frames} frames in {after} s of the match, {runner.Views!.Live} units drawn; {(letters ? "letters" : "NO LETTERS")} after {draws} draws; picture saved ({file})");
+                done(letters ? 0 : 6);
+            });
+        }
 
+        /// <summary>The world and the panel over it as a file, drawn until the label at <paramref name="label"/> has its letters.</summary>
+        private static IEnumerator Draw(ClientRunner runner, string file, Func<Rect> label, Action<int, bool> done)
+        {
             Camera camera = Camera.main!;
             UIDocument document = runner.GetComponentInChildren<UIDocument>();
             PanelSettings before = document.panelSettings, settings = UnityEngine.Object.Instantiate(before);
@@ -110,7 +138,7 @@ namespace HollowCrown.View
                 RenderTexture.active = target;
                 picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
                 RenderTexture.active = active;
-                letters = draws >= 5 && HasLetters(picture, runner.Hud!.Clock.worldBound);
+                letters = draws >= 5 && HasLetters(picture, label());
             }
             File.WriteAllBytes(file, picture.EncodeToPNG());
             camera.targetTexture = null;
@@ -119,8 +147,7 @@ namespace HollowCrown.View
             UnityEngine.Object.Destroy(picture);
             UnityEngine.Object.Destroy(world);
             UnityEngine.Object.Destroy(target);
-            Debug.Log($"Hollow Crown: {frames} frames in {after} s of the match, {runner.Views!.Live} units drawn; {(letters ? "letters" : "NO LETTERS")} after {draws} draws; picture saved ({file})");
-            done(letters ? 0 : 6);
+            done(draws, letters);
         }
 
         /// <summary>Whether anything as bright as text stands inside this dark label.</summary>

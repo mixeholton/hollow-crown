@@ -135,6 +135,28 @@ namespace HollowCrown.Tests
             Assert.That(_runner.Connection!.Session.State, Is.EqualTo(ClientState.Joined), "it plays on");
         }
 
+        /// <summary>As tools/play.sh starts it without a name: the page, a click on a portrait, the button, and the match with them.</summary>
+        [UnityTest, Timeout(60_000)]
+        public IEnumerator Without_a_name_the_player_chooses_on_the_page_and_plays_them()
+        {
+            _server = TestServer.Start(Port, size: 5, wait: 1, choose: true);
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            yield return StartGame(Port, TeamId.Team1, 0);
+            yield return Until(10, "the page, with everybody's portrait", () => _runner!.Choose is { IsWhole: true });
+            ChoosePage page = _runner!.Page!;
+            int maud = Enumerable.Range(0, page.Count).Single(i => page[i].Definition.Id == "claimant.maud");
+            yield return null;
+            yield return Click(_runner.Choose!.Tile(maud).worldBound.center, _mouse.leftButton);
+            yield return Until(5, "the server has her down", () => page.Chosen == maud);
+            Assert.That((_runner.Choose.Name.text, _runner.Hud!.Shown), Is.EqualTo(("Maud", false)));
+            yield return Click(_runner.Choose.Button.worldBound.center, _mouse.leftButton);
+            yield return InTheMatch();
+            Assert.That((_runner.Choose, _runner.Page), Is.EqualTo(((ChooseView?)null, (ChoosePage?)null)), "the page is gone");
+            UnitScene scene = _runner.Connection!.Scene;
+            int me = Enumerable.Range(0, scene.Count).Single(i => scene[i].Id == _runner.Connection.Session.Claimant);
+            Assert.That(scene.Looks[scene[me].Archetype].Id, Is.EqualTo("claimant.maud"));
+        }
+
         private static IEnumerator Until(double seconds, string what, Func<bool> done, Action? everyFrame = null)
         {
             double end = Now + seconds;
@@ -158,7 +180,7 @@ namespace HollowCrown.Tests
 
         private IEnumerator Click(Vector2 place, ButtonControl button)
         {
-            Rect whole = _runner!.Hud!.Screen.worldBound;
+            Rect whole = _runner!.Hud!.Screen.parent.worldBound; // the document's root: the panel itself is hidden while one chooses
             var pixel = new Vector2((place.x - whole.x) / whole.width * Screen.width, (1f - (place.y - whole.y) / whole.height) * Screen.height);
             Set(_mouse.position, pixel, queueEventOnly: true);
             yield return null;

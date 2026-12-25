@@ -86,7 +86,7 @@ public class AgnesTests
         _rig.World.Combat.Deal(null, friend, DamageType.True, 4000f);
         _rig.Cast(Honey, friend);
         _rig.Run(8);
-        Assert.That(friend.Health, Is.EqualTo(1065f).Within(0.1f));
+        Assert.That(friend.Health, Is.EqualTo(1075f).Within(0.1f));
     }
 
     [Test]

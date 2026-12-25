@@ -126,6 +126,7 @@ namespace HollowCrown.Editor
             passages.Dispose();
             structures.Dispose(); // a fight has its own
             Object.DestroyImmediate(root);
+            Choosing(camera, content, view.Materials);
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             Shot(camera, 1920, 1080, "shop.png", target => HudShot.Draw(content, target, shop: true));
             Shot(camera, 1920, 1080, "says-vesper.png", target => HudShot.Draw(content, target, rests: 3, who: "claimant.vesper"));
@@ -152,6 +153,20 @@ namespace HollowCrown.Editor
             PlayerCamera.Look(camera, new Vec2(66f, 22f));
             Cost(camera, "the orchard");
             view.Clear();
+        }
+
+        /// <summary>The page to choose a Claimant on alone (tools/unity.sh shot choose): looked at a painted body, and at a model.</summary>
+        public static void ShotChoosing()
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var view = Object.FindAnyObjectByType<MapView>();
+            Choosing(Camera.main, ContentSource.Load(), view.Materials);
+        }
+
+        private static void Choosing(Camera camera, GameContent content, GreyboxMaterials materials)
+        {
+            foreach (string id in new[] { "claimant.wilmot", "claimant.vesper" })
+                Shot(camera, 1920, 1080, $"choose-{id.Substring(id.IndexOf('.') + 1)}.png", target => ChooseShot.Draw(content, materials, target, id));
         }
 
         /// <summary>Logs what one picture costs at 1920 x 1080, drawing and all: many in a row, and the last one read back.</summary>

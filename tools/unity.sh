@@ -11,6 +11,7 @@
 #                          score.png the scoreboard and the kill feed, model-NAME.png and model-NAME-play.png each
 #                          model in all its clips, close by and as a player sees it,
 #                          aim.png abilities being aimed (needs a GPU)
+#                          tools/unity.sh shot choose draws choose-NAME.png alone, the page to choose a Claimant on
 #   tools/unity.sh players builds Windows players (IL2CPP, Mono) into unity/Builds and plays the golden replays in
 #                          each: PASS when the IL2CPP player plays them to the server's hashes (needs the VS C++ tools)
 #   tools/unity.sh player  builds the IL2CPP player alone, for playing (tools/play.sh does it when needed)
@@ -58,7 +59,9 @@ case "${1:-test}" in
     echo "UNITY SETUP: PASS"
     ;;
   shot)
-    "$unity" -batchmode -projectPath "$root/unity" -executeMethod HollowCrown.Editor.GreyboxScene.Shot -quit -logFile "$logs/shot.log"
+    # everything (ten minutes), or with "choose" the page to choose a Claimant on alone
+    method=$([ "${2:-}" = choose ] && echo ShotChoosing || echo Shot)
+    "$unity" -batchmode -projectPath "$root/unity" -executeMethod "HollowCrown.Editor.GreyboxScene.$method" -quit -logFile "$logs/shot.log"
     grep -h "Hollow Crown:" "$logs/shot.log"
     echo "UNITY SHOT: PASS"
     ;;

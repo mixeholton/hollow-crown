@@ -1,27 +1,34 @@
 #!/usr/bin/env bash
 # A match on this computer, played by hand (docs/PLAYTEST.md): a server with bots in every seat but yours, and the game
 # in your seat. On Windows play.cmd runs it.
-#   tools/play.sh [CLAIMANT [CLAIMANT]] [--bots easy|medium|hard]
-# One name: that seat, on the whole screen (vesper without a name). Two names: a window in each seat. Bots are easy
-# unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
+#   tools/play.sh [CLAIMANT [CLAIMANT]] [--two] [--bots easy|medium|hard]
+# Without a name you choose your Claimant in the game, on the whole screen, and the others are drawn from all of them;
+# with --two there are two windows, one on each side, and both choose. One name: straight into the match as them. Two
+# names: a window for each. Bots are easy unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
 #   tools/play.sh --check   plays nothing: starts the same, without a window, and saves a picture 20 s into the match
 # Each match leaves its replay and its logs in playtests/ (ignored by git).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770
-usage() { sed -n '4,8p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0
+usage() { sed -n '4,9p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
     --check) check=1; port=7771; shift ;;
+    --two) two=1; shift ;;
     -*) usage ;;
     *) seats+=("$1"); shift ;;
   esac
 done
 case "$bots" in easy|medium|hard) ;; *) usage ;; esac
-[ ${#seats[@]} -gt 0 ] || seats=(vesper)
 [ ${#seats[@]} -le 2 ] || usage
+[ "$two" -eq 0 ] || [ ${#seats[@]} -eq 0 ] || usage # with names there are as many windows as names
+if [ ${#seats[@]} -eq 0 ]; then
+  # who they are is chosen in the game; a check chooses these by itself
+  choose=1 seats=(nell)
+  [ "$two" -eq 0 ] || seats=(nell quill)
+fi
 known=$(sed -n 's/.*"id": "claimant\.\([a-z]*\)".*/\1/p' content/claimants/claimants.json | tr '\n' ' ')
 for seat in "${seats[@]}"; do
   case " $known" in *" ${seat,,} "*) ;; *) echo "no Claimant is called '$seat': $known"; exit 2 ;; esac
@@ -44,19 +51,22 @@ fi
 windows() { command -v cygpath >/dev/null && cygpath -w "$1" || echo "$1"; } # a path as the game and .NET read it
 name="playtests/$(date +%Y-%m-%d_%H%M%S)"
 seed=$(( $(date +%s) % 100000 ))
-coproc SERVER { exec dotnet "$(windows "$server")" --port "$port" --bots "$bots" --wait "${#seats[@]}" --pick "$(IFS=,; echo "${seats[*],,}")" --seed "$seed" --stats-every 0 --stop-on-input \
+if [ "$choose" -eq 1 ]; then who=(--choose 0) up='^choosing: '; else who=(--pick "$(IFS=,; echo "${seats[*],,}")") up='^seats: '; fi
+coproc SERVER { exec dotnet "$(windows "$server")" --port "$port" --bots "$bots" --wait "${#seats[@]}" "${who[@]}" --seed "$seed" --stats-every 0 --stop-on-input \
   --replay "$(windows "$root/$name.hcr")" --content "$(windows "$root/content")" > "$name.server.txt" 2>&1; }
 server_pid=$SERVER_PID
 exec {to_server}>&"${SERVER[1]}"
 stop_server() { echo stop 2>/dev/null >&"$to_server" || true; wait "$server_pid" 2>/dev/null || true; }
 trap stop_server EXIT
 trap '' PIPE
-for _ in $(seq 100); do grep -q '^seats: ' "$name.server.txt" 2>/dev/null && break; kill -0 "$server_pid" 2>/dev/null || break; sleep 0.1; done
-grep -q '^seats: ' "$name.server.txt" || { cat "$name.server.txt"; echo "the server did not start: is another match running?"; exit 1; }
+for _ in $(seq 100); do grep -q "$up" "$name.server.txt" 2>/dev/null && break; kill -0 "$server_pid" 2>/dev/null || break; sleep 0.1; done
+grep -q "$up" "$name.server.txt" || { cat "$name.server.txt"; echo "the server did not start: is another match running?"; exit 1; }
 
-# where each of them sits, as the server says: "seats: brakka 1-1, mordaunt 1-2, ..."
+# where each of them sits, as the server says: "seats: brakka 1-1, mordaunt 1-2, ..."; who chooses, first on each side
 places=()
+[ "$choose" -eq 0 ] || places=(1-1 2-1)
 for seat in "${seats[@]}"; do
+  [ "$choose" -eq 0 ] || break
   place=$(tr -d '\r' < "$name.server.txt" | sed -n "s/^seats: \(.*, \)\{0,1\}${seat,,} \([12]-[1-5]\).*/\2/p")
   [ -n "$place" ] || { cat "$name.server.txt"; echo "$seat has no seat"; exit 1; }
   places+=("$place")
@@ -70,6 +80,7 @@ play() {
   for i in "${!seats[@]}"; do
     options=(-hc-join "127.0.0.1:$port" -hc-seat "${places[$i]}" -logFile "$(windows "$root/$name.${seats[$i]}-$round.log")")
     [ ${#seats[@]} -eq 1 ] || options+=(-hc-window 1280x720)
+    [ "$check$choose" != 11 ] || options+=(-hc-choose "${seats[$i]}")
     [ "$check" -eq 0 ] || options+=(-batchmode -hc-picture "$(windows "$root/$name.${seats[$i]}.png")")
     "$game" "${options[@]}" > /dev/null & # it writes its own log
     pids+=($!)
@@ -77,7 +88,8 @@ play() {
   code=0
   for i in "${pids[@]}"; do wait "$i" || code=$?; done
 }
-echo "a 5v5 with $bots bots, you as ${seats[*]}. Alt+F4 leaves the game."
+if [ "$choose" -eq 1 ]; then echo "a 5v5 with $bots bots: choose your Claimant in the game. Alt+F4 leaves it."
+else echo "a 5v5 with $bots bots, you as ${seats[*]}. Alt+F4 leaves the game."; fi
 play
 if [ "$check" -eq 1 ]; then
   stop_server
@@ -88,6 +100,8 @@ if [ "$check" -eq 1 ]; then
     grep -hE "Exception|^Hollow Crown: " "$name.$seat-1.log" || code=1
     ! grep -q "Exception" "$name.$seat-1.log" || code=1
     [ -f "$name.$seat.png" ] || code=1
+    [ "$choose" -eq 0 ] || [ -f "$name.$seat.page.png" ] || code=1
+    [ "$choose" -eq 0 ] || grep -q "^seats: .*$seat" "$name.server.txt" || code=1
   done
   if [ "$code" -eq 0 ]; then echo "PLAY CHECK: PASS (pictures in playtests/)"; else echo "PLAY CHECK: FAIL"; exit 1; fi
   exit 0

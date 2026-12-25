@@ -75,4 +75,11 @@ public class LaunchOptionsTests
         o = Parse("-hc-window 16384x16384 -hc-join h:65535 -hc-picture-after 3600");
         Assert.That((o.Width, o.Height, o.Port, o.PictureAfter), Is.EqualTo((16384, 16384, 65535, 3600)));
     }
+
+    [Test]
+    public void It_can_be_told_whom_to_choose_on_the_page()
+    {
+        Assert.That(LaunchOptions.Parse(new[] { "-hc-choose", "Nell" }).Choose, Is.EqualTo("claimant.nell"));
+        Assert.That(LaunchOptions.Parse(System.Array.Empty<string>()).Choose, Is.Null);
+    }
 }

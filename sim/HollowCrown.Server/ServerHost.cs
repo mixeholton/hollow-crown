@@ -22,6 +22,21 @@ namespace HollowCrown.Server
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         }
 
+        /// <summary>Polls until everybody has chosen (true) or somebody ends it before (false).</summary>
+        public static bool Gather(ChoosingServer choosing, LiteNetTransport transport, CancellationToken cancel)
+        {
+            var clock = Stopwatch.StartNew();
+            while (!cancel.IsCancellationRequested)
+            {
+                transport.Poll();
+                choosing.Step(clock.Elapsed.TotalSeconds);
+                clock.Restart();
+                if (choosing.IsDone) return true;
+                Thread.Sleep(5);
+            }
+            return false;
+        }
+
         /// <summary>Ticks dropped because the host fell too far behind (paced runs only).</summary>
         public long DroppedTicks { get; private set; }
 

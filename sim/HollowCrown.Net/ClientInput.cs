@@ -18,6 +18,10 @@ namespace HollowCrown.Net
         Welcome = 5,
         /// <summary>Server to client, reliable: no seat, and why. The server then disconnects.</summary>
         Refusal = 6,
+        /// <summary>Server to client, reliable: who sits where and has chosen whom, before the match is made.</summary>
+        Choosing = 7,
+        /// <summary>Client to server, reliable: whom I want to play.</summary>
+        Choice = 8,
     }
 
     /// <summary>

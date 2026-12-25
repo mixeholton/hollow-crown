@@ -13,6 +13,8 @@ namespace HollowCrown.Client
         Connecting,
         /// <summary>Connected; the hello is sent and the answer not yet in.</summary>
         Greeting,
+        /// <summary>The seat is ours and the match not made yet: its players choose whom they play (<see cref="ClientSession.Choosing"/>).</summary>
+        Choosing,
         /// <summary>Welcomed: the seat and its Claimant are ours, snapshots arrive, inputs go out.</summary>
         Joined,
         /// <summary>The server said no (<see cref="ClientSession.Refusal"/> says why) and hung up.</summary>
@@ -64,6 +66,7 @@ namespace HollowCrown.Client
         private readonly ClientInput _input = new ClientInput();
         private readonly Welcome _welcome = new Welcome();
         private readonly Refusal _refusal = new Refusal();
+        private readonly Choice _choice = new Choice();
         private ClientStats _stats;
 
         /// <summary>Frames sent but not yet acknowledged, oldest first, in a ring: about 2 s of frames.</summary>
@@ -116,6 +119,10 @@ namespace HollowCrown.Client
         /// <summary>The newest snapshot says the match has ended.</summary>
         public bool IsOver => Latest != null && Latest.Result != MatchResult.Ongoing;
         public ClientStats Stats => _stats;
+        /// <summary>Who sits where and has chosen whom, as the server last said, while <see cref="State"/> is <see cref="ClientState.Choosing"/>.</summary>
+        public Choosing Choosing { get; } = new Choosing();
+        /// <summary>Counts the server's words about it, so that a page need not look again at what it has shown.</summary>
+        public int ChoosingVersion { get; private set; }
         public WireContent Wire => _wire;
 
         /// <summary>Every snapshot kept, for interpolation between the last two and for decoding deltas.</summary>
@@ -180,8 +187,9 @@ namespace HollowCrown.Client
                 }
                 _stats.Refused++;
             }
+            bool chose = State == ClientState.Choosing;
             State = ClientState.Disconnected;
-            if (!HasJoined) Unanswered = true;
+            if (!HasJoined && !chose) Unanswered = true;
         }
 
         /// <summary>A message from the server: the welcome, a refusal, or a snapshot. Never throws on bad bytes.</summary>
@@ -194,10 +202,42 @@ namespace HollowCrown.Client
             }
             _stats.BytesReceived += count;
             var type = (MessageType)data[0];
-            if (State == ClientState.Greeting && type == MessageType.Welcome) TakeWelcome(data, count);
-            else if (State == ClientState.Greeting && type == MessageType.Refusal) OnDisconnected(data, count);
+            bool waits = State == ClientState.Greeting || State == ClientState.Choosing;
+            if (waits && type == MessageType.Welcome) TakeWelcome(data, count);
+            else if (waits && type == MessageType.Choosing) TakeChoosing(data, count);
+            else if (waits && type == MessageType.Refusal) OnDisconnected(data, count);
             else if (State == ClientState.Joined && (type == MessageType.Snapshot || type == MessageType.Delta)) TakeSnapshot(data, count, type);
             else _stats.Refused++;
+        }
+
+        private void TakeChoosing(byte[] data, int count)
+        {
+            _reader.Reset(data, count);
+            if (!Choosing.TryRead(_reader, _wire))
+            {
+                _stats.Refused++;
+                return;
+            }
+            ChoosingVersion++;
+            Unanswered = false;
+            if (State == ClientState.Choosing) return;
+            State = ClientState.Choosing;
+            // Back after a drop: the server has let go of the choice with the seat.
+            if (_choice.Claimant != 0) Choose(_choice.Claimant, false);
+        }
+
+        /// <summary>
+        /// Says whom this client wants to play, by wire archetype, and whether that is its last word. What came of it is
+        /// in <see cref="Choosing"/> once the server answers: somebody may have been quicker. False when it is no time to choose.
+        /// </summary>
+        public bool Choose(int claimant, bool ready)
+        {
+            if (State != ClientState.Choosing || claimant <= 0 || claimant >= _wire.ArchetypeCount) return false;
+            (_choice.Claimant, _choice.Ready) = (claimant, ready);
+            _writer.Reset();
+            _choice.Write(_writer);
+            Send(reliable: true);
+            return true;
         }
 
         private void TakeWelcome(byte[] data, int count)

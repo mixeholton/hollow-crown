@@ -37,6 +37,8 @@ namespace HollowCrown.Client
                 case ClientState.Joined:
                     if (session.Latest == null) return new ClientNotice("Waiting for the other players", "The match begins when everyone is in");
                     return link.SilentFor(now) > SilentSeconds ? new ClientNotice("The server is silent", "Waiting for it to answer") : default;
+                case ClientState.Choosing:
+                    return default; // there is a page for that
                 case ClientState.Refused:
                     return new ClientNotice("The server turned you away", Reason(session.Refusal));
                 default:

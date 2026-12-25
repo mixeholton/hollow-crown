@@ -3,15 +3,18 @@
 ## Start
 
 Double-click **`play.cmd`** in this folder's root. The first time, and after every change, it builds the game first (two to
-four minutes; close Unity if this project is open in it). Then you are Lady Vesper, in the middle lane, with easy bots in
-the other nine seats.
+four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all fifty stand there by role.
+Click one to read what only they do, what an enemy does about it, and what their four abilities are; the large button
+starts the match with them, and easy bots, drawn from the whole fifty, take the other nine seats.
 
 | In a terminal in the root | What it does |
 |---|---|
-| `play.cmd` | Vesper, whole screen, easy bots |
+| `play.cmd` | choose in the game, whole screen, easy bots |
+| `play.cmd --two` | two windows, one on each side; you choose in both before the match begins |
+| `play.cmd vesper` | straight into the match as her, without choosing; the other nine are then always the same |
 | `play.cmd ilse` | another Claimant: brakka, mordaunt, vesper, ilse, sorrel (one side); grael, kesh, quill, rook, wren (the other). Your own side is always blue |
 | `play.cmd nell` | any of the fifty, by first name: the list is below. Who is not in the standard ten takes the seat of their role |
-| `play.cmd vesper --bots medium` | better bots: `easy`, `medium`, `hard` |
+| `play.cmd --bots medium` | better bots: `easy`, `medium`, `hard` |
 | `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
 
 **Alt+F4** leaves the game. The match goes on without you: in the black window, Enter takes you back to your seat, `q` and
@@ -121,6 +124,9 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 
 14. **The new Claimants:** which one did you understand without reading? Which did you not understand at all? Small pictures over a
     head show what was left on somebody (acid, a chain, a count of blows): did they help, or were there too many?
+
+15. **Choosing:** did the page tell you enough to pick somebody you had never played? Did they then play as it said? Which two or
+    three of the new ones bored you, and which one do you want to play again?
 
 Not in yet, so no need to write them down: more effects.
 
