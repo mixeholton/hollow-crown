@@ -18,7 +18,6 @@ namespace HollowCrown.Server
         public Func<BotTier, ServerOptions> Match { get; set; } = tier => new ServerOptions
         {
             Bots = (unit, seat, phase) => new UtilityBot(unit, seat, phase, BotProfile.For(tier)),
-            RecordReplay = false,
         };
         /// <summary>A room nobody has been in for this long is closed.</summary>
         public double EmptySeconds { get; set; } = 180;

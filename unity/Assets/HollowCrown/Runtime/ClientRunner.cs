@@ -19,7 +19,9 @@ namespace HollowCrown.View
     /// While the match gathers the page to choose a Claimant on lies over all of it, and clicks are the page's.
     /// The pointer is kept in the window, so its edges pan. It runs on in the background: a client that stood still while
     /// its player looks at another window would lose its connection within seconds. In a private match the server may
-    /// give a seat on the other side than was asked for: then all of it is made anew, as that side sees it.
+    /// give a seat on the other side than was asked for: then all of it is made anew, as that side sees it. A match that
+    /// was played can be looked at again in the same way (<see cref="Watch"/>): then nothing is ordered, and after each jump
+    /// what shows the match is made anew too, but the place it is played in is not.
     /// </summary>
     public sealed class ClientRunner : MonoBehaviour
     {
@@ -31,7 +33,9 @@ namespace HollowCrown.View
         [SerializeField] private Camera? _camera;
 
         private InputActionMap? _map;
-        private string? _seats;
+        private string? _seats, _shelf;
+        private Film? _film;
+        private FilmView? _filmView;
         private MatchWish? _wish;
         private MapView? _grounds;
         /// <summary>The grounds' materials as the scene has them, before a side saw them its way.</summary>
@@ -85,16 +89,27 @@ namespace HollowCrown.View
 
         /// <summary>Another server or seat than the scene's; before the object starts.</summary>
         /// <param name="seats">Where the seat is remembered, for the game started again; the game's own folder when null.</param>
-        public void Join(string host, int port, TeamId team, int pick, string? seats = null)
+        /// <param name="shelf">Where the match is kept once it is over; with the seats when null.</param>
+        public void Join(string host, int port, TeamId team, int pick, string? seats = null, string? shelf = null)
         {
             if (Connection != null) throw new System.InvalidOperationException("it has joined already");
-            (_host, _port, _team, _pick, _seats) = (host, port, team, pick, seats);
+            (_host, _port, _team, _pick, _seats, _shelf) = (host, port, team, pick, seats, shelf);
         }
 
-        /// <summary>A private match on a server of those; before the object starts.</summary>
-        public void Join(string host, int port, MatchWish wish, string? seats = null)
+        /// <summary>No match, but one that was played; before the object starts. Its tape ends with this object.</summary>
+        public void Watch(Film film)
         {
-            Join(host, port, TeamId.Team1, 0, seats);
+            if (Connection != null) throw new System.InvalidOperationException("it has joined already");
+            (_film, _team) = (film, film.Session.Team);
+        }
+
+        /// <summary>The buttons under a film; null in a match.</summary>
+        public FilmDeck? Deck { get; private set; }
+
+        /// <summary>A private match on a server of those; before the object starts.</summary>
+        public void Join(string host, int port, MatchWish wish, string? seats = null, string? shelf = null)
+        {
+            Join(host, port, TeamId.Team1, 0, seats, shelf);
             _wish = wish;
         }
 
@@ -102,24 +117,22 @@ namespace HollowCrown.View
         {
             Application.runInBackground = true;
             _content = ContentSource.Load();
-            Connection = new ClientConnection(_content, _host, _port, _team, _pick, _seats ?? Application.persistentDataPath, _wish);
+            string seats = _seats ?? Application.persistentDataPath;
+            Connection = _film != null ? new ClientConnection(_content, _film)
+                : new ClientConnection(_content, _host, _port, _team, _pick, seats, _wish, _shelf ?? System.IO.Path.Combine(seats, MatchShelf.Name));
             Build(Connection, _content);
+            if (_film == null) return;
+            Deck = new FilmDeck(_content, _film);
+            UIDocument bar = OwnHudView.CreateDocument(transform);
+            bar.sortingOrder = 1; // over the match's, which is made anew at each jump
+            _filmView = new FilmView(bar.rootVisualElement, Deck);
         }
 
         /// <summary>Everything drawn and heard, as the player's side has it.</summary>
         private void Build(ClientConnection connection, GameContent content)
         {
-            MapView? map = _grounds = FindAnyObjectByType<MapView>();
-            _plain = map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault();
-            GreyboxMaterials materials = _plain.SeenBy(_team);
-            if (map != null)
-            {
-                map.Materials = materials;
-                if (map.Built != null) map.Build(content); // it started first, in the teams' own colours
-            }
-            Views = new UnitViews(transform, materials);
-            _sights = new FirstSights(connection.Scene.Looks);
-            Structures = new StructuresView(transform, materials, connection.Scene.Looks);
+            if (Views == null) Stage(content, connection.Scene.Looks);
+            GreyboxMaterials materials = _materials!;
             Field = new FieldView(transform, materials);
             Casts = new CastGroundView(transform, materials, connection.Looks);
             _motes = new MoteScene(connection.Looks);
@@ -135,7 +148,6 @@ namespace HollowCrown.View
             Grey = new GreyedWorld();
             Dark = new DarkWorld(content.Map, connection.Link.Fog);
             Crown = new CrownView(transform);
-            Passages = new PassagesView(transform, materials, content.Map);
             _document = OwnHudView.CreateDocument(transform);
             VisualElement root = _document.rootVisualElement;
             Hud = new OwnHudView(root, _map);
@@ -153,8 +165,25 @@ namespace HollowCrown.View
             _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score);
             _sounds = new SoundScene(new SoundBook(content, new WireContent(content)), connection.Looks);
             Sound = new SoundView(transform, _sounds.Book, _map);
-            (_materials, _root) = (materials, root);
+            _root = root;
             Cursor.lockState = CursorLockMode.Confined;
+        }
+
+        /// <summary>What a match is played in and by whom, as the player's side has it: dear to make, and the same at every moment.</summary>
+        private void Stage(GameContent content, UnitLooks looks)
+        {
+            MapView? map = _grounds = FindAnyObjectByType<MapView>();
+            _plain = map != null && map.Materials.Team1 != null ? map.Materials : GreyboxMaterials.CreateDefault();
+            GreyboxMaterials materials = _materials = _plain.SeenBy(_team);
+            if (map != null)
+            {
+                map.Materials = materials;
+                if (map.Built != null) map.Build(content); // it started first, in the teams' own colours
+            }
+            Views = new UnitViews(transform, materials);
+            _sights = new FirstSights(looks);
+            Structures = new StructuresView(transform, materials, looks);
+            Passages = new PassagesView(transform, materials, content.Map);
         }
 
         private void OnApplicationFocus(bool focused)
@@ -167,18 +196,18 @@ namespace HollowCrown.View
         {
             if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null || Shop == null || _hudInput == null) return;
             Costs?.Begin();
-            double now = Time.realtimeSinceStartupAsDouble;
+            double real = Time.realtimeSinceStartupAsDouble, now = _film == null ? real : Wind(_film);
             Vec2 ground = Vec2.Zero, lean = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
-            bool clicks = !_hudInput.Frame(Controls.Driver, Controls.Controls, Connection.Link.Hud, Screen.width, Screen.height);
-            Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean, Connection.Link.Hud.Stats, Connection.Link.Hud);
+            bool clicks = !_hudInput!.Frame(Controls!.Driver, _film == null ? Controls.Controls : null, Connection!.Link.Hud, Screen.width, Screen.height);
+            if (_film == null) Controls.Frame(Connection.Session, Connection.Scene, onGround, ground, Connection.Link.CrownOnGround, clicks, lean, Connection.Link.Hud.Stats, Connection.Link.Hud);
             Costs?.Lap(FramePart.Input);
             Connection.Frame(now);
             // The frame goes on with what was made anew: the scenes say once who has come, and it may have been in this one.
             if (Connection.Link.View.Team != _team) Turn(Connection, _content!);
             Costs?.Lap(FramePart.Match);
             if (View != null) View.Shake = Connection.Hits.Shake;
-            if (_camera != null) View?.Frame(now, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
+            if (_camera != null) View?.Frame(real, Controls.Driver, Application.isFocused, Connection.Scene, Connection.Session.Claimant);
             // Units and camera have moved since the input was taken: whom it means and the aim are drawn from where they are
             // now. Not with the pointer on the panel or the map, where a click hits and casts nothing.
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
@@ -214,10 +243,28 @@ namespace HollowCrown.View
             Score?.Apply(Connection.Link.Score);
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
             Notice?.Apply(Connection.Notice);
+            _filmView?.Apply();
             Choosing(now);
             Costs?.Lap(FramePart.Panel);
             Listen();
             Costs?.Lap(FramePart.Sound);
+        }
+
+        /// <summary>A frame of a film: its buttons, its time, and everything made anew when it has jumped. The seconds it has shown so far.</summary>
+        private double Wind(Film film)
+        {
+            _filmView!.Frame(Controls!.Driver, UnityEngine.InputSystem.Keyboard.current, Screen.width, Screen.height);
+            film.Advance(Time.unscaledDeltaTime);
+            Time.timeScale = film.IsPaused ? 0f : film.Rate; // smoke and flames go as it goes
+            if (film.Session == Connection!.Session) return film.Now;
+            bool locked = View?.Rig.Locked ?? true;
+            Vec2? stood = View?.Rig.Focus;
+            Connection = new ClientConnection(_content!, film);
+            Turn(Connection, _content!);
+            if (View == null) return film.Now;
+            View.Rig.Locked = locked;
+            if (!locked && stood is Vec2 there) View.Rig.Look(there);
+            return film.Now;
         }
 
         /// <summary>The seat is on the other side: what was made for this one goes, and the match goes on.</summary>
@@ -227,6 +274,8 @@ namespace HollowCrown.View
             Clear();
             panel.SetActive(false);
             Destroy(panel);
+            if (connection.Link.View.Team == _team) Views!.Empty();
+            else Strike();
             _team = connection.Link.View.Team;
             Build(connection, content);
         }
@@ -281,32 +330,40 @@ namespace HollowCrown.View
         {
             Cursor.lockState = CursorLockMode.None;
             Clear();
+            Strike();
             Connection?.Dispose();
             Connection = null;
+            if (_film == null) return;
+            Time.timeScale = 1f;
+            _film.Tape.Dispose();
         }
 
-        /// <summary>Frees what <see cref="Build"/> made; the panel's document is a child of this object and goes with it.</summary>
-        private void Clear()
+        /// <summary>Frees what <see cref="Stage"/> made.</summary>
+        private void Strike()
         {
             if (_grounds != null) _grounds.Materials = _plain!; // for whoever plays here next
             _grounds = null;
+            Passages?.Dispose();
+            Passages = null;
+            Structures?.Dispose();
+            Structures = null;
+            Views?.Dispose();
+            Views = null;
+        }
+
+        /// <summary>Frees the rest of what <see cref="Build"/> made; the panel's document is a child of this object and goes with it.</summary>
+        private void Clear()
+        {
             View = null;
             _hudInput = null;
             ClosePage();
             Sound?.Dispose();
             Sound = null;
             _sounds = null;
-            Bars = null;
-            Marks = null;
-            Numbers = null;
             Map?.Dispose();
             Map = null;
-            Score = null;
-            Events = null;
-            Danger = null;
-            Notice = null;
-            Shop = null;
-            Hud = null;
+            (Hud, Shop, Bars, Marks, Numbers) = (null, null, null, null, null);
+            (Score, Events, Danger, Notice) = (null, null, null, null);
             Marker?.Dispose();
             Marker = null;
             Aim?.Dispose();
@@ -323,8 +380,6 @@ namespace HollowCrown.View
             Dark = null;
             Crown?.Dispose();
             Crown = null;
-            Passages?.Dispose();
-            Passages = null;
             _map?.Disable();
             _map?.Dispose();
             _map = null;
@@ -335,10 +390,6 @@ namespace HollowCrown.View
             Casts = null;
             Field?.Dispose();
             Field = null;
-            Structures?.Dispose();
-            Structures = null;
-            Views?.Dispose();
-            Views = null;
         }
     }
 }

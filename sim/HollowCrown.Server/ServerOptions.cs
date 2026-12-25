@@ -10,6 +10,9 @@ namespace HollowCrown.Server
         /// <summary>Record the match as it is played (every command, whoever sent it), for checking and replays.</summary>
         public bool RecordReplay { get; set; } = true;
 
+        /// <summary>When the match is over, everybody in a seat gets its recording, to keep and look at.</summary>
+        public bool SendRecording { get; set; } = true;
+
         /// <summary>
         /// The whole match is one fight in the middle that never ends (<see cref="HollowCrown.Sim.Setup.TeamFight"/>), to measure a client by.
         /// It cannot be recorded: <see cref="RecordReplay"/> does nothing.

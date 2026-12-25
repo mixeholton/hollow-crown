@@ -68,6 +68,9 @@ public class LaunchOptionsTests
     [TestCase("-hc-lobby :9", "-hc-lobby needs a host")]
     [TestCase("-hc-lobby here -hc-code BCDFA", "five letters")]
     [TestCase("-hc-code new", "-hc-code needs -hc-lobby")]
+    [TestCase("-hc-film a.hcr -hc-lobby here", "nothing else")]
+    [TestCase("-hc-film a.hcr -hc-measure b", "nothing else")]
+    [TestCase("-hc-film a.hcr -hc-choose nell", "nothing else")]
     public void A_slip_is_said_and_not_guessed_at(string line, string says) =>
         Assert.That(Assert.Throws<ArgumentException>(() => Parse(line))!.Message, Does.Contain(says));
 
@@ -88,6 +91,13 @@ public class LaunchOptionsTests
         Assert.That(Parse("-hc-code New -hc-lobby here").Room, Is.EqualTo(0u));
         Assert.That(Parse("-hc-lobby here -hc-code bcdfg").Room, Is.EqualTo(RoomCode.TryParse("BCDFG", out uint room) ? room : 0));
         Assert.That((Parse("-hc-join here").Lobby, Parse("").Room), Is.EqualTo((false, (uint?)null)));
+    }
+
+    [Test]
+    public void A_recorded_match_is_looked_at_from_a_seat()
+    {
+        LaunchOptions o = LaunchOptions.Parse(new[] { "-hc-film", "C:/A b/c.hcr", "-hc-seat", "2-3" });
+        Assert.That((o.Film, o.Team, o.Pick, Parse("").Film), Is.EqualTo(("C:/A b/c.hcr", TeamId.Team2, 2, (string?)null)));
     }
 
     [Test]

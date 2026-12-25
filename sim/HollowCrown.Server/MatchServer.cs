@@ -279,9 +279,19 @@ namespace HollowCrown.Server
             if (_recorder != null) _recorder.Step();
             else _session.Match.Step();
             SendSnapshots();
+            if (World.IsOver && _recorder != null && _options.SendRecording) SendRecording(_recorder.Finish());
             for (int i = 0; i < _peers.Count; i++) _peers[i].CommandsThisTick = 0;
             CountSecond();
             return !World.IsOver;
+        }
+
+        /// <summary>Not in the seats' bandwidth: that is what playing costs.</summary>
+        private void SendRecording(Replay replay)
+        {
+            byte[]? message = Net.Recording.Pack(replay);
+            if (message == null) return;
+            for (int i = 0; i < _peers.Count; i++)
+                if (_peers[i].Seated) _transport.Send(_peers[i].Id, message, message.Length, reliable: true);
         }
 
         /// <summary>Closes each second of match time: every seat a client held during it gets its bytes counted.</summary>

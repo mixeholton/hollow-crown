@@ -187,6 +187,15 @@ namespace HollowCrown.View
             }
         }
 
+        /// <summary>Nobody is there: for another moment of the same match. What was made for them is kept.</summary>
+        public void Empty()
+        {
+            foreach (UnitObject view in _live.Values) PutAway(view);
+            foreach (UnitObject view in _down) PutAway(view);
+            _live.Clear();
+            _down.Clear();
+        }
+
         private void PutAway(UnitObject view)
         {
             Flash(view, _rubble, 0f); // its object is somebody else's next

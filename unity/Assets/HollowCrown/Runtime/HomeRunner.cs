@@ -1,5 +1,6 @@
 using HollowCrown.Client;
 using HollowCrown.Net;
+using HollowCrown.Sim.Setup;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -9,11 +10,12 @@ namespace HollowCrown.View
     /// <summary>
     /// The game where private matches are played (M9): the page to open or join one (<see cref="HomeView"/>), a
     /// <see cref="ClientRunner"/> for as long as the player is in one, and the page again after it: when it is over or
-    /// not begun and Escape is pressed, or when the server will not have the player, and then it says why.
+    /// not begun and Escape is pressed, or when the server will not have the player, and then it says why. From the page
+    /// one also comes to the matches one has played (<see cref="MatchesView"/>), and to look at one again.
     /// </summary>
     public sealed class HomeRunner : MonoBehaviour
     {
-        private string _host = "127.0.0.1", _seats = "";
+        private string _host = "127.0.0.1", _seats = "", _shelf = "";
         private int _port = LaunchOptions.DefaultPort;
         private SeatFolder? _folder;
         private InputActionMap? _map;
@@ -22,9 +24,14 @@ namespace HollowCrown.View
         /// <summary>The server has let the player into the match.</summary>
         private bool _inside;
         private int _frames;
+        private GameContent? _content;
+        private bool _watches;
 
         public HomePage? Page { get; private set; }
         public HomeView? View { get; private set; }
+        /// <summary>The matches one has played, while one looks at them; null else.</summary>
+        public MatchesPage? Played { get; private set; }
+        public MatchesView? List { get; private set; }
         /// <summary>The match the player is in, or asks to be; null on the page.</summary>
         public ClientRunner? Match { get; private set; }
 
@@ -35,7 +42,9 @@ namespace HollowCrown.View
         private void Start()
         {
             Application.runInBackground = true;
-            _folder = SeatFolder.Take(_seats.Length == 0 ? Application.persistentDataPath : _seats);
+            string own = _seats.Length == 0 ? Application.persistentDataPath : _seats;
+            _shelf = System.IO.Path.Combine(own, MatchShelf.Name); // one for all copies of the game
+            _folder = SeatFolder.Take(own);
             _seats = _folder.Folder;
             // The game's ear is the page's, which outlasts every match: a match finds it and makes none (SoundView).
             if (FindAnyObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
@@ -55,6 +64,7 @@ namespace HollowCrown.View
             if (Page == null || View == null || _driver == null) return;
             Hear(Keyboard.current);
             if (Match != null) Follow(Match, Page, View);
+            else if (List != null) Look(List);
             else if (Asked(Page, View) is MatchWish wish) Go(wish);
             View.Apply();
         }
@@ -70,7 +80,7 @@ namespace HollowCrown.View
 
         private void Typed(char letter)
         {
-            if (Match == null) Page?.Type(letter);
+            if (Match == null && List == null) Page?.Type(letter);
         }
 
         private MatchWish? Asked(HomePage page, HomeView view)
@@ -86,18 +96,58 @@ namespace HollowCrown.View
             if (at == null || !_driver.ConfirmPressed) return null;
             MatchWish? wish = view.Click(at.Value, out bool quit);
             if (quit) Application.Quit();
+            if (view.Matches.worldBound.Contains(at.Value)) OpenList();
             return wish;
         }
 
         /// <summary>Asks the server for a match, as a click on the page does.</summary>
         public void Go(MatchWish wish)
         {
-            (_inside, _frames) = (false, 0);
+            Begin(match => match.Join(_host, _port, wish, _seats, _shelf));
+        }
+
+        private void Begin(System.Action<ClientRunner> how)
+        {
+            (_inside, _frames, _watches) = (false, 0, false);
             var holder = new GameObject("Client");
             holder.SetActive(false); // it joins when it starts
             Match = holder.AddComponent<ClientRunner>();
-            Match.Join(_host, _port, wish, _seats);
+            how(Match);
             holder.SetActive(true);
+        }
+
+        // ---------------- The matches one has played ----------------
+
+        public void OpenList()
+        {
+            if (List != null || Page!.Waits) return;
+            Played = new MatchesPage(new MatchShelf(_shelf), _content ??= ContentSource.Load());
+            List = new MatchesView(View!.Screen, Played);
+        }
+
+        private void Look(MatchesView list)
+        {
+            Vector2? at = PageParts.Place(View!.Screen, _driver!.Pointer, Screen.width, Screen.height);
+            list.Point(at);
+            bool back = false;
+            Film? film = at != null && _driver.ConfirmPressed ? list.Click(at.Value, out back) : null;
+            list.Apply();
+            if (film != null) Show(film);
+            else if (back || _driver.CancelPressed) CloseList();
+        }
+
+        private void CloseList()
+        {
+            List?.Screen.RemoveFromHierarchy();
+            (List, Played) = (null, null);
+        }
+
+        /// <summary>A match that was played, over the page until Escape.</summary>
+        public void Show(Film film)
+        {
+            Begin(match => match.Watch(film));
+            _watches = true;
+            View!.Screen.style.display = DisplayStyle.None;
         }
 
         private void Follow(ClientRunner match, HomePage page, HomeView view)
@@ -105,6 +155,11 @@ namespace HollowCrown.View
             if (match.Connection == null) // it starts with the next frame, or cannot
             {
                 if (++_frames > 5) Leave(match, "The server cannot be found: is there a network?");
+                return;
+            }
+            if (_watches)
+            {
+                if (_driver!.CancelPressed && !(match.Shop?.Shown ?? false)) Leave(match, "");
                 return;
             }
             ClientSession session = match.Connection.Session;

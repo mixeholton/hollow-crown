@@ -14,7 +14,7 @@ namespace HollowCrown.Client
     {
         private readonly EventBasedNetListener _listener = new EventBasedNetListener();
         private readonly NetManager _manager;
-        private readonly byte[] _receive = new byte[64 * 1024];
+        private readonly byte[] _receive = new byte[Recording.MaxBytes];
         private ClientSession? _session;
         private NetPeer? _peer;
         private NetPeer? _connecting;

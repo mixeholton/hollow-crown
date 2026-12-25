@@ -24,6 +24,8 @@ namespace HollowCrown.Net
         Choice = 8,
         /// <summary>Client to server, reliable: the free seat I want instead of mine, before the match is made.</summary>
         SeatWish = 9,
+        /// <summary>Server to client, reliable, after the last snapshot: the match's replay (<see cref="Net.Recording"/>).</summary>
+        Recording = 10,
     }
 
     /// <summary>

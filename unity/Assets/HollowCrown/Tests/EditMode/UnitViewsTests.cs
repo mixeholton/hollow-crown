@@ -99,6 +99,12 @@ namespace HollowCrown.Tests
                 });
             Assert.That((vesper, most > 12), Is.EqualTo((true, true)), $"the enemy and a wave were seen (at most {most} at once)");
             Assert.That((_views.Bodies, _views.Models, _views.Created), Is.EqualTo((bodies, models, made)));
+            for (int t = 0; t < 60 * 30 && _views.Down == 0; t++) match.Tick(_views, () => { });
+            Assert.That((_views.Live > 0, _views.Down > 0), Is.EqualTo((true, true)));
+            (bodies, models, made) = (_views.Bodies, _views.Models, _views.Created);
+            _views.Empty();
+            Assert.That((_views.Live, _views.Down, _views.Pooled, _views.Bodies, _views.Models), Is.EqualTo((0, 0, made, bodies, models)), "nobody is there, and what they were made of is kept");
+            foreach (Transform child in _root.transform) Assert.That(child.gameObject.activeSelf, Is.False);
         }
 
         [Test]

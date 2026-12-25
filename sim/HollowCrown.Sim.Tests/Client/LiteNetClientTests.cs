@@ -111,6 +111,36 @@ public class LiteNetClientTests
         }
     }
 
+    /// <summary>A long match's recording is some 90 KB, in many pieces; this one is longer, over a link that loses a tenth.</summary>
+    [Test]
+    public void The_recording_comes_over_udp_whole_even_over_a_bad_link()
+    {
+        var (server, transport) = Listen();
+        using (transport)
+        using (var proxy = new LinkProxy(new IPEndPoint(IPAddress.Loopback, transport.Port), 0, 20, 40, 10, seed: 5))
+        using (var one = new UdpPlayer(server.Wire, TeamId.Team1, 0, proxy.Port))
+        {
+            UdpPlayer[] all = { one };
+            Assert.That(Until(() => one.Session.State == ClientState.Joined, transport, all), Is.True);
+            server.Tick();
+            var random = new Random(8);
+            for (int i = 0; i < 20_000; i++) // clicks that a longer match would have had
+                server.Recording!.Commands.Add(new global::HollowCrown.Sim.Replays.ReplayCommand(1, Command.Move(one.Session.Claimant, new Vec2(random.NextSingle(), random.NextSingle()))));
+            for (int tier = 1; tier <= 5; tier++)
+            {
+                foreach (Unit u in server.World.Units)
+                    if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                        server.World.Combat.Deal(null, u, global::HollowCrown.Sim.Combat.DamageType.True, 1e7f);
+                server.Tick();
+            }
+            Assert.That(Until(() => one.Session.Recording != null, transport, all, 20_000), Is.True);
+            Assert.That(one.Session.IsOver, Is.True, "the last snapshot came first");
+            Assert.That(one.Session.Recording!, Has.Length.GreaterThan(120_000));
+            Assert.That(global::HollowCrown.Sim.Replays.Replay.Read(new System.IO.MemoryStream(one.Session.Recording!)).Commands, Has.Count.EqualTo(server.Recording!.Commands.Count));
+            Assert.That(proxy.Stats.ToClientsDropped, Is.GreaterThan(5));
+        }
+    }
+
     [Test]
     public void A_refused_session_learns_why_over_udp()
     {

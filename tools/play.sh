@@ -7,6 +7,8 @@
 # names: a window for each. Bots are easy unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
 #   tools/play.sh --lobby [--two] [--check]   the game's start page and a server of private matches: open one against
 #                           bots or for friends, or join one by its code; two windows to try both. Bots are chosen there
+#   tools/play.sh --film [FILE] [--check]   no match but one that was played, to look at again: the newest in playtests/, or
+#                           this file. Those the game keeps itself are in the game: --lobby, Your matches
 #   tools/play.sh ... --bad   the same over a bad connection: 60 to 110 ms each way, and 5 of 100 messages lost
 #   tools/play.sh --check   plays nothing: starts the same, without a window, and saves a picture 20 s into the match
 #   tools/play.sh --measure [WIDTHxHEIGHT]   plays nothing: a staged team fight without a window, and what its frames cost;
@@ -16,14 +18,16 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=()
-usage() { sed -n '4,15p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film=
+usage() { sed -n '4,17p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
     --check) check=1; port=7771; shift ;;
     --two) two=1; shift ;;
     --lobby) lobby=1; shift ;;
+    --film) film=newest; shift
+      case "${1:-}" in *.hcr) film=$1; shift ;; esac ;;
     --bad) bad=(--latency 60-110 --loss 5); shift ;;
     --measure) check=1 port=7771 bots=hard measure=2560x1440; shift
       case "${1:-}" in [0-9]*x[0-9]*) measure=$1; shift ;; esac ;;
@@ -41,6 +45,11 @@ if [ ${#seats[@]} -eq 0 ]; then
   choose=1 seats=(nell)
   [ "$two" -eq 0 ] || seats=(nell quill)
 fi
+if [ "$film" = newest ]; then
+  film=$(ls -t playtests/*.hcr 2>/dev/null | head -1 || true)
+  [ -n "$film" ] || { echo "no match has been played here yet"; exit 2; }
+fi
+[ -z "$film" ] || [ -f "$film" ] || { echo "there is no $film"; exit 2; }
 known=$(sed -n 's/.*"id": "claimant\.\([a-z]*\)".*/\1/p' content/claimants/claimants.json | tr '\n' ' ')
 for seat in "${seats[@]}"; do
   case " $known" in *" ${seat,,} "*) ;; *) echo "no Claimant is called '$seat': $known"; exit 2 ;; esac
@@ -62,6 +71,19 @@ fi
 
 windows() { command -v cygpath >/dev/null && cygpath -w "$1" || echo "$1"; } # a path as the game and .NET read it
 name="playtests/$(date +%Y-%m-%d_%H%M%S)"
+if [ -n "$film" ]; then # no server: the game plays it again by itself
+  options=(-logFile "$(windows "$root/$name.film.log")" -hc-film "$(windows "$(realpath "$film")")")
+  [ "$check" -eq 0 ] || options+=(-batchmode -hc-picture "$(windows "$root/$name.film.png")" -hc-picture-after 60)
+  echo "looking at $film. Escape: the list of your matches. Alt+F4 leaves the game."
+  code=0
+  "$game" "${options[@]}" > /dev/null || code=$?
+  [ "$check" -eq 1 ] || exit "$code"
+  grep -hE "Exception|^Hollow Crown: " "$name.film.log" || code=1
+  ! grep -q "Exception" "$name.film.log" || code=1
+  [ -f "$name.film.png" ] && grep -q "went another way at -1;" "$name.film.log" || code=1
+  if [ "$code" -eq 0 ]; then echo "PLAY CHECK: PASS (pictures in playtests/)"; else echo "PLAY CHECK: FAIL"; exit 1; fi
+  exit 0
+fi
 seed=$(( $(date +%s) % 100000 ))
 if [ "$choose" -eq 1 ]; then who=(--choose 0) up='^choosing: '; else who=(--pick "$(IFS=,; echo "${seats[*],,}")") up='^seats: '; fi
 if [ -n "$measure" ]; then kept=(--fight); else kept=(--replay "$(windows "$root/$name.hcr")"); fi

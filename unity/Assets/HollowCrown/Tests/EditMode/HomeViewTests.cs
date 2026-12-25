@@ -82,7 +82,7 @@ namespace HollowCrown.Tests
             Assert.That((whole.width, whole.height), Is.EqualTo((1920f, 1080f)));
             var boxes = new[]
             {
-                _view.Open, _view.Join, _view.Return, _view.Quit, _view.Said, _view.Message, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
+                _view.Open, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Said, _view.Message, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
                 _view.LetterBox(0), _view.LetterBox(1), _view.LetterBox(2), _view.LetterBox(3), _view.LetterBox(4),
             };
             for (int i = 0; i < boxes.Length; i++)

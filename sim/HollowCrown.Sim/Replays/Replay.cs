@@ -33,6 +33,7 @@ namespace HollowCrown.Sim.Replays
         /// <summary>Bump when the file layout changes; old files are then refused, not misread.</summary>
         public const int FormatVersion = 1;
         public const int DefaultCheckpointTicks = 10 * SimInfo.TicksPerSecond;
+        private const int MaxNames = 64;
         private static readonly byte[] Magic = { (byte)'H', (byte)'C', (byte)'R', (byte)'P' };
 
         public ulong ContentFingerprint { get; set; }
@@ -87,7 +88,12 @@ namespace HollowCrown.Sim.Replays
         }
 
         /// <summary>Reads a replay written by <see cref="Write"/>; throws <see cref="InvalidDataException"/> on anything else.</summary>
-        public static Replay Read(Stream stream)
+        public static Replay Read(Stream stream) => Read(stream, whole: true);
+
+        /// <summary>The same without the commands and the checkpoints: enough for a list of matches.</summary>
+        public static Replay ReadHead(Stream stream) => Read(stream, whole: false);
+
+        private static Replay Read(Stream stream, bool whole)
         {
             using var gzip = new GZipStream(stream, CompressionMode.Decompress, leaveOpen: true);
             using var r = new BinaryReader(gzip, Encoding.UTF8, leaveOpen: true);
@@ -112,6 +118,7 @@ namespace HollowCrown.Sim.Replays
                     FinalHash = r.ReadUInt64(),
                 };
                 if (replay.CheckpointTicks < 1) throw new InvalidDataException("checkpoint interval below 1 tick");
+                if (!whole) return replay;
 
                 int commands = Count(r);
                 long tick = 0;
@@ -150,7 +157,9 @@ namespace HollowCrown.Sim.Replays
 
         private static string[] ReadStrings(BinaryReader r)
         {
-            var items = new string[Count(r)];
+            int count = Count(r);
+            if (count > MaxNames) throw new InvalidDataException("too many names"); // a damaged file must not ask for the whole memory
+            var items = new string[count];
             for (int i = 0; i < items.Length; i++) items[i] = r.ReadString();
             return items;
         }

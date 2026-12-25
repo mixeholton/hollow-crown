@@ -29,30 +29,16 @@ namespace HollowCrown.Sim.Replays
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (replay == null) throw new ArgumentNullException(nameof(replay));
-            var config = new MatchConfig { Seed = replay.Seed, Team1 = replay.Team1, Team2 = replay.Team2 };
-            MatchSession session = MatchFactory.Create(content, config);
-            World world = session.World;
-            var hasher = new StateHasher();
-            var check = new ReplayCheck { ContentChanged = content.Fingerprint != replay.ContentFingerprint };
-
-            int next = 0;
-            while (world.Tick < replay.EndTick && !world.IsOver)
+            var run = new ReplayRun(content, replay);
+            while (run.Step()) { }
+            var check = new ReplayCheck
             {
-                long tick = world.Tick + 1;
-                while (next < replay.Commands.Count && replay.Commands[next].Tick < tick) next++; // tick 0: only a hand-made file
-                while (next < replay.Commands.Count && replay.Commands[next].Tick == tick)
-                    world.Commands.Enqueue(replay.Commands[next++].Command);
-                session.Match.Step();
-
-                if (world.Tick % replay.CheckpointTicks != 0 || check.FirstDifferentCheckpoint >= 0) continue;
-                int k = (int)(world.Tick / replay.CheckpointTicks) - 1;
-                if (k < replay.Checkpoints.Count && hasher.Hash(world) != replay.Checkpoints[k]) check.FirstDifferentCheckpoint = world.Tick;
-            }
-
-            check.EndTick = world.Tick;
-            check.Result = world.Result;
-            // The state hash covers the tick and the result, so the final hash alone says whether the end matched.
-            check.Matches = hasher.Hash(world) == replay.FinalHash && check.FirstDifferentCheckpoint < 0;
+                ContentChanged = content.Fingerprint != replay.ContentFingerprint,
+                FirstDifferentCheckpoint = run.StraysAt,
+                EndTick = run.World.Tick,
+                Result = run.World.Result,
+                Matches = run.EndsAsRecorded && run.StraysAt < 0,
+            };
             check.Summary = check.Matches ? $"matches ({Clock(replay.EndTick)}, {replay.Result})" : Explain(check, replay);
             return check;
         }

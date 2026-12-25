@@ -45,6 +45,12 @@ namespace HollowCrown.View
         {
             if (_options == null) return;
             Shader.WarmupAllShaders(); // now, not in the frame in which each is first needed
+            if (_options.Film != null)
+            {
+                HomeRunner behind = StartHome(_options);
+                behind.StartCoroutine(ShowAlone(behind, _options));
+                return;
+            }
             if (_options.Lobby)
             {
                 HomeRunner home = StartHome(_options);
@@ -90,6 +96,38 @@ namespace HollowCrown.View
             home.At(options.Host, options.Port, seats);
             holder.SetActive(true);
             return home;
+        }
+
+        /// <summary>
+        /// A recorded match straight away, from the seat it was asked from; the page is behind it. For a picture it goes some way
+        /// into it first, by a jump, back a little and to the other side: what a player would do. 8 when it cannot be shown.
+        /// </summary>
+        private static IEnumerator ShowAlone(HomeRunner home, LaunchOptions options)
+        {
+            while (home.View == null) yield return null;
+            home.OpenList();
+            if (home.Played!.Open(options.Film!, options.Team, options.Pick) is not Film film)
+            {
+                Debug.LogError($"Hollow Crown: {home.Played.Message}");
+                if (options.Picture != null) Application.Quit(8);
+                yield break;
+            }
+            home.Show(film);
+            if (options.Picture == null) yield break;
+            while (home.Match!.Deck == null) yield return null;
+            FilmDeck deck = home.Match.Deck;
+            film.Go((options.PictureAfter + FilmDeck.StepSeconds) * Sim.SimInfo.TicksPerSecond);
+            while (film.IsWaiting) yield return null;
+            yield return null;
+            double start = Time.realtimeSinceStartupAsDouble;
+            deck.Press(FilmKey.Back);
+            for (int i = 0; i < 2; i++) yield return null; // what is made in the first is drawn by the second
+            double back = Time.realtimeSinceStartupAsDouble;
+            deck.Sit(film.TeamSize);
+            for (int i = 0; i < 2; i++) yield return null;
+            double side = Time.realtimeSinceStartupAsDouble;
+            Debug.Log(FormattableString.Invariant($"Hollow Crown: a film of {deck.Time}, {deck.Who}; went another way at {film.Tape.StraysAt}; {film.Tape.Ready} ticks played; the jump back took {(back - start) * 1000:0} ms, to the other side {(side - back) * 1000:0} ms"));
+            yield return TakePicture(home.Match, options.Picture, 2, Application.Quit);
         }
 
         /// <summary>Opens or joins a match from the page without a player, a picture of the page first if one is asked for, and then what is to be done in it.</summary>
@@ -169,12 +207,12 @@ namespace HollowCrown.View
         private static IEnumerator Draw(Component shown, string file, Func<Rect> label, Action<int, bool> done)
         {
             Camera camera = Camera.main!;
-            UIDocument document = shown.GetComponentInChildren<UIDocument>();
-            PanelSettings before = document.panelSettings, settings = UnityEngine.Object.Instantiate(before);
+            UIDocument[] documents = shown.GetComponentsInChildren<UIDocument>(); // a film has two: the match's, and its buttons over it
+            PanelSettings before = documents[0].panelSettings, settings = UnityEngine.Object.Instantiate(before);
             var world = new RenderTexture(1920, 1080, 24);
             var target = new RenderTexture(1920, 1080, 24);
             settings.targetTexture = target;
-            document.panelSettings = settings;
+            foreach (UIDocument document in documents) document.panelSettings = settings;
             camera.targetTexture = world;
             // The world, copied into the picture, and the panel over it as the frame ends.
             var picture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
@@ -195,7 +233,7 @@ namespace HollowCrown.View
             }
             File.WriteAllBytes(file, picture.EncodeToPNG());
             camera.targetTexture = null;
-            document.panelSettings = before;
+            foreach (UIDocument document in documents) document.panelSettings = before;
             UnityEngine.Object.Destroy(settings);
             UnityEngine.Object.Destroy(picture);
             UnityEngine.Object.Destroy(world);

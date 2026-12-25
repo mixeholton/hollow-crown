@@ -8,6 +8,7 @@ using HollowCrown.Net;
 using HollowCrown.Server;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Replays;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Client;
 using HollowCrown.Sim.Tests.Setup;
@@ -112,7 +113,7 @@ public class LobbyTests
     public void The_bots_of_a_room_are_those_its_opener_asked_for()
     {
         ServerOptions options = new LobbyOptions().Match(BotTier.Easy);
-        Assert.That((options.Bots != null, options.RecordReplay), Is.EqualTo((true, false)));
+        Assert.That((options.Bots != null, options.RecordReplay, options.SendRecording), Is.EqualTo((true, true, true)));
         var match = new MatchServer(Content, MatchConfig.Standard(1, 1), new Loopback(), options);
         Assert.That(match.Driver, Is.Not.Null);
     }
@@ -277,20 +278,58 @@ public class LobbyTests
         Assert.That(one.Refusal, Is.EqualTo(RefusalReason.NoSuchRoom));
     }
 
+    /// <summary>Team 2's Throne comes down: a lane's Bulwarks first, outermost in, and its guards.</summary>
+    private static void Fell(MatchServer match, Action beat)
+    {
+        for (int tier = 1; tier <= 5; tier++)
+        {
+            foreach (Unit u in match.World.Units)
+                if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                    match.World.Combat.Deal(null, u, DamageType.True, 1e7f);
+            beat();
+        }
+    }
+
+    [Test]
+    public void When_a_match_is_over_all_who_are_in_it_get_its_recording_and_nobody_before()
+    {
+        var inn = new Inn(size: 3, match: _ => new ServerOptions { Bots = null });
+        ClientSession one = inn.Come(), two = inn.Come(one.Room, TeamId.Team2), gone = inn.Come(one.Room);
+        MatchServer match = inn.Begin(one.Room, (one, "vesper"), (two, "rook"), (gone, "kesh"))!;
+        inn.Beats(3);
+        inn.Loop.Leave(gone);
+        Fell(match, () =>
+        {
+            Assert.That((one.Recording, two.Recording), Is.EqualTo(((byte[]?)null, (byte[]?)null)), "it tells where everybody is");
+            inn.Beats(1);
+        });
+        Assert.That((one.IsOver, gone.Recording), Is.EqualTo((true, (byte[]?)null)));
+        Assert.That(two.Recording, Is.EqualTo(one.Recording).And.Not.Null);
+        Replay replay = Replay.Read(new System.IO.MemoryStream(one.Recording!));
+        Assert.That((replay.EndTick, replay.Result, replay.Team1[0], replay.ContentFingerprint), Is.EqualTo((match.World.Tick, MatchResult.Team1Won, "claimant.vesper", Content.Fingerprint)));
+        byte[] first = one.Recording!;
+        inn.Beats(5);
+        Assert.That(one.Recording, Is.SameAs(first));
+    }
+
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public void A_match_that_is_not_recorded_or_not_to_be_sent_ends_without_one(bool record, bool send)
+    {
+        var inn = new Inn(match: _ => new ServerOptions { Bots = null, RecordReplay = record, SendRecording = send });
+        ClientSession one = inn.Come();
+        Fell(inn.Begin(one.Room, (one, "vesper"))!, () => inn.Beats(1));
+        inn.Beats(3);
+        Assert.That((one.IsOver, one.Recording), Is.EqualTo((true, (byte[]?)null)));
+    }
+
     [Test]
     public void A_match_that_is_over_is_closed_when_all_have_heard_of_it()
     {
         var inn = new Inn();
         ClientSession one = inn.Come(), two = inn.Come(one.Room);
         MatchServer match = inn.Begin(one.Room, (one, "vesper"), (two, "rook"))!;
-        // Team 2's Throne comes down: a lane's Bulwarks first, outermost in, and its guards.
-        for (int tier = 1; tier <= 5; tier++)
-        {
-            foreach (Unit u in match.World.Units)
-                if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
-                    match.World.Combat.Deal(null, u, DamageType.True, 1e7f);
-            inn.Beats(1);
-        }
+        Fell(match, () => inn.Beats(1));
         Assert.That((match.World.Result, one.IsOver), Is.EqualTo((MatchResult.Team1Won, true)));
         inn.Beats(25); // of 30
         Assert.That((inn.Lobby.Rooms.Count, one.State), Is.EqualTo((1, ClientState.Joined)));

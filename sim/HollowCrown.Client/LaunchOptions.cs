@@ -16,7 +16,7 @@ namespace HollowCrown.Client
     {
         public const int DefaultPort = 7770;
         public const string Usage =
-            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|CODE  -hc-measure FILE";
+            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|CODE  -hc-film FILE  -hc-measure FILE";
 
         private const string Own = "-hc-";
 
@@ -42,6 +42,9 @@ namespace HollowCrown.Client
         /// <summary>The server is one of private matches: the game starts with the page to open or join one (<see cref="HomePage"/>).</summary>
         public bool Lobby { get; private set; }
 
+        /// <summary>A recorded match to look at (<see cref="Film"/>), its file; there is no server then. Null to play.</summary>
+        public string? Film { get; private set; }
+
         /// <summary>The match to be in without that page being pressed (a check of a build): its number, 0 for one of its own; null to let the player.</summary>
         public uint? Room { get; private set; }
 
@@ -65,6 +68,7 @@ namespace HollowCrown.Client
                     case "-hc-window": o.Window(Value()); break;
                     case "-hc-choose": o.Choose = "claimant." + Value().ToLowerInvariant(); break;
                     case "-hc-picture": o.Picture = Value(); break;
+                    case "-hc-film": o.Film = Value(); break;
                     case "-hc-measure": o.Measure = Value(); break;
                     case "-hc-picture-after": o.PictureAfter = Whole(flag, Value(), 0, 3600); break;
                     default:
@@ -74,6 +78,7 @@ namespace HollowCrown.Client
                 }
             }
             if (o.Room != null && !o.Lobby) throw new ArgumentException("-hc-code needs -hc-lobby: only there matches have codes");
+            if (o.Film != null && (o.Lobby || o.Measure != null || o.Choose != null)) throw new ArgumentException("-hc-film plays a recorded match and nothing else");
             return o;
         }
 

@@ -31,7 +31,7 @@ namespace HollowCrown.Net
         /// 25: private matches: a hello names a <see cref="RoomCode"/>, the choosing says it and one's own seat, which one may
         /// change (<see cref="SeatWish"/>).
         /// </summary>
-        public const uint Version = 25;
+        public const uint Version = 26;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

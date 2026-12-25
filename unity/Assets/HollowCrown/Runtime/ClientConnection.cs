@@ -14,9 +14,10 @@ namespace HollowCrown.View
     /// </summary>
     public sealed class ClientConnection : IDisposable
     {
-        private readonly LiteNetClientTransport _transport = new LiteNetClientTransport();
-
+        /// <summary>Null for a film: nobody is at the other end.</summary>
+        private readonly LiteNetClientTransport? _transport;
         private readonly SeatMemory? _memory;
+        private readonly MatchShelf? _shelf;
         private readonly bool _home;
         private readonly GameContent _content;
         private int _reconnects;
@@ -26,14 +27,32 @@ namespace HollowCrown.View
         /// back (<see cref="SeatMemory"/>); null to remember nothing.
         /// </param>
         /// <param name="wish">Which private match, on a server of those (<see cref="HomePage"/>): the seat is then only asked for, and whether there is one to come back to is said here.</param>
-        public ClientConnection(GameContent content, string host, int port, TeamId team, int pick, string? seats = null, MatchWish? wish = null)
+        /// <param name="shelf">The folder the match is kept in once it is over (<see cref="MatchShelf"/>); null to keep nothing.</param>
+        public ClientConnection(GameContent content, string host, int port, TeamId team, int pick, string? seats = null, MatchWish? wish = null, string? shelf = null)
+            : this(content, Seat(content, host, port, team, pick, seats, wish, out LiteNetClientTransport transport, out SeatMemory? memory), watches: false)
         {
-            var wire = new WireContent(content);
-            (_content, _home) = (content, wish != null);
-            if (seats != null) _memory = wish != null ? SeatMemory.OfLobby(seats, host, port) : new SeatMemory(seats, host, port, team, pick);
-            Session = new ClientSession(wire, _transport, team, pick, wish != null ? wish.Value.Token : _memory?.Token ?? 0);
-            if (wish is MatchWish asked) (Session.Room, Session.Bots) = (asked.Room, asked.Bots);
-            Link = new ClientLink(content, Session);
+            (_transport, _memory, _home) = (transport, memory, wish != null);
+            if (shelf != null) _shelf = new MatchShelf(shelf);
+            transport.Connect(Session, host, port);
+        }
+
+        /// <summary>What a film shows now, to draw as a match is; after a jump the film has another session, and that needs another one of these.</summary>
+        public ClientConnection(GameContent content, Film film) : this(content, (film ?? throw new ArgumentNullException(nameof(film))).Session, watches: true) => _home = true;
+
+        private static ClientSession Seat(GameContent content, string host, int port, TeamId team, int pick, string? seats, MatchWish? wish, out LiteNetClientTransport transport, out SeatMemory? memory)
+        {
+            transport = new LiteNetClientTransport();
+            memory = seats == null ? null : wish != null ? SeatMemory.OfLobby(seats, host, port) : new SeatMemory(seats, host, port, team, pick);
+            var session = new ClientSession(new WireContent(content), transport, team, pick, wish != null ? wish.Value.Token : memory?.Token ?? 0);
+            if (wish is MatchWish asked) (session.Room, session.Bots) = (asked.Room, asked.Bots);
+            return session;
+        }
+
+        private ClientConnection(GameContent content, ClientSession session, bool watches)
+        {
+            WireContent wire = session.Wire;
+            (_content, Session) = (content, session);
+            Link = new ClientLink(content, Session, watches: watches);
             Scene = new UnitScene(new UnitLooks(content, wire));
             Looks = new EffectLooks(content, wire);
             Stops = new StopScene(Looks);
@@ -42,7 +61,6 @@ namespace HollowCrown.View
             Arcs = new ArcScene(content, wire);
             Towers = new TowerScene(content, Link.View, Scene.Looks);
             Kits = new ClaimantKits(content, wire);
-            _transport.Connect(Session, host, port);
         }
 
         public ClientSession Session { get; }
@@ -75,9 +93,10 @@ namespace HollowCrown.View
         /// </summary>
         public bool Frame(double now)
         {
-            _transport.Poll();
+            _transport?.Poll();
             _memory?.Keep(Session);
-            _transport.Keep(now);
+            if (_shelf?.Keep(Session, DateTime.Now) is string kept) UnityEngine.Debug.Log($"Hollow Crown: the match is kept in {kept}");
+            _transport?.Keep(now);
             ClientMatchView side = Link.View;
             bool drawn = Link.Frame(now);
             if (Link.View != side) Towers = new TowerScene(_content, Link.View, Scene.Looks); // the seat is on the other side
@@ -96,14 +115,14 @@ namespace HollowCrown.View
             Hits.Update(Link.Interpolator, Scene, newest, Session.Claimant);
             Stops.Update(Link.Interpolator, Scene, newest, Hits);
             Towers.Update(Scene, Session.Claimant, Link.Hud.AimedAtBy);
-            Notice = ClientNotice.Of(Link, now, _home);
+            Notice = _transport == null && !Session.IsOver ? default : ClientNotice.Of(Link, now, _home); // nobody can be waited for in a film
             return drawn;
         }
 
         public void Dispose()
         {
-            _transport.Disconnect();
-            _transport.Dispose();
+            _transport?.Disconnect();
+            _transport?.Dispose();
         }
     }
 }

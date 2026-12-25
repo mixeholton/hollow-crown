@@ -19,14 +19,17 @@ namespace HollowCrown.Client
     public sealed class ClientLink
     {
         private readonly GameContent _content;
+        private readonly bool _watches;
         private double _nextInput = double.NegativeInfinity;
         /// <summary>The last message carried a new order, or could not: the next one waits for its tick.</summary>
         private bool _ordered;
         private int _reconnects;
         private double _heardAt;
 
-        public ClientLink(GameContent content, ClientSession session, double delaySeconds = InterpolationClock.DefaultDelaySeconds)
+        /// <param name="watches">The match is a <see cref="Film"/>: nothing is sent and nothing predicted; the Claimant looked at is drawn as everybody else.</param>
+        public ClientLink(GameContent content, ClientSession session, double delaySeconds = InterpolationClock.DefaultDelaySeconds, bool watches = false)
         {
+            _watches = watches;
             Session = session ?? throw new ArgumentNullException(nameof(session));
             _content = content;
             View = new ClientMatchView(content, session.Wire, session.Team);
@@ -92,14 +95,14 @@ namespace HollowCrown.Client
             }
             Snapshot? latest = Session.Latest;
             bool newer = latest != null && (Snapshots == 0 || latest.Tick > LatestTick);
-            if (newer || Session.Queued > 0) Own.Mark(now);
+            if (!_watches && (newer || Session.Queued > 0)) Own.Mark(now);
             if (newer)
             {
                 _heardAt = now;
                 Clock.OnSnapshot(latest!.Tick, now);
                 Prediction.OnSnapshot(latest.Tick, latest.InputAck);
                 View.Update(latest);
-                Own.OnSnapshot(latest, View, Session.Claimant);
+                if (!_watches) Own.OnSnapshot(latest, View, Session.Claimant);
                 Hud.Update(latest, Session.Claimant);
                 Map.Update(View, Session.Claimant);
                 Fog.Update(latest);
@@ -109,7 +112,7 @@ namespace HollowCrown.Client
                 Snapshots++;
             }
             bool due = now >= _nextInput;
-            if (due || Session.Queued > 0 && !_ordered)
+            if (!_watches && (due || Session.Queued > 0 && !_ordered))
             {
                 ushort made = Session.Sequence;
                 if (Session.SendInput()) InputsSent++;

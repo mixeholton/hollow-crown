@@ -233,6 +233,58 @@ namespace HollowCrown.Tests
             Assert.That(_warnings, Is.Empty);
         }
 
+        /// <summary>
+        /// M9: a match that was played, from the page to the list, looked at: it goes by itself, jumps, stops, shows another
+        /// one's side, and Escape leads back to the list and to the page. No server runs.
+        /// </summary>
+        [UnityTest, Timeout(120_000)]
+        public IEnumerator A_match_that_was_played_is_looked_at_again()
+        {
+            string shelf = Path.Combine(_seats, MatchShelf.Name);
+            Directory.CreateDirectory(shelf);
+            File.Copy(Path.Combine(Application.dataPath, "..", "..", "replays", "golden", "1v1_medium.hcr"), Path.Combine(shelf, "2026-12-26_180509_1-1.hcr"));
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            Color blue = FindMap().Materials.Team1!.color;
+            HomeRunner home = _home = PlayerLaunch.StartHome(LaunchOptions.Parse(new[] { "-hc-lobby", "127.0.0.1:" + Port }), _seats);
+            yield return null;
+            yield return null;
+            yield return Click(home.View!.Screen, home.View.Matches.worldBound.center, _mouse.leftButton);
+            yield return Until(5, "the list", () => home.List != null && home.List.Row(0).worldBound.width > 0f);
+            yield return null;
+            yield return Click(home.View.Screen, home.List!.Row(0).worldBound.center, _mouse.leftButton);
+            yield return Until(20, "the film, drawn", () => home.Match?.Deck != null && home.Match.Hud is { Shown: true } && home.Match.Views!.TryGet(home.Match.Connection!.Session.Claimant, out _));
+            ClientRunner runner = home.Match!;
+            Film film = runner.Deck!.Film;
+            (UnitViews views, long at) = (runner.Views!, film.Tick);
+            yield return Until(5, "it goes", () => film.Tick > at + 30);
+            yield return Until(60, "a minute of it played", () => film.Tape.Ready > 2400);
+            yield return Tap(_keyboard.rightArrowKey);
+            yield return Tap(_keyboard.rightArrowKey);
+            yield return Until(5, "twenty seconds on", () => film.Tick > at + 600 && runner.Connection!.Session == film.Session && runner.Connection.Link.Drawn);
+            Assert.That(runner.GetComponentsInChildren<UIDocument>().Length, Is.EqualTo(2), "the match's panel and the bar");
+            Assert.That((runner.Views!.TryGet(film.Session.Claimant, out _), runner.Views == views, views.Live), Is.EqualTo((true, true, runner.Connection!.Scene.Count)), "the same bodies, and nobody left over");
+
+            yield return Tap(_keyboard.enterKey);
+            yield return null;
+            long stands = film.Tick;
+            for (int i = 0; i < 20; i++) yield return null;
+            Assert.That((film.IsPaused, film.Tick, Time.timeScale), Is.EqualTo((true, stands, 0f)));
+            yield return Tap(_keyboard.digit2Key);
+            yield return Until(5, "the other side", () => runner.Connection!.Session == film.Session && film.Session.Team == TeamId.Team2 && runner.Connection.Link.Drawn);
+            Assert.That((film.Tick, FindMap().Materials.Team2!.color), Is.EqualTo((stands, blue)), "whom one looks at is blue");
+            yield return Until(5, "drawn at a stand", () => runner.Views!.TryGet(film.Session.Claimant, out _));
+
+            yield return Tap(_keyboard.escapeKey);
+            yield return Until(5, "back at the list", () => home.Match == null);
+            yield return null;
+            Assert.That((home.List != null, home.View.Screen.resolvedStyle.display, Time.timeScale), Is.EqualTo((true, DisplayStyle.Flex, 1f)));
+            Assert.That(FindMap().Materials.Team1!.color, Is.EqualTo(blue));
+            yield return Tap(_keyboard.escapeKey);
+            yield return null;
+            Assert.That((home.List, home.Match), Is.EqualTo(((MatchesView?)null, (ClientRunner?)null)));
+            Assert.That(_warnings, Is.Empty);
+        }
+
         /// <summary>Where the match of the page stands, for a wait that has run out.</summary>
         private string Standing()
         {

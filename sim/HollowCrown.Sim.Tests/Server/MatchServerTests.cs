@@ -92,6 +92,8 @@ public class MatchServerTests
                         if (History.TryReceive(data, data.Length, _server.Wire, out Snapshot? s)) Newest = Math.Max(Newest, s!.Tick);
                         else Undecoded++;
                         break;
+                    case MessageType.Recording:
+                        break;
                     default:
                         Assert.Fail($"unexpected message type {data[0]}");
                         break;
@@ -378,11 +380,14 @@ public class MatchServerTests
         server.World.Combat.Deal(null, throne, Sim.Combat.DamageType.True, 1e7f);
         client.Pump();
         client.Send();
+        server.OnConnected(77); // somebody who has said nothing and has no seat: gets nothing
         transport.Sent.Clear();
         client.Rewind();
         Assert.That(server.Tick(), Is.False, "that tick ends it");
         Assert.That(server.World.Result, Is.EqualTo(MatchResult.Team1Won));
-        var (_, last, reliable) = transport.Sent.Single();
+        Assert.That(transport.Sent, Has.Count.EqualTo(2), "the snapshot, and after it the recording");
+        Assert.That((transport.Sent[1].Item2[0], transport.Sent[1].Item3), Is.EqualTo(((byte)MessageType.Recording, true)));
+        var (_, last, reliable) = transport.Sent[0];
         Assert.That((MessageType)last[0], Is.EqualTo(MessageType.Delta), "acknowledged, so a delta");
         Assert.That(reliable, Is.True, "but reliable: a lost last snapshot would never be followed by another");
         client.Pump();

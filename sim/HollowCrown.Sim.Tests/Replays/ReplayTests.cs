@@ -43,6 +43,28 @@ public class ReplayTests
     // ---------------- The file ----------------
 
     [Test]
+    public void The_head_alone_says_who_played_how_long_and_how_it_ended()
+    {
+        using var stream = new MemoryStream();
+        _short.Write(stream);
+        stream.Position = 0;
+        Replay head = Replay.ReadHead(stream);
+        Assert.That((head.ContentFingerprint, head.Seed, head.EndTick, head.Result, head.FinalHash), Is.EqualTo((_short.ContentFingerprint, _short.Seed, _short.EndTick, _short.Result, _short.FinalHash)));
+        Assert.That((head.Team1, head.Team2, head.Commands.Count, head.Checkpoints.Count), Is.EqualTo((_short.Team1, _short.Team2, 0, 0)));
+    }
+
+    [Test]
+    public void A_file_with_a_crowd_of_names_is_refused_before_there_is_room_made_for_them()
+    {
+        var crowd = new Replay { Team1 = new string[65], Team2 = new[] { "b" }, EndTick = 1 };
+        Array.Fill(crowd.Team1, "a");
+        using var stream = new MemoryStream();
+        crowd.Write(stream);
+        stream.Position = 0;
+        Assert.That(Assert.Throws<InvalidDataException>(() => Replay.Read(stream))!.Message, Is.EqualTo("too many names"));
+    }
+
+    [Test]
     public void A_replay_reads_back_exactly_as_it_was_written()
     {
         var replay = new Replay
