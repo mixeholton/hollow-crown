@@ -59,8 +59,8 @@ case "${1:-test}" in
     echo "UNITY SETUP: PASS"
     ;;
   shot)
-    # everything (ten minutes), or with "choose" the page to choose a Claimant on alone
-    method=$([ "${2:-}" = choose ] && echo ShotChoosing || echo Shot)
+    # everything (ten minutes), or with "choose" the page to choose a Claimant on alone, with "walls" the raised walls
+    case "${2:-}" in choose) method=ShotChoosing ;; walls) method=ShotWalls ;; *) method=Shot ;; esac
     "$unity" -batchmode -projectPath "$root/unity" -executeMethod "HollowCrown.Editor.GreyboxScene.$method" -quit -logFile "$logs/shot.log"
     grep -h "Hollow Crown:" "$logs/shot.log"
     echo "UNITY SHOT: PASS"

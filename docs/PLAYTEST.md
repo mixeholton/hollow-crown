@@ -185,5 +185,5 @@ again exactly.
 ## Known, no need to write down
 
 The first ten have their finished models; the other forty are simple stand-ins that walk and strike but have no clips of their own for
-their abilities. Brakka's raised wall is a plain block. A bush or a tower can hide the
+their abilities. A bush or a tower can hide the
 ground behind it. Selling in the shop is one click and cannot be undone.

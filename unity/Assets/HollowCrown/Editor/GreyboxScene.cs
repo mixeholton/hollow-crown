@@ -145,6 +145,7 @@ namespace HollowCrown.Editor
             TowerShot.Draw(content, camera, view.Materials, (name, over) => Shot(camera, 1920, 1080, name, over));
             FieldShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             CastShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
+            WallShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             MoteShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             PlayerCamera.Look(camera, new Vec2(110f, 64f));
             Shot(camera, 1920, 1080, "greybox-middle.png");
@@ -160,6 +161,17 @@ namespace HollowCrown.Editor
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             var view = Object.FindAnyObjectByType<MapView>();
             Choosing(Camera.main, ContentSource.Load(), view.Materials);
+        }
+
+        /// <summary>The walls raised during a match alone (tools/unity.sh shot walls).</summary>
+        public static void ShotWalls()
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var view = Object.FindAnyObjectByType<MapView>();
+            GameContent content = ContentSource.Load();
+            view.Build(content);
+            WallShot.Draw(content, Camera.main, view.Materials, (width, height, name) => Shot(Camera.main, width, height, name));
+            view.Clear();
         }
 
         private static void Choosing(Camera camera, GameContent content, GreyboxMaterials materials)

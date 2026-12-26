@@ -44,7 +44,7 @@ namespace HollowCrown.View
         }
 
         /// <summary>A number from 0 to 1 that is always the same for the same thing and part.</summary>
-        private static float Chance(float phase, int part)
+        internal static float Chance(float phase, int part)
         {
             float x = Mathf.Sin(phase * 127.1f + part * 311.7f) * 43758.5453f;
             return x - Mathf.Floor(x);

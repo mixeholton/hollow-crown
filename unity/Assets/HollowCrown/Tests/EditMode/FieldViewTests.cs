@@ -159,10 +159,16 @@ namespace HollowCrown.Tests
             Assert.That(_world.Terrain.Raise(null, new Vec2(20f, 10f), new Vec2(0.6f, 0.8f), 6f, 1f, _world.Tick + 30, TeamId.Team2), Is.True);
             Assert.That(_world.Terrain.Raise(null, new Vec2(30f, 10f), new Vec2(1f, 0f), 5f, 1f, _world.Tick + 9, TeamId.Team1), Is.True);
             foreach (Vec2 at in new[] { new Vec2(28f, 8f), new Vec2(28f, 12f) }) Spawn(TeamId.Team2, at);
-            Play(2);
+            Play(1);
             Assert.That((_view.Blocks, _view.Missiles, _view.Circles), Is.EqualTo((2, 0, 0)));
             FieldView.Block mine = _view.BlockAt(0), theirs = _view.BlockAt(1);
             Transform stone = mine.Stone.transform;
+            float Top() => stone.TransformPoint(0f, 1f, 0f).y;
+            float low = FieldView.RaisedHeight * FieldView.SunkShare;
+            Assert.That(Top(), Is.EqualTo(low).Within(1e-4f), "it stops people already");
+            Play(1);
+            float half = Top();
+            Assert.That(half, Is.InRange(low + 0.05f, FieldView.RaisedHeight * 0.8f), "coming up");
             for (int k = 0; k < 4; k++) // the stone's four corners on the ground are the sim's
             {
                 Vec2 corner = _world.Terrain.Corner(0, k);
@@ -171,16 +177,65 @@ namespace HollowCrown.Tests
                     foreach (float z in new[] { -0.5f, 0.5f }) best = Mathf.Min(best, Vec2.Distance(MapSpace.ToSim(stone.TransformPoint(x, 0f, z)), corner));
                 Assert.That(best, Is.LessThan(0.02f), $"corner {k}");
             }
-            Assert.That(stone.TransformPoint(0f, 1f, 0f).y, Is.EqualTo(FieldView.RaisedHeight).Within(1e-4f));
-            Assert.That(mine.Cap.transform.position.y, Is.EqualTo(FieldView.RaisedHeight).Within(1e-4f));
-            Assert.That(mine.Stone.sharedMaterial, Is.SameAs(_materials.Wall));
+            Bounds foot = mine.Foot.bounds;
+            Assert.That(foot.min.y >= 0f && foot.max.y < 0.1f && foot.size.x * foot.size.z > mine.Stone.localBounds.size.x, Is.True, "an edge on the ground");
+            Assert.That(mine.Stone.sharedMaterial.name, Is.EqualTo(PalaceGrounds.Things));
+            Assert.That((mine.Foot.sharedMaterial, theirs.Foot.sharedMaterial), Is.EqualTo((mine.Cap.sharedMaterial, theirs.Cap.sharedMaterial)));
             Assert.That((mine.Cap.sharedMaterial.color, theirs.Cap.sharedMaterial.color), Is.EqualTo((_materials.Team1!.color, _materials.Team2!.color)), "the own side blue");
 
             Play(5); // a fifteenth of a second left
-            Assert.That(theirs.Stone.transform.localScale.y, Is.InRange(FieldView.RaisedHeight * FieldView.SunkShare, FieldView.RaisedHeight * 0.6f), "going down");
-            _world.Terrain.Expire(null, _world.Tick + 5);
+            Assert.That(theirs.Stone.transform.TransformPoint(0f, 1f, 0f).y, Is.InRange(low, FieldView.RaisedHeight * 0.6f), "going down");
+            Play(2);
+            Assert.That(Top(), Is.EqualTo(FieldView.RaisedHeight).Within(1e-4f), "all of it");
+            float strip = mine.Cap.bounds.max.y;
+            Assert.That(strip, Is.InRange(FieldView.RaisedHeight * RaisedWallShapes.WalkAt - 0.03f, FieldView.RaisedHeight - 0.2f), "on the walk, under the battlements");
+            Assert.That(Vector3.Scale(mine.Cap.transform.localScale, new Vector3(1f, 0f, 0f)).x, Is.LessThan(0.3f), "a strip, not a lid");
+            _world.Terrain.Expire(null, _world.Tick + 3);
             Play(1);
             Assert.That((_view.Blocks, mine.Shown, theirs.Shown), Is.EqualTo((1, true, false)));
+        }
+
+        /// <summary>What is drawn is what stops people: no stone outside the sim's wall, and none much inside it; at every length there is.</summary>
+        [Test]
+        public void The_stones_fill_the_wall_they_stand_for_and_no_more()
+        {
+            foreach (string id in new[] { "brakka.raise_wall", "brakka.collapse", "spell.fallen_stones" })
+            {
+                RaiseWallEffect wall = System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<RaiseWallEffect>(Content.Abilities.Get(id).Effects));
+                Assert.That(wall.Thickness.At(1) < FieldView.LooseBelow, Is.EqualTo(id == "spell.fallen_stones"), id);
+                for (int rank = 1; rank <= Mathf.Max(1, wall.Length.Length); rank++)
+                    Assert.That(wall.Length.At(rank) / RaisedWallShapes.StonesFor(wall.Length.At(rank)), Is.InRange(0.6f, 1.05f), $"{id} {rank}: stones as long as stones are");
+            }
+            var shapes = new List<Mesh> { RaisedWallShapes.Heap() };
+            foreach (int stones in new[] { 3, 5, 7, 9 }) shapes.Add(RaisedWallShapes.Masonry(stones));
+            foreach (Mesh shape in shapes)
+            {
+                Vector3 least = Vector3.one * 9f, most = -least;
+                foreach (Vector3 v in shape.vertices) (least, most) = (Vector3.Min(least, v), Vector3.Max(most, v));
+                string said = $"{shape.name}: {least} to {most}, {shape.vertexCount} corners";
+                Assert.That(least.x >= -0.5001f && least.z >= -0.5001f && most.x <= 0.5001f && most.z <= 0.5001f, Is.True, said);
+                Assert.That(least.x < -0.46f && least.z < -0.46f && most.x > 0.46f && most.z > 0.46f, Is.True, said);
+                Assert.That((least.y, most.y), Is.EqualTo((0f, 1f)).Using<(float, float)>((a, b) => Mathf.Abs(a.Item1 - b.Item1) + Mathf.Abs(a.Item2 - b.Item2) < 1e-3f ? 0 : 1), said);
+                Assert.That(shape.vertexCount, Is.LessThan(1500), said);
+                Object.DestroyImmediate(shape);
+            }
+        }
+
+        [Test]
+        public void Fallen_stones_are_a_heap_with_no_strip_and_a_block_used_again_has_what_it_needs()
+        {
+            void Raise(float thickness, bool cloth) => Assert.That(_world.Terrain.Raise(null, new Vec2(20f, 10f), new Vec2(1f, 0f), 3f, thickness, _world.Tick + 9, TeamId.Team2, cloth), Is.True);
+            Raise(0.8f, false);
+            Play(1);
+            FieldView.Block b = _view.BlockAt(0);
+            Assert.That((b.Shape.sharedMesh.name, b.Cap.enabled, b.Foot.enabled), Is.EqualTo(("Fallen stones", false, true)));
+            foreach ((float thickness, bool cloth, string name) in new[] { (0.4f, true, "Curtain"), (1f, false, "Raised wall"), (0.8f, false, "Fallen stones") })
+            {
+                _world.Terrain.Expire(null, _world.Tick + 99);
+                Raise(thickness, cloth);
+                Play(1);
+                Assert.That((_view.Blocks, b.Shape.sharedMesh.name, b.Cap.enabled, b.Foot.enabled), Is.EqualTo((1, name, name != "Fallen stones", !cloth)));
+            }
         }
 
         [Test]

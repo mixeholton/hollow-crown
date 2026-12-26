@@ -14,7 +14,8 @@ namespace HollowCrown.View
     /// Draws a <see cref="FieldScene"/> (M7): each missile as a drop of light with its tail behind it, in its ability's
     /// colour with its side's round it, and each circle on the ground as large as it hits. A skillshot flies at breast
     /// height, and under it lies a mark of its side as wide as it hits, for where on the ground it really is. A wall raised
-    /// during the match is a block of stone with its side's colour along the top, where it really stands. The objects
+    /// during the match is of stones (<see cref="RaisedWallShapes"/>) that come up out of the ground where it really stands,
+    /// with its side's colour as a strip along the top and an edge round its foot: little enough to see the fight. The objects
     /// are used again from frame to frame, the first for the first missile and so on, and nothing is allocated once there
     /// are as many as were ever shown at once.
     /// </summary>
@@ -29,9 +30,13 @@ namespace HollowCrown.View
         public const float Tail = 6f;
         /// <summary>A circle fades out over its last moments.</summary>
         public const float FadeSeconds = 0.25f;
-        public const float RaisedHeight = 1.6f, CapHeight = 0.14f, CapMargin = 0.08f;
-        /// <summary>A raised wall goes down over its last moments, but not wholly: it stops everybody to the end.</summary>
-        public const float SinkSeconds = 0.25f, SunkShare = 0.2f;
+        /// <summary>A raised wall's height to the top of its battlements: low enough to see who stands behind it.</summary>
+        public const float RaisedHeight = 1.25f, StripWidth = 0.24f, FootMargin = 0.09f, FootHeight = 0.06f;
+        /// <summary>A wall thinner than this is a heap of stones thrown down, not masonry.</summary>
+        public const float LooseBelow = 0.9f;
+        public const float CurtainHeight = 1.6f, RodHeight = 0.14f, RodMargin = 0.08f;
+        /// <summary>A raised wall comes up at once and goes down over its last moments, but is never wholly gone: it stops everybody from the first moment to the last.</summary>
+        public const float RiseSeconds = 0.22f, SinkSeconds = 0.25f, SunkShare = 0.25f;
         public const float Harms = 0f, Helps = 1f, IsLantern = 2f, IsDark = 3f, IsFurrow = 4f;
         /// <summary>Edith's curtain: dark plum, darker than anything it could be taken for.</summary>
         public const int CurtainColour = 0x5E4560;
@@ -62,20 +67,21 @@ namespace HollowCrown.View
             public bool Shown => Object.activeSelf;
         }
 
-        /// <summary>A raised wall's object: a block of stone, or a curtain's folds, and the band along its top.</summary>
+        /// <summary>A raised wall's object: its stones, or a curtain's folds, the band along its top, and the edge round its foot.</summary>
         public sealed class Block
         {
             public readonly GameObject Object;
-            public readonly MeshRenderer Stone, Cap;
+            public readonly MeshRenderer Stone, Cap, Foot;
             public readonly MeshFilter Shape;
 
-            internal Block(GameObject o, MeshRenderer stone, MeshRenderer cap) => (Object, Stone, Cap, Shape) = (o, stone, cap, stone.GetComponent<MeshFilter>());
+            internal Block(GameObject o, MeshRenderer stone, MeshRenderer cap, MeshRenderer foot) => (Object, Stone, Cap, Foot, Shape) = (o, stone, cap, foot, stone.GetComponent<MeshFilter>());
             public bool Shown => Object.activeSelf;
         }
 
         private readonly GreyboxMaterials _materials;
-        private readonly Material _missile, _area, _mark, _cloth;
-        private readonly Mesh _drop, _square, _box, _folds;
+        private readonly Material _missile, _area, _mark, _cloth, _stones;
+        private readonly Mesh _drop, _square, _box, _folds, _heap;
+        private readonly Mesh?[] _masonry = new Mesh?[RaisedWallShapes.Most + 1]; // by how many stones long
         private readonly List<Missile> _missiles = new List<Missile>();
         private readonly List<Circle> _circles = new List<Circle>();
         private readonly List<Block> _blocks = new List<Block>();
@@ -95,8 +101,11 @@ namespace HollowCrown.View
             _square = AimView.Square("Field square");
             var box = new MeshData();
             box.AddPrism(new[] { new Vec2(-0.5f, -0.5f), new Vec2(0.5f, -0.5f), new Vec2(0.5f, 0.5f), new Vec2(-0.5f, 0.5f) }, 0f, 1f);
-            _box = box.ToMesh("Raised wall");
+            _box = box.ToMesh("Box");
             _folds = Folds();
+            _stones = PalaceGrounds.Load(PalaceGrounds.Things);
+            _heap = RaisedWallShapes.Heap();
+            for (int n = RaisedWallShapes.Fewest; n <= RaisedWallShapes.Most; n += 2) _masonry[n] = RaisedWallShapes.Masonry(n);
             Material wall = materials.Wall ?? throw new ArgumentException("no material for walls", nameof(materials));
             _cloth = new Material(wall) { name = "Curtain", color = Rgb(CurtainColour) };
         }
@@ -155,16 +164,36 @@ namespace HollowCrown.View
             Transform t = b.Object.transform;
             t.localPosition = MapSpace.ToWorld((wall.From + wall.To) * 0.5f);
             t.localRotation = Quaternion.LookRotation(MapSpace.ToWorld(along), Vector3.up);
-            float height = RaisedHeight * Mathf.Lerp(SunkShare, 1f, Mathf.Clamp01(wall.Left / SinkSeconds)), length = along.Length;
-            Mesh shape = wall.Cloth ? _folds : _box;
+            float length = along.Length, rest = 1f - Mathf.Clamp01(wall.Age / RiseSeconds), there = Mathf.Min(1f - rest * rest, wall.Left / SinkSeconds);
+            float share = Mathf.Lerp(SunkShare, 1f, there);
+            bool loose = wall.Thickness < LooseBelow;
+            Mesh shape = wall.Cloth ? _folds : loose ? _heap : _masonry[RaisedWallShapes.StonesFor(length)]!;
             if (b.Shape.sharedMesh != shape) b.Shape.sharedMesh = shape;
-            Material? stuff = wall.Cloth ? _cloth : _materials.Wall;
+            Material stuff = wall.Cloth ? _cloth : _stones;
             if (b.Stone.sharedMaterial != stuff) b.Stone.sharedMaterial = stuff;
-            b.Stone.transform.localScale = new Vector3(wall.Thickness, height, length);
-            b.Cap.transform.localPosition = new Vector3(0f, height, 0f);
-            b.Cap.transform.localScale = new Vector3(wall.Thickness + 2f * CapMargin, CapHeight, length + 2f * CapMargin);
+            Transform stone = b.Stone.transform, cap = b.Cap.transform;
+            if (wall.Cloth) // let down from its rod
+            {
+                float height = CurtainHeight * share;
+                stone.localPosition = Vector3.zero;
+                stone.localScale = new Vector3(wall.Thickness, height, length);
+                cap.localPosition = new Vector3(0f, height, 0f);
+                cap.localScale = new Vector3(wall.Thickness + 2f * RodMargin, RodHeight, length + 2f * RodMargin);
+            }
+            else // out of the ground
+            {
+                float below = (share - 1f) * RaisedHeight;
+                stone.localPosition = new Vector3(0f, below, 0f);
+                stone.localScale = new Vector3(wall.Thickness, RaisedHeight, length);
+                cap.localPosition = new Vector3(0f, below + RaisedWallShapes.WalkAt * RaisedHeight - 0.035f, 0f);
+                cap.localScale = new Vector3(StripWidth, 0.05f, length - 0.1f);
+                b.Foot.transform.localScale = new Vector3(wall.Thickness + 2f * FootMargin, FootHeight, length + 2f * FootMargin);
+            }
+            bool top = wall.Cloth || !loose;
+            if (b.Cap.enabled != top) b.Cap.enabled = top;
+            if (b.Foot.enabled == wall.Cloth) b.Foot.enabled = !wall.Cloth;
             Material? side = _materials.ForTeam(wall.Team);
-            if (b.Cap.sharedMaterial != side) b.Cap.sharedMaterial = side;
+            if (b.Cap.sharedMaterial != side) b.Cap.sharedMaterial = b.Foot.sharedMaterial = side;
             if (!b.Object.activeSelf) b.Object.SetActive(true);
         }
 
@@ -233,7 +262,9 @@ namespace HollowCrown.View
                 renderer.sharedMaterial = material;
                 return renderer;
             }
-            return new Block(o, Part("Stone", _materials.Wall), Part("Cap", _materials.Neutral));
+            var block = new Block(o, Part("Stone", _stones), Part("Cap", null), Part("Foot", null));
+            block.Foot.shadowCastingMode = ShadowCastingMode.Off;
+            return block;
         }
 
         /// <summary>A curtain a metre long, thick and high, along +Z, in folds that open toward its foot; seen from both sides.</summary>
@@ -328,6 +359,8 @@ namespace HollowCrown.View
             Object.DestroyImmediate(_square);
             Object.DestroyImmediate(_box);
             Object.DestroyImmediate(_folds);
+            Object.DestroyImmediate(_heap);
+            foreach (Mesh? wall in _masonry) if (wall != null) Object.DestroyImmediate(wall);
             Object.DestroyImmediate(_cloth);
         }
     }

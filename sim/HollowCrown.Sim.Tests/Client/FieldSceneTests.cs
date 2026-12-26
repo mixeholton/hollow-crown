@@ -448,6 +448,31 @@ public class FieldSceneTests
         Assert.That((rig.Field.WallCount, rig.Field.Wall(0).Cloth), Is.EqualTo((1, true)));
     }
 
+    [Test]
+    public void A_wall_knows_how_long_it_has_been_seen_and_how_long_it_still_stands()
+    {
+        var rig = new Rig();
+        Assert.That(rig.World.Terrain.Raise(null, new Vec2(20, 10), new Vec2(1, 0), 5, 1, rig.World.Tick + 61, TeamId.Team1), Is.True);
+        rig.Tick();
+        rig.Draw(rig.World.Tick - 2.0);
+        Assert.That(rig.Field.Wall(0).Age, Is.Zero, "it stands from the first frame on");
+        Assert.That(rig.Field.Wall(0).Left, Is.EqualTo(2f).Within(1e-4f));
+        rig.Draw(rig.World.Tick - 1.5);
+        Assert.That(rig.Field.Wall(0).Age, Is.EqualTo(0.5f / 30f).Within(1e-4f), "between two snapshots too");
+        for (int t = 0; t < 10; t++) rig.Tick();
+        Assert.That(rig.World.Terrain.Raise(null, new Vec2(20, 10), new Vec2(1, 0), 5, 1, rig.World.Tick + 61, TeamId.Team2), Is.True, "in the same place");
+        Assert.That(rig.World.Terrain.Raise(null, new Vec2(20, 12), new Vec2(1, 0), 5, 1, rig.World.Tick + 50, TeamId.Team2), Is.True, "gone at the same time");
+        rig.Tick();
+        rig.Draw(rig.World.Tick - 2.0);
+        Assert.That(new[] { rig.Field.Wall(0).Age, rig.Field.Wall(1).Age, rig.Field.Wall(2).Age }, Is.EqualTo(new[] { 11 / 30f, 0f, 0f }).Within(1e-4f), "each its own");
+        rig.Draw(rig.World.Tick - 1.0);
+        Assert.That(new[] { rig.Field.Wall(0).Age, rig.Field.Wall(1).Age, rig.Field.Wall(2).Age }, Is.EqualTo(new[] { 12 / 30f, 1 / 30f, 1 / 30f }).Within(1e-4f));
+        rig.Draw(rig.World.Tick - 9.0); // a film, turned back
+        Assert.That(rig.Field.Wall(1).Age, Is.Zero);
+        rig.Draw(rig.World.Tick - 6.0);
+        Assert.That(rig.Field.Wall(1).Age, Is.EqualTo(0.1f).Within(1e-4f), "and it rises again");
+    }
+
     // ---------------------------------------------------------------- looks
 
     /// <summary>Each has a colour somebody chose, and none that could be taken for a side: blue and red are the teams'.</summary>

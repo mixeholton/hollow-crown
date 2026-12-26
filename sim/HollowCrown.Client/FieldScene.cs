@@ -48,8 +48,8 @@ namespace HollowCrown.Client
         public float Thickness;
         /// <summary>A curtain, not a wall.</summary>
         public bool Cloth;
-        /// <summary>Seconds it still stands.</summary>
-        public float Left;
+        /// <summary>Seconds it still stands, and seconds it has been drawn.</summary>
+        public float Left, Age;
     }
 
     /// <summary>
@@ -77,6 +77,9 @@ namespace HollowCrown.Client
         private readonly EffectLooks _looks;
         private readonly SceneShot[] _shots = new SceneShot[Snapshot.MaxProjectiles];
         private readonly SceneWall[] _walls = new SceneWall[Snapshot.MaxWalls];
+        /// <summary>The walls of the last frame, and when each was first drawn: the wire does not say when it rose.</summary>
+        private (Vec2 From, Vec2 To, uint Until, double Since)[] _stood = new (Vec2, Vec2, uint, double)[Snapshot.MaxWalls], _stands = new (Vec2, Vec2, uint, double)[Snapshot.MaxWalls];
+        private int _stoodCount;
         private readonly SceneArea[] _areas = new SceneArea[Snapshot.MaxAreas + Snapshot.MaxLanterns + Snapshot.MaxMarks];
 
         public FieldScene(EffectLooks looks)
@@ -117,7 +120,7 @@ namespace HollowCrown.Client
             ShotCount = AreaCount = WallCount = 0;
             if (newest != null)
             {
-                Walls(newest);
+                Walls(newest, interpolator.RenderTick);
                 Hours(newest, interpolator.RenderTick);
             }
             Snapshot? from = interpolator.From;
@@ -213,7 +216,7 @@ namespace HollowCrown.Client
             return true;
         }
 
-        private void Walls(Snapshot newest)
+        private void Walls(Snapshot newest, double renderTick)
         {
             for (int i = 0; i < newest.WallCount; i++)
             {
@@ -225,7 +228,13 @@ namespace HollowCrown.Client
                 w.Thickness = v.ThicknessCm / (float)Quantize.CoordinateScale;
                 w.Cloth = v.Cloth;
                 w.Left = (float)((v.Until - newest.Tick) * SimInfo.SecondsPerTick);
+                double since = renderTick;
+                for (int k = 0; k < _stoodCount; k++)
+                    if (_stood[k].Until == v.Until && _stood[k].From == v.From && _stood[k].To == v.To) since = Math.Min(since, _stood[k].Since); // earlier in a film: it rises again
+                _stands[i] = (v.From, v.To, v.Until, since);
+                w.Age = (float)((renderTick - since) * SimInfo.SecondsPerTick);
             }
+            (_stood, _stands, _stoodCount) = (_stands, _stood, newest.WallCount);
         }
 
         /// <summary>Where a marked hour will throw somebody back to: a small circle that fills as the time runs out.</summary>
