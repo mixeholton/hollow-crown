@@ -21,13 +21,15 @@ namespace HollowCrown.Sim.Combat
         private readonly List<IDamageHook> _hooks = new List<IDamageHook>();
         private readonly long[] _siegeUntilTick;
         private readonly MatchScore _score;
+        private readonly MatchTally _tally;
 
-        public CombatService() : this(new long[3], new MatchScore()) { }
+        public CombatService() : this(new long[3], new MatchScore(), new MatchTally()) { }
 
-        internal CombatService(long[] siegeUntilTick, MatchScore score)
+        internal CombatService(long[] siegeUntilTick, MatchScore score, MatchTally tally)
         {
             _siegeUntilTick = siegeUntilTick;
             _score = score;
+            _tally = tally;
         }
 
         /// <summary>The latest hits by Claimants, for telling their players.</summary>
@@ -132,6 +134,7 @@ namespace HollowCrown.Sim.Combat
             if (source != null && source.Role == UnitRole.Claimant && source.Team != target.Team && absorbed + healthLost > 0f &&
                 (Sees == null || Sees(source.Team, target)))
                 Hits.Add(source, target, Tick, absorbed + healthLost, killed);
+            if (source?.Team != target.Team) _tally.Harmed(source, target, absorbed + healthLost);
             if (target.Role == UnitRole.Claimant && source?.Team != target.Team && absorbed + healthLost > 0f)
                 Hurts.Add(source, target, Tick, absorbed + healthLost, type, ability, killed);
             return new DamageResult(mitigated, absorbed, healthLost, killed);
@@ -150,6 +153,7 @@ namespace HollowCrown.Sim.Combat
             float healed = Math.Min(amount, Math.Max(0f, target.Stats.Get(StatId.MaxHealth) - target.Health));
             target.Health += healed;
             if (healed > 0f) _score.Acted(source, target, Tick);
+            _tally.Healed(source, healed);
             return healed;
         }
 

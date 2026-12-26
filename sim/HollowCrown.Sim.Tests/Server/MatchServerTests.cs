@@ -92,6 +92,7 @@ public class MatchServerTests
                         if (History.TryReceive(data, data.Length, _server.Wire, out Snapshot? s)) Newest = Math.Max(Newest, s!.Tick);
                         else Undecoded++;
                         break;
+                    case MessageType.MatchReport:
                     case MessageType.Recording:
                         break;
                     default:
@@ -385,8 +386,9 @@ public class MatchServerTests
         client.Rewind();
         Assert.That(server.Tick(), Is.False, "that tick ends it");
         Assert.That(server.World.Result, Is.EqualTo(MatchResult.Team1Won));
-        Assert.That(transport.Sent, Has.Count.EqualTo(2), "the snapshot, and after it the recording");
-        Assert.That((transport.Sent[1].Item2[0], transport.Sent[1].Item3), Is.EqualTo(((byte)MessageType.Recording, true)));
+        Assert.That(transport.Sent, Has.Count.EqualTo(3), "the snapshot, and after it the report and the recording");
+        Assert.That((transport.Sent[1].Item2[0], transport.Sent[1].Item3), Is.EqualTo(((byte)MessageType.MatchReport, true)));
+        Assert.That((transport.Sent[2].Item2[0], transport.Sent[2].Item3), Is.EqualTo(((byte)MessageType.Recording, true)));
         var (_, last, reliable) = transport.Sent[0];
         Assert.That((MessageType)last[0], Is.EqualTo(MessageType.Delta), "acknowledged, so a delta");
         Assert.That(reliable, Is.True, "but reliable: a lost last snapshot would never be followed by another");

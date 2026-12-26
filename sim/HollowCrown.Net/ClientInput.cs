@@ -28,6 +28,8 @@ namespace HollowCrown.Net
         Recording = 10,
         /// <summary>Server to client, reliable, to whoever fell: what felled it (<see cref="Net.DeathRecap"/>).</summary>
         DeathRecap = 11,
+        /// <summary>Server to client, reliable, after the last snapshot: what everybody did (<see cref="Net.MatchReport"/>).</summary>
+        MatchReport = 12,
     }
 
     /// <summary>

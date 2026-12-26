@@ -34,6 +34,9 @@ folder, as `settings.txt`: delete it and all is as at the start.
 **When you die** the left side says who killed you, with what, how much damage it was and of which kind. Open the shop and it makes
 room; close it and it is back, until you are.
 
+**When the match is over** a page comes up after a few seconds: what everybody did, yours in the gold frame, the most of the match
+in gold. Started with `play.cmd --lobby`, **Back to the start** and **Watch it again** are under it; else **Leave the game**.
+
 **Look at a match again.** Every match you play to its end is kept. `play.cmd --lobby`, then **Your matches**, then click
 one. The buttons are over your own panel, and these keys do the same:
 

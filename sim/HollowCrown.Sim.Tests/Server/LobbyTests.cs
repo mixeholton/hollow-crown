@@ -301,9 +301,11 @@ public class LobbyTests
         Fell(match, () =>
         {
             Assert.That((one.Recording, two.Recording), Is.EqualTo(((byte[]?)null, (byte[]?)null)), "it tells where everybody is");
+            Assert.That((one.Report, two.Report), Is.EqualTo(((MatchReport?)null, (MatchReport?)null)), "and this what they carry");
             inn.Beats(1);
         });
-        Assert.That((one.IsOver, gone.Recording), Is.EqualTo((true, (byte[]?)null)));
+        Assert.That((one.IsOver, gone.Recording, gone.Report), Is.EqualTo((true, (byte[]?)null, (MatchReport?)null)));
+        Assert.That((one.Report!.Result, two.Report!.Result, two.Report.Tick), Is.EqualTo((MatchResult.Team1Won, MatchResult.Team1Won, (uint)match.World.Tick)));
         Assert.That(two.Recording, Is.EqualTo(one.Recording).And.Not.Null);
         Replay replay = Replay.Read(new System.IO.MemoryStream(one.Recording!));
         Assert.That((replay.EndTick, replay.Result, replay.Team1[0], replay.ContentFingerprint), Is.EqualTo((match.World.Tick, MatchResult.Team1Won, "claimant.vesper", Content.Fingerprint)));

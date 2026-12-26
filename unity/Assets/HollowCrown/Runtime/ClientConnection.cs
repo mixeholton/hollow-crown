@@ -84,6 +84,8 @@ namespace HollowCrown.View
         public EffectLooks Looks { get; }
         /// <summary>What to tell the player over the game, as of the last <see cref="Frame"/>.</summary>
         public ClientNotice Notice { get; private set; }
+        /// <summary>The file the match is in once it is over; null before, and when it could not be kept.</summary>
+        public string? Kept { get; private set; }
         /// <summary>Every Claimant's kit by wire archetype, for the player's controls.</summary>
         public ClaimantKits Kits { get; }
 
@@ -95,7 +97,7 @@ namespace HollowCrown.View
         {
             _transport?.Poll();
             _memory?.Keep(Session);
-            if (_shelf?.Keep(Session, DateTime.Now) is string kept) UnityEngine.Debug.Log($"Hollow Crown: the match is kept in {kept}");
+            if (_shelf?.Keep(Session, DateTime.Now) is string kept) UnityEngine.Debug.Log($"Hollow Crown: the match is kept in {Kept = kept}");
             _transport?.Keep(now);
             ClientMatchView side = Link.View;
             bool drawn = Link.Frame(now);

@@ -282,6 +282,7 @@ namespace HollowCrown.Server
             else _session.Match.Step();
             SendSnapshots();
             TellTheFallen();
+            if (World.IsOver) SendReport();
             if (World.IsOver && _recorder != null && _options.SendRecording) SendRecording(_recorder.Finish());
             for (int i = 0; i < _peers.Count; i++) _peers[i].CommandsThisTick = 0;
             CountSecond();
@@ -304,6 +305,17 @@ namespace HollowCrown.Server
                     if (_recap.Write(_writer)) Send(_peers[p], reliable: true);
                 }
             }
+        }
+
+        /// <summary>To every player, how it went and what everybody did.</summary>
+        private void SendReport()
+        {
+            var report = new MatchReport();
+            report.Capture(World, _wire);
+            _writer.Reset();
+            if (!report.Write(_writer)) return;
+            for (int i = 0; i < _peers.Count; i++)
+                if (_peers[i].Seated) Send(_peers[i], reliable: true);
         }
 
         /// <summary>Not in the seats' bandwidth: that is what playing costs.</summary>

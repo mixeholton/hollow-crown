@@ -38,7 +38,7 @@ namespace HollowCrown.Sim
             StruckBuffer = new List<Unit>(unitCapacity);
             Rng = new Pcg32(seed, RngStream);
             Commands = new CommandQueue(commandCapacity);
-            Combat = new CombatService(_siegeUntilTick, Score) { Sees = CanSee };
+            Combat = new CombatService(_siegeUntilTick, Score, Tally) { Sees = CanSee };
         }
 
         /// <summary>Per team (indexed by <see cref="TeamId"/>): the tick its siege ends. 0 = never besieged.</summary>
@@ -67,6 +67,9 @@ namespace HollowCrown.Sim
 
         /// <summary>Kills, deaths and assists of the Claimants <see cref="Claimants.ClaimantSetup"/> put into the match.</summary>
         public Scoring.MatchScore Score { get; } = new Scoring.MatchScore();
+
+        /// <summary>What each of them did in the whole match, for telling when it is over.</summary>
+        public Scoring.MatchTally Tally { get; } = new Scoring.MatchTally();
 
         /// <summary>The map's jungle camps, in map order (empty without a jungle). Filled by <see cref="Jungle.CampSystem.Setup"/>.</summary>
         public List<Jungle.CampState> Camps { get; } = new List<Jungle.CampState>();

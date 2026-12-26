@@ -7,7 +7,7 @@ namespace HollowCrown.Client
 {
     /// <summary>
     /// What the client tells its player over the game: how it stands with the server while there is nothing to play,
-    /// and how the match ended. Nothing while the match runs. The texts are constants: the same notice is the same
+    /// and how the match ended, until the page about it comes (<see cref="ReportHud"/>). Nothing while the match runs. The texts are constants: the same notice is the same
     /// strings, and asking each frame allocates nothing.
     /// </summary>
     public readonly struct ClientNotice
@@ -32,7 +32,7 @@ namespace HollowCrown.Client
             if (link == null) throw new ArgumentNullException(nameof(link));
             ClientSession session = link.Session;
             // The end stands whatever the connection does: the server closes soon after.
-            if (session.IsOver) return Ending(session.Latest!.Result, session.Team, home);
+            if (session.IsOver) return link.Report.Shown ? default : Ending(session.Result, session.Team, home);
             switch (session.State)
             {
                 case ClientState.Joined:
@@ -48,7 +48,7 @@ namespace HollowCrown.Client
             }
         }
 
-        private static ClientNotice Ending(MatchResult result, TeamId team, bool home)
+        internal static ClientNotice Ending(MatchResult result, TeamId team, bool home)
         {
             const string leave = ". Escape: back to the start";
             if (result == MatchResult.Draw) return new ClientNotice("Draw", home ? "Both Thrones fell at once" + leave : "Both Thrones fell at once");

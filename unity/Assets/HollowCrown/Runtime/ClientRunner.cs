@@ -105,7 +105,7 @@ namespace HollowCrown.View
 
         /// <summary>How the player has the game: set before the object starts, or else read from beside the seats.</summary>
         public GameSettings? Settings { get; set; }
-        /// <summary>The settings over the match, which Escape opens; null over a film.</summary>
+        /// <summary>The settings over the match, which Escape opens, and the page at its end; null over a film.</summary>
         public MatchMenu? Menu { get; private set; }
 
         /// <summary>The buttons under a film; null in a match.</summary>
@@ -128,7 +128,7 @@ namespace HollowCrown.View
             Settings ??= GameSettings.Load(seats);
             ScreenSettings.Apply(Settings);
             Build(Connection, _content);
-            if (_film == null) Menu = new MatchMenu(transform, Settings, _wish != null ? "Leave the match" : "Leave the game");
+            if (_film == null) Menu = new MatchMenu(transform, Settings, home: _wish != null);
             if (_film == null) return;
             Deck = new FilmDeck(_content, _film);
             UIDocument bar = OwnHudView.CreateDocument(transform);
@@ -204,10 +204,10 @@ namespace HollowCrown.View
             if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null || Shop == null || _hudInput == null) return;
             Costs?.Begin();
             double real = Time.realtimeSinceStartupAsDouble, now = _film == null ? real : Wind(_film);
-            bool set = Menu != null && Menu.Frame(Connection.Session, Controls.Driver, Shop.Shown || Controls.Controls is { IsAiming: true });
+            bool set = Menu != null && Menu.Frame(Connection, Controls.Driver, Shop.Shown || Controls.Controls is { IsAiming: true });
             if (Menu is { Renews: true }) Connection.Scene.TellAgain();
             if (Menu is { Renews: true }) Turn(Connection, _content!, repaint: Menu.Door.ColoursChanged);
-            if (Menu is { Door: { Leaves: true } } && _wish == null) Application.Quit();
+            if (Menu is { Leaves: true } && _wish == null) Application.Quit();
             Vec2 ground = Vec2.Zero, lean = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             bool clicks = !_hudInput!.Frame(Controls!.Driver, _film == null ? Controls.Controls : null, Connection!.Link.Hud, Screen.width, Screen.height) && !set;
@@ -334,7 +334,7 @@ namespace HollowCrown.View
         private void OnDestroy()
         {
             Cursor.lockState = CursorLockMode.None;
-            Menu?.Door.Dispose();
+            Menu?.Dispose();
             Clear();
             Strike();
             Connection?.Dispose();

@@ -240,6 +240,76 @@ namespace HollowCrown.Tests
         }
 
         /// <summary>
+        /// M10: the server says that a match is over, and how it went. The page about it comes, and leads to looking at the match again
+        /// and to the start. A match takes half an hour, so the two messages are handed to the client in the midst of one.
+        /// </summary>
+        [UnityTest, Timeout(120_000)]
+        public IEnumerator At_the_end_stands_how_it_went_and_the_ways_on()
+        {
+            _server = TestServer.Start(Port, size: 5, lobby: true);
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            HomeRunner home = _home = PlayerLaunch.StartHome(LaunchOptions.Parse(new[] { "-hc-lobby", "127.0.0.1:" + Port }), _seats);
+            yield return null;
+            yield return null;
+            yield return Over(home);
+            ClientRunner runner = home.Match!;
+            ReportDoor door = runner.Menu!.Report;
+            Assert.That((runner.Notice!.Shown, door.View!.Title.text, door.View.MayWatch), Is.EqualTo((false, "Victory", true)));
+            Assert.That(runner.GetComponentsInChildren<UIDocument>().Length, Is.EqualTo(2), "the match's panel and the page");
+            yield return Click(door.View.Screen, door.View.Watch.worldBound.center, _mouse.leftButton);
+            yield return Until(20, "the film, drawn", () => home.Match != null && home.Match != runner && home.Match.Deck != null && home.Match.Hud is { Shown: true } && home.Match.Views!.TryGet(home.Match.Connection!.Session.Claimant, out _));
+            Assert.That((runner == null, home.List), Is.EqualTo((true, (MatchesView?)null)));
+            yield return Tap(_keyboard.escapeKey);
+            yield return Until(5, "back at the start", () => home.Match == null);
+            yield return null;
+            Assert.That((home.Page!.Left, home.Page.Message, home.View!.Screen.resolvedStyle.display), Is.EqualTo(("", "", DisplayStyle.Flex)), "there is nothing to come back to");
+
+            yield return Over(home);
+            door = home.Match!.Menu!.Report;
+            yield return Click(door.View!.Screen, door.View.Leave.worldBound.center, _mouse.leftButton);
+            yield return Until(5, "at the start again", () => home.Match == null);
+            yield return null;
+            Assert.That((home.View.Screen.resolvedStyle.display, Directory.GetFiles(Path.Combine(_seats, MatchShelf.Name)).Length), Is.EqualTo((DisplayStyle.Flex, 2)));
+            Assert.That(_warnings, Is.Empty);
+        }
+
+        /// <summary>From the page into a match with bots, and to its end.</summary>
+        private IEnumerator Over(HomeRunner home)
+        {
+            yield return Click(home.View!.Screen, home.View.Open.worldBound.center, _mouse.leftButton);
+            yield return Until(15, "the page to choose on", () => home.Match?.Choose is { IsWhole: true });
+            ClientSession session = home.Match!.Connection!.Session;
+            session.Choose(session.Wire.ArchetypeIndex("claimant.vesper"), true);
+            yield return Until(15, "in the match", () => session.State == ClientState.Joined && home.Match.Hud is { Shown: true });
+            Assert.That(home.Match.Menu!.Report.IsOpen, Is.False);
+            byte[] report = Won(session.Wire);
+            byte[] film = File.ReadAllBytes(Path.Combine(Application.dataPath, "..", "..", "replays", "golden", "1v1_medium.hcr"));
+            session.OnReceived(report, report.Length);
+            session.OnReceived(new[] { (byte)HollowCrown.Net.MessageType.Recording }.Concat(film).ToArray(), film.Length + 1);
+            yield return Until(2, "told in a word", () => home.Match.Notice is { Shown: true, Title: { text: "Victory" } });
+            yield return Until(6, "the page about it", () => home.Match.Menu.Report.View != null && home.Match.Menu.Report.View.Leave.worldBound.width > 0f);
+            yield return null;
+        }
+
+        /// <summary>What a server says of a match that Team 1 has won: one of these where the Orchard's Bulwarks and the Throne fall at once.</summary>
+        private static byte[] Won(HollowCrown.Net.WireContent wire)
+        {
+            HollowCrown.Sim.Setup.MatchSession match = HollowCrown.Sim.Setup.MatchFactory.Create(Content, HollowCrown.Sim.Setup.MatchConfig.Standard(5, 3));
+            for (int tier = 1; tier <= 5; tier++) // 4: the Throne's guards
+            {
+                foreach (Unit u in match.World.Units)
+                    if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                        match.World.Combat.Deal(match.Team1[tier - 1], u, HollowCrown.Sim.Combat.DamageType.True, 1e7f);
+                match.Match.Step();
+            }
+            var report = new HollowCrown.Net.MatchReport();
+            report.Capture(match.World, wire);
+            var writer = new HollowCrown.Net.BitWriter(new byte[4096]);
+            Assert.That((report.Result, report.Write(writer)), Is.EqualTo((HollowCrown.Sim.MatchResult.Team1Won, true)));
+            return writer.Buffer.Take(writer.ByteCount).ToArray();
+        }
+
+        /// <summary>
         /// M9: a match that was played, from the page to the list, looked at: it goes by itself, jumps, stops, shows another
         /// one's side, and Escape leads back to the list and to the page. No server runs.
         /// </summary>

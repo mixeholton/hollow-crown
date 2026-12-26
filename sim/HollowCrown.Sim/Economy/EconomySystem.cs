@@ -84,7 +84,8 @@ namespace HollowCrown.Sim.Economy
             if (killer.Role == UnitRole.Claimant && victim.GoldBounty > 0)
             {
                 bool hunted = victim.Brain.Kind == BrainKind.Monster;
-                killer.Gold += hunted ? (int)MathF.Round(victim.GoldBounty * (1f + Hunting.Bounty(killer))) : victim.GoldBounty;
+                world.Tally.Pay(killer, hunted ? (int)MathF.Round(victim.GoldBounty * (1f + Hunting.Bounty(killer))) : victim.GoldBounty);
+                world.Tally.LastHit(killer);
                 if (victim.Role == UnitRole.Expendable) RegaliaGrowth.Count(killer, GrowsWith.Blows);
             }
             if (victim.Brain.Kind == BrainKind.Monster && world.Camps[victim.Brain.Group].Great != Jungle.GreatMonster.None)
@@ -101,7 +102,7 @@ namespace HollowCrown.Sim.Economy
             MatchScore score = world.Score;
             Fall fall = score.Judge(victim, world.Tick);
             if (fall.Killer == MatchScore.NoSeat || !world.Units.TryGet(score.UnitAt(fall.Killer), out Unit? killer)) return null;
-            killer.Gold += rules.KillGold;
+            world.Tally.Pay(killer, rules.KillGold);
             RegaliaGrowth.Count(killer, GrowsWith.Falls);
 
             int helpers = 0;
@@ -110,7 +111,7 @@ namespace HollowCrown.Sim.Economy
             for (int s = 0; s < score.SeatCount; s++)
                 if ((fall.Assists & (1 << s)) != 0 && world.Units.TryGet(score.UnitAt(s), out Unit? helper))
                 {
-                    helper.Gold += rules.AssistGold / helpers;
+                    world.Tally.Pay(helper, rules.AssistGold / helpers);
                     RegaliaGrowth.Count(helper, GrowsWith.Falls);
                 }
             return killer;

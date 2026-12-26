@@ -1,3 +1,4 @@
+using System;
 using HollowCrown.Client;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,26 +6,43 @@ using UnityEngine.InputSystem;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// The settings over a match that goes on under them (M10): Escape opens them when it has nothing else to end, and while they are
-    /// up the match's own keys rest. They close by themselves when the match is over or lost.
+    /// What comes up over a match (M10). The settings, while it goes on under them: Escape opens them when it has nothing else to end,
+    /// and they close by themselves when the match is over or lost. And the page about the match, a moment after its end
+    /// (<see cref="ReportDoor"/>). While either is up the match's own keys rest.
     /// </summary>
-    public sealed class MatchMenu
+    public sealed class MatchMenu : IDisposable
     {
-        public MatchMenu(Transform parent, GameSettings settings, string leave) => Door = new SettingsDoor(parent, settings, leave);
+        /// <param name="home">There is a page to go back to; else the way out is out of the game.</param>
+        public MatchMenu(Transform parent, GameSettings settings, bool home)
+        {
+            Door = new SettingsDoor(parent, settings, home ? "Leave the match" : "Leave the game");
+            Report = new ReportDoor(parent, home ? "Back to the start" : "Leave the game", home);
+        }
 
         public SettingsDoor Door { get; }
+        public ReportDoor Report { get; }
+        /// <summary>The player is done here.</summary>
+        public bool Leaves => Door.Leaves || Report.Way == ReportWay.Leave;
+        /// <summary>The player wants to look at the match that was just played.</summary>
+        public bool Watches => Report.Way == ReportWay.Watch;
 
         /// <summary>In this frame something was changed that is painted or written on buttons: what shows the match has to be made anew.</summary>
         public bool Renews { get; private set; }
 
-        /// <summary>One frame, before anything else hears the keys. Whether the settings are up.</summary>
+        /// <summary>One frame, before anything else hears the keys. Whether something is up.</summary>
         /// <param name="busy">Escape has something else to end: an aim, or the shop.</param>
-        public bool Frame(ClientSession session, ControlsDriver driver, bool busy)
+        public bool Frame(ClientConnection connection, ControlsDriver driver, bool busy)
         {
             Renews = false;
+            ClientSession session = connection.Session;
             bool may = session.State == ClientState.Joined && !session.IsOver;
             if (!Door.IsOpen)
             {
+                if (Report.Frame(connection.Link.Report, connection.Kept != null, Screen.width, Screen.height))
+                {
+                    driver.Map.Disable();
+                    return true;
+                }
                 if (!may || busy || !driver.CancelPressed) return false;
                 driver.Map.Disable();
                 Door.Open();
@@ -35,6 +53,12 @@ namespace HollowCrown.View
             driver.Map.Enable();
             Renews = Door.KeysChanged || Door.ColoursChanged;
             return false;
+        }
+
+        public void Dispose()
+        {
+            Door.Dispose();
+            Report.Dispose();
         }
     }
 }

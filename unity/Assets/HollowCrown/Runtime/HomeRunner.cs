@@ -11,7 +11,7 @@ namespace HollowCrown.View
     /// The game where private matches are played (M9): the page to open or join one (<see cref="HomeView"/>), a
     /// <see cref="ClientRunner"/> for as long as the player is in one, and the page again after it: when it is over or
     /// not begun and Escape is pressed, or when the server will not have the player, and then it says why. From the page
-    /// one also comes to the matches one has played (<see cref="MatchesView"/>), and to look at one again.
+    /// one also comes to the matches one has played (<see cref="MatchesView"/>), and to look at one again; so does the page at a match's end.
     /// </summary>
     public sealed class HomeRunner : MonoBehaviour
     {
@@ -161,6 +161,15 @@ namespace HollowCrown.View
             View!.Screen.style.display = DisplayStyle.None;
         }
 
+        /// <summary>From the page at the end of a match straight to looking at it, and after that to the page to start on.</summary>
+        private void Again(ClientConnection played)
+        {
+            var page = new MatchesPage(new MatchShelf(_shelf), _content ??= ContentSource.Load());
+            Film? film = page.Open(played.Kept!, played.Session.Team, played.Session.Pick);
+            Leave(Match!, page.Message);
+            if (film != null) Show(film);
+        }
+
         private void Follow(ClientRunner match, HomePage page, HomeView view)
         {
             if (match.Connection == null) // it starts with the next frame, or cannot
@@ -174,7 +183,8 @@ namespace HollowCrown.View
                 return;
             }
             ClientSession session = match.Connection.Session;
-            if (match.Menu is { Door: { Leaves: true } }) Leave(match, "");
+            if (match.Menu is { Leaves: true }) Leave(match, "");
+            else if (match.Menu is { Watches: true }) Again(match.Connection);
             else if (session.State == ClientState.Refused) Leave(match, match.Connection.Notice.Detail);
             else if (_driver!.CancelPressed && (session.State != ClientState.Joined || session.IsOver)) Leave(match, "");
             else if (!_inside && (session.State == ClientState.Choosing || session.State == ClientState.Joined))

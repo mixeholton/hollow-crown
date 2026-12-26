@@ -134,7 +134,7 @@ public class LiteNetClientTests
                 server.Tick();
             }
             Assert.That(Until(() => one.Session.Recording != null, transport, all, 20_000), Is.True);
-            Assert.That(one.Session.IsOver, Is.True, "the last snapshot came first");
+            Assert.That((one.Session.Latest!.Result, one.Session.Report!.Result), Is.EqualTo((MatchResult.Team1Won, MatchResult.Team1Won)), "the last snapshot came first, and the report");
             Assert.That(one.Session.Recording!, Has.Length.GreaterThan(120_000));
             Assert.That(global::HollowCrown.Sim.Replays.Replay.Read(new System.IO.MemoryStream(one.Session.Recording!)).Commands, Has.Count.EqualTo(server.Recording!.Commands.Count));
             Assert.That(proxy.Stats.ToClientsDropped, Is.GreaterThan(5));
