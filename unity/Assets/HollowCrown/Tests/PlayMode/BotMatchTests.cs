@@ -648,7 +648,13 @@ namespace HollowCrown.Tests
             ClientSession session = runner.Connection!.Session;
             Assert.That(Application.runInBackground, Is.True);
             Assert.That((notice.Shown, notice.Title.text), Is.EqualTo((true, "Connecting")));
+            Assert.That((notice.Escape.text, notice.Escape.resolvedStyle.display), Is.EqualTo(("Escape: leave the game", DisplayStyle.Flex)));
             yield return Until(15, "told that nobody answers", () => notice.Detail.text.StartsWith("No answer", StringComparison.Ordinal));
+            Assert.That(runner.Menu!.Leaves, Is.False);
+            Press(_keyboard.escapeKey, queueEventOnly: true);
+            yield return Until(1, "and Escape leads out", () => runner.Menu.Leaves); // for one frame: the editor does not quit
+            Release(_keyboard.escapeKey, queueEventOnly: true);
+            Assert.That(runner.Menu.Door.IsOpen, Is.False);
 
             _server = TestServer.Start(Port, size: 1, wait: 2);
             yield return Until(15, "in, and told to wait", () => notice.Title.text == "Waiting for the other players");
@@ -667,6 +673,7 @@ namespace HollowCrown.Tests
             yield return Until(15, "told that the connection is lost", () => notice.Title.text == "Connection lost", Other);
             double lost = Now;
             Assert.That(runner.Hud.Shown, Is.True, "the match stays on screen as it was");
+            Assert.That((notice.Detail.text, notice.Escape.text), Is.EqualTo(("Coming back to your seat", "Escape: leave the game")));
             yield return Until(5, "a while longer", () => Now > lost + 1, Other);
 
             _relay.Cut = false;
@@ -683,6 +690,46 @@ namespace HollowCrown.Tests
             yield return Until(5, "walking", () => Vec2.Distance(Mine(), from) > 3f, () => { Other(); Assert.That(notice.Shown, Is.False); });
             Assert.That(runner.Connection.Link.Snapshots, Is.GreaterThan(snapshots + 5));
             Assert.That(_warnings, Is.Empty);
+        }
+
+        /// <summary>M10: the start page without a server: the player reads that nobody answers, stops trying and may ask again.</summary>
+        [UnityTest, Timeout(60_000)]
+        public IEnumerator Without_a_server_the_start_page_says_so_and_Escape_stops_the_trying()
+        {
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            HomeRunner home = _home = PlayerLaunch.StartHome(LaunchOptions.Parse(new[] { "-hc-lobby", "127.0.0.1:" + Port }), _seats);
+            yield return null;
+            yield return null;
+            for (int time = 0; time < 2; time++)
+            {
+                Assert.That((home.Page!.Waits, home.View!.Stop.resolvedStyle.display), Is.EqualTo((false, DisplayStyle.None)));
+                yield return Click(home.View.Screen, home.View.Open.worldBound.center, _mouse.leftButton);
+                yield return Until(15, "told that nobody answers", () => home.Page.Message.StartsWith("No answer", StringComparison.Ordinal));
+                yield return null;
+                Assert.That((home.Page.Waits, home.View.Stop.resolvedStyle.display, home.View.Screen.resolvedStyle.display), Is.EqualTo((true, DisplayStyle.Flex, DisplayStyle.Flex)));
+                yield return Tap(_keyboard.escapeKey);
+                yield return Until(2, "no longer tried", () => home.Match == null && !home.Page.Waits);
+                yield return null;
+                yield return null;
+                Assert.That(home.Page.Message, Is.Empty);
+            }
+            Assert.That(_warnings, Is.Empty);
+        }
+
+        /// <summary>M10: a game whose files are broken says so in place of a dark window.</summary>
+        [UnityTest, Timeout(60_000)]
+        public IEnumerator A_game_that_cannot_begin_says_so()
+        {
+            var holder = new GameObject("Client");
+            holder.SetActive(false);
+            _runner = holder.AddComponent<ClientRunner>();
+            _runner.enabled = false; // as one whose start has failed: it never gets a connection
+            holder.SetActive(true);
+            _runner.StartCoroutine(PlayerLaunch.Mourn(_runner));
+            yield return Until(2, "a word on the screen", () => holder.GetComponentInChildren<UIDocument>() != null);
+            yield return null;
+            Label[] words = holder.GetComponentInChildren<UIDocument>().rootVisualElement.Query<Label>().ToList().Where(l => l.text.Length > 0).ToArray();
+            Assert.That(words.Select(l => l.text), Is.EqualTo(new[] { ClientNotice.Broken.Title, ClientNotice.Broken.Detail, "Escape: leave the game" }));
         }
 
         /// <summary>M7: the game closed in the middle of a match and started again is back in its seat, with what was won there.</summary>

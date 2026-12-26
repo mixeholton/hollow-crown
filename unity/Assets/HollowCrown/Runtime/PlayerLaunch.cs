@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using HollowCrown.Client;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace HollowCrown.View
@@ -57,7 +58,20 @@ namespace HollowCrown.View
                 if (_options.Room != null || _options.Picture != null) home.StartCoroutine(GoAlone(home, _options));
                 return;
             }
-            Alone(Start(_options), _options);
+            ClientRunner runner = Start(_options);
+            runner.StartCoroutine(Mourn(runner));
+            Alone(runner, _options);
+        }
+
+        /// <summary>A game that could not even begin says so, and Escape leaves it: without a word it would be a dark window.</summary>
+        public static IEnumerator Mourn(ClientRunner runner)
+        {
+            for (int i = 0; i < 3; i++) yield return null;
+            if (runner.Connection != null) yield break;
+            var notice = new NoticeView(OwnHudView.CreateDocument(runner.transform).rootVisualElement);
+            notice.Apply(ClientNotice.Broken);
+            while (Keyboard.current is not { escapeKey: { wasPressedThisFrame: true } }) yield return null;
+            Application.Quit(9);
         }
 
         /// <summary>What the game does by itself in a match, if it was told to.</summary>

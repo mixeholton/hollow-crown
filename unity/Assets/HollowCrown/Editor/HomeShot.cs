@@ -26,7 +26,7 @@ namespace HollowCrown.Editor
                 var page = new HomePage(SeatMemory.OfLobby(folder, "here", 1));
                 page.Ask(BotTier.Easy);
                 foreach (char c in "bcd") page.Type(c);
-                page.Tell("No match has this code: it is mistyped, or the match is over");
+                page.Tell("No match has this code. It is mistyped, or the match is over: ask your friend for it again");
                 var view = new HomeView(document.rootVisualElement, page);
                 view.Apply();
                 RuntimePanels.Draw();

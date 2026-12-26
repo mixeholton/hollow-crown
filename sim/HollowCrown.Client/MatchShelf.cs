@@ -45,6 +45,9 @@ namespace HollowCrown.Client
         private readonly string _folder;
         private ClientSession? _kept;
 
+        /// <summary>The last match could not be written down: the disk is full, or the folder not the game's to write in.</summary>
+        public bool Failed { get; private set; }
+
         public MatchShelf(string folder) => _folder = folder ?? throw new ArgumentNullException(nameof(folder));
 
         /// <summary>Call each frame: writes the session's recording down once it is there, and says the file then; else null.</summary>
@@ -53,6 +56,7 @@ namespace HollowCrown.Client
             if (session == null) throw new ArgumentNullException(nameof(session));
             if (session.Recording == null || session == _kept) return null;
             _kept = session;
+            Failed = false;
             string file = Path.Combine(_folder, FormattableString.Invariant($"{when.ToString(Stamp, CultureInfo.InvariantCulture)}_{(int)session.Team}-{session.Pick + 1}{Ending}"));
             try
             {
@@ -62,6 +66,7 @@ namespace HollowCrown.Client
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
+                Failed = true;
                 return null;
             }
         }
@@ -111,6 +116,10 @@ namespace HollowCrown.Client
             {
                 using FileStream stream = File.OpenRead(file);
                 return Replay.Read(stream);
+            }
+            catch (InvalidDataException e)
+            {
+                throw new InvalidDataException("It is damaged, or from another version of the game", e);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

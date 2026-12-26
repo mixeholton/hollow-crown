@@ -43,13 +43,14 @@ public class ClientNoticeTests
     public void It_says_connecting_then_waiting_and_nothing_once_the_match_runs()
     {
         ClientLink one = Join(wait: 2);
-        Assert.That((Title(one), ClientNotice.Of(one, _now).Detail), Is.EqualTo(("Connecting", "")));
-        Assert.That(ClientNotice.Of(one, _now, home: true).Detail, Is.EqualTo("Escape: back to the start"));
+        Assert.That((Title(one), ClientNotice.Of(one, _now).Detail, ClientNotice.Of(one, _now).Escape), Is.EqualTo(("Connecting", "", "Escape: leave the game")));
+        Assert.That((ClientNotice.Of(one, _now, home: true).Escape, ClientNotice.Of(one, _now, home: true).MayLeave), Is.EqualTo(("Escape: back to the start", true)));
         Run(90, one);
-        Assert.That(Title(one), Is.EqualTo("Waiting for the other players"));
+        Assert.That((Title(one), ClientNotice.Of(one, _now).MayLeave), Is.EqualTo(("Waiting for the other players", false)), "the settings are there, with the way out");
         ClientLink two = Join(TeamId.Team2);
         Run(5, one, two);
         Assert.That(ClientNotice.Of(one, _now).IsNone && ClientNotice.Of(two, _now).IsNone, Is.True);
+        Assert.That((ClientNotice.Of(one, _now).MayLeave, default(ClientNotice).MayLeave), Is.EqualTo((false, false)));
     }
 
     [Test]
@@ -69,9 +70,13 @@ public class ClientNoticeTests
         Silence(1.4);
         Assert.That(ClientNotice.Of(one, _now).IsNone, Is.True, "a hitch is no news");
         Silence(1.6);
-        Assert.That(Title(one), Is.EqualTo("The server is silent"));
+        Assert.That((Title(one), ClientNotice.Of(one, _now).MayLeave), Is.EqualTo(("The server is silent", false)));
         _loop.Leave(one.Session);
-        Assert.That(Title(one), Is.EqualTo("Connection lost"));
+        Assert.That((Title(one), ClientNotice.Of(one, _now).Detail, ClientNotice.Of(one, _now).MayLeave), Is.EqualTo(("Connection lost", "Coming back to your seat", true)));
+        Silence(ClientNotice.LongSeconds - 0.1);
+        Assert.That(ClientNotice.Of(one, _now).Detail, Is.EqualTo("Coming back to your seat"));
+        Silence(ClientNotice.LongSeconds + 0.1);
+        Assert.That(ClientNotice.Of(one, _now).Detail, Does.StartWith("Still trying. Check your network"));
         Assert.That(one.Session.Reconnect(), Is.True);
         Assert.That(Title(one), Is.EqualTo("Connection lost"), "until it is back");
         _loop.Pump();
@@ -99,6 +104,97 @@ public class ClientNoticeTests
         Assert.That((one.Session.Retry(), one.Session.State), Is.EqualTo((false, ClientState.Disconnected)), "one that had a seat comes back with its token");
     }
 
+    [Test]
+    public void What_is_in_the_way_before_any_server_is_asked_is_told_until_one_answers()
+    {
+        var details = new HashSet<string>();
+        foreach (ConnectTrouble trouble in Enum.GetValues<ConnectTrouble>())
+        {
+            var link = new ClientLink(Content, new ClientSession(new WireContent(Content), new Nowhere(), TeamId.Team1, 0));
+            link.Session.OnFailed(trouble);
+            Assert.That((link.Session.State, link.Session.Unanswered, link.Session.Trouble), Is.EqualTo((ClientState.Disconnected, true, trouble)));
+            Assert.That((details.Add(ClientNotice.Of(link, 0).Detail), Title(link)), Is.EqualTo((true, "Connecting")), $"{trouble} reads as another");
+            Assert.That(link.Session.Retry(), Is.True);
+            Assert.That(details, Does.Contain(ClientNotice.Of(link, 0).Detail), "still so while it tries");
+            link.Session.OnConnected();
+            link.Session.OnFailed(ConnectTrouble.NoSocket);
+            Assert.That((link.Session.State, link.Session.Trouble), Is.EqualTo((ClientState.Greeting, ConnectTrouble.None)), "it has got through");
+        }
+        ClientLink one = Join();
+        Run(1, one);
+        _loop.Leave(one.Session);
+        Assert.That(one.Session.Reconnect(), Is.True);
+        one.Session.OnFailed(ConnectTrouble.NoSocket);
+        Assert.That((one.Session.State, one.Session.Unanswered, Title(one)), Is.EqualTo((ClientState.Disconnected, false, "Connection lost")));
+    }
+
+    private static void Turn(ClientSession session, RefusalReason reason)
+    {
+        var bytes = new byte[8];
+        var w = new BitWriter(bytes);
+        new Refusal { Reason = reason }.Write(w);
+        session.OnDisconnected(bytes, w.ByteCount);
+    }
+
+    [Test]
+    public void A_full_server_turns_away_who_is_new_but_not_who_has_a_seat()
+    {
+        ClientLink one = Join();
+        Turn(one.Session, RefusalReason.ServerFull);
+        Assert.That(one.Session.State, Is.EqualTo(ClientState.Refused));
+        ClientLink two = Join(TeamId.Team2);
+        Run(1, two);
+        _loop.Leave(two.Session);
+        two.Session.Reconnect();
+        Turn(two.Session, RefusalReason.ServerFull);
+        Assert.That((two.Session.State, Title(two)), Is.EqualTo((ClientState.Disconnected, "Connection lost")), "there will be room again");
+        two.Session.Reconnect();
+        Turn(two.Session, RefusalReason.Replaced);
+        Assert.That(two.Session.State, Is.EqualTo(ClientState.Refused));
+    }
+
+    [TestCase(RefusalReason.MatchOver, "The match is over. Join another")]
+    [TestCase(RefusalReason.NoSuchRoom, "No match has this code. It is mistyped, or the match is over: ask your friend for it again")]
+    public void Who_comes_back_to_a_match_that_is_gone_has_not_mistyped_it(RefusalReason reason, string stranger)
+    {
+        var link = new ClientLink(Content, new ClientSession(new WireContent(Content), new Nowhere(), TeamId.Team1, 0));
+        Turn(link.Session, reason);
+        Assert.That(ClientNotice.Of(link, 0).Detail, Is.EqualTo(stranger));
+        link = new ClientLink(Content, new ClientSession(new WireContent(Content), new Nowhere(), TeamId.Team1, 0, token: 5));
+        Turn(link.Session, reason);
+        Assert.That(ClientNotice.Of(link, 0).Detail, Is.EqualTo("The match you were in is over"));
+    }
+
+    [Test]
+    public void Whoever_drops_while_choosing_is_told_so()
+    {
+        var wire = new WireContent(Content);
+        _loop.Server = null;
+        _loop.First = new ChoosingServer(Content, _loop, new ChoosingOptions { TeamSize = 1 });
+        ClientLink one = new ClientLink(Content, _loop.Join(TeamId.Team1, 0, wire));
+        Assert.That(one.Session.HasChosen, Is.False);
+        _loop.Pump();
+        Assert.That((one.Session.State, one.Session.HasChosen, ClientNotice.Of(one, 0).IsNone), Is.EqualTo((ClientState.Choosing, true, true)));
+        _loop.Leave(one.Session);
+        Assert.That((Title(one), ClientNotice.Of(one, 0).Detail, ClientNotice.Of(one, 0).MayLeave), Is.EqualTo(("Connection lost", "Coming back to the others", true)));
+        one.Session.Retry();
+        one.Session.OnDisconnected(null, 0);
+        Assert.That((Title(one), ClientNotice.Of(one, 0).Detail), Is.EqualTo(("Connection lost", ClientNotice.Of(one, 0).Detail)));
+        Assert.That(ClientNotice.Of(one, 0).Detail, Does.StartWith("No answer"));
+        one.Session.Retry();
+        Turn(one.Session, RefusalReason.ServerFull);
+        Assert.That(one.Session.State, Is.EqualTo(ClientState.Disconnected), "it keeps trying");
+        one.Session.Retry();
+        Turn(one.Session, RefusalReason.NoSuchRoom);
+        Assert.That(ClientNotice.Of(one, 0).Detail, Is.EqualTo("The match you were in is over"));
+    }
+
+    [Test]
+    public void A_game_that_cannot_begin_says_what_to_do()
+    {
+        Assert.That((ClientNotice.Broken.IsNone, ClientNotice.Broken.MayLeave, ClientNotice.Broken.Detail), Is.EqualTo((false, true, "Start the game again. If it stays so, its files are damaged: get it anew")));
+    }
+
     private sealed class Nowhere : IClientTransport
     {
         public void Send(byte[] data, int count, bool reliable) { }
@@ -112,18 +208,15 @@ public class ClientNoticeTests
         ClientLink taken = Join();
         ClientLink beyond = Join(pick: 1);
         _loop.Pump();
-        Assert.That((Title(taken), ClientNotice.Of(taken, 0).Detail), Is.EqualTo(("The server turned you away", "Someone else has this seat")));
-        Assert.That(ClientNotice.Of(beyond, 0).Detail, Is.EqualTo("The match has no such seat"));
+        Assert.That((Title(taken), ClientNotice.Of(taken, 0).Detail), Is.EqualTo(("The server turned you away", "Someone else has this seat. Join with another")));
+        Assert.That(ClientNotice.Of(beyond, 0).Detail, Is.EqualTo("This match has no such seat. Join with another"));
 
         var details = new HashSet<string>();
         foreach (RefusalReason reason in Enum.GetValues(typeof(RefusalReason)).Cast<RefusalReason>().Where(r => r != RefusalReason.None))
         {
             var link = new ClientLink(Content, new ClientSession(new WireContent(Content), new Nowhere(), TeamId.Team1, 0));
-            var bytes = new byte[8];
-            var w = new BitWriter(bytes);
-            new Refusal { Reason = reason }.Write(w);
-            link.Session.OnDisconnected(bytes, w.ByteCount);
-            Assert.That(link.Session.State, Is.EqualTo(ClientState.Refused));
+            Turn(link.Session, reason);
+            Assert.That((link.Session.State, ClientNotice.Of(link, 0).MayLeave), Is.EqualTo((ClientState.Refused, true)));
             Assert.That(details.Add(ClientNotice.Of(link, 0).Detail), Is.True, $"{reason} reads as another");
         }
     }
@@ -139,15 +232,14 @@ public class ClientNoticeTests
         Assert.That(_loop.Server!.World.Result, Is.EqualTo(result));
         Assert.That((Title(one), Title(two), one.Session.IsOver), Is.EqualTo((first, second, true)));
         Assert.That(ClientNotice.Of(one, _now, home: true).Title, Is.EqualTo(first));
-        Assert.That((ClientNotice.Of(one, _now, home: true).Detail, ClientNotice.Of(two, _now, home: true).Detail),
-            Is.EqualTo((ClientNotice.Of(one, _now).Detail + ". Escape: back to the start", ClientNotice.Of(two, _now).Detail + ". Escape: back to the start")));
+        Assert.That((ClientNotice.Of(one, _now, home: true).Escape, ClientNotice.Of(two, _now).Escape), Is.EqualTo(("Escape: back to the start", "Escape: leave the game")));
         _now += 60;
         _loop.Leave(one.Session);
         Assert.That(Title(one), Is.EqualTo(first));
         ClientLink late = Join();
         _loop.Pump();
         Assert.That(late.Session.State, Is.EqualTo(ClientState.Refused));
-        Assert.That(ClientNotice.Of(late, _now).Detail, Is.EqualTo("The match is over"));
+        Assert.That(ClientNotice.Of(late, _now).Detail, Is.EqualTo("The match is over. Join another"));
     }
 
     [Test]
@@ -158,7 +250,7 @@ public class ClientNoticeTests
         Fell(TeamId.Team1, TeamId.Team2);
         Run(3, one);
         Assert.That(Title(one), Is.EqualTo("Draw"));
-        Assert.That(ClientNotice.Of(one, _now, home: true).Detail, Is.EqualTo(ClientNotice.Of(one, _now).Detail + ". Escape: back to the start"));
+        Assert.That((ClientNotice.Of(one, _now).Detail, ClientNotice.Of(one, _now, home: true).Escape), Is.EqualTo(("Both Thrones fell at once", "Escape: back to the start")));
     }
 
     /// <summary>The Orchard Bulwarks from the outermost in, then the Throne, of every side named, together.</summary>

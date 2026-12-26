@@ -62,6 +62,7 @@ namespace HollowCrown.Tests
             Size(width, height);
             var view = new ReportView(_document.rootVisualElement, ReportShot.Told(Content, Wire, MatchResult.Team1Won, most, most ? Longest() : null), "Back to the start");
             view.Offer();
+            view.Regret.style.display = DisplayStyle.Flex;
             RuntimePanels.Layout();
             RuntimePanels.Layout();
             Rect whole = view.Screen.worldBound;
@@ -124,9 +125,9 @@ namespace HollowCrown.Tests
             try
             {
                 var nothing = new ReportHud(Content, Wire);
-                Assert.That((door.Frame(nothing, kept: true, 1920, 1080), door.IsOpen, holder.transform.childCount), Is.EqualTo((false, false, 0)));
+                Assert.That((door.Frame(nothing, kept: true, unkept: false, 1920, 1080), door.IsOpen, holder.transform.childCount), Is.EqualTo((false, false, 0)));
                 ReportHud told = ReportShot.Told(Content, Wire, MatchResult.Team1Won, most: false);
-                Assert.That((door.Frame(told, kept: false, 1920, 1080), door.IsOpen, door.Way), Is.EqualTo((true, true, ReportWay.Stay)));
+                Assert.That((door.Frame(told, kept: false, unkept: false, 1920, 1080), door.IsOpen, door.Way), Is.EqualTo((true, true, ReportWay.Stay)));
                 UIDocument document = holder.GetComponentInChildren<UIDocument>();
                 Assert.That(document.sortingOrder, Is.GreaterThan(0f), "over the match's");
                 document.panelSettings = _settings;
@@ -136,11 +137,11 @@ namespace HollowCrown.Tests
                 Assert.That((view.MayWatch, view.Watch.resolvedStyle.display), Is.EqualTo((false, DisplayStyle.None)), "it is not on the shelf yet");
                 Assert.That(Click(view.Title), Is.EqualTo(ReportWay.Stay));
 
-                door.Frame(told, kept: true, 1920, 1080);
+                door.Frame(told, kept: true, unkept: false, 1920, 1080);
                 RuntimePanels.Layout();
                 Assert.That((view == door.View, view.MayWatch, view.Watch.worldBound.Overlaps(view.Leave.worldBound)), Is.EqualTo((true, true, false)));
                 Assert.That((Click(view.Watch), Click(view.Leave)), Is.EqualTo((ReportWay.Watch, ReportWay.Leave)));
-                door.Frame(told, kept: true, 1920, 1080);
+                door.Frame(told, kept: true, unkept: false, 1920, 1080);
                 Assert.That(door.Way, Is.EqualTo(ReportWay.Stay), "once");
             }
             finally
@@ -156,7 +157,7 @@ namespace HollowCrown.Tests
                 Rect whole = door.View!.Screen.worldBound;
                 Set(mouse.position, new Vector2(at.x / whole.width * 1920f, (1f - at.y / whole.height) * 1080f));
                 Press(mouse.leftButton);
-                door.Frame(ReportShot.Told(Content, Wire, MatchResult.Team1Won, most: false), door.View.MayWatch, 1920, 1080);
+                door.Frame(ReportShot.Told(Content, Wire, MatchResult.Team1Won, most: false), door.View.MayWatch, false, 1920, 1080);
                 ReportWay way = door.Way;
                 Release(mouse.leftButton);
                 return way;
@@ -169,8 +170,10 @@ namespace HollowCrown.Tests
             var holder = new GameObject("Holder");
             using (var door = new ReportDoor(holder.transform, "Leave the game", watches: false))
             {
-                door.Frame(ReportShot.Told(Content, Wire, MatchResult.Draw, most: false), kept: true, 1920, 1080);
-                Assert.That((door.IsOpen, door.View!.MayWatch, door.View.Title.text), Is.EqualTo((true, false, "Draw")));
+                door.Frame(ReportShot.Told(Content, Wire, MatchResult.Draw, most: false), kept: true, unkept: false, 1920, 1080);
+                Assert.That((door.IsOpen, door.View!.MayWatch, door.View.Title.text, door.View.Regret.style.display.value), Is.EqualTo((true, false, "Draw", DisplayStyle.None)));
+                door.Frame(ReportShot.Told(Content, Wire, MatchResult.Draw, most: false), kept: false, unkept: true, 1920, 1080);
+                Assert.That(door.View.Regret.style.display.value, Is.EqualTo(DisplayStyle.Flex), "it could not be saved");
             }
             Object.DestroyImmediate(holder);
         }

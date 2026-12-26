@@ -72,7 +72,10 @@ namespace HollowCrown.View
             if (Page == null || View == null || _driver == null) return;
             Hear(Keyboard.current);
             if (Match != null) Follow(Match, Page, View);
-            else if (Door!.IsOpen) Door.Frame(_keyboard, Mouse.current, Screen.width, Screen.height);
+            else if (Door!.IsOpen)
+            {
+                if (Door.Frame(_keyboard, Mouse.current, Screen.width, Screen.height)) Page.Tell(Settings!.Unkept ? SettingsPage.Unkept : "");
+            }
             else if (List != null) Look(List);
             else if (Asked(Page, View) is MatchWish wish) Go(wish);
             View.Apply();
@@ -174,7 +177,7 @@ namespace HollowCrown.View
         {
             if (match.Connection == null) // it starts with the next frame, or cannot
             {
-                if (++_frames > 5) Leave(match, "The server cannot be found: is there a network?");
+                if (++_frames > 5) Leave(match, $"{ClientNotice.Broken.Title}. {ClientNotice.Broken.Detail}");
                 return;
             }
             if (_watches)
@@ -186,14 +189,14 @@ namespace HollowCrown.View
             if (match.Menu is { Leaves: true }) Leave(match, "");
             else if (match.Menu is { Watches: true }) Again(match.Connection);
             else if (session.State == ClientState.Refused) Leave(match, match.Connection.Notice.Detail);
-            else if (_driver!.CancelPressed && (session.State != ClientState.Joined || session.IsOver)) Leave(match, "");
+            else if (_driver!.CancelPressed && (!_inside || session.State == ClientState.Choosing || match.Menu is { Report: { IsOpen: true } })) Leave(match, "");
             else if (!_inside && (session.State == ClientState.Choosing || session.State == ClientState.Joined))
             {
                 _inside = true;
                 view.Screen.style.display = DisplayStyle.None;
                 Debug.Log($"Hollow Crown: in match {RoomCode.ToText(session.Room)}");
             }
-            else if (!_inside && session.Unanswered) page.Tell("No answer from the server yet, still trying. Escape: stop trying");
+            else if (!_inside && session.Unanswered) page.Tell(match.Connection.Notice.Detail);
         }
 
         private void Leave(ClientRunner match, string message)

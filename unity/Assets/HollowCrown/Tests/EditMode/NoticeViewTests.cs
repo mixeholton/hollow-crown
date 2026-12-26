@@ -39,6 +39,13 @@ namespace HollowCrown.Tests
             var notices = new List<ClientNotice> { Of(session) };
             session.OnDisconnected(null, 0);
             notices.Add(Of(session));
+            foreach (ConnectTrouble trouble in new[] { ConnectTrouble.NoAddress, ConnectTrouble.NoSocket })
+            {
+                session = Session();
+                session.OnFailed(trouble);
+                notices.Add(Of(session));
+            }
+            notices.Add(ClientNotice.Broken);
             foreach (RefusalReason reason in Enum.GetValues(typeof(RefusalReason)).Cast<RefusalReason>().Where(r => r != RefusalReason.None))
             {
                 var bytes = new byte[8];
@@ -49,6 +56,18 @@ namespace HollowCrown.Tests
                 notices.Add(Of(session));
             }
             return notices;
+        }
+
+        /// <summary>One that is let in, and waits for the others.</summary>
+        private static ClientLink Waiting()
+        {
+            ClientSession session = Session();
+            session.OnConnected();
+            var bytes = new byte[Welcome.MaxBytes];
+            var w = new BitWriter(bytes);
+            new Welcome { Claimant = new UnitId(1, 1), Token = 1 }.Write(w);
+            session.OnReceived(bytes, w.ByteCount);
+            return new ClientLink(Content, session);
         }
 
         [TestCase(1920, 1080)]
@@ -74,12 +93,12 @@ namespace HollowCrown.Tests
                 {
                     view.Apply(notice);
                     RuntimePanels.Layout();
-                    Assert.That((view.Shown, view.Title.text, view.Detail.text), Is.EqualTo((true, notice.Title, notice.Detail)));
+                    Assert.That((view.Shown, view.Title.text, view.Detail.text, view.Escape.text), Is.EqualTo((true, notice.Title, notice.Detail, "Escape: leave the game")));
                     Assert.That(view.Title.worldBound.height, Is.GreaterThan(20f), "drawn though the HUD is not");
                     Rect whole = root.worldBound, box = view.Box.worldBound;
                     Assert.That(whole.Contains(box.min) && whole.Contains(box.max), Is.True, $"{notice.Detail}: {box} in {whole}");
                     Assert.That(box.center.x, Is.EqualTo(whole.center.x).Within(1f));
-                    foreach (Label label in new[] { view.Title, view.Detail })
+                    foreach (Label label in new[] { view.Title, view.Detail, view.Escape })
                     {
                         if (label.text.Length == 0) continue;
                         Assert.That(box.Contains(label.worldBound.min) && box.Contains(label.worldBound.max), Is.True, label.text);
@@ -88,6 +107,10 @@ namespace HollowCrown.Tests
                     }
                     Assert.That(view.Detail.resolvedStyle.display, Is.EqualTo(notice.Detail.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None));
                 }
+
+                view.Apply(ClientNotice.Of(Waiting(), 0));
+                Assert.That((view.Shown, view.Escape.style.display.value), Is.EqualTo((true, DisplayStyle.None)), "there Escape does what it does in a match");
+                view.Apply(ClientNotice.Broken);
 
                 // In a match the end stands between the board, should Tab be held, and the player's panel.
                 MatchSession session = MatchFactory.Create(Content, MatchConfig.Standard(5, 3));

@@ -1,5 +1,7 @@
 using System;
 using System.Net;
+using System.Net.Sockets;
+using System.Threading.Tasks;
 using HollowCrown.Net;
 using LiteNetLib;
 
@@ -18,11 +20,17 @@ namespace HollowCrown.Client
         private ClientSession? _session;
         private NetPeer? _peer;
         private NetPeer? _connecting;
+        private readonly Func<string, Task<IPAddress[]>> _lookUp;
+        private Task<IPAddress[]>? _asked;
         private IPEndPoint? _server;
+        private string _host = "";
+        private int _port;
         private double _nextTry = double.NegativeInfinity;
 
-        public LiteNetClientTransport()
+        /// <param name="lookUp">Finds the addresses of a name; the computer's own way when null.</param>
+        public LiteNetClientTransport(Func<string, Task<IPAddress[]>>? lookUp = null)
         {
+            _lookUp = lookUp ?? Dns.GetHostAddressesAsync;
             _manager = new NetManager(_listener) { AutoRecycle = true };
             _listener.PeerConnectedEvent += peer =>
             {
@@ -52,20 +60,53 @@ namespace HollowCrown.Client
 
         /// <summary>
         /// Starts connecting; <paramref name="session"/> says hello once the connection is up. The host's name is looked
-        /// up here and only here, so coming back needs no name server, which a lost network takes along. Throws when it
-        /// has no address.
+        /// up while the game goes on, and once it is found not again, so coming back needs no name server, which a lost
+        /// network takes along. A name without an address, or a computer without a network, ends the try
+        /// (<see cref="ClientSession.OnFailed"/>), and <see cref="Keep"/> tries again.
         /// </summary>
         public void Connect(ClientSession session, string host, int port)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
-            _server = NetUtils.MakeEndPoint(host ?? throw new ArgumentNullException(nameof(host)), port);
+            _host = host ?? throw new ArgumentNullException(nameof(host));
+            _port = port;
+            _asked = null;
+            _server = IPAddress.TryParse(host, out IPAddress? address) ? new IPEndPoint(address, port) : null;
             Open();
         }
 
         private void Open()
         {
-            if (!_manager.IsRunning && !_manager.Start()) throw new InvalidOperationException("could not open a socket");
-            _connecting = _manager.Connect(_server!, Protocol.ConnectionKey);
+            if (!_manager.IsRunning && !_manager.Start()) _session!.OnFailed(ConnectTrouble.NoSocket);
+            else if (_server != null) _connecting = _manager.Connect(_server, Protocol.ConnectionKey);
+            else
+            {
+                try
+                {
+                    _asked = _lookUp(_host);
+                }
+                catch (Exception e) when (e is SocketException || e is ArgumentException)
+                {
+                    _session!.OnFailed(ConnectTrouble.NoAddress); // no name of anything
+                }
+            }
+        }
+
+        /// <summary>The name server has answered, or nobody has: goes on to the server, or says so.</summary>
+        private void Found(Task<IPAddress[]> asked)
+        {
+            _asked = null;
+            IPAddress? best = null;
+            if (asked.Status == TaskStatus.RanToCompletion)
+                foreach (IPAddress address in asked.Result)
+                    if (best == null || address.AddressFamily == AddressFamily.InterNetwork && best.AddressFamily != AddressFamily.InterNetwork) best = address;
+            _ = asked.Exception; // seen: a lost network is no fault of the game's
+            if (best == null)
+            {
+                _session!.OnFailed(ConnectTrouble.NoAddress);
+                return;
+            }
+            _server = new IPEndPoint(best, _port);
+            Open();
         }
 
         /// <summary>
@@ -80,9 +121,10 @@ namespace HollowCrown.Client
             if (abrupt)
             {
                 _manager.Stop(false);
-                if (_peer != null || _connecting != null)
+                if (_peer != null || _connecting != null || _asked != null)
                 {
                     _peer = _connecting = null;
+                    _asked = null;
                     _session.OnDisconnected(null, 0);
                 }
             }
@@ -106,7 +148,11 @@ namespace HollowCrown.Client
             if (_session.Reconnect() || _session.Retry()) Open();
         }
 
-        public void Poll() => _manager.PollEvents();
+        public void Poll()
+        {
+            _manager.PollEvents();
+            if (_asked is { IsCompleted: true }) Found(_asked);
+        }
 
         /// <summary>
         /// Unreliable messages, the inputs, go at once: left alone, the library looks for something to send every 15 ms.
@@ -124,6 +170,10 @@ namespace HollowCrown.Client
         /// <summary>Hangs up; the session hears of it at the next poll.</summary>
         public void Disconnect() => _manager.DisconnectAll();
 
-        public void Dispose() => _manager.Stop();
+        public void Dispose()
+        {
+            _asked = null;
+            _manager.Stop();
+        }
     }
 }

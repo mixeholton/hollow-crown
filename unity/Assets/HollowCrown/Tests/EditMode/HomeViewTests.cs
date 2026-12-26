@@ -76,13 +76,14 @@ namespace HollowCrown.Tests
         public void Everything_has_its_place_and_room()
         {
             Remember();
-            _page.Tell("No match has this code: it is mistyped, or the match is over");
+            _page.Open();
+            _page.Tell("No match has this code. It is mistyped, or the match is over: ask your friend for it again");
             Draw();
             Rect whole = _view.Screen.worldBound;
             Assert.That((whole.width, whole.height), Is.EqualTo((1920f, 1080f)));
             var boxes = new[]
             {
-                _view.Open, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Settings, _view.Said, _view.Message, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
+                _view.Open, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Settings, _view.Said, _view.Message, _view.Stop, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
                 _view.LetterBox(0), _view.LetterBox(1), _view.LetterBox(2), _view.LetterBox(3), _view.LetterBox(4),
             };
             for (int i = 0; i < boxes.Length; i++)
@@ -105,7 +106,10 @@ namespace HollowCrown.Tests
             Assert.That(_view.Bots(BotTier.Medium).resolvedStyle.borderTopColor, Is.Not.EqualTo(chosen));
             MatchWish wish = Click(_view.Open)!.Value;
             Assert.That((wish.Room, wish.Bots, _view.Message.text), Is.EqualTo((0u, BotTier.Hard, "Opening a match")));
-            Assert.That(Click(_view.Open), Is.Null, "asked already");
+            Assert.That((Click(_view.Open), _view.Stop.resolvedStyle.display), Is.EqualTo(((MatchWish?)null, DisplayStyle.Flex)), "asked already");
+            _page.Back(Memory(), "");
+            Draw();
+            Assert.That(_view.Stop.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
         }
 
         [Test]

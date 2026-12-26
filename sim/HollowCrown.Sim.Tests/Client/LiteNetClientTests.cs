@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Tasks;
 using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Server;
@@ -313,21 +316,91 @@ public class LiteNetClientTests
             Assert.That(Until(() => one.Session.State == ClientState.Joined, transport, players), Is.True);
             Assert.That((one.Session.Token, one.Session.Stats.Reconnects), Is.EqualTo((token, 1)));
 
-            // The server takes one connection: the next is turned away without a word, as one that finds nobody ends.
-            using var two = new UdpPlayer(server.Wire, TeamId.Team2, 0, transport.Port);
-            players = new[] { one, two };
-            Assert.That(Until(() => two.Session.State == ClientState.Disconnected, transport, players), Is.True);
-            Assert.That(two.Session.Unanswered, Is.True);
-            two.Transport.Keep(now);
-            Assert.That(Until(() => two.Session.State == ClientState.Disconnected, transport, players), Is.True, "tried, and turned away again");
-            two.Transport.Keep(now + 0.9 * LiteNetClientTransport.RetrySeconds);
-            Assert.That(two.Session.State, Is.EqualTo(ClientState.Disconnected), "not sooner than every second");
+            // The server takes one connection: the next is told that it is full, and stays away.
+            using (var two = new UdpPlayer(server.Wire, TeamId.Team2, 0, transport.Port))
+            {
+                Assert.That(Until(() => two.Session.State == ClientState.Refused, transport, [one, two]), Is.True);
+                Assert.That(two.Session.Refusal, Is.EqualTo(RefusalReason.ServerFull));
+            }
             one.Transport.Disconnect();
             Assert.That(Until(() => transport.Connections == 0, transport, players), Is.True);
-            two.Transport.Keep(now + LiteNetClientTransport.RetrySeconds);
-            Assert.That(Until(() => two.Session.State == ClientState.Joined, transport, players), Is.True);
-            Assert.That((two.Session.Stats.Reconnects, two.Session.Unanswered), Is.EqualTo((0, false)));
+
+            using var early = new UdpPlayer(server.Wire, TeamId.Team2, 0, port: 0); // nobody is there
+            early.Session.OnDisconnected(null, 0);
+            Assert.That(early.Session.Unanswered, Is.True);
+            early.Transport.Keep(now);
+            Assert.That(early.Session.State, Is.EqualTo(ClientState.Connecting));
+            early.Session.OnDisconnected(null, 0);
+            early.Transport.Keep(now + 0.9 * LiteNetClientTransport.RetrySeconds);
+            Assert.That(early.Session.State, Is.EqualTo(ClientState.Disconnected), "not sooner than every second");
+            early.Transport.Keep(now + LiteNetClientTransport.RetrySeconds);
+            Assert.That((early.Session.State, early.Session.Stats.Reconnects), Is.EqualTo((ClientState.Connecting, 0)));
         }
+    }
+
+    [Test]
+    public void A_name_is_looked_up_while_the_game_goes_on_and_asked_for_again_until_it_is_found()
+    {
+        var (server, transport) = Listen();
+        var asked = new List<TaskCompletionSource<IPAddress[]>>();
+        using (transport)
+        using (var client = new LiteNetClientTransport(name =>
+        {
+            Assert.That(name, Is.EqualTo("a.server"));
+            asked.Add(new TaskCompletionSource<IPAddress[]>());
+            return asked[^1].Task;
+        }))
+        {
+            var session = new ClientSession(server.Wire, client, TeamId.Team1, 0);
+            client.Connect(session, "a.server", transport.Port);
+            client.Poll();
+            Assert.That((session.State, asked.Count), Is.EqualTo((ClientState.Connecting, 1)), "it waits, and nobody waits for it");
+            asked[0].SetException(new SocketException((int)SocketError.HostNotFound));
+            client.Poll();
+            Assert.That((session.State, session.Trouble), Is.EqualTo((ClientState.Disconnected, ConnectTrouble.NoAddress)));
+            client.Keep(1);
+            Assert.That((session.State, asked.Count), Is.EqualTo((ClientState.Connecting, 2)));
+            asked[1].SetResult([]);
+            client.Poll();
+            Assert.That((session.State, session.Trouble), Is.EqualTo((ClientState.Disconnected, ConnectTrouble.NoAddress)), "a name without an address");
+            client.Keep(2);
+            Assert.That(client.Reconnect(abrupt: true), Is.False);
+            asked[2].SetResult([IPAddress.Loopback]);
+            client.Poll();
+            Assert.That((session.State, session.Trouble), Is.EqualTo((ClientState.Disconnected, ConnectTrouble.NoAddress)), "given up before the answer came");
+            client.Keep(3);
+            asked[3].SetResult([IPAddress.IPv6None, IPAddress.Loopback, IPAddress.IPv6None]);
+            Assert.That(Until(() => { client.Poll(); return session.State == ClientState.Joined; }, transport, []), Is.True, "the address of the older kind, which every network has");
+            Assert.That(session.Trouble, Is.EqualTo(ConnectTrouble.None));
+            client.Disconnect();
+            Assert.That(Until(() => { client.Poll(); return session.State == ClientState.Disconnected; }, transport, []), Is.True);
+            Assert.That(Until(() => transport.Connections == 0, transport, []), Is.True);
+            Assert.That(Until(() => { client.Poll(); return transport.Connections > 0; }, transport, [], ms: 200), Is.False, "the answer counts once");
+            client.Keep(4);
+            Assert.That((session.State, asked.Count), Is.EqualTo((ClientState.Connecting, 4)), "coming back needs no name server");
+        }
+    }
+
+    [Test]
+    public void What_is_no_name_is_not_found_and_no_fault()
+    {
+        using var client = new LiteNetClientTransport(name => throw new ArgumentException("too long"));
+        var session = new ClientSession(new WireContent(Content), client, TeamId.Team1, 0);
+        client.Connect(session, "x", 1);
+        Assert.That((session.State, session.Trouble), Is.EqualTo((ClientState.Disconnected, ConnectTrouble.NoAddress)));
+        using var own = new LiteNetClientTransport();
+        session = new ClientSession(new WireContent(Content), own, TeamId.Team1, 0);
+        own.Connect(session, "localhost", 9);
+        Assert.That(session.State, Is.EqualTo(ClientState.Connecting));
+
+        var asked = new TaskCompletionSource<IPAddress[]>();
+        var closed = new LiteNetClientTransport(name => asked.Task);
+        session = new ClientSession(new WireContent(Content), closed, TeamId.Team1, 0);
+        closed.Connect(session, "x", 1);
+        closed.Dispose();
+        asked.SetResult([]);
+        closed.Poll();
+        Assert.That(session.State, Is.EqualTo(ClientState.Connecting), "an answer after the end is nobody's");
     }
 
     [Test]

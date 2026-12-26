@@ -86,6 +86,8 @@ namespace HollowCrown.View
         public ClientNotice Notice { get; private set; }
         /// <summary>The file the match is in once it is over; null before, and when it could not be kept.</summary>
         public string? Kept { get; private set; }
+        /// <summary>It could not be: the disk is full, or the folder not the game's to write in.</summary>
+        public bool Unkept => _shelf is { Failed: true };
         /// <summary>Every Claimant's kit by wire archetype, for the player's controls.</summary>
         public ClaimantKits Kits { get; }
 

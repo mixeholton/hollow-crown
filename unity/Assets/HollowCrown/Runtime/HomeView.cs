@@ -57,6 +57,7 @@ namespace HollowCrown.View
             Screen.Add(Return = At(PageParts.Button(620, 66), 650, 798));
             Return.Add(ReturnWords = Line("", 25, OwnHudView.Gold, bold: true));
             Screen.Add(Message = Across(Line("", 24, Glow), 900));
+            Screen.Add(Stop = Across(Line("Escape: stop trying", 19, Quiet), 938));
             Screen.Add(Quit = At(PageParts.Button(220, 54), 1656, 990));
             Quit.Add(Line("Leave the game", 19, OwnHudView.Text));
             Screen.Add(Matches = At(PageParts.Button(220, 54), 44, 990));
@@ -74,6 +75,8 @@ namespace HollowCrown.View
         public VisualElement Return { get; }
         public Label ReturnWords { get; }
         public Label Message { get; }
+        /// <summary>How to end the waiting; there only while the page waits.</summary>
+        public Label Stop { get; }
         public VisualElement Quit { get; }
         /// <summary>To the matches one has played (<see cref="MatchesView"/>), which the page's owner opens.</summary>
         public VisualElement Matches { get; }
@@ -130,6 +133,7 @@ namespace HollowCrown.View
             OwnHudView.Border(Matches, Matches == _over ? Glow : OwnHudView.Trim);
             OwnHudView.Border(Settings, Settings == _over ? Glow : OwnHudView.Trim);
             Message.text = _page.Message;
+            Stop.style.display = _page.Waits ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void Show(VisualElement button, Label words, bool may)

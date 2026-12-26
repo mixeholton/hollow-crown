@@ -15,7 +15,11 @@ namespace HollowCrown.Client
         {
             Settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _nameOf = nameOf ?? throw new ArgumentNullException(nameof(nameOf));
+            if (settings.Unkept) Message = Unkept;
         }
+
+        /// <summary>What the player is told when the settings could not be written down.</summary>
+        public const string Unkept = "Your settings could not be saved, and hold only until you leave the game. Is the disk full?";
 
         public GameSettings Settings { get; }
         /// <summary>The side with the keys is up.</summary>

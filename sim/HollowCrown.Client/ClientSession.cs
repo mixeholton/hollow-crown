@@ -24,6 +24,16 @@ namespace HollowCrown.Client
         Disconnected,
     }
 
+    /// <summary>Why a try to connect came to nothing before a server could answer.</summary>
+    public enum ConnectTrouble
+    {
+        None,
+        /// <summary>The server's name has no address: mistyped, or there is no network to ask.</summary>
+        NoAddress,
+        /// <summary>The computer gives the game no way onto the network.</summary>
+        NoSocket,
+    }
+
     /// <summary>What a session has received and sent.</summary>
     public struct ClientStats
     {
@@ -122,6 +132,10 @@ namespace HollowCrown.Client
         public bool HasJoined { get; private set; }
         /// <summary>A try to connect ended without an answer, and no welcome has come yet.</summary>
         public bool Unanswered { get; private set; }
+        /// <summary>What was in the way of the last try to connect, before any server was asked.</summary>
+        public ConnectTrouble Trouble { get; private set; }
+        /// <summary>It has had a place among those who choose.</summary>
+        public bool HasChosen => ChoosingVersion > 0;
         /// <summary>The newest snapshot says the match has ended, or the server has told how it went.</summary>
         public bool IsOver => Result != MatchResult.Ongoing;
         public MatchResult Result => Report?.Result ?? Latest?.Result ?? MatchResult.Ongoing;
@@ -169,11 +183,21 @@ namespace HollowCrown.Client
         public void OnConnected()
         {
             if (State != ClientState.Connecting) return;
+            Trouble = ConnectTrouble.None;
             var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token, Session = Id, Room = Room, Bots = Bots };
             _writer.Reset();
             hello.Write(_writer);
             Send(reliable: true);
             State = ClientState.Greeting;
+        }
+
+        /// <summary>This try to connect came to nothing: no server was asked. It ends as one nobody answered, to be tried again.</summary>
+        public void OnFailed(ConnectTrouble trouble)
+        {
+            if (State != ClientState.Connecting) return;
+            Trouble = trouble;
+            State = ClientState.Disconnected;
+            if (!HasJoined) Unanswered = true;
         }
 
         /// <summary>
@@ -192,6 +216,11 @@ namespace HollowCrown.Client
                     {
                         Token = 0;
                         State = ClientState.Disconnected;
+                        return;
+                    }
+                    if (_refusal.Reason == RefusalReason.ServerFull && (HasJoined || HasChosen))
+                    {
+                        State = ClientState.Disconnected; // a place is ours, and there will be room again
                         return;
                     }
                     Refusal = _refusal.Reason;

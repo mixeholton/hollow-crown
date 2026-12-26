@@ -88,7 +88,7 @@ namespace HollowCrown.Client
 
         private void Tell(MatchReport report, UnitId me, TeamId team)
         {
-            ClientNotice how = ClientNotice.Ending(report.Result, team, home: false);
+            ClientNotice how = ClientNotice.Ending(report.Result, team, "");
             Title = how.Title;
             Detail = how.Detail + " after " + HudText.Clock(report.Tick / (double)SimInfo.TicksPerSecond);
             Count = OwnCount = 0;

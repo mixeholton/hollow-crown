@@ -63,6 +63,8 @@ namespace HollowCrown.View
             Watch.style.display = DisplayStyle.None;
             Screen.Add(Leave = At(PageParts.Button(300, 62), 960 - 150, 936));
             Leave.Add(Line(leave, 23, OwnHudView.Gold, bold: true));
+            Screen.Add(Regret = Middle("This match could not be saved, so you cannot watch it again. Is the disk full?", 20, Glow, 1016));
+            Regret.style.display = DisplayStyle.None;
             _pressed = new[] { Leave, Watch };
         }
 
@@ -73,6 +75,8 @@ namespace HollowCrown.View
         public Label Enemy => _enemyWords;
         public VisualElement Watch { get; }
         public VisualElement Leave { get; }
+        /// <summary>That the match could not be kept; hidden unless it is so.</summary>
+        public Label Regret { get; }
         public int Count { get; }
         public ReportLineView Of(int line) => _lines[line];
         public bool MayWatch { get; private set; }

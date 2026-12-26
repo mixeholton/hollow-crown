@@ -194,10 +194,14 @@ namespace HollowCrown.Sim.Tests.Client
         {
             Assert.That(GameSettings.Load(_folder)[Setting.Loudness], Is.EqualTo(8));
             Assert.That(Directory.Exists(_folder), Is.False, "looking makes nothing");
-            new GameSettings().Save();
+            Assert.That(new GameSettings().Save(), Is.True);
             Directory.CreateDirectory(Path.Combine(_folder, GameSettings.FileName)); // a folder where the file should be
             GameSettings s = GameSettings.Load(_folder);
-            Assert.That(() => s.Save(), Throws.Nothing);
+            Assert.That(new SettingsPage(s, path => path).Message, Is.Empty);
+            Assert.That((s.Save(), s.Unkept), Is.EqualTo((false, true)));
+            Assert.That(new SettingsPage(s, path => path).Message, Is.EqualTo(SettingsPage.Unkept));
+            Directory.Delete(Path.Combine(_folder, GameSettings.FileName));
+            Assert.That((s.Save(), s.Unkept), Is.EqualTo((true, false)));
         }
 
         [Test]

@@ -58,6 +58,7 @@ for seat in "${seats[@]}"; do
 done
 if [ ${#seats[@]} -eq 2 ] && [ "${seats[0],,}" = "${seats[1],,}" ]; then echo "two windows need two Claimants"; exit 2; fi
 
+command -v dotnet >/dev/null || { echo "the .NET 10 SDK is needed: https://dotnet.microsoft.com/download"; exit 1; }
 export DOTNET_ROLL_FORWARD=Major # a newer runtime will do
 mkdir -p playtests
 echo "building the server..."

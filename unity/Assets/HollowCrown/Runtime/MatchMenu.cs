@@ -8,10 +8,13 @@ namespace HollowCrown.View
     /// <summary>
     /// What comes up over a match (M10). The settings, while it goes on under them: Escape opens them when it has nothing else to end,
     /// and they close by themselves when the match is over or lost. And the page about the match, a moment after its end
-    /// (<see cref="ReportDoor"/>). While either is up the match's own keys rest.
+    /// (<see cref="ReportDoor"/>). While either is up the match's own keys rest. Where there is nothing to play and the notice
+    /// says that Escape leads out (<see cref="ClientNotice.Escape"/>), it does.
     /// </summary>
     public sealed class MatchMenu : IDisposable
     {
+        private bool _out;
+
         /// <param name="home">There is a page to go back to; else the way out is out of the game.</param>
         public MatchMenu(Transform parent, GameSettings settings, bool home)
         {
@@ -22,7 +25,7 @@ namespace HollowCrown.View
         public SettingsDoor Door { get; }
         public ReportDoor Report { get; }
         /// <summary>The player is done here.</summary>
-        public bool Leaves => Door.Leaves || Report.Way == ReportWay.Leave;
+        public bool Leaves => _out || Door.Leaves || Report.Way == ReportWay.Leave;
         /// <summary>The player wants to look at the match that was just played.</summary>
         public bool Watches => Report.Way == ReportWay.Watch;
 
@@ -33,17 +36,22 @@ namespace HollowCrown.View
         /// <param name="busy">Escape has something else to end: an aim, or the shop.</param>
         public bool Frame(ClientConnection connection, ControlsDriver driver, bool busy)
         {
-            Renews = false;
+            Renews = _out = false;
             ClientSession session = connection.Session;
             bool may = session.State == ClientState.Joined && !session.IsOver;
             if (!Door.IsOpen)
             {
-                if (Report.Frame(connection.Link.Report, connection.Kept != null, Screen.width, Screen.height))
+                if (Report.Frame(connection.Link.Report, connection.Kept != null, connection.Unkept, Screen.width, Screen.height))
                 {
                     driver.Map.Disable();
                     return true;
                 }
-                if (!may || busy || !driver.CancelPressed) return false;
+                if (busy || !driver.CancelPressed) return false;
+                if (!may)
+                {
+                    _out = connection.Notice.MayLeave;
+                    return false;
+                }
                 driver.Map.Disable();
                 Door.Open();
                 return true;

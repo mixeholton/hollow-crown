@@ -34,7 +34,8 @@ namespace HollowCrown.View
 
         /// <summary>A frame of it; whether it is up.</summary>
         /// <param name="kept">The match has been put on the shelf.</param>
-        public bool Frame(ReportHud report, bool kept, float screenWidth, float screenHeight)
+        /// <param name="unkept">It could not be, and the player is told.</param>
+        public bool Frame(ReportHud report, bool kept, bool unkept, float screenWidth, float screenHeight)
         {
             if (report == null) throw new ArgumentNullException(nameof(report));
             Way = ReportWay.Stay;
@@ -44,6 +45,7 @@ namespace HollowCrown.View
                 Open(report);
             }
             if (kept && _watches) View!.Offer();
+            if (unkept) View!.Regret.style.display = DisplayStyle.Flex;
             Vector2? at = PageParts.Place(View!.Screen, _driver!.Pointer, screenWidth, screenHeight);
             View.Point(at);
             if (at != null && _driver.ConfirmPressed) Way = View.Click(at.Value);

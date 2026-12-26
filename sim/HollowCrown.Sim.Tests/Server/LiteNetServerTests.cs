@@ -209,6 +209,8 @@ public class LiteNetServerTests
             Assert.That(Until(() => second.Disconnected != null, transport, first, second), Is.True);
             Assert.That(second.Disconnected, Is.EqualTo(DisconnectReason.ConnectionRejected));
             Assert.That(transport.Connections, Is.EqualTo(1));
+            var refusal = new Refusal();
+            Assert.That((refusal.TryRead(new BitReader(second.Farewell!, second.Farewell!.Length)), refusal.Reason), Is.EqualTo((true, RefusalReason.ServerFull)));
         }
     }
 

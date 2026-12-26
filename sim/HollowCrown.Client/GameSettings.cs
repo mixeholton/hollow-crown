@@ -182,9 +182,11 @@ namespace HollowCrown.Client
             return settings;
         }
 
-        public void Save()
+        /// <summary>They are written down, for the next time; false when that could not be done, and then they hold until the game ends.</summary>
+        public bool Save()
         {
-            if (_folder == null) return;
+            if (_folder == null) return true;
+            Unkept = false;
             try
             {
                 Directory.CreateDirectory(_folder);
@@ -192,9 +194,13 @@ namespace HollowCrown.Client
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                // Not remembered, then.
+                Unkept = true;
             }
+            return !Unkept;
         }
+
+        /// <summary>The last time they were to be written down it could not be done.</summary>
+        public bool Unkept { get; private set; }
 
         private string Write()
         {

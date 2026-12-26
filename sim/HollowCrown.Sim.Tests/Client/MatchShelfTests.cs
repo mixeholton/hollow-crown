@@ -113,7 +113,7 @@ public class MatchShelfTests
         File.WriteAllText(Path.Combine(_folder, "2026-12-29_180509_1-1.hcr"), "not a match");
         Assert.That(shelf.Look(99).Select(m => m.File), Is.EqualTo(new[] { good }));
         foreach (string bad in new[] { "2026-12-27_180509_1-1.hcr", "2026-12-28_180509_1-1.hcr", "2026-12-29_180509_1-1.hcr", "gone.hcr" })
-            Assert.Throws<InvalidDataException>(() => MatchShelf.Open(Path.Combine(_folder, bad)), bad);
+            Assert.That(Assert.Throws<InvalidDataException>(() => MatchShelf.Open(Path.Combine(_folder, bad)), bad)!.Message, Is.EqualTo(bad == "gone.hcr" ? "It cannot be read" : "It is damaged, or from another version of the game"));
     }
 
     [Test]
@@ -123,12 +123,15 @@ public class MatchShelfTests
         try
         {
             var shelf = new MatchShelf(_folder);
+            Assert.That(shelf.Failed, Is.False);
             Assert.That(shelf.Keep(Given(TeamId.Team1, 0, Match()), When), Is.Null);
-            Assert.That(shelf.Look(5), Is.Empty);
+            Assert.That((shelf.Failed, shelf.Look(5).Count), Is.EqualTo((true, 0)));
+            File.Delete(_folder);
+            Assert.That((shelf.Keep(Given(TeamId.Team1, 0, Match()), When) != null, shelf.Failed), Is.EqualTo((true, false)));
         }
         finally
         {
-            File.Delete(_folder);
+            if (File.Exists(_folder)) File.Delete(_folder);
         }
     }
 }

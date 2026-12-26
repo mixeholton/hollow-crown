@@ -25,6 +25,9 @@ starts the match with them, and easy bots, drawn from the whole fifty, take the 
 **Alt+F4** leaves the game. The match goes on without you: in the black window, Enter takes you back to your seat, `q` and
 Enter ends it.
 
+**When there is no connection** the screen says why and what you can do; Escape leaves the game, or goes back to the start
+page with `--lobby`. While a match runs, a lost connection comes back by itself.
+
 **Settings.** Escape in a match, or **Settings** on the start page of `play.cmd --lobby`: volume, music, frames per second,
 resolution, camera, colours for the colour blind, and on the second side your own keys and how each ability is cast (key and
 click, on letting go, at once). The match goes on behind it. Escape again goes back; **Leave the match** is there too. If

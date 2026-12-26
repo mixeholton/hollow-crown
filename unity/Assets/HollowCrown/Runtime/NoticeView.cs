@@ -6,8 +6,8 @@ using UnityEngine.UIElements;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// What the client has to say over the game (M7), drawn from <see cref="ClientNotice"/>: a line and a smaller one
-    /// under it, below the middle, where neither the scoreboard nor the player's panel stands. It is the document's own
+    /// What the client has to say over the game (M7), drawn from <see cref="ClientNotice"/>: a line, a smaller one
+    /// under it and where Escape leads, below the middle, where neither the scoreboard nor the player's panel stands. It is the document's own
     /// child and not the HUD screen's, which is hidden until there is a match to show. A click goes through it. A
     /// frame without a change allocates nothing.
     /// </summary>
@@ -32,12 +32,14 @@ namespace HollowCrown.View
             Title = Line(38, OwnHudView.Gold);
             Title.style.unityFontStyleAndWeight = FontStyle.Bold;
             Detail = Line(20, OwnHudView.Text);
-            Detail.style.display = DisplayStyle.None; // as long as it is empty
+            Escape = Line(17, PageParts.Quiet);
+            Detail.style.display = Escape.style.display = DisplayStyle.None; // as long as they are empty
         }
 
         public VisualElement Box { get; }
         public Label Title { get; }
         public Label Detail { get; }
+        public Label Escape { get; }
         public bool Shown { get; private set; }
 
         public void Apply(ClientNotice notice)
@@ -49,9 +51,15 @@ namespace HollowCrown.View
             }
             if (!Shown) return;
             if (Title.text != notice.Title) Title.text = notice.Title;
-            if (Detail.text == notice.Detail) return;
-            Detail.text = notice.Detail;
-            Detail.style.display = notice.Detail.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Say(Detail, notice.Detail);
+            Say(Escape, notice.Escape);
+        }
+
+        private static void Say(Label label, string text)
+        {
+            if (label.text == text) return;
+            label.text = text;
+            label.style.display = text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private Label Line(float size, Color colour)
