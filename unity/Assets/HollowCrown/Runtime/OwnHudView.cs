@@ -36,7 +36,7 @@ namespace HollowCrown.View
         private readonly RegaliaDefinition?[] _shownRegalia = new RegaliaDefinition?[Inventory.Slots];
         private readonly Label[] _grown = new Label[Inventory.Slots];
         private readonly int[] _shownGrown = { -1, -1, -1, -1, -1, -1 };
-        private int _health = -1, _maxHealth = -1, _resource = -1, _maxResource = -1, _level = -1, _gold = -1, _clock = -1, _respawn = -1, _points = -1;
+        private int _health = -1, _maxHealth = -1, _resource = -1, _maxResource = -1, _level = -1, _gold = -1, _clock = -1, _respawn = -1, _points = -1, _whys;
         private float _shieldShare = -1f, _channelShare = -1f;
         private HudChannel _channel;
         private bool _dead;
@@ -65,6 +65,7 @@ namespace HollowCrown.View
             var foot = new VisualElement { pickingMode = PickingMode.Ignore };
             foot.style.alignItems = Align.Center;
             Screen.Add(foot);
+            Why = new WhyNotView(foot);
 
             Channel = Box(new VisualElement(), Back, Trim);
             Channel.style.width = 320;
@@ -179,6 +180,7 @@ namespace HollowCrown.View
         /// <summary>On a piece that grows: how often it has.</summary>
         public Label Grown(int slot) => _grown[slot];
         public HintView Hint { get; }
+        public WhyNotView Why { get; }
         public bool Shown { get; private set; }
 
         /// <summary>The panel as the <see cref="PanelSettings"/> in Resources lays it out, under <paramref name="parent"/>.</summary>
@@ -277,6 +279,9 @@ namespace HollowCrown.View
             Bars(hud);
             Draught.Apply(hud);
             ShowChannel(hud);
+            Why.Apply(hud.Why);
+            if (hud.Why.Count != _whys && hud.Why.Slot >= 0) _abilities[hud.Why.Slot].Shake(now);
+            _whys = hud.Why.Count;
             for (int s = 0; s < _abilities.Length; s++) _abilities[s].Show(in hud.Ability(s), now);
             for (int i = 0; i < _regalia.Length; i++)
             {

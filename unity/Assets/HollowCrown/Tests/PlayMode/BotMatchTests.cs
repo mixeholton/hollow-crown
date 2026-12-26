@@ -506,8 +506,12 @@ namespace HollowCrown.Tests
             Assert.That(FindMap().Built, Is.Not.Null);
             Vec2 start = Mine();
 
-            // The match waited: the first gold and skill point are the player's. Ctrl + Q learns the first ability.
+            // The match waited: the first gold and skill point are the player's. Q does nothing yet, and says why; Ctrl + Q learns it.
             Assert.That((link.Hud.Gold, link.Hud.SkillPoints), Is.EqualTo((Content.Economy.StartingGold, 1)));
+            yield return Tap(_keyboard.qKey);
+            Assert.That((runner.Hud!.Why.Shown, runner.Hud.Why.Label.text), Is.EqualTo((true, "Not learned yet: click the + over it")));
+            yield return Tap(_keyboard.escapeKey);
+            yield return Until(3, "said long enough", () => !runner.Hud.Why.Shown, Check);
             Press(_keyboard.leftCtrlKey, queueEventOnly: true);
             yield return Tap(_keyboard.qKey);
             Release(_keyboard.leftCtrlKey, queueEventOnly: true);
@@ -533,7 +537,7 @@ namespace HollowCrown.Tests
 
             // D and a click set the candle down.
             yield return Tap(_keyboard.dKey);
-            Rect whole = runner.Hud!.Screen.worldBound;
+            Rect whole = runner.Hud.Screen.worldBound;
             Vector3 beside = Camera.main.WorldToViewportPoint(MapSpace.ToWorld(Mine() + new Vec2(-2f, 0f)));
             yield return Click(whole.position + new Vector2(whole.width * beside.x, whole.height * (1f - beside.y)), _mouse.leftButton);
             yield return Until(3, "the candle set down", () => Enumerable.Range(0, runner.Connection.Scene.Count).Any(i => runner.Connection.Scene[i].Kind == UnitKind.Device), Check);

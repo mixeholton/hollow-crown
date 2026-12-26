@@ -41,6 +41,37 @@ namespace HollowCrown.Client
         }
     }
 
+    /// <summary>What a key, or the click that ends an aim, was to bring about.</summary>
+    public enum AskedFor : byte
+    {
+        Nothing,
+        /// <summary>To aim an ability: a click will cast it.</summary>
+        Aim,
+        /// <summary>To cast an ability.</summary>
+        Cast,
+        /// <summary>To cast an ability with nothing under the pointer that it can be cast at: no command was sent.</summary>
+        CastAtNothing,
+        /// <summary>A skill point into an ability.</summary>
+        Rank,
+        Recall,
+    }
+
+    /// <summary>The last thing the player asked for with a key; a new <see cref="Serial"/> is a new press.</summary>
+    public readonly struct Asked
+    {
+        public readonly AskedFor What;
+        /// <summary>The ability; −1 for none.</summary>
+        public readonly int Slot;
+        public readonly int Serial;
+
+        public Asked(AskedFor what, int slot, int serial)
+        {
+            What = what;
+            Slot = slot;
+            Serial = serial;
+        }
+    }
+
     /// <summary>The unit under the cursor (as drawn), or none.</summary>
     public readonly struct Pointed
     {

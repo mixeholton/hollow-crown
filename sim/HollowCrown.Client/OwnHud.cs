@@ -33,6 +33,18 @@ namespace HollowCrown.Client
         Ready,
     }
 
+    /// <summary>Why a Claimant can cast nothing now; the first that applies, top to bottom.</summary>
+    public enum HudBar : byte
+    {
+        None,
+        Dead,
+        Stun,
+        KnockUp,
+        Silence,
+        /// <summary>In a dash of its own, or pushed or pulled.</summary>
+        Moved,
+    }
+
     /// <summary>What a Claimant stands still for, with a bar to watch.</summary>
     public enum HudChannel : byte
     {
@@ -72,7 +84,7 @@ namespace HollowCrown.Client
     {
         private readonly ClaimantKits _kits;
         private readonly RegaliaCatalogue _catalogue;
-        private readonly int _blocking, _recallTicks, _claimTicks, _passageTicks;
+        private readonly int _recallTicks, _claimTicks, _passageTicks;
         private readonly Sim.Maps.MapDefinition _map;
         private readonly int[] _keepers;
         private readonly float _claimRange;
@@ -99,7 +111,6 @@ namespace HollowCrown.Client
             for (int i = 0; i < _keepers.Length; i++) _keepers[i] = _map.KeeperOf(_map.Passages[i]);
             _claimTicks = (int)SimInfo.SecondsToTicks(content.Crown.ChannelSeconds);
             _claimRange = content.Crown.ClaimRange;
-            _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
         }
 
         /// <summary>The last update found its Claimant.</summary>
@@ -123,6 +134,10 @@ namespace HollowCrown.Client
 
         public bool IsDead { get; private set; }
         public float RespawnSeconds { get; private set; }
+        /// <summary>What keeps it from casting anything at all.</summary>
+        public HudBar Barred { get; private set; }
+        /// <summary>Why the last key did nothing, for a moment.</summary>
+        public WhyNot Why { get; } = new WhyNot();
         /// <summary>The enemy Bulwark that shoots at it; None for none.</summary>
         public UnitId AimedAtBy { get; private set; }
         /// <summary>
@@ -192,6 +207,8 @@ namespace HollowCrown.Client
             IsShown = false;
             Id = AimedAtBy = _heatedBy = UnitId.None;
             BulwarkHeat = 1f;
+            Barred = HudBar.None;
+            Why.Clear();
             Channel = HudChannel.None;
             ChannelShare = 0f;
             Array.Clear(_abilities, 0, _abilities.Length);
@@ -220,10 +237,10 @@ namespace HollowCrown.Client
             IsDead = v.IsDead;
             AimedAtBy = p.AimedAtBy;
             RespawnSeconds = p.RespawnTicks / (float)SimInfo.TicksPerSecond;
-            bool blocked = v.IsDead || (v.Statuses & _blocking) != 0 || p.Displaced;
+            Barred = Bar(in v, p.Displaced);
             Claimant = _kits.Claimant(v.Archetype);
             TakeStats(p);
-            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, _kits.At(v.Archetype, s, p), p, afresh, blocked, casting == s);
+            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, _kits.At(v.Archetype, s, p), p, afresh, Barred != HudBar.None, casting == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
             Array.Copy(p.Grown, _grown, _grown.Length);
             Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
@@ -231,6 +248,13 @@ namespace HollowCrown.Client
             Shop.Update(in v, _regalia, Gold, p.DraughtTicks, p.Ranks, p.Calling);
             Spells.Update(Claimant, p, Shop);
         }
+
+        private static HudBar Bar(in UnitView v, bool displaced) =>
+            v.IsDead ? HudBar.Dead
+            : (v.Statuses & Snapshot.StatusBit(StatusKind.Stun)) != 0 ? HudBar.Stun
+            : (v.Statuses & Snapshot.StatusBit(StatusKind.KnockUp)) != 0 ? HudBar.KnockUp
+            : (v.Statuses & Snapshot.StatusBit(StatusKind.Silence)) != 0 ? HudBar.Silence
+            : displaced ? HudBar.Moved : HudBar.None;
 
         private void TakeStats(ClaimantPrivate p)
         {
@@ -257,7 +281,7 @@ namespace HollowCrown.Client
         {
             HudChannel channel = p.Order == OrderType.Recall ? HudChannel.Recall
                 : p.Order == OrderType.Claim && Vec2.Distance(v.Position, snapshot.CrownPosition) <= _claimRange ? HudChannel.Claim
-                : IsAtDoor(snapshot, in v, p) ? HudChannel.Passage
+                : IsAtDoor(snapshot, in v) ? HudChannel.Passage
                 : HudChannel.None;
             bool hurt = channel == HudChannel.Passage && p.HitTicksAgo >= 0 && snapshot.Tick - p.HitTicksAgo >= _channelFrom; // from the beginning
             if (afresh || hurt || channel != Channel) _channelFrom = snapshot.Tick;
@@ -267,9 +291,9 @@ namespace HollowCrown.Client
         }
 
         /// <summary>As <see cref="PassageSystem"/> sees it: at the door of a passage of its team whose keeper stands.</summary>
-        private bool IsAtDoor(Snapshot snapshot, in UnitView v, ClaimantPrivate own)
+        private bool IsAtDoor(Snapshot snapshot, in UnitView v)
         {
-            if (v.IsDead || (v.Statuses & _blocking) != 0 || own.Displaced) return false;
+            if (Barred != HudBar.None) return false;
             for (int i = 0; i < _keepers.Length; i++)
             {
                 Sim.Maps.Passage p = _map.Passages[i];

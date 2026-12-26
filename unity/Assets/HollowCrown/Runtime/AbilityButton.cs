@@ -8,11 +8,11 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// One ability on the player's panel: its picture, key, cost and rank; the sweep and the seconds while it cools, a
-    /// flash when it is back; under what is carried, how many are left in place of its rank; a beating gold + over it when it may be levelled. What bars it lies over the picture as a veil.
+    /// flash when it is back; a shake when its key did nothing (<see cref="WhyNot"/>); under what is carried, how many are left in place of its rank; a beating gold + over it when it may be levelled. What bars it lies over the picture as a veil.
     /// </summary>
     public sealed class AbilityButton
     {
-        public const float FlashSeconds = 0.4f, BeatSeconds = 1.1f, Beat = 0.09f;
+        public const float FlashSeconds = 0.4f, BeatSeconds = 1.1f, Beat = 0.09f, ShakeSeconds = 0.3f, ShakePixels = 5f;
         public static readonly Color NoVeil = new Color(0f, 0f, 0f, 0f), Unlearned = new Color(0.05f, 0.04f, 0.07f, 0.72f),
             Lacking = new Color(0.10f, 0.20f, 0.52f, 0.62f), Barred = new Color(0.45f, 0.10f, 0.10f, 0.55f), Cooling = new Color(0.05f, 0.04f, 0.07f, 0.35f);
 
@@ -23,8 +23,8 @@ namespace HollowCrown.View
         public readonly VisualElement[] Pips = new VisualElement[5];
         internal HudAbility Shown;
         private int _shownTenths;
-        private double _readyAt = double.NegativeInfinity;
-        private float _flash, _beat = 1f;
+        private double _readyAt = double.NegativeInfinity, _shookAt = double.NegativeInfinity;
+        private float _flash, _beat = 1f, _aside;
 
         private readonly bool _always;
 
@@ -67,6 +67,8 @@ namespace HollowCrown.View
         /// <summary>What it is paid in is told by the number's colour, and in words by the text over it.</summary>
         internal static readonly Color PaidInMana = new Color(0.66f, 0.79f, 1f), PaidInHealth = new Color(1f, 0.62f, 0.56f);
 
+        internal void Shake(double now) => _shookAt = now;
+
         internal void Show(in HudAbility a, double now)
         {
             ref HudAbility was = ref Shown;
@@ -102,6 +104,8 @@ namespace HollowCrown.View
             if (flash != _flash) Flash.style.opacity = _flash = flash;
             float beat = a.CanLevel ? 1f + Beat * (0.5f + 0.5f * Mathf.Sin((float)(now % BeatSeconds / BeatSeconds) * 2f * Mathf.PI)) : 1f;
             if (beat != _beat) Level.style.scale = new Scale(new Vector3(_beat = beat, beat, 1f));
+            float shaken = Mathf.Clamp01((float)((now - _shookAt) / ShakeSeconds)), aside = shaken < 1f ? ShakePixels * (1f - shaken) * Mathf.Sin(shaken * 3f * 2f * Mathf.PI) : 0f;
+            if (aside != _aside) Root.style.translate = new Translate(_aside = aside, 0f);
             was = a;
         }
 

@@ -416,6 +416,53 @@ namespace HollowCrown.Tests
             Assert.That(_view.Stats.Values(1).text, Does.EndWith("\n4.5"));
         }
 
+        /// <summary>M10: over the panel, clear of the + and of the channel's bar, whole on every screen; and the button shakes.</summary>
+        [TestCase(1920, 1080)]
+        [TestCase(1024, 768)]
+        public void Why_a_key_did_nothing_stands_over_the_panel_and_its_button_shakes(int width, int height)
+        {
+            Size(width, height);
+            _session.World.Commands.Enqueue(Command.Recall(_me.Id));
+            _session.Match.Step();
+            Show();
+            RuntimePanels.Layout();
+            Rect bar = _view.Panel.worldBound;
+            Assert.That((_view.Why.Shown, _view.Why.Label.style.visibility.value), Is.EqualTo((false, Visibility.Hidden)));
+            var keys = new PlayerControls(new ClaimantKits(Content, Wire), _me.Id, TeamId.Team1);
+            keys.Frame(Wire.ArchetypeIndex(_me.Archetype), _me.Position, true, _me.Position, Pointed.None);
+            var said = new System.Collections.Generic.List<string>();
+            foreach (int slot in new[] { 3, 0, DeviceCatalogue.FirstSlot, SpellCatalogue.FirstSlot })
+            {
+                keys.AbilityDown(slot, false);
+                _hud.Why.Hear(keys, _hud);
+                double now = 10d + 5d * said.Count;
+                Show(now: now);
+                RuntimePanels.Layout();
+                said.Add(_view.Why.Label.text);
+                Rect words = _view.Why.Label.worldBound, screen = _view.Screen.worldBound;
+                Assert.That((_view.Why.Shown, _view.Why.Label.text), Is.EqualTo((true, _hud.Why.Text)));
+                Assert.That(words.xMin > screen.xMin && words.xMax < screen.xMax && words.width > 100f, Is.True, $"{words} in {screen}");
+                Assert.That(words.center.x, Is.EqualTo(screen.center.x).Within(1.5f));
+                Assert.That(words.yMax, Is.LessThan(_view.Channel.worldBound.yMin).And.LessThan(_view.Ability(0).Level.worldBound.yMin));
+                Assert.That(_view.Panel.worldBound, Is.EqualTo(bar), "nothing moves for it");
+                Show(now: now + 0.25 * AbilityButton.ShakeSeconds);
+                for (int s = 0; s < AbilitySlots.Count; s++)
+                    Assert.That(_view.Ability(s).Root.style.translate.value.x.value, s == slot ? Is.Not.Zero : (NUnit.Framework.Constraints.Constraint)Is.Zero, $"{slot}: {s}");
+                Assert.That(() => _view.Apply(_hud, now + 0.25 * AbilityButton.ShakeSeconds), Is.Not.AllocatingGCMemory());
+                Show(now: now + 1d);
+                Assert.That(_view.Ability(slot).Root.style.translate.value.x.value, Is.Zero, "still again");
+            }
+            Assert.That(said, Is.Unique);
+            _session.World.Commands.Enqueue(Command.Stop(_me.Id));
+            for (int t = 0; t < 60; t++) _session.Match.Step();
+            Show();
+            _hud.Why.Hear(keys, _hud);
+            Show();
+            RuntimePanels.Layout();
+            Assert.That((_view.Why.Shown, _view.Why.Label.style.visibility.value), Is.EqualTo((false, Visibility.Hidden)));
+            Assert.That(_view.Why.Label.worldBound.yMax, Is.LessThan(_view.Ability(0).Level.worldBound.yMin), "without the bar too");
+        }
+
         [Test]
         public void A_frame_without_news_allocates_nothing()
         {

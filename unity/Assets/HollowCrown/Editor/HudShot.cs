@@ -25,7 +25,7 @@ namespace HollowCrown.Editor
     {
         /// <summary>
         /// The player's panel: a Claimant at level 7 with a piece of Regalia, hurt and shielded, two abilities cooling,
-        /// points to spend, recalling.
+        /// points to spend, recalling; and Q pressed too early.
         /// </summary>
         /// <param name="shop">Later in the match, with gold to spend and the shop open.</param>
         /// <param name="notice">With a message of the client's over it.</param>
@@ -63,6 +63,13 @@ namespace HollowCrown.Editor
                 snapshot.Private(0).CooldownTicks[0] = 200 - t;
                 snapshot.Private(0).CooldownTicks[2] = 2_400 - t * 20;
                 hud.Update(snapshot, me.Id);
+            }
+            if (!shop && !notice && rests == null) // Q pressed while it cools
+            {
+                var pressed = new PlayerControls(new ClaimantKits(content, wire), me.Id, me.Team);
+                pressed.Frame(wire.ArchetypeIndex(me.Archetype), me.Position, true, me.Position, Pointed.None);
+                pressed.AbilityDown(0, false);
+                hud.Why.Hear(pressed, hud);
             }
             Overlay(target, hud, (view, keys) =>
             {

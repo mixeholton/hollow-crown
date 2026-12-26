@@ -76,7 +76,7 @@ namespace HollowCrown.View
         /// Without <paramref name="clicks"/> (the pointer is on the HUD) only the keys count. Nothing counts before the
         /// first snapshot: while the match waits for its players there is nothing to order. With <paramref name="mine"/>, the
         /// own Claimant's stats, a right click denies an own Levy that the next blow kills; with <paramref name="own"/>, its
-        /// panel, its keys cast the two spells it holds.
+        /// panel, its keys cast the two spells it holds, and it says why a key did nothing (<see cref="WhyNot"/>).
         /// </summary>
         public void Frame(ClientSession session, UnitScene scene, bool onGround, Vec2 ground, Vec2? crown = null, bool clicks = true, Vec2 lean = default, Func<StatId, float>? mine = null, OwnHud? own = null)
         {
@@ -87,6 +87,7 @@ namespace HollowCrown.View
             for (int p = 0; own != null && p < SpellCatalogue.Places; p++) controls.Hold(p, own.Ability(SpellCatalogue.FirstSlot + p).Definition);
             controls.Frame(scene, onGround, ground, crown, lean, mine);
             Driver.Apply(controls, clicks);
+            own?.Why.Hear(controls, own);
             for (int i = 0; i < controls.CommandCount; i++)
             {
                 if (session.Queue(controls.Command(i))) Sent++;

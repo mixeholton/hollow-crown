@@ -127,7 +127,6 @@ namespace HollowCrown.Editor
             structures.Dispose(); // a fight has its own
             Object.DestroyImmediate(root);
             Choosing(camera, content, view.Materials);
-            Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             Shot(camera, 1920, 1080, "shop.png", target => HudShot.Draw(content, target, shop: true));
             Shot(camera, 1920, 1080, "says-vesper.png", target => HudShot.Draw(content, target, rests: 3, who: "claimant.vesper"));
             Shot(camera, 1920, 1080, "says-kesh.png", target => HudShot.Draw(content, target, rests: 2, who: "claimant.kesh"));
@@ -165,6 +164,7 @@ namespace HollowCrown.Editor
 
         private static void Choosing(Camera camera, GameContent content, GreyboxMaterials materials)
         {
+            Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             foreach (string id in new[] { "claimant.wilmot", "claimant.vesper" })
                 Shot(camera, 1920, 1080, $"choose-{id.Substring(id.IndexOf('.') + 1)}.png", target => ChooseShot.Draw(content, materials, target, id));
             Shot(camera, 1920, 1080, "home.png", HomeShot.Draw);

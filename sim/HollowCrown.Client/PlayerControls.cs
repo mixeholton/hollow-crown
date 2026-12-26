@@ -21,7 +21,7 @@ namespace HollowCrown.Client
     /// self-cast modifier puts a spell that may target an ally on oneself. Whether a cast can happen (range, rank,
     /// cooldown, resource) is the server's call: the controls send what the player asked. No allocation per frame.
     /// </summary>
-    public sealed class PlayerControls
+    public sealed partial class PlayerControls
     {
         /// <summary>Commands one frame can hold; more are dropped (and counted).</summary>
         public const int MaxCommands = 8;
@@ -71,6 +71,9 @@ namespace HollowCrown.Client
         public bool IsAiming => Aiming >= 0 || AimingAttackMove;
 
         public ClickMarker Marker { get; private set; }
+
+        /// <summary>The last thing asked for with a key, for <see cref="WhyNot"/> to say why nothing came of it.</summary>
+        public Asked Asked { get; private set; }
 
         public int CommandCount { get; private set; }
 
@@ -146,23 +149,6 @@ namespace HollowCrown.Client
         private static bool Dies(UnitScene scene, int at, Func<StatId, float>? mine) =>
             mine != null && LastHit.Kills(in scene[at], in scene.Looks[scene[at].Archetype], mine);
 
-        /// <summary>Whom a click would hit now, to mark before it is made, by its place in the scene; −1 for nobody.</summary>
-        public int Meant(UnitScene scene, bool onGround, Vec2 ground, Vec2 lean, Func<StatId, float>? mine = null)
-        {
-            if (scene == null) throw new ArgumentNullException(nameof(scene));
-            int me = scene.Find(Me);
-            if (!onGround || me < 0 || scene[me].Dead) return -1;
-            AbilityDefinition? ability = Ability(Aiming);
-            if (ability == null)
-            {
-                int foe = Pointing.At(scene, ground, lean, Team, TargetFilter.Enemy, Me);
-                if (foe >= 0) return foe;
-                int own = Deniable(scene, ground, lean);
-                return own >= 0 && (AimingAttackMove || Dies(scene, own, mine)) ? own : -1;
-            }
-            return ability.Targeting.Type == TargetingType.Unit ? Pointing.At(scene, ground, lean, Team, ability.Targeting.Filter, Me) : -1;
-        }
-
         /// <summary>The left click: sends what is aimed; otherwise nothing (selection is not an order).</summary>
         public void Primary()
         {
@@ -212,6 +198,7 @@ namespace HollowCrown.Client
             if (!ground.IsFinite) return false;
             if (Ability(Aiming)?.Targeting is Targeting far && far.Type == TargetingType.Point && far.Range >= HudText.AcrossTheMap)
             {
+                Ask(AskedFor.Cast, Aiming);
                 if (Send(Sim.Commands.Command.Cast(Me, Aiming, ground))) Aiming = -1;
                 return true;
             }
@@ -244,12 +231,14 @@ namespace HollowCrown.Client
         public void Recall()
         {
             Cancel();
+            Ask(AskedFor.Recall, -1);
             Send(Sim.Commands.Command.Recall(Me));
         }
 
         /// <summary>Asks for a skill point on this ability; an aim goes on, and the fallen may too.</summary>
         public void LevelUp(int slot)
         {
+            Ask(AskedFor.Rank, slot);
             if (Ability(slot) is AbilityDefinition ability && !ability.IsCarried && !ability.IsSpell) Send(Sim.Commands.Command.LevelUp(Me, slot));
         }
 
@@ -285,6 +274,7 @@ namespace HollowCrown.Client
         public void AbilityDown(int slot, bool selfCast)
         {
             AbilityDefinition? ability = Ability(slot);
+            if (ability == null || ability.Targeting.Type == TargetingType.Self || selfCast) Ask(AskedFor.Cast, slot);
             if (ability == null) return; // an empty or unknown slot changes nothing
             AimingAttackMove = false;
             Targeting targeting = ability.Targeting;
@@ -306,6 +296,7 @@ namespace HollowCrown.Client
                 TryCast(slot);
                 return;
             }
+            if (Modes[slot] == CastMode.Normal) Ask(AskedFor.Aim, slot); // the other is let go, and asks then
             Aiming = slot;
         }
 
@@ -314,35 +305,6 @@ namespace HollowCrown.Client
             if (slot != Aiming || Modes[slot] != CastMode.QuickWithIndicator) return;
             TryCast(slot);
             Aiming = -1; // let go without a fitting target: no cast, and no aim left behind
-        }
-
-        /// <summary>
-        /// What to draw for the aim, if there is one, with things where they are drawn now: the pointer over
-        /// <paramref name="ground"/>, and the own panel for the ability's rank and whether it could go off. An
-        /// attack-move being aimed shows only where it would go. Nothing without a pointer on the ground, for the fallen
-        /// or for a Claimant not in the scene.
-        /// </summary>
-        public AimPicture Aim(UnitScene scene, OwnHud hud, bool onGround, Vec2 ground, Vec2 lean = default)
-        {
-            if (scene == null) throw new ArgumentNullException(nameof(scene));
-            if (hud == null) throw new ArgumentNullException(nameof(hud));
-            int mine = scene.Find(Me);
-            if (mine < 0 || scene[mine].Dead || !onGround || !ground.IsFinite) return default;
-            Vec2 self = scene[mine].Position;
-            if (AimingAttackMove) return new AimPicture { State = AimState.Ready, From = self, Centre = ground, Radius = AttackMoveSpot };
-            AbilityDefinition? ability = Ability(Aiming);
-            if (ability == null) return default;
-
-            AimPicture picture;
-            if (ability.Targeting.Type == TargetingType.Unit)
-            {
-                int at = Pointing.At(scene, ground, lean, Team, ability.Targeting.Filter, Me);
-                bool fits = at >= 0;
-                picture = AimPicture.On(ability.Targeting.Range, self, fits ? scene[at].Position : ground, fits ? scene[at].Radius : 0f);
-            }
-            else picture = AimPicture.At(ability, hud.Ability(Aiming).Rank, self, scene[mine].Radius, ground);
-            if (hud.Ability(Aiming).State != AbilityState.Ready) picture.State = AimState.NotNow;
-            return picture;
         }
 
         private AbilityDefinition? Ability(int slot) =>
@@ -354,6 +316,7 @@ namespace HollowCrown.Client
         {
             AbilityDefinition? ability = Ability(slot);
             if (ability == null) return false;
+            Ask(AskedFor.Cast, slot);
             Targeting targeting = ability.Targeting;
             if (targeting.Type == TargetingType.Unit)
             {
@@ -364,11 +327,14 @@ namespace HollowCrown.Client
                     TargetFilter.Enemy => _foe,
                     _ => targeting.Filter == TargetFilter.Any && _foe.IsUnit ? _foe : _friend,
                 };
-                return at.IsUnit && Send(Sim.Commands.Command.Cast(Me, slot, at.Position, at.Id));
+                if (at.IsUnit) return Send(Sim.Commands.Command.Cast(Me, slot, at.Position, at.Id));
             }
-            if (!_onGround) return false;
-            return Send(Sim.Commands.Command.Cast(Me, slot, _ground));
+            else if (_onGround) return Send(Sim.Commands.Command.Cast(Me, slot, _ground));
+            Ask(AskedFor.CastAtNothing, slot);
+            return false;
         }
+
+        private void Ask(AskedFor what, int slot) => Asked = new Asked(what, slot, Asked.Serial + 1);
 
         private bool AttackPointed(bool deny)
         {

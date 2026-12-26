@@ -34,6 +34,9 @@ click, on letting go, at once). The match goes on behind it. Escape again goes b
 it runs slowly, lower the world resolution first. They are kept in `%USERPROFILE%\AppData\LocalLow`, in the game's
 folder, as `settings.txt`: delete it and all is as at the start.
 
+**When a key does nothing** a few words over your panel say why, and its button shakes: still on cooldown, not enough mana, not
+learned yet. If a key does nothing and nothing is said, write down which, and the time.
+
 **When you die** the left side says who killed you, with what, how much damage it was and of which kind. Open the shop and it makes
 room; close it and it is back, until you are.
 
