@@ -6,6 +6,7 @@ using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Replays;
+using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
@@ -120,6 +121,7 @@ namespace HollowCrown.Server
         private readonly Hello _hello = new Hello();
         private readonly Welcome _welcome = new Welcome();
         private readonly Refusal _refusal = new Refusal();
+        private readonly DeathRecap _recap = new DeathRecap();
 
         public MatchServer(GameContent content, MatchConfig config, IServerTransport transport, ServerOptions? options = null)
         {
@@ -279,10 +281,29 @@ namespace HollowCrown.Server
             if (_recorder != null) _recorder.Step();
             else _session.Match.Step();
             SendSnapshots();
+            TellTheFallen();
             if (World.IsOver && _recorder != null && _options.SendRecording) SendRecording(_recorder.Finish());
             for (int i = 0; i < _peers.Count; i++) _peers[i].CommandsThisTick = 0;
             CountSecond();
             return !World.IsOver;
+        }
+
+        /// <summary>To each player whose Claimant fell in this tick, what felled it.</summary>
+        private void TellTheFallen()
+        {
+            MatchScore score = World.Score;
+            for (int i = score.RecentFalls - 1; i >= 0 && score.Recent(i).Tick == World.Tick; i--)
+            {
+                Fall fall = score.Recent(i);
+                UnitId fallen = score.UnitAt(fall.Victim);
+                for (int p = 0; p < _peers.Count; p++)
+                {
+                    if (!_peers[p].Seated || _peers[p].Claimant != fallen) continue;
+                    _recap.Capture(World, in fall, _wire);
+                    _writer.Reset();
+                    if (_recap.Write(_writer)) Send(_peers[p], reliable: true);
+                }
+            }
         }
 
         /// <summary>Not in the seats' bandwidth: that is what playing costs.</summary>

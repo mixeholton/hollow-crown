@@ -14,6 +14,8 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public sealed class ApplyStatusEffect : IAreaEffect
     {
+        /// <summary>The ability it is written in: told with the damage.</summary>
+        public string Ability { get; private set; } = "";
         public StatusKind Status { get; private set; }
         public RankedValue Duration { get; private set; }
         public RankedValue Magnitude { get; private set; }
@@ -36,7 +38,7 @@ namespace HollowCrown.Sim.Abilities
             EffectTargets.Collect(ctx, Area, Affects, targets);
             foreach (Unit target in targets)
             {
-                target.ApplyStatus(Status, source, ctx.Caster.Id, now, duration, magnitude, DamageType, interval);
+                target.ApplyStatus(Status, source, ctx.Caster.Id, now, duration, magnitude, DamageType, interval, Ability);
                 ctx.World.Score.Acted(ctx.Caster, target, ctx.World.Tick);
             }
         }
@@ -45,6 +47,7 @@ namespace HollowCrown.Sim.Abilities
         {
             var effect = new ApplyStatusEffect
             {
+                Ability = EffectOwner.AbilityOf(r.Path),
                 Status = r.RequireEnum<StatusKind>("status"),
                 Duration = r.RequireRanked("duration"),
                 Area = Area.Read(r),

@@ -6,6 +6,8 @@ namespace HollowCrown.Sim.Units
     public sealed class WoundState
     {
         public UnitId By { get; private set; }
+        /// <summary>The ability that cut it. For telling whoever dies of it: not hashed.</summary>
+        public string Ability { get; private set; } = "";
         /// <summary>Physical damage for a metre.</summary>
         public float PerMetre { get; private set; }
         /// <summary>First tick on which it is closed; 0: no wound.</summary>
@@ -20,11 +22,11 @@ namespace HollowCrown.Sim.Units
         public bool IsOpen => ClosesAt != 0;
 
         /// <summary>A new cut takes the old one's place, unless that one is another's and deeper.</summary>
-        internal void Cut(UnitId by, float perMetre, long closesAt, Vec2 place, long tick)
+        internal void Cut(UnitId by, float perMetre, long closesAt, Vec2 place, long tick, string ability = "")
         {
             if (IsOpen && tick < ClosesAt && by != By && perMetre < PerMetre) return;
             if (!IsOpen) (Walked, LastPlace) = (0f, place);
-            (By, PerMetre, ClosesAt, Lasts) = (by, perMetre, closesAt, closesAt - tick);
+            (By, PerMetre, ClosesAt, Lasts, Ability) = (by, perMetre, closesAt, closesAt - tick, ability);
         }
 
         internal void Clear()

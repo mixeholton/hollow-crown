@@ -538,6 +538,32 @@ namespace HollowCrown.Tests
             Assert.That(Object.FindObjectsByType<Transform>().Count(t => t.name == "Unit" || t.name == "Missile" || t.name == "Circle"), Is.Zero);
         }
 
+        /// <summary>M10: who walks up to the enemy's Bulwarks falls, and is told by whom until they are back.</summary>
+        [UnityTest, Timeout(150_000)]
+        public IEnumerator The_fallen_are_told_what_felled_them()
+        {
+            yield return Join(1, TeamId.Team1, 0);
+            ClientRunner runner = _runner!;
+            RecapView view = runner.Recap!;
+            Vec2 there = Content.Map.Structures.First(s => s.Team == TeamId.Team2 && s.Kind == HollowCrown.Sim.Maps.StructureKind.Throne).Position;
+            yield return Click(runner.Map!.PlaceOf(there), _mouse.rightButton);
+            yield return Until(110, "fallen", () => runner.Hud!.Shown && runner.Connection!.Link.Hud.IsDead, () => Assert.That(view.Shown && !runner.Connection!.Link.Hud.IsDead, Is.False));
+            yield return Until(2, "told", () => view.Shown);
+            RecapHud recap = runner.Connection!.Link.Recap;
+            Assert.That((view.Title.text.StartsWith("Killed by ", StringComparison.Ordinal), recap.Total > 100, view.Count > 1), Is.EqualTo((true, true, true)), view.Title.text);
+            Debug.Log($"{recap.Title}: {recap.Summary}. {recap.Advice}");
+            yield return Tap(_keyboard.pKey);
+            yield return null;
+            Assert.That((runner.Shop!.Shown, view.Shown), Is.EqualTo((true, false)), "the shop stands there");
+            yield return Tap(_keyboard.pKey);
+            yield return null;
+            Assert.That((runner.Shop.Shown, view.Shown), Is.EqualTo((false, true)));
+            yield return Until(40, "back", () => !runner.Connection.Link.Hud.IsDead);
+            yield return null;
+            Assert.That(view.Shown, Is.False);
+            Assert.That(_warnings, Is.Empty);
+        }
+
         /// <summary>
         /// M7: started before its server, the client says so and joins when it is there; it waits for the other player
         /// and says so; the network cut in the middle of the match, it says so, and comes back to its seat by itself.

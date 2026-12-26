@@ -34,7 +34,7 @@ namespace HollowCrown.Sim.Abilities
                 if (wound.Walked < 1f) continue;
                 wound.Walked -= 1f;
                 world.Units.TryGet(wound.By, out Unit? butcher);
-                world.Combat.Deal(butcher, unit, DamageType.Physical, wound.PerMetre);
+                world.Combat.Deal(butcher, unit, DamageType.Physical, wound.PerMetre, wound.Ability);
             }
         }
     }

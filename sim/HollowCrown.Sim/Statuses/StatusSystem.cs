@@ -25,7 +25,7 @@ namespace HollowCrown.Sim.Statuses
 
                     statuses.SetNextPulse(i, s.NextPulseTick + s.IntervalTicks);
                     world.Units.TryGet(s.Caster, out Unit? caster);
-                    world.Combat.Deal(caster, unit, s.DamageType, s.Magnitude);
+                    world.Combat.Deal(caster, unit, s.DamageType, s.Magnitude, s.Ability);
                 }
 
                 for (int i = 0; i < statuses.Count; i++)

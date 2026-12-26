@@ -11,6 +11,8 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public sealed class SlopsEffect : IAreaEffect
     {
+        /// <summary>The ability it is written in: told with the damage.</summary>
+        public string Ability { get; private set; } = "";
         public RankedValue Most { get; private set; }
         public Area Area { get; private set; }
         public Affects Affects => Affects.Enemies;
@@ -28,7 +30,7 @@ namespace HollowCrown.Sim.Abilities
                 for (int i = 0; i < tub.Count; i++)
                 {
                     Dirt d = tub[i];
-                    target.ApplyStatus(d.Kind, world.NewModifierSource(), ctx.Caster.Id, world.Tick, Math.Min(most, d.Ticks), d.Magnitude, d.DamageType, d.Interval);
+                    target.ApplyStatus(d.Kind, world.NewModifierSource(), ctx.Caster.Id, world.Tick, Math.Min(most, d.Ticks), d.Magnitude, d.DamageType, d.Interval, Ability);
                 }
             }
             tub.Clear();
@@ -36,7 +38,7 @@ namespace HollowCrown.Sim.Abilities
 
         public static SlopsEffect Read(ObjectReader r)
         {
-            var effect = new SlopsEffect { Most = r.RequireRanked("most"), Area = Area.Read(r) };
+            var effect = new SlopsEffect { Ability = EffectOwner.AbilityOf(r.Path), Most = r.RequireRanked("most"), Area = Area.Read(r) };
             if (effect.Most.Min <= 0f) r.Error("most must be positive");
             return effect;
         }

@@ -25,15 +25,18 @@ namespace HollowCrown.Sim.Units
         public long NextAt { get; private set; }
         /// <summary>Who hurt him last: the drips are that one's doing.</summary>
         public UnitId By { get; private set; }
+        /// <summary>And with what, for telling him: not hashed.</summary>
+        public Combat.DamageType Type { get; private set; }
+        public string Ability { get; private set; } = "";
 
         /// <summary>What of a blow of this strength runs into the cask.</summary>
-        internal float Take(float blow, UnitId by, long tick)
+        internal float Take(float blow, UnitId by, long tick, Combat.DamageType type = default, string ability = "")
         {
             float share = blow * (tick < WideUntil ? Math.Max(Share, WideShare) : Share);
             if (Pool <= 0f) NextAt = tick + DripTicks;
             Pool += share;
             PerDrip = Pool * DripTicks / LastsTicks;
-            By = by;
+            (By, Type, Ability) = (by, type, ability);
             return share;
         }
 

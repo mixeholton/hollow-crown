@@ -10,6 +10,8 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public sealed class DamageEffect : IAreaEffect
     {
+        /// <summary>The ability it is written in: told with the damage.</summary>
+        public string Ability { get; private set; } = "";
         public DamageType DamageType { get; private set; }
         public RankedValue Amount { get; private set; }
         public Scaling Scaling { get; private set; } = Scaling.None;
@@ -22,11 +24,12 @@ namespace HollowCrown.Sim.Abilities
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects, targets);
             foreach (Unit target in targets)
-                ctx.World.Combat.Deal(ctx.Caster, target, DamageType, amount);
+                ctx.World.Combat.Deal(ctx.Caster, target, DamageType, amount, Ability);
         }
 
         public static DamageEffect Read(ObjectReader r) => new DamageEffect
         {
+            Ability = EffectOwner.AbilityOf(r.Path),
             DamageType = r.RequireEnum<DamageType>("damageType"),
             Amount = r.RequireRanked("amount"),
             Scaling = Scaling.Read(r),

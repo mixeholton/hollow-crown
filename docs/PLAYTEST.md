@@ -31,6 +31,9 @@ click, on letting go, at once). The match goes on behind it. Escape again goes b
 it runs slowly, lower the world resolution first. They are kept in `%USERPROFILE%\AppData\LocalLow`, in the game's
 folder, as `settings.txt`: delete it and all is as at the start.
 
+**When you die** the left side says who killed you, with what, how much damage it was and of which kind. Open the shop and it makes
+room; close it and it is back, until you are.
+
 **Look at a match again.** Every match you play to its end is kept. `play.cmd --lobby`, then **Your matches**, then click
 one. The buttons are over your own panel, and these keys do the same:
 

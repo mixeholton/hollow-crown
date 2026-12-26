@@ -13,6 +13,8 @@ namespace HollowCrown.Client
     {
         internal static readonly Dictionary<string, string> Pages = new Dictionary<string, string>
         {
+            // What is no ability: an attack, in the death recap
+            [RecapHud.Attack] = "deep @burst 50 50 104 0|own @sword 50 50 100 45|pale4 M22 14 L40 32|pale4 M70 86 L88 68",
             // Brakka, the Royal Mason
             ["brakka.chisel_strike"] = "deep M8 82 L92 82 L92 94 L8 94 Z|pale M40 10 L60 10 L58 44 L64 50 L56 78 L44 78 L36 50 L42 44 Z|own M36 50 L64 50 L56 78 L44 78 Z|fire5 M26 76 L12 62|fire5 M74 76 L88 62|fire5 M22 88 L6 84|fire5 M78 88 L94 84",
             ["brakka.mortar_skin"] = "own @shield 50 50 92 0|deep4 M18 32 L82 32|deep4 M18 52 L82 52|deep4 M26 72 L74 72|deep4 M40 10 L40 32|deep4 M64 32 L64 52|deep4 M34 32 L34 52|deep4 M50 52 L50 72|deep4 M62 72 L62 86|pale4 M20 14 Q50 6 80 14",

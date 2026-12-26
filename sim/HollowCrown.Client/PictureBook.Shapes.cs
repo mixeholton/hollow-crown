@@ -46,6 +46,7 @@ namespace HollowCrown.Client
         /// <summary>The colours of the Regalia; an ability has its own from <see cref="EffectLooks"/>.</summary>
         internal static readonly Dictionary<string, int> Metals = new Dictionary<string, int>
         {
+            [RecapHud.Attack] = 0xB3A48A,
             ["regalia.iron_band"] = 0x8E939C,
             ["regalia.quick_gauntlet"] = 0xA98B5E,
             ["regalia.ember_shard"] = 0xC98A52,

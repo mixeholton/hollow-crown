@@ -33,6 +33,8 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public sealed class CollectEffect : IAreaEffect
     {
+        /// <summary>The ability it is written in: told with the damage.</summary>
+        public string Ability { get; private set; } = "";
         public DamageType DamageType { get; private set; }
         public RankedValue Amount { get; private set; }
         public Scaling Scaling { get; private set; } = Scaling.None;
@@ -46,13 +48,14 @@ namespace HollowCrown.Sim.Abilities
             EffectTargets.Collect(ctx, Area, Affects.Enemies, targets);
             foreach (Unit target in targets)
                 if (target.Debt.IsOwed && target.Debt.Lender == ctx.Caster.Id)
-                    ctx.World.Combat.Deal(ctx.Caster, target, DamageType, amount + target.Debt.Settle() * Share.At(ctx.Rank));
+                    ctx.World.Combat.Deal(ctx.Caster, target, DamageType, amount + target.Debt.Settle() * Share.At(ctx.Rank), Ability);
         }
 
         public static CollectEffect Read(ObjectReader r)
         {
             var effect = new CollectEffect
             {
+                Ability = EffectOwner.AbilityOf(r.Path),
                 DamageType = r.RequireEnum<DamageType>("damageType"),
                 Amount = r.RequireRanked("amount"),
                 Scaling = Scaling.Read(r),

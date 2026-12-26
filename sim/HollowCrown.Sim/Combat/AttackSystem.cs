@@ -116,9 +116,10 @@ namespace HollowCrown.Sim.Combat
             }
             if (source != null && source.Role == UnitRole.Claimant) damage += target.ClaimantAttackBonus;
             // A creature's bite is its owner's doing: theirs the gold, and theirs the quarrel.
-            if (source != null && source.Summon.IsActive && world.Units.TryGet(source.Summon.Owner, out Unit? owner)) source = owner;
+            string ability = "";
+            if (source != null && source.Summon.IsActive && world.Units.TryGet(source.Summon.Owner, out Unit? owner)) (source, ability) = (owner, source.Summon.Ability);
             else owner = null;
-            world.Combat.Deal(source, target, DamageType.Physical, damage);
+            world.Combat.Deal(source, target, DamageType.Physical, damage, ability);
             if (owner != null) return;
             if (source != null && source.TetherLimit > 0 && source.Team != target.Team)
                 target.AddTether(source, world.Tick);

@@ -11,6 +11,8 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public sealed class ExecuteEffect : IEffect
     {
+        /// <summary>The ability it is written in: told with the damage.</summary>
+        public string Ability { get; private set; } = "";
         public IEffect[] Otherwise { get; private set; } = System.Array.Empty<IEffect>();
 
         public static bool CanExecute(Unit headsman, Unit victim) =>
@@ -23,13 +25,13 @@ namespace HollowCrown.Sim.Abilities
             if (CanExecute(ctx.Caster, victim))
             {
                 victim.Shields.Clear();
-                ctx.World.Combat.Deal(ctx.Caster, victim, DamageType.True, victim.Health);
+                ctx.World.Combat.Deal(ctx.Caster, victim, DamageType.True, victim.Health, Ability);
                 return;
             }
             for (int i = 0; i < Otherwise.Length; i++) Otherwise[i].Apply(ctx);
         }
 
         public static ExecuteEffect Read(ObjectReader r, EffectRegistry registry) =>
-            new ExecuteEffect { Otherwise = registry.ParseList(r, "otherwise") };
+            new ExecuteEffect { Ability = EffectOwner.AbilityOf(r.Path), Otherwise = registry.ParseList(r, "otherwise") };
     }
 }

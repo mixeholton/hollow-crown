@@ -26,6 +26,8 @@ namespace HollowCrown.Net
         SeatWish = 9,
         /// <summary>Server to client, reliable, after the last snapshot: the match's replay (<see cref="Net.Recording"/>).</summary>
         Recording = 10,
+        /// <summary>Server to client, reliable, to whoever fell: what felled it (<see cref="Net.DeathRecap"/>).</summary>
+        DeathRecap = 11,
     }
 
     /// <summary>

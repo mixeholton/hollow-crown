@@ -125,6 +125,8 @@ namespace HollowCrown.Client
         /// <summary>The newest snapshot says the match has ended.</summary>
         public bool IsOver => Latest != null && Latest.Result != MatchResult.Ongoing;
         public ClientStats Stats => _stats;
+        /// <summary>What felled the player's Claimant the last time it fell; null before, and after a new connection until it falls again.</summary>
+        public DeathRecap? Recap { get; private set; }
         /// <summary>The match's replay file, which the server sends when it is over; null before, and from a server that records nothing.</summary>
         public byte[]? Recording { get; private set; }
         /// <summary>Who sits where and has chosen whom, as the server last said, while <see cref="State"/> is <see cref="ClientState.Choosing"/>.</summary>
@@ -215,8 +217,17 @@ namespace HollowCrown.Client
             else if (waits && type == MessageType.Choosing) TakeChoosing(data, count);
             else if (waits && type == MessageType.Refusal) OnDisconnected(data, count);
             else if (State == ClientState.Joined && (type == MessageType.Snapshot || type == MessageType.Delta)) TakeSnapshot(data, count, type);
+            else if (State == ClientState.Joined && type == MessageType.DeathRecap) TakeRecap(data, count);
             else if (State == ClientState.Joined && Recording == null && Net.Recording.Unpack(data, count) is byte[] file) Recording = file;
             else _stats.Refused++;
+        }
+
+        private void TakeRecap(byte[] data, int count)
+        {
+            _reader.Reset(data, count);
+            DeathRecap? recap = DeathRecap.TryRead(_reader, _wire);
+            if (recap == null) _stats.Refused++;
+            else Recap = recap;
         }
 
         private void TakeChoosing(byte[] data, int count)

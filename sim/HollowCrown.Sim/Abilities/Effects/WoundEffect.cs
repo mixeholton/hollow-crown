@@ -10,6 +10,8 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public sealed class WoundEffect : IAreaEffect
     {
+        /// <summary>The ability it is written in: told with the damage.</summary>
+        public string Ability { get; private set; } = "";
         public RankedValue PerMetre { get; private set; }
         public Scaling Scaling { get; private set; } = Scaling.None;
         public RankedValue Duration { get; private set; }
@@ -25,7 +27,7 @@ namespace HollowCrown.Sim.Abilities
             foreach (Unit target in targets)
             {
                 if (target.Role == UnitRole.Structure) continue;
-                target.Wound.Cut(ctx.Caster.Id, perMetre, closes, target.Position, now);
+                target.Wound.Cut(ctx.Caster.Id, perMetre, closes, target.Position, now, Ability);
                 ctx.World.Score.Acted(ctx.Caster, target, now);
             }
         }
@@ -34,6 +36,7 @@ namespace HollowCrown.Sim.Abilities
         {
             var effect = new WoundEffect
             {
+                Ability = EffectOwner.AbilityOf(r.Path),
                 PerMetre = r.RequireRanked("perMetre"),
                 Scaling = Scaling.Read(r),
                 Duration = r.RequireRanked("duration"),

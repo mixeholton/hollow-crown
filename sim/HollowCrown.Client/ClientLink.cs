@@ -42,6 +42,7 @@ namespace HollowCrown.Client
             Fog = new TeamFog(content.Map, looks);
             Score = new ScoreHud(content, session.Wire);
             Events = new EventsHud(content, session.Wire);
+            Recap = new RecapHud(content, session.Wire);
         }
 
         public ClientSession Session { get; }
@@ -62,6 +63,8 @@ namespace HollowCrown.Client
         public ScoreHud Score { get; }
         /// <summary>The great monsters and the Crown: when, whose, and what has just happened.</summary>
         public EventsHud Events { get; }
+        /// <summary>What felled the player, while it lies dead.</summary>
+        public RecapHud Recap { get; }
         /// <summary>Where the Crown lies, for the player to claim it: null unless it is on the ground.</summary>
         public Vec2? CrownOnGround => View.News.CrownStatus == CrownStatus.OnGround ? View.News.CrownPosition : (Vec2?)null;
         public SnapshotInterpolator Interpolator { get; } = new SnapshotInterpolator();
@@ -108,6 +111,7 @@ namespace HollowCrown.Client
                 Fog.Update(latest);
                 Score.Update(latest, Session.Claimant);
                 Events.Update(View);
+                Recap.Update(Session.Recap, latest.Tick, Hud.IsShown && Hud.IsDead);
                 LatestTick = latest.Tick;
                 Snapshots++;
             }

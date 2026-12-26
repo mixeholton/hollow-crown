@@ -20,9 +20,11 @@ namespace HollowCrown.Sim.Statuses
         public readonly long IntervalTicks;
         /// <summary>Damage over time: tick of the next pulse.</summary>
         public readonly long NextPulseTick;
+        /// <summary>The ability it came by, "" for none. For telling whoever it hurts: not hashed.</summary>
+        public readonly string Ability;
 
         public StatusInstance(StatusKind kind, ModifierSource source, UnitId caster, long expiresAt, float magnitude,
-            DamageType damageType, long intervalTicks, long nextPulseTick)
+            DamageType damageType, long intervalTicks, long nextPulseTick, string ability = "")
         {
             Kind = kind;
             Source = source;
@@ -32,10 +34,11 @@ namespace HollowCrown.Sim.Statuses
             DamageType = damageType;
             IntervalTicks = intervalTicks;
             NextPulseTick = nextPulseTick;
+            Ability = ability;
         }
 
         internal StatusInstance WithNextPulse(long tick) =>
-            new StatusInstance(Kind, Source, Caster, ExpiresAt, Magnitude, DamageType, IntervalTicks, tick);
+            new StatusInstance(Kind, Source, Caster, ExpiresAt, Magnitude, DamageType, IntervalTicks, tick, Ability);
     }
 
     /// <summary>
@@ -62,7 +65,7 @@ namespace HollowCrown.Sim.Statuses
         /// interval after now, last on the expiry tick. Returns false if refused.
         /// </summary>
         public bool Add(StatusKind kind, ModifierSource source, UnitId caster, long nowTick, long durationTicks,
-            float magnitude = 0f, DamageType damageType = DamageType.True, long intervalTicks = 0)
+            float magnitude = 0f, DamageType damageType = DamageType.True, long intervalTicks = 0, string ability = "")
         {
             if (durationTicks <= 0 || float.IsNaN(magnitude) || float.IsInfinity(magnitude)) return false;
             if (kind == StatusKind.Slow || kind == StatusKind.Nearsight) magnitude = magnitude < 0f ? 0f : (magnitude > 1f ? 1f : magnitude);
@@ -75,7 +78,7 @@ namespace HollowCrown.Sim.Statuses
 
             long interval = intervalTicks < 1 ? 1 : intervalTicks;
             _items[Count++] = new StatusInstance(kind, source, caster, nowTick + durationTicks, magnitude, damageType,
-                interval, nowTick + interval);
+                interval, nowTick + interval, ability);
             return true;
         }
 

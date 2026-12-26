@@ -81,6 +81,8 @@ namespace HollowCrown.Sim.Summons
         public long EndTick { get; internal set; }
         /// <summary>What it was let out at; none for one that was not.</summary>
         public UnitId Quarry { get; internal set; }
+        /// <summary>The ability that brought it: its bites are told as that one's. Not hashed.</summary>
+        public string Ability { get; internal set; }
 
         public bool IsActive => Kind != SummonKind.None;
     }

@@ -601,9 +601,9 @@ namespace HollowCrown.Sim.Units
         /// a knockback carries on.
         /// </summary>
         public bool ApplyStatus(StatusKind kind, ModifierSource source, UnitId caster, long nowTick, long durationTicks,
-            float magnitude = 0f, DamageType damageType = DamageType.True, long intervalTicks = 0)
+            float magnitude = 0f, DamageType damageType = DamageType.True, long intervalTicks = 0, string ability = "")
         {
-            if (!Statuses.Add(kind, source, caster, nowTick, durationTicks, magnitude, damageType, intervalTicks)) return false;
+            if (!Statuses.Add(kind, source, caster, nowTick, durationTicks, magnitude, damageType, intervalTicks, ability)) return false;
             bool stopsDash = kind == StatusKind.Stun || kind == StatusKind.Root || kind == StatusKind.KnockUp;
             if (stopsDash && Displacement.Kind == DisplacementKind.Dash) Displacement.Clear();
             return true;

@@ -20,6 +20,8 @@ namespace HollowCrown.Sim.Summons
         private const float RatSpeed = 5f, RatAttackSpeed = 1.25f;
         private const int RatBounty = 6;
 
+        /// <summary>The ability it is written in.</summary>
+        public string Ability { get; private set; } = "";
         public SummonKind Kind { get; private set; }
         public RankedValue Count { get; private set; }
         public int Most { get; private set; }
@@ -64,6 +66,7 @@ namespace HollowCrown.Sim.Summons
             unit.Summon = new SummonState
             {
                 Kind = Kind,
+                Ability = Ability,
                 Owner = owner.Id,
                 SinceTick = ctx.World.Tick,
                 EndTick = ctx.World.Tick + SimInfo.SecondsToTicks(Seconds.At(ctx.Rank)),
@@ -106,6 +109,7 @@ namespace HollowCrown.Sim.Summons
         {
             var effect = new SummonEffect
             {
+                Ability = EffectOwner.AbilityOf(r.Path),
                 Kind = r.RequireEnum<SummonKind>("summons"),
                 Count = r.OptionalRanked("count", 1f),
                 Most = r.OptionalInt("most", 1),

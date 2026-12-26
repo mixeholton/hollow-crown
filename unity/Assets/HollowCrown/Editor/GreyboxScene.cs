@@ -170,6 +170,7 @@ namespace HollowCrown.Editor
             Shot(camera, 1920, 1080, "home.png", HomeShot.Draw);
             Shot(camera, 1920, 1080, "matches.png", MatchesShot.Draw);
             Shot(camera, 1920, 1080, "settings.png", target => SettingsShot.Draw(target, keys: false));
+            Shot(camera, 1920, 1080, "recap.png", target => RecapShot.Draw(content, target));
             Shot(camera, 1920, 1080, "keys.png", target => SettingsShot.Draw(target, keys: true));
         }
 

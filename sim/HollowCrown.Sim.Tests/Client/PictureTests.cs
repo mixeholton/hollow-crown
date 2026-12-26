@@ -18,7 +18,7 @@ public class PictureTests
         Enumerable.Range(0, Content.Claimants.Count).SelectMany(c => Content.Claimants[c].Abilities).Where(a => a != null).Select(a => a!.Id).Distinct()
             .Concat(Enumerable.Range(0, Content.Spells.Count).Select(i => Content.Spells[i].Id));
 
-    private static IEnumerable<string> Everything() => Abilities().Concat(Enumerable.Range(0, Content.Regalia.Count).Select(i => Content.Regalia[i].Id));
+    private static IEnumerable<string> Everything() => Abilities().Concat(Enumerable.Range(0, Content.Regalia.Count).Select(i => Content.Regalia[i].Id)).Append(RecapHud.Attack);
 
     /// <summary>Points along every line of a layer, close enough together to know how far it reaches.</summary>
     private static IEnumerable<Vec2> Points(PictureLayer layer)
@@ -80,7 +80,7 @@ public class PictureTests
         Assert.That(Light(picture.Tint(PictureTone.Deep)), Is.EqualTo(Light(own) / 2f).Within(2f));
         Assert.That(picture.Tint(PictureTone.Dark), Is.EqualTo(0x120F18));
         Assert.That(picture.Tint(PictureTone.Fire), Is.EqualTo(0xFFB454));
-        if (id.Contains("regalia.")) Assert.That(own, Is.Not.EqualTo(EffectLooks.NoColour), "a colour of its own");
+        if (id.Contains("regalia.") || id == RecapHud.Attack) Assert.That(own, Is.Not.EqualTo(EffectLooks.NoColour), "a colour of its own");
         else Assert.That(picture.Colour, Is.EqualTo(EffectLooks.ColourOf(id)));
     }
 

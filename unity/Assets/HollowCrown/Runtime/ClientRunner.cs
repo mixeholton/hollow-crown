@@ -11,14 +11,12 @@ using Cursor = UnityEngine.Cursor;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// Joins a match server when the scene starts, runs the client every frame and draws its units (M6) as pooled
-    /// objects under this one, in the scene's <see cref="MapView"/> materials (the greybox defaults without one). Each
-    /// frame the player's input goes first, against the scene as last drawn (what the player saw when clicking), so
-    /// the commands leave with this frame's input message; then the client runs, the camera moves with the own Claimant
-    /// and the units, the Crown, the click marker and the player's panel are drawn; a click on the panel is no order.
-    /// While the match gathers the page to choose a Claimant on lies over all of it, and clicks are the page's.
-    /// The pointer is kept in the window, so its edges pan. It runs on in the background: a client that stood still while
-    /// its player looks at another window would lose its connection within seconds. In a private match the server may
+    /// Joins a match server when the scene starts, runs the client every frame and draws its units as pooled objects under this
+    /// one, in the scene's <see cref="MapView"/> materials. Each frame the player's input goes first, against the scene as last
+    /// drawn (what the player saw when clicking), so the commands leave with this frame's input message; then the client runs,
+    /// the camera moves and everything is drawn; a click on the panel is no order. While the match gathers, the page to choose
+    /// a Claimant on lies over all of it. The pointer is kept in the window, so its edges pan. It runs on in the background: a
+    /// client that stood still would lose its connection within seconds. In a private match the server may
     /// give a seat on the other side than was asked for: then all of it is made anew, as that side sees it. A match that
     /// was played can be looked at again in the same way (<see cref="Watch"/>): then nothing is ordered, and after each jump
     /// what shows the match is made anew too, but the place it is played in is not.
@@ -70,6 +68,7 @@ namespace HollowCrown.View
         public MiniMapView? Map { get; private set; }
         public ScoreView? Score { get; private set; }
         public EventsView? Events { get; private set; }
+        public RecapView? Recap { get; private set; }
         public NoticeView? Notice { get; private set; }
         private MatchSound? _heard;
         public SoundView? Sound => _heard?.View;
@@ -158,7 +157,7 @@ namespace HollowCrown.View
             Dark = new DarkWorld(content.Map, connection.Link.Fog);
             Crown = new CrownView(transform);
             _document = OwnHudView.CreateDocument(transform);
-            VisualElement root = _document.rootVisualElement;
+            VisualElement root = _root = _document.rootVisualElement;
             Hud = new OwnHudView(root, _map);
             Shop = new ShopView(Hud.Screen, connection.Link.Hud, _map);
             Bars = new UnitBarsView(Hud.Screen);
@@ -168,12 +167,12 @@ namespace HollowCrown.View
             Danger = new DangerView(Hud.Screen);
             Score = new ScoreView(Hud.Screen);
             Events = new EventsView(Hud.Screen);
+            Recap = new RecapView(Hud.Screen);
             Notice = new NoticeView(root);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
             _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score);
             _heard = new MatchSound(transform, content, connection.Looks, _music, _map, Settings!);
-            _root = root;
             Cursor.lockState = CursorLockMode.Confined;
         }
 
@@ -254,6 +253,7 @@ namespace HollowCrown.View
             Map?.Apply(_camera);
             Score?.Apply(Connection.Link.Score);
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
+            Recap?.Apply(Connection.Link.Recap, Shop.Shown);
             Notice?.Apply(Connection.Notice);
             _filmView?.Apply();
             Choosing(now);
@@ -368,7 +368,7 @@ namespace HollowCrown.View
             Map?.Dispose();
             Map = null;
             (Hud, Shop, Bars, Marks, Numbers) = (null, null, null, null, null);
-            (Score, Events, Danger, Notice) = (null, null, null, null);
+            (Score, Events, Danger, Notice, Recap) = (null, null, null, null, null);
             Marker?.Dispose();
             Marker = null;
             Aim?.Dispose();

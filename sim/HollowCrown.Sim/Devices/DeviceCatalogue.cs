@@ -104,7 +104,10 @@ namespace HollowCrown.Sim.Devices
             {
                 d.TrapReach = trap.RequireFloat("reach");
                 d.ArmTicks = SimInfo.SecondsToTicks(trap.RequireFloat("armSeconds"));
+                string at = trap.Path;
+                if (d.Id.Length > 0) trap.Path = d.Id; // so that its effects know whose they are (EffectOwner)
                 d.OnSprung = effects.ParseList(trap, "effects");
+                trap.Path = at;
                 if (!(d.TrapReach > 0f) || d.ArmTicks < 0) trap.Error("reach must be positive and armSeconds not negative");
                 trap.ReportUnknownProperties();
             }

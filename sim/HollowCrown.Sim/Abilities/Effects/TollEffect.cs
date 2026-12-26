@@ -12,6 +12,8 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public sealed class TollEffect : IAreaEffect
     {
+        /// <summary>The ability it is written in: told with the damage.</summary>
+        public string Ability { get; private set; } = "";
         public DamageType DamageType { get; private set; }
         public RankedValue Share { get; private set; }
         public Area Area { get; private set; }
@@ -26,7 +28,7 @@ namespace HollowCrown.Sim.Abilities
             peal.Silence();
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects.Enemies, targets);
-            foreach (Unit target in targets) ctx.World.Combat.Deal(ctx.Caster, target, DamageType, amount);
+            foreach (Unit target in targets) ctx.World.Combat.Deal(ctx.Caster, target, DamageType, amount, Ability);
             if (!full) return;
             for (int i = 0; i < OnFull.Length; i++) OnFull[i].Apply(ctx);
         }
@@ -35,6 +37,7 @@ namespace HollowCrown.Sim.Abilities
         {
             var effect = new TollEffect
             {
+                Ability = EffectOwner.AbilityOf(r.Path),
                 DamageType = r.RequireEnum<DamageType>("damageType"),
                 Share = r.RequireRanked("share"),
                 Area = Area.Read(r),

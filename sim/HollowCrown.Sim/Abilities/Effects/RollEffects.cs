@@ -13,6 +13,8 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public sealed class CrashEffect : IAreaEffect
     {
+        /// <summary>The ability it is written in: told with the damage.</summary>
+        public string Ability { get; private set; } = "";
         public DamageType DamageType { get; private set; }
         public RankedValue PerMetre { get; private set; }
         public IEffect[] OnFull { get; private set; } = Array.Empty<IEffect>();
@@ -27,7 +29,7 @@ namespace HollowCrown.Sim.Abilities
             EffectTargets.Collect(ctx, Area, Affects.Enemies, met);
             for (int u = 0; u < met.Count; u++)
             {
-                ctx.World.Combat.Deal(ctx.Caster, met[u], DamageType, amount);
+                ctx.World.Combat.Deal(ctx.Caster, met[u], DamageType, amount, Ability);
                 if (!full || met[u].Health <= 0f) continue;
                 var one = new EffectContext(ctx.World, ctx.Caster, ctx.Rank, met[u].Position, met[u]);
                 for (int i = 0; i < OnFull.Length; i++) OnFull[i].Apply(one);
@@ -38,6 +40,7 @@ namespace HollowCrown.Sim.Abilities
         {
             var effect = new CrashEffect
             {
+                Ability = EffectOwner.AbilityOf(r.Path),
                 DamageType = r.RequireEnum<DamageType>("damageType"),
                 PerMetre = r.RequireRanked("perMetre"),
                 OnFull = r.Has("onFull") ? registry.ParseList(r, "onFull") : Array.Empty<IEffect>(),

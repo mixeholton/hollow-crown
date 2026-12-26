@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Stats;
@@ -32,6 +33,9 @@ namespace HollowCrown.Sim.Combat
         /// <summary>The latest hits by Claimants, for telling their players.</summary>
         public HitLog Hits { get; } = new HitLog();
 
+        /// <summary>The latest harm done to Claimants, for telling the fallen what felled them.</summary>
+        public HurtLog Hurts { get; } = new HurtLog();
+
         /// <summary>Whether a team sees a unit (<see cref="World.CanSee"/>); null: everyone sees everything.</summary>
         internal Func<TeamId, Unit, bool>? Sees { get; set; }
 
@@ -42,11 +46,12 @@ namespace HollowCrown.Sim.Combat
         public void AddHook(IDamageHook hook) => _hooks.Add(hook ?? throw new ArgumentNullException(nameof(hook)));
 
         /// <summary>Deals damage. <paramref name="source"/> is null when the attacker has died since launching it.</summary>
-        public DamageResult Deal(Unit? source, Unit target, DamageType type, float amount)
+        /// <param name="ability">What did it (<see cref="AbilityDefinition.Id"/>), "" for an attack: only told, never asked.</param>
+        public DamageResult Deal(Unit? source, Unit target, DamageType type, float amount, string ability = "")
         {
             if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount) || target.IsInvulnerable)
                 return DamageResult.None;
-            if (target.Summon.Kind == Summons.SummonKind.Doll) return Feel(source, target, type, amount);
+            if (target.Summon.Kind == Summons.SummonKind.Doll) return Feel(source, target, type, amount, ability);
 
             var damage = new DamageInfo { Source = source, Target = target, Type = type, Amount = amount };
 
@@ -68,27 +73,27 @@ namespace HollowCrown.Sim.Combat
             {
                 // Mother Wren's vow: the partner takes its share as it is, already mitigated, and passes none on.
                 float share = mitigated * target.Vow.Share;
-                Land(source, partner, share);
+                Land(source, partner, share, damage.Type, ability);
                 mitigated -= share;
             }
             Unit? tied = target.Thread.LivingOther;
-            if (tied != null && mitigated > 0f && (source == null || source.Team != tied.Team)) Land(source, tied, mitigated * target.Thread.Share); // Isolde's thread; it goes no further
-            if (target.Cask.Share > 0f && mitigated > 0f && source != null && source.Team != target.Team) mitigated -= target.Cask.Take(mitigated, source.Id, Tick);
-            return Land(source, target, mitigated);
+            if (tied != null && mitigated > 0f && (source == null || source.Team != tied.Team)) Land(source, tied, mitigated * target.Thread.Share, damage.Type, ability); // Isolde's thread; it goes no further
+            if (target.Cask.Share > 0f && mitigated > 0f && source != null && source.Team != target.Team) mitigated -= target.Cask.Take(mitigated, source.Id, Tick, damage.Type, ability);
+            return Land(source, target, mitigated, damage.Type, ability);
         }
 
         /// <summary>What strikes Griselda's doll is felt by whom it is made after, through that one's own armor; the doll takes no harm.</summary>
-        private DamageResult Feel(Unit? source, Unit doll, DamageType type, float amount)
+        private DamageResult Feel(Unit? source, Unit doll, DamageType type, float amount, string ability)
         {
             Unit? original = doll.Thread.LivingOther;
-            return original == null || source == null || source.Team == original.Team ? DamageResult.None : Deal(source, original, type, amount * doll.Thread.Share);
+            return original == null || source == null || source.Team == original.Team ? DamageResult.None : Deal(source, original, type, amount * doll.Thread.Share, ability);
         }
 
         /// <summary>What drips from Cuthbert's cask (<see cref="CaskSystem"/>): it was weighed when it ran in, and is lost as it is.</summary>
-        internal void Drip(Unit? source, Unit target, float amount) => Land(source, target, amount);
+        internal void Drip(Unit? source, Unit target, float amount) => Land(source, target, amount, target.Cask.Type, target.Cask.Ability);
 
         /// <summary>Mitigated damage reaching a unit: the attacker is remembered, then shields, health and the kill.</summary>
-        private DamageResult Land(Unit? source, Unit target, float mitigated)
+        private DamageResult Land(Unit? source, Unit target, float mitigated, DamageType type, string ability)
         {
             if (!target.IsAlive || target.Health <= 0f || target.IsInvulnerable) return DamageResult.None;
             if (source != null && source.Team != target.Team && mitigated > 0f)
@@ -127,6 +132,8 @@ namespace HollowCrown.Sim.Combat
             if (source != null && source.Role == UnitRole.Claimant && source.Team != target.Team && absorbed + healthLost > 0f &&
                 (Sees == null || Sees(source.Team, target)))
                 Hits.Add(source, target, Tick, absorbed + healthLost, killed);
+            if (target.Role == UnitRole.Claimant && source?.Team != target.Team && absorbed + healthLost > 0f)
+                Hurts.Add(source, target, Tick, absorbed + healthLost, type, ability, killed);
             return new DamageResult(mitigated, absorbed, healthLost, killed);
         }
 
