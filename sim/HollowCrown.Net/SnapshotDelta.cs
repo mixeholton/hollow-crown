@@ -52,6 +52,9 @@ namespace HollowCrown.Net
             bool score = !_score.ContentEquals(baseline._score); // changes when a Claimant dies or returns
             w.WriteBool(score);
             if (score) _score.Write(w);
+            bool pings = !SamePings(baseline);
+            w.WriteBool(pings);
+            if (pings) WritePings(w);
             WriteFallenChanges(w, baseline);
             bool lanterns = !SameLanterns(baseline); // nor do the lanterns: two or three at most, sent whole
             w.WriteBool(lanterns);
@@ -105,6 +108,8 @@ namespace HollowCrown.Net
             else _readNews.CopyFrom(baseline._news);
             if (!r.ReadBool()) _readScore.CopyFrom(baseline._score);
             else if (!_readScore.Read(r, content)) return false;
+            if (!r.ReadBool()) KeepPings(baseline);
+            else if (!ReadPings(r, tick)) return false;
             if (!ReadFallenChanges(r, baseline, tick)) return false;
             if (r.ReadBool())
             {
@@ -736,7 +741,7 @@ namespace HollowCrown.Net
                 CrownCarrier != other.CrownCarrier || Count != other.Count || ProjectileCount != other.ProjectileCount ||
                 AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || LanternCount != other.LanternCount || WallCount != other.WallCount ||
                 StrikeCount != other.StrikeCount || CastCount != other.CastCount ||
-                !SameFallen(other) || !SameMarks(other) || !_news.ContentEquals(other._news) || !_score.ContentEquals(other._score)) return false;
+                !SameFallen(other) || !SameMarks(other) || !SamePings(other) || !_news.ContentEquals(other._news) || !_score.ContentEquals(other._score)) return false;
             for (int i = 0; i < Count; i++)
                 if (!UnitEquals(in _units[i], in other._units[i])) return false;
             for (int i = 0; i < ProjectileCount; i++)

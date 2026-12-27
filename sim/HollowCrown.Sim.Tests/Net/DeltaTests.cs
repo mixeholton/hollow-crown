@@ -482,9 +482,9 @@ public class DeltaTests
         var (before, after) = BeforeAndAfter(world, () => { });
         Assert.That(RoundTrip(before, after, out Snapshot back, out int bytes), Is.True);
         Assert.That(back.ContentEquals(after), Is.True);
-        // Header, input acknowledgement, state and empty lists take 10 bytes; each Claimant's private block still
+        // Header, input acknowledgement, state and empty lists take 11 bytes; each Claimant's private block still
         // costs 22 bits unchanged (its unit's place, "has a baseline", an empty mask): 5 a team is about 390 bytes a second.
-        Assert.That(bytes, Is.LessThanOrEqualTo(17));
+        Assert.That(bytes, Is.LessThanOrEqualTo(18));
     }
 
     [Test]
@@ -695,6 +695,7 @@ public class DeltaTests
         w.WriteBool(false);
         w.WriteBool(false); // the news as it was
         w.WriteBool(false); // the score as well
+        w.WriteBool(false); // nobody pings
         w.WriteBool(false); // nobody fell
         w.WriteBool(false); // the lanterns too
         w.WriteBool(false); // and the walls

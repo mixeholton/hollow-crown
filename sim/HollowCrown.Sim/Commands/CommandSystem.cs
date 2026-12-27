@@ -53,6 +53,8 @@ namespace HollowCrown.Sim.Commands
                 return world.Shop != null && world.Shop.TryServe(unit, command.Slot);
             if (command.Type == CommandType.Practise)
                 return world.Practice != null && world.Practice.Grant(world, unit, command.Slot);
+            if (command.Type == CommandType.Ping)
+                return world.Pings.TryPing(unit, command.Slot, command.Point, world.Tick);
             if (unit.IsDead)
                 return false; // the dead give no orders, but may shop
 

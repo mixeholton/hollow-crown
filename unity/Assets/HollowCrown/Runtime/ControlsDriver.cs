@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Client;
+using HollowCrown.Sim.Commands;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,7 +15,7 @@ namespace HollowCrown.View
     /// </summary>
     public sealed class ControlsDriver
     {
-        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _shop, _score, _cameraCentre, _cameraLock;
+        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _shop, _score, _cameraCentre, _cameraLock, _ping, _pingDanger;
         private readonly InputAction[] _abilities = new InputAction[KeyTable.Abilities];
 
         public ControlsDriver(InputActionMap map)
@@ -33,6 +34,8 @@ namespace HollowCrown.View
             _score = map.FindAction(ControlBindings.Score, true);
             _cameraCentre = map.FindAction(ControlBindings.CameraCentre, true);
             _cameraLock = map.FindAction(ControlBindings.CameraLock, true);
+            _ping = map.FindAction(ControlBindings.Ping, true);
+            _pingDanger = map.FindAction(ControlBindings.PingDanger, true);
             for (int slot = 0; slot < _abilities.Length; slot++) _abilities[slot] = map.FindAction(ControlBindings.Ability(slot), true);
         }
 
@@ -54,8 +57,10 @@ namespace HollowCrown.View
         public bool ConfirmPressed => _confirm.WasPressedThisFrame();
         public bool ConfirmHeld => _confirm.IsPressed();
         public bool OrderPressed => _order.WasPressedThisFrame();
+        /// <summary>What the player points out to the team this frame; a warning if both keys go down at once.</summary>
+        public PingKind? Pinged => _pingDanger.WasPressedThisFrame() ? PingKind.Danger : _ping.WasPressedThisFrame() ? PingKind.Here : (PingKind?)null;
 
-        /// <param name="clicks">False while the pointer is on the HUD: its clicks are no orders; the keys still are.</param>
+        /// <param name="clicks">False while the pointer is on the HUD: its clicks are no orders, and nothing on the ground is pointed out; the other keys still work.</param>
         public void Apply(PlayerControls controls, bool clicks = true)
         {
             if (controls == null) throw new ArgumentNullException(nameof(controls));
@@ -73,6 +78,7 @@ namespace HollowCrown.View
             if (_recall.WasPressedThisFrame()) controls.Recall();
             if (_cancel.WasPressedThisFrame()) controls.Cancel();
             if (!clicks) return;
+            if (Pinged is PingKind kind) controls.Ping(kind);
             if (_confirm.WasPressedThisFrame()) controls.Primary();
             if (_order.WasPressedThisFrame()) controls.Secondary();
         }

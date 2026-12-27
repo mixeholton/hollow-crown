@@ -110,6 +110,7 @@ The rest of the match is bots of the first ten. Those ten have their finished mo
 | S | stop |
 | Alt + ability | on yourself |
 | B | go home (eight seconds, standing still) |
+| G, V | point a place out to your team, on the ground or on the minimap: G "come here", V "danger". **The bots listen:** on G the three nearest come and strike what is there, on V they leave. Four in ten seconds at the most |
 | P | shop, at home or dead |
 | Tab | scoreboard, while held, with what everybody carries; the mouse on a piece says what it is. An enemy's are those your team last saw |
 | Space / Y | hold Space: the camera is on you. Y: it stays on you, on and off. Otherwise it is free: the pointer at the screen's edge moves it, and it comes along when you go home or return from the dead |

@@ -133,6 +133,7 @@ public class SnapshotScoreTests
         w.WriteBool(false);
         SnapshotNewsTests.WriteEmptyNews(w);
         WriteScore(w, change);
+        w.WriteRanged(0, 0, Snapshot.MaxPings);
         w.WriteVarBits(0, 4); // nobody fell
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxWalls);

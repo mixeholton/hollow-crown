@@ -68,6 +68,9 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Channel, then return to base.</summary>
         public static Command Recall(UnitId unit) => new Command(CommandType.Recall, unit, Vec2.Zero, UnitId.None, 0);
 
+        /// <summary>Point a place out to the team; the fallen may too.</summary>
+        public static Command Ping(UnitId unit, Vec2 at, PingKind kind) => new Command(CommandType.Ping, unit, at, UnitId.None, (int)kind);
+
         /// <summary>Drop the current order and stand still.</summary>
         public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
 

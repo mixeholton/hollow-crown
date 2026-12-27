@@ -95,7 +95,8 @@ namespace HollowCrown.Client
         /// <param name="newest">The newest snapshot; null before there is one.</param>
         /// <param name="hits">What the player hit, of the same frame.</param>
         /// <param name="ear">Where the camera looks.</param>
-        public void Update(SnapshotInterpolator interpolator, UnitScene units, Snapshot? newest, HitScene hits, OwnHud hud, EventsHud events, Vec2 ear)
+        /// <param name="pings">What the team points out, as of the newest snapshot.</param>
+        public void Update(SnapshotInterpolator interpolator, UnitScene units, Snapshot? newest, HitScene hits, OwnHud hud, EventsHud events, Vec2 ear, PingsHud? pings = null)
         {
             if (interpolator == null) throw new ArgumentNullException(nameof(interpolator));
             if (units == null) throw new ArgumentNullException(nameof(units));
@@ -124,6 +125,7 @@ namespace HollowCrown.Client
                 if (_now > before) Hits(hits); // a frame in which no time passes shows the same blows again
             }
             News(newest, hud, events, quiet);
+            if (pings != null) Pointed(pings, quiet);
             Fight = (float)Math.Clamp(1 - (_now - _foughtAt) * SimInfo.SecondsPerTick / FightSeconds, 0, 1);
         }
 

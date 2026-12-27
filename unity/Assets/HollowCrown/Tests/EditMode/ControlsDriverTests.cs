@@ -72,6 +72,24 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void The_ping_keys_point_at_the_ground_under_the_pointer()
+        {
+            PlayerControls controls = Controls("claimant.grael");
+            Press(_keyboard.gKey);
+            _driver.Apply(controls);
+            Assert.That((Only(controls).Type, Only(controls).Slot, Only(controls).Point), Is.EqualTo((CommandType.Ping, (int)PingKind.Here, Ground)));
+            InputSystem.Update();
+            _driver.Apply(controls);
+            Assert.That(controls.CommandCount, Is.EqualTo(1), "held");
+            controls.ClearCommands();
+            Press(_keyboard.vKey);
+            _driver.Apply(controls, clicks: false);
+            Assert.That(controls.CommandCount, Is.Zero, "the pointer is on the HUD");
+            _driver.Apply(controls);
+            Assert.That((Only(controls).Type, Only(controls).Slot), Is.EqualTo((CommandType.Ping, (int)PingKind.Danger)));
+        }
+
+        [Test]
         public void Every_action_starts_on_its_default_key()
         {
             string[] expected =
@@ -88,6 +106,7 @@ namespace HollowCrown.Tests
                 ControlBindings.Score, "<Keyboard>/tab", ControlBindings.Music, "<Keyboard>/f9",
                 ControlBindings.Quieter, "<Keyboard>/f10", ControlBindings.Louder, "<Keyboard>/f11",
                 ControlBindings.SelfCast, "<Keyboard>/alt", ControlBindings.LevelUp, "<Keyboard>/ctrl",
+                ControlBindings.Ping, "<Keyboard>/g", ControlBindings.PingDanger, "<Keyboard>/v",
             };
             for (int i = 0; i < expected.Length; i += 2)
             {
@@ -95,7 +114,7 @@ namespace HollowCrown.Tests
                 Assert.That(action.bindings.Count, Is.EqualTo(1), expected[i]);
                 Assert.That(action.bindings[0].path, Is.EqualTo(expected[i + 1]), expected[i]);
             }
-            Assert.That(_map.actions.Count, Is.EqualTo(24));
+            Assert.That(_map.actions.Count, Is.EqualTo(26));
         }
 
         [Test]

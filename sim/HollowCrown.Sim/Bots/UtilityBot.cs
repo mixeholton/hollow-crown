@@ -52,7 +52,7 @@ namespace HollowCrown.Sim.Bots
             _comboGapTicks = (int)MathF.Ceiling(Profile.ComboGapSeconds * SimInfo.TicksPerSecond - 1e-3f);
             _reasoner = new UtilityReasoner(CommitmentBonus,
                 new Heal(seat), new Retreat(seat, Profile), new Fight(this), new DenyAction(Profile), new Contest(this), new Claim(Profile), new TakeMonster(Profile),
-                new HelpRoad(this, seat, Profile), new ClearCamp(this, seat, Profile), new PushTogether(seat, Profile), new Hold(seat));
+                new Heed(this), new KeepAway(seat), new HelpRoad(this, seat, Profile), new ClearCamp(this, seat, Profile), new PushTogether(seat, Profile), new Hold(seat));
         }
 
         public void Think(BotContext context)
@@ -276,9 +276,10 @@ namespace HollowCrown.Sim.Bots
             /// <summary>How far from the pit an ally counts as there, and where it waits (monsters wait to be hit).</summary>
             public const float PitRadius = 10f;
 
-            public override void Execute(BotContext context, int target)
+            public override void Execute(BotContext context, int target) => At(context, context.News.Pit(context.Team.MonsterPit));
+
+            public static void At(BotContext context, in MonsterPit pit)
             {
-                MonsterPit pit = context.News.Pit(context.Team.MonsterPit);
                 TeamPerception seen = context.Perception;
                 int gaoler = -1;
                 for (int i = 0; i < seen.Count; i++)

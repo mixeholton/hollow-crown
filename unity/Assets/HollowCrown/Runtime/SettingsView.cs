@@ -16,6 +16,8 @@ namespace HollowCrown.View
     public sealed class SettingsView
     {
         private const float Left = 250f, Right = 1010f, Top = 236f, Step = 54f, RowWidth = 660f, RowHeight = 46f;
+        /// <summary>How many keys there is room for on the right.</summary>
+        private const int KeyRows = 12;
 
         private static readonly (string Head, Setting[] Settings)[] LeftSide =
         {
@@ -137,7 +139,9 @@ namespace HollowCrown.View
         private void KeyRow(int entry)
         {
             bool ability = entry < KeyTable.Abilities;
-            float left = ability ? Left : Right, top = Top + (ability ? entry : entry - KeyTable.Abilities) * Step;
+            int row = ability ? entry : entry - KeyTable.Abilities;
+            bool full = !ability && row >= KeyRows; // the right side is: on under the abilities
+            float left = ability || full ? Left : Right, top = Top + (full ? KeyTable.Abilities + row - KeyRows : row) * Step;
             _keys.Add(At(Line(KeyTable.All[entry].Words, 21, OwnHudView.Text), left, top + 12));
             _keys.Add(_keyBoxes[entry] = At(PageParts.Button(170, RowHeight), left + 290, top));
             _keyBoxes[entry].Add(_keyWords[entry] = Line("", 21, OwnHudView.Gold, bold: true));

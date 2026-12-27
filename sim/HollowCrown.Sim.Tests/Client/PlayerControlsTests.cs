@@ -629,4 +629,20 @@ public class PlayerControlsTests
         c.ClearCommands();
         Assert.That(c.CommandCount, Is.Zero);
     }
+
+    [Test]
+    public void A_ping_points_at_the_ground_and_leaves_the_aim_alone()
+    {
+        PlayerControls c = Grael(AtFoe);
+        c.AttackMoveKey();
+        c.Ping(PingKind.Danger);
+        c.MapPing(new Vec2(90, 20), PingKind.Here);
+        c.MapPing(new Vec2(float.NaN, 20), PingKind.Here);
+        Assert.That((c.CommandCount, c.AimingAttackMove, c.Marker.Serial), Is.EqualTo((2, true, 0)));
+        Assert.That((c.Command(0).Type, c.Command(0).Unit, c.Command(0).Point, c.Command(0).Slot), Is.EqualTo((CommandType.Ping, Me, Ground, (int)PingKind.Danger)));
+        Assert.That((c.Command(1).Type, c.Command(1).Point, c.Command(1).Slot), Is.EqualTo((CommandType.Ping, new Vec2(90, 20), (int)PingKind.Here)));
+        PlayerControls sky = Grael(Pointed.None, onGround: false);
+        sky.Ping(PingKind.Here);
+        Assert.That(sky.CommandCount, Is.Zero);
+    }
 }

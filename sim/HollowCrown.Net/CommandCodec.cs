@@ -29,7 +29,10 @@ namespace HollowCrown.Net
             {
                 case CommandType.Move:
                 case CommandType.AttackMove:
+                    WritePoint(writer, command.Point);
+                    break;
                 case CommandType.Ping:
+                    writer.WriteRanged(command.Slot, 0, (int)PingKind.Danger);
                     WritePoint(writer, command.Point);
                     break;
                 case CommandType.Attack:
@@ -69,7 +72,10 @@ namespace HollowCrown.Net
             {
                 case CommandType.Move:
                 case CommandType.AttackMove:
+                    point = ReadPoint(reader);
+                    break;
                 case CommandType.Ping:
+                    slot = reader.ReadRanged(0, (int)PingKind.Danger);
                     point = ReadPoint(reader);
                     break;
                 case CommandType.Attack:

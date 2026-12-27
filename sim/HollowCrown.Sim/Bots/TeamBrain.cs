@@ -19,6 +19,8 @@ namespace HollowCrown.Sim.Bots
         Monster,
         /// <summary>Group on the team's push lane and push it together.</summary>
         Push,
+        /// <summary>Come where a person has called the team to.</summary>
+        Heed,
     }
 
     /// <summary>
@@ -32,7 +34,7 @@ namespace HollowCrown.Sim.Bots
     /// healthy Claimants nearest its pit, three for the Hound and four for the Gaoler (not while sieging), if it can
     /// spare them and they are of the level it takes. The others hold the lanes. Fixed arrays; allocates nothing.
     /// </summary>
-    public sealed class TeamBrain
+    public sealed partial class TeamBrain
     {
         public const long GatherLeadTicks = 30 * SimInfo.TicksPerSecond;
         /// <summary>The health share a Claimant needs to be sent to the crown.</summary>
@@ -91,6 +93,12 @@ namespace HollowCrown.Sim.Bots
         public void Plan(long tick, TeamPerception own, MatchNews news)
         {
             _plans++; // every duty of the last plan now reads as Lane until set again
+            Decide(tick, own, news);
+            PlanCall(tick, own);
+        }
+
+        private void Decide(long tick, TeamPerception own, MatchNews news)
+        {
             TeamId enemy = Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
             Finishing = news.HasOpenLane(enemy) && news.Alive(Team) >= news.Alive(enemy);
             if (Finishing)
@@ -273,7 +281,7 @@ namespace HollowCrown.Sim.Bots
         }
 
         /// <summary>Gives the duty to the healthy Claimants nearest the place, those already on their way before others.</summary>
-        private void SendParty(TeamPerception own, Vec2 to, int party, Duty duty, bool same)
+        private void SendParty(TeamPerception own, Vec2 to, int party, Duty duty, bool same, float reach = float.MaxValue)
         {
             for (int sent = 0; sent < party; sent++)
             {
@@ -282,8 +290,9 @@ namespace HollowCrown.Sim.Bots
                 for (int i = 0; i < own.Count; i++)
                 {
                     Sighting u = own[i];
-                    if (!CanGo(u) || DutyOf(u.Id) == duty) continue;
+                    if (!CanGo(u) || DutyOf(u.Id) == duty || (duty == Duty.Heed && u.Id == Claimer)) continue;
                     float d = Vec2.Distance(u.Position, to);
+                    if (d > reach) continue;
                     if (same && WasSent(u.Id, duty)) d -= OnItsWay;
                     if (d >= bestDistance) continue;
                     bestDistance = d;

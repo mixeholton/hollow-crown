@@ -230,6 +230,28 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void The_ping_keys_point_out_the_place_on_the_map_under_the_pointer()
+        {
+            var far = new Vec2(100f, 70f);
+            PointAt(far);
+            Press(_keyboard.vKey);
+            bool on = Drawn();
+            _driver.Apply(_controls, !on);
+            InputSystem.Update();
+            Frame();
+            Assert.That((on, _controls.CommandCount), Is.EqualTo((true, 1)), "once a press, and not on the ground behind it too");
+            Assert.That((_controls.Command(0).Type, _controls.Command(0).Slot), Is.EqualTo((CommandType.Ping, (int)PingKind.Danger)));
+            Assert.That(Vec2.Distance(_controls.Command(0).Point, far), Is.LessThan(0.5f));
+            Release(_keyboard.vKey);
+            Vector2 panel = _view.Panel.worldBound.center;
+            Move(_mouse.position, new Vector2(panel.x, Height - panel.y));
+            Press(_keyboard.gKey);
+            on = Drawn();
+            _driver.Apply(_controls, !on);
+            Assert.That((on, _controls.CommandCount), Is.EqualTo((true, 1)), "the panel is no place");
+        }
+
+        [Test]
         public void The_servants_door_aimed_opens_where_the_map_is_clicked()
         {
             int door = 0;

@@ -175,6 +175,8 @@ namespace HollowCrown.Sim.Bots
             _team1.Update(_world);
             _team2.Update(_world);
             News.Update(_world);
+            _brain1.Hear(_world.Pings);
+            _brain2.Hear(_world.Pings);
             _brain1.Plan(_world.Tick, _team1.Live, News);
             _brain2.Plan(_world.Tick, _team2.Live, News);
             _context.Tick = _world.Tick;

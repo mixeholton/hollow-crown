@@ -45,6 +45,8 @@ public class SoundSceneTests
         public readonly OwnHud Hud = new OwnHud(Content, Wire);
         public readonly EventsHud Events = new EventsHud(Content, Wire);
         public readonly SoundScene Sounds = new SoundScene(Book, new EffectLooks(Content, Wire));
+        public readonly ScoreHud Score = new ScoreHud(Content, Wire);
+        public readonly PingsHud Pings = new PingsHud();
         public Vec2 Ear = new Vec2(10f, 10f);
         private readonly Match _match;
         private readonly Blows _blows = new Blows();
@@ -55,7 +57,7 @@ public class SoundSceneTests
             Foe = Spawn(TeamId.Team2, 40f, "claimant.grael");
             Levy = Spawn(TeamId.Team2, 14f, "levy.footman");
             Levy.GoldBounty = 21;
-            _match = new Match(World, new ISimSystem[] { _blows, new DeathSystem(), new VisionSystem() });
+            _match = new Match(World, new ISimSystem[] { new CommandSystem(), _blows, new DeathSystem(), new VisionSystem() });
             Frame();
             Frame();
         }
@@ -99,7 +101,9 @@ public class SoundSceneTests
             Assert.That(History.TryGet((uint)World.Tick, out Snapshot newest), Is.True);
             Units.Update(Now);
             Hits.Update(Now, Units, newest, Me.Id);
-            Sounds.Update(Now, Units, newest, Hits, Hud, Events, Ear);
+            Score.Update(newest, Me.Id);
+            Pings.Update(newest, Score);
+            Sounds.Update(Now, Units, newest, Hits, Hud, Events, Ear, Pings);
             var heard = new Dictionary<string, SceneSound>();
             for (int i = 0; i < Sounds.Count; i++) heard.Add(Book[Sounds[i].Sound], Sounds[i]);
             return heard;
@@ -547,5 +551,26 @@ public class SoundSceneTests
         Assert.That(rig.Frame(), Is.Empty);
         Assert.That(rig.Frame(() => rig.Hit(rig.Foe, rig.Me, 5f)).Keys, Is.EquivalentTo(new[] { "hurt.me" }));
         Assert.That(rig.Draw(rig.World.Tick - 1), Is.Empty, "the clock set back");
+    }
+
+    [Test]
+    public void A_ping_is_heard_once_and_a_warning_sounds_otherwise()
+    {
+        var rig = new Rig();
+        typeof(HollowCrown.Sim.Scoring.MatchScore).GetMethod("Seat", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(rig.World.Score, new object[] { rig.Me });
+        rig.Frame();
+        rig.World.Commands.Enqueue(Command.Ping(rig.Me.Id, new Vec2(200f, 10f), PingKind.Here));
+        Dictionary<string, SceneSound> heard = rig.Frame();
+        Assert.That(heard.Keys, Is.EquivalentTo(new[] { "ping" }));
+        Assert.That(heard["ping"].Gain, Is.EqualTo(1f), "however far away");
+        for (int i = 0; i < 5; i++) Assert.That(rig.Frame(), Is.Empty);
+        rig.World.Commands.Enqueue(Command.Ping(rig.Me.Id, new Vec2(20f, 10f), PingKind.Danger));
+        Assert.That(rig.Frame().Keys, Is.EquivalentTo(new[] { "ping.danger" }));
+        rig.World.Commands.Enqueue(Command.Ping(rig.Me.Id, new Vec2(20f, 10f), PingKind.Here));
+        Assert.That(rig.Frame().Keys, Is.EquivalentTo(new[] { "ping" }));
+        rig.World.Commands.Enqueue(Command.Ping(rig.Me.Id, new Vec2(20f, 10f), PingKind.Here));
+        rig.Asleep(60, () => { });
+        Assert.That(rig.Frame(), Is.Empty, "nothing is made up for");
+        Assert.That(rig.Frame(), Is.Empty);
     }
 }

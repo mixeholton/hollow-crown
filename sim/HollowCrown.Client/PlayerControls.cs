@@ -261,6 +261,18 @@ namespace HollowCrown.Client
         /// <summary>Asks for this in a practice match; an aim goes on, and the fallen may too.</summary>
         public void Practise(Sim.Setup.PracticeAsk ask) => Send(Sim.Commands.Command.Practise(Me, ask));
 
+        /// <summary>Points out the ground under the cursor to the team; an aim goes on, and the fallen may too.</summary>
+        public void Ping(PingKind kind)
+        {
+            if (_onGround) Send(Sim.Commands.Command.Ping(Me, _ground, kind));
+        }
+
+        /// <summary>The same on the minimap.</summary>
+        public void MapPing(Vec2 ground, PingKind kind)
+        {
+            if (ground.IsFinite) Send(Sim.Commands.Command.Ping(Me, ground, kind));
+        }
+
         /// <summary>Which spell is in this place now, as the own panel has it; one that changes while it is aimed is aimed no more.</summary>
         public void Hold(int place, AbilityDefinition? spell)
         {

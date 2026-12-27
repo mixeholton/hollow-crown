@@ -134,6 +134,9 @@ namespace HollowCrown.Sim
         /// <summary>The latest casts, for showing them.</summary>
         public Abilities.CastLog Casts { get; } = new Abilities.CastLog();
 
+        /// <summary>What the players have pointed out to their teams.</summary>
+        public TeamPings Pings { get; } = new TeamPings();
+
         /// <summary>Commands waiting to be applied at the start of the next tick.</summary>
         public CommandQueue Commands { get; }
         public Pcg32 Rng { get; }

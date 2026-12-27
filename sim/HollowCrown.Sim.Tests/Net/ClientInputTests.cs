@@ -17,7 +17,8 @@ public class ClientInputTests
     {
         Command.Move(Me, new Vec2(12.34f, 56.78f)),
         Command.FromParts(CommandType.AttackMove, Me, new Vec2(80f, 55f), UnitId.None, 0),
-        Command.FromParts(CommandType.Ping, Me, new Vec2(-3.5f, 200.25f), UnitId.None, 0),
+        Command.Ping(Me, new Vec2(-3.5f, 200.25f), PingKind.Here),
+        Command.Ping(Me, new Vec2(7f, 8f), PingKind.Danger),
         Command.Attack(Me, Foe),
         Command.Cast(Me, 2, new Vec2(40.01f, 40.02f)),
         Command.Cast(Me, AbilitySlots.Count - 1, new Vec2(1f, 2f), Foe),

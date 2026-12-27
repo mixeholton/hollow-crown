@@ -32,6 +32,7 @@ namespace HollowCrown.Client
             Of("LevelUp", "Level up an ability (hold)", "ctrl"), Of("SelfCast", "Cast on yourself (hold)", "alt"),
             Of("CameraCentre", "Camera on yourself (hold)", "space"), Of("CameraLock", "Lock the camera", "y"),
             Of("Music", "Music on and off", "f9"), Of("Quieter", "Quieter", "f10"), Of("Louder", "Louder", "f11"),
+            Of("Ping", "Ping: come here", "g"), Of("PingDanger", "Ping: danger", "v"),
         };
 
         public static IReadOnlyList<KeyEntry> All => Entries;

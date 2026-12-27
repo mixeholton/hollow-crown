@@ -203,7 +203,8 @@ namespace HollowCrown.View
             }
         }
 
-        private Vector2 At(Vec2 ground)
+        /// <summary>Where on <see cref="Map"/> a ground point is, for what others put on it.</summary>
+        public Vector2 At(Vec2 ground)
         {
             Rect r = _marks.contentRect;
             Vec2 share = _map.ToMap(ground);

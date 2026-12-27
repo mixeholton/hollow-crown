@@ -14,6 +14,7 @@ namespace HollowCrown.Sim.Commands
         Sell,
         LevelUp,
         Recall,
+        /// <summary>Point a place out to the team (<see cref="PingKind"/>).</summary>
         Ping,
         /// <summary>Walk to the Hollow Crown and channel to take it.</summary>
         Claim,

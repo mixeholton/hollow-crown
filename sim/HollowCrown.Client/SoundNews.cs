@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Units;
@@ -95,6 +96,27 @@ namespace HollowCrown.Client
                 bool mine = f.Killer != MatchScore.NoSeat && score.Seat(f.Killer).Unit == own;
                 Flat(mine ? Cue.KillMine : victim.Team == newest.Team ? Cue.KillTheirs : Cue.KillOurs, mine ? SoundRank.Mine : SoundRank.EnemyUltimate, mine ? 1f : 0.8f);
             }
+        }
+
+        /// <summary>The newest ping heard.</summary>
+        private uint _pinged;
+
+        /// <summary>A ping of the team's, the player's own too: it has gone out. Of several at once a warning.</summary>
+        private void Pointed(PingsHud pings, bool quiet)
+        {
+            uint newest = quiet ? 0 : _pinged;
+            bool here = false, danger = false;
+            for (int i = 0; i < pings.Count; i++)
+            {
+                ref readonly PingMark p = ref pings[i];
+                newest = Math.Max(newest, p.Tick);
+                if (quiet || p.Tick <= _pinged) continue;
+                if (p.Kind == PingKind.Danger) danger = true;
+                else here = true;
+            }
+            _pinged = newest;
+            if (danger) Flat(Cue.PingDanger, SoundRank.Danger);
+            else if (here) Flat(Cue.Ping, SoundRank.EnemyUltimate);
         }
 
         private void Remember(OwnHud hud)

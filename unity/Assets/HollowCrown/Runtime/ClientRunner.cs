@@ -66,6 +66,7 @@ namespace HollowCrown.View
         public UnitBarsView? Bars { get; private set; }
         public MarksView? Marks { get; private set; }
         public MiniMapView? Map { get; private set; }
+        public PingsView? Pings { get; private set; }
         public ScoreView? Score { get; private set; }
         public EventsView? Events { get; private set; }
         public RecapView? Recap { get; private set; }
@@ -165,6 +166,7 @@ namespace HollowCrown.View
             Marks = new MarksView(Bars);
             Numbers = new HitNumbersView(Hud.Screen);
             Map = new MiniMapView(Hud.Screen, content.Map, connection.Link.Map, connection.Link.Fog);
+            Pings = new PingsView(Hud.Screen, Map);
             Danger = new DangerView(Hud.Screen);
             Score = new ScoreView(Hud.Screen);
             Events = new EventsView(Hud.Screen);
@@ -258,6 +260,7 @@ namespace HollowCrown.View
             Practice?.Apply(Connection.Link.Practice, Shop.Shown || Connection.Link.Hud.IsDead);
             Lessons?.Apply(Connection.Link.Hud.IsShown ? Connection.Link.Lessons : null);
             Map?.Apply(_camera);
+            if (_camera != null) Pings?.Apply(Connection.Link.Pings, _camera);
             Score?.Apply(Connection.Link.Score);
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
             Recap?.Apply(Connection.Link.Recap, Shop.Shown);
@@ -374,7 +377,7 @@ namespace HollowCrown.View
             _heard = null;
             Map?.Dispose();
             Map = null;
-            (Hud, Size, Shop, Bars, Marks, Numbers) = (null, null, null, null, null, null);
+            (Hud, Size, Shop, Bars, Marks, Numbers, Pings) = (null, null, null, null, null, null, null);
             (Score, Events, Danger, Notice, Recap, Practice, Lessons) = (null, null, null, null, null, null, null);
             foreach (System.IDisposable? made in new System.IDisposable?[] { Marker, Aim, Meant, Towers, Arcs, Grey, Dark, Crown }) made?.Dispose();
             (Marker, Aim, Meant, Towers, Arcs, Grey, Dark, Crown) = (null, null, null, null, null, null, null, null);

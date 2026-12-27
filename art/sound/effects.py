@@ -332,6 +332,14 @@ def _(rg): return mix((0, 1, chord(rg, lambda r, f, s: viol(r, f, s, 0.12, 0.9, 
 def _(rg): return mix((0, 1, chord(rg, lambda r, f, s: viol(r, f, s, 0.12, 0.9, 3), (D4, A3, D3), 0.16, 1.8)), (0, 0.6, drum(rg, 55)), (0.45, 0.7, bell(rg, D3, 2.6, 0.8)))
 
 
+@sound("ping", 1, -16, 0.18, 0.8)
+def _(rg): return mix((0, 1, bell(rg, A4, 0.7, 0.1)), (0.11, 1, bell(rg, D5, 0.9, 0.1)))
+
+
+@sound("ping.danger", 1, -15, 0.18, 0.8)
+def _(rg): return mix((0, 1, bell(rg, D4, 0.5, 0.8)), (0.13, 1, bell(rg, D4, 0.5, 0.8)), (0.26, 1, bell(rg, D4, 0.9, 0.9)))
+
+
 # ---------------------------------------------------------------- winding up, one for each
 
 @sound("cast.brakka", 2, -22)

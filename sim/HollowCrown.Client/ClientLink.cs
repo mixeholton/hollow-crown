@@ -64,6 +64,8 @@ namespace HollowCrown.Client
         public TeamFog Fog { get; }
         /// <summary>The scoreboard and the kill feed, as of the newest snapshot.</summary>
         public ScoreHud Score { get; }
+        /// <summary>What the team points out to the player, as of the newest snapshot.</summary>
+        public PingsHud Pings { get; } = new PingsHud();
         /// <summary>The great monsters and the Crown: when, whose, and what has just happened.</summary>
         public EventsHud Events { get; }
         /// <summary>What felled the player, while it lies dead.</summary>
@@ -123,6 +125,7 @@ namespace HollowCrown.Client
                 Map.Update(View, Session.Claimant);
                 Fog.Update(latest);
                 Score.Update(latest, Session.Claimant);
+                Pings.Update(latest, Score);
                 Events.Update(View);
                 Recap.Update(Session.Recap, latest.Tick, Hud.IsShown && Hud.IsDead);
                 LatestTick = latest.Tick;

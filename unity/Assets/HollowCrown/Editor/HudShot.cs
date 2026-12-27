@@ -143,8 +143,10 @@ namespace HollowCrown.Editor
             var casts = new CastScene(effects);
             var hits = new HitScene();
             var motes = new MoteScene(effects);
+            Unit[] others = (me.Team == TeamId.Team1 ? session.Team1 : session.Team2).Where(u => u != me).ToArray();
             for (int t = 0; t < 600; t++)
             {
+                if (!board && t % 60 == 0) Point(session, me, others);
                 snapshot = history.Capture(session.World, me.Team, wire);
                 known.Update(snapshot);
                 interpolator.Update(history, (uint)session.World.Tick, session.World.Tick);
@@ -200,13 +202,26 @@ namespace HollowCrown.Editor
                         RuntimePanels.Layout();
                         bars.Apply(scene, camera, id, team);
                         numbers.Apply(hits, camera);
+                        var pings = new PingsHud();
+                        pings.Update(snapshot, score);
+                        var signs = new PingsView(view.Screen, miniMap);
+                        RuntimePanels.Layout();
                         miniMap.Apply(camera);
+                        signs.Apply(pings, camera);
                     });
                     miniMap?.Dispose(); // drawn by now
                     camera.ResetAspect();
                 });
             }
             Object.DestroyImmediate(root);
+        }
+
+        /// <summary>Three of the team point something out: near by, beyond the picture's edge, and a warning.</summary>
+        private static void Point(MatchSession session, Unit me, Unit[] others)
+        {
+            session.World.Commands.Enqueue(Command.Ping(others[0].Id, me.Position + new Vec2(-7f, 3f), PingKind.Here));
+            session.World.Commands.Enqueue(Command.Ping(others[1].Id, me.Position + new Vec2(9f, 1f), PingKind.Danger));
+            session.World.Commands.Enqueue(Command.Ping(others[2].Id, new Vec2(110f, 35f), PingKind.Here));
         }
 
         /// <summary>The King's Hound just awake, as the player who stands before its lair sees it: the strip, what is said, the map's mark.</summary>
