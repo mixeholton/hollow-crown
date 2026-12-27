@@ -718,6 +718,40 @@ namespace HollowCrown.Tests
             Assert.That(_warnings, Is.Empty);
         }
 
+        /// <summary>M10: an error in the game is written down, and the next time the start page tells of it and shows where.</summary>
+        [UnityTest, Timeout(60_000)]
+        public IEnumerator An_error_is_written_down_and_the_start_page_tells_of_it_the_next_time()
+        {
+            string folder = Path.Combine(_seats, Reports.Name);
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            try
+            {
+                ErrorWatch.Begin(folder);
+                Debug.Log("Hollow Crown: about to fail");
+                LogAssert.Expect(LogType.Exception, "InvalidOperationException: on purpose");
+                Debug.LogException(new InvalidOperationException("on purpose"));
+                ErrorWatch.End();
+                string text = File.ReadAllText(Directory.GetFiles(folder).Single());
+                Assert.That(text, Does.Contain("InvalidOperationException: on purpose").And.Contain("about to fail").And.Contain("protocol " + HollowCrown.Net.Protocol.Version));
+
+                ErrorWatch.Begin(folder);
+                HomeRunner home = _home = PlayerLaunch.StartHome(LaunchOptions.Parse(new[] { "-hc-lobby", "127.0.0.1:" + Port }), _seats);
+                var shown = new List<string>();
+                home.ShowFolder = shown.Add; // not on this computer's screen
+                yield return null;
+                yield return null;
+                Assert.That((home.Page!.HasReport, home.View!.Report.resolvedStyle.display), Is.EqualTo((true, DisplayStyle.Flex)));
+                yield return Click(home.View.Screen, home.View.Report.worldBound.center, _mouse.leftButton);
+                yield return Until(2, "shown", () => shown.Count > 0);
+                Assert.That((shown.Single(), home.Page.HasReport, ErrorWatch.Reports!.HasNew, ErrorWatch.Reports.Where!()), Is.EqualTo((folder, false, false, "in no match")));
+            }
+            finally
+            {
+                ErrorWatch.End();
+            }
+            Assert.That(_warnings, Is.Empty);
+        }
+
         /// <summary>M10: the start page without a server: the player reads that nobody answers, stops trying and may ask again.</summary>
         [UnityTest, Timeout(60_000)]
         public IEnumerator Without_a_server_the_start_page_says_so_and_Escape_stops_the_trying()

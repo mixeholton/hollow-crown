@@ -27,6 +27,10 @@ public class LaunchOptionsTests
         o = Parse("-hc-join 10.0.0.5");
         Assert.That((o.Host, o.Port, o.Settings), Is.EqualTo(("10.0.0.5", 7770, (string?)null)));
         Assert.That(Parse("-hc-settings mine -hc-picture p.png").Settings, Is.EqualTo("mine"));
+        Assert.That((o.Reports, o.Fails, o.IsCheck), Is.EqualTo(((string?)null, (Mishap?)null, false)));
+        o = Parse("-hc-reports there -hc-fail STOP -hc-measure m.txt");
+        Assert.That((o.Reports, o.Fails, o.IsCheck, Parse("-hc-picture p.png").IsCheck), Is.EqualTo(("there", (Mishap?)Mishap.Stop, true, true)));
+        Assert.That((Parse("-hc-fail error").Fails, Parse("-hc-fail quit").Fails), Is.EqualTo(((Mishap?)Mishap.Error, (Mishap?)Mishap.Quit)));
     }
 
     /// <summary>The name given is the Claimant whose seat it is in the line-up the server plays.</summary>
@@ -58,6 +62,7 @@ public class LaunchOptionsTests
     [TestCase("-hc-join here:65536", "the port")]
     [TestCase("-hc-join here:", "the port")]
     [TestCase("-hc-window 1280", "WIDTHxHEIGHT")]
+    [TestCase("-hc-fail badly", "'error', 'stop' or 'quit'")]
     [TestCase("-hc-window 1280x720x3", "WIDTHxHEIGHT")]
     [TestCase("-hc-window 319x720", "the width")]
     [TestCase("-hc-window 1280x239", "the height")]

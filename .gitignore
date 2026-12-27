@@ -9,6 +9,8 @@ sim/**/*.meta
 TestResults/
 # What tools/play.sh keeps of each match played: the replay and the logs
 playtests/
+# Where a server writes down a match that failed, when it is not told where
+/reports/
 # Python (art/blender)
 __pycache__/
 # Unity

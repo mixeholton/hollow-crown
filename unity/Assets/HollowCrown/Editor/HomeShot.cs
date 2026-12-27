@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 namespace HollowCrown.Editor
 {
-    /// <summary>The page to open and join private matches on, with a match to come back to and a code half typed (tools/unity.sh shot choose).</summary>
+    /// <summary>The page to open and join private matches on, with a match to come back to, a code half typed and a report to look at (tools/unity.sh shot choose).</summary>
     public static class HomeShot
     {
         public static void Draw(RenderTexture target)
@@ -26,7 +26,7 @@ namespace HollowCrown.Editor
                 var page = new HomePage(SeatMemory.OfLobby(folder, "here", 1));
                 page.Ask(BotTier.Easy);
                 foreach (char c in "bcd") page.Type(c);
-                page.Tell("No match has this code. It is mistyped, or the match is over: ask your friend for it again");
+                page.Report();
                 var view = new HomeView(document.rootVisualElement, page);
                 view.Apply();
                 RuntimePanels.Draw();

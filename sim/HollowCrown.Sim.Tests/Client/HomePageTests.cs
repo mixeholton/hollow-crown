@@ -301,6 +301,24 @@ public class HomePageTests
     }
 
     [Test]
+    public void A_report_is_told_of_until_it_is_looked_at()
+    {
+        var page = new HomePage(SeatMemory.OfLobby(Path.Combine(Path.GetTempPath(), "none-" + Guid.NewGuid().ToString("N")), "here", 1));
+        Assert.That((page.HasReport, page.TakeReport(), page.Message), Is.EqualTo((false, false, "")));
+        page.Report();
+        Assert.That(page.HasReport, Is.True);
+        Assert.That(page.Message, Does.Contain("on your computer").And.Contain("nothing was sent"));
+        page.Type('b');
+        Assert.That((page.HasReport, page.Message), Is.EqualTo((true, "")), "the button stays when the words make room");
+        page.Report();
+        page.Open();
+        Assert.That((page.TakeReport(), page.HasReport), Is.EqualTo((false, true)), "not while it waits");
+        page.Back(SeatMemory.OfLobby("none", "here", 1), "");
+        int before = page.Version;
+        Assert.That((page.TakeReport(), page.HasReport, page.Message, page.Version != before), Is.EqualTo((true, false, "", true)));
+    }
+
+    [Test]
     public void Without_a_private_match_there_is_no_code_and_no_moving()
     {
         var loop = new Loopback();

@@ -7,6 +7,14 @@ using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
 {
+    /// <summary>What a game started to try its <see cref="Reports"/> does: goes on after an error and is left, breaks off, or is just left.</summary>
+    public enum Mishap
+    {
+        Error,
+        Stop,
+        Quit,
+    }
+
     /// <summary>
     /// What the game was started with: the server, the seat and the window. Without any, the seat of the first of Team 1
     /// on a server on this computer, on the whole screen. Words it does not know are left alone (Unity has its own), but
@@ -16,7 +24,7 @@ namespace HollowCrown.Client
     {
         public const int DefaultPort = 7770;
         public const string Usage =
-            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|LEARN|CODE  -hc-film FILE  -hc-measure FILE  -hc-settings FOLDER";
+            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|LEARN|CODE  -hc-film FILE  -hc-measure FILE  -hc-settings FOLDER  -hc-reports FOLDER  -hc-fail ERROR|STOP|QUIT";
 
         private const string Own = "-hc-";
 
@@ -54,6 +62,15 @@ namespace HollowCrown.Client
         /// <summary>The folder with the settings to go by (<see cref="GameSettings"/>) in place of the player's own; null for those.</summary>
         public string? Settings { get; private set; }
 
+        /// <summary>Where what goes wrong is written down (<see cref="Client.Reports"/>); null for the game's own folder, and for nowhere in a check.</summary>
+        public string? Reports { get; private set; }
+
+        /// <summary>To try that (a check of a build): two seconds after the start the game makes this mistake and is gone; null to play.</summary>
+        public Mishap? Fails { get; private set; }
+
+        /// <summary>A check or a measurement: nobody plays.</summary>
+        public bool IsCheck => Picture != null || Measure != null;
+
         /// <exception cref="ArgumentException">What is wrong, in words for whoever typed it.</exception>
         /// <param name="others">Flags of the game's that something else reads, each with its one value.</param>
         public static LaunchOptions Parse(IReadOnlyList<string> args, params string[] others)
@@ -77,6 +94,8 @@ namespace HollowCrown.Client
                     case "-hc-film": o.Film = Value(); break;
                     case "-hc-measure": o.Measure = Value(); break;
                     case "-hc-settings": o.Settings = Value(); break;
+                    case "-hc-reports": o.Reports = Value(); break;
+                    case "-hc-fail": o.Fails = Mishaps(Value()); break;
                     case "-hc-picture-after": o.PictureAfter = Whole(flag, Value(), 0, 3600); break;
                     default:
                         if (Array.IndexOf(others, flag) < 0) throw new ArgumentException($"unknown option {flag}");
@@ -95,6 +114,14 @@ namespace HollowCrown.Client
             if (Learns || string.Equals(value, "new", StringComparison.OrdinalIgnoreCase)) Room = 0;
             else Room = RoomCode.TryParse(value, out uint room) ? room : throw new ArgumentException($"-hc-code is 'new', 'learn' or a match's five letters, not '{value}'");
         }
+
+        private static Mishap Mishaps(string value) => value.ToLowerInvariant() switch
+        {
+            "error" => Mishap.Error,
+            "stop" => Mishap.Stop,
+            "quit" => Mishap.Quit,
+            _ => throw new ArgumentException($"-hc-fail is 'error', 'stop' or 'quit', not '{value}'"),
+        };
 
         private bool Join(string flag, string value)
         {

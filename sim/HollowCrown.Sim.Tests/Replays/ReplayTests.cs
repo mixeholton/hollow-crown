@@ -216,6 +216,21 @@ public class ReplayTests
     }
 
     [Test]
+    public void One_that_fails_when_played_says_when_and_how()
+    {
+        Replay bad = Copy(_short);
+        bad.CheckpointTicks = 0; // no replay in a file has that: it fails in the first tick
+        ReplayCheck check = ReplayPlayer.Check(Content, bad);
+        Assert.That((check.Matches, check.EndTick), Is.EqualTo((false, 1L)));
+        Assert.That(check.Summary, Does.StartWith("fails at 0:00 (tick 1): System.DivideByZeroException"));
+
+        var first = new ReplayRun(Content, Copy(_short));
+        first.Step();
+        (bad.EndTick, bad.Result, bad.FinalHash) = (1, first.World.Result, new StateHasher().Hash(first.World));
+        Assert.That(ReplayPlayer.Check(Content, bad).Matches, Is.False, "as one that is kept: it failed where its recording ends");
+    }
+
+    [Test]
     public void Played_against_changed_content_a_replay_says_so()
     {
         GameContent early = TeamBrainTests.EarlyCrown(); // the crown at 40 s instead of 20 minutes

@@ -71,6 +71,8 @@ namespace HollowCrown.View
             Credits.Add(Line("Credits", 19, OwnHudView.Text));
             Screen.Add(Learn = At(PageParts.Button(400, 54), 760, 990));
             Learn.Add(_learnWords = Line("First time here? Play the tutorial", 21, OwnHudView.Gold, bold: true));
+            Screen.Add(Report = At(PageParts.Button(460, 54), 1178, 990));
+            Report.Add(Line("Show the report", 19, OwnHudView.Text));
             _pressed = new[] { Open, Practice, Learn, Join, Quit, Matches, Settings, Credits, _bots[0], _bots[1], _bots[2] };
         }
 
@@ -94,6 +96,8 @@ namespace HollowCrown.View
         public VisualElement Settings { get; }
         /// <summary>To what others made (<see cref="CreditsView"/>), which the page's owner opens as well.</summary>
         public VisualElement Credits { get; }
+        /// <summary>To what the game wrote down when it went wrong; there only when there is something new.</summary>
+        public VisualElement Report { get; }
         public VisualElement Bots(BotTier tier) => _bots[(int)tier];
         public VisualElement LetterBox(int index) => _letters[index];
         public Label Letter(int index) => _letterWords[index];
@@ -119,6 +123,7 @@ namespace HollowCrown.View
         private VisualElement? At(Vector2 place)
         {
             foreach (VisualElement box in _pressed) if (box.worldBound.Contains(place)) return box;
+            if (_page.HasReport && Report.worldBound.Contains(place)) return Report;
             return _page.Left.Length > 0 && Return.worldBound.Contains(place) ? Return : null;
         }
 
@@ -149,6 +154,8 @@ namespace HollowCrown.View
             OwnHudView.Border(Matches, Matches == _over ? Glow : OwnHudView.Trim);
             OwnHudView.Border(Settings, Settings == _over ? Glow : OwnHudView.Trim);
             OwnHudView.Border(Credits, Credits == _over ? Glow : OwnHudView.Trim);
+            OwnHudView.Border(Report, Report == _over ? Glow : OwnHudView.Gold);
+            Report.style.display = _page.HasReport ? DisplayStyle.Flex : DisplayStyle.None;
             Message.text = _page.Message;
             Stop.style.display = _page.Waits ? DisplayStyle.Flex : DisplayStyle.None;
         }

@@ -35,6 +35,8 @@ namespace HollowCrown.View
                 Application.Quit(2);
                 return;
             }
+            string? reports = _options.Reports ?? (_options.IsCheck ? null : Path.Combine(Application.persistentDataPath, Reports.Name));
+            if (reports != null) ErrorWatch.Begin(reports);
             if (Application.isBatchMode) return;
             // The last game's size is remembered by Windows for the next: said anew each time.
             if (_options.Width > 0) Screen.SetResolution(_options.Width, _options.Height, FullScreenMode.Windowed);
@@ -46,6 +48,11 @@ namespace HollowCrown.View
         {
             if (_options == null) return;
             Shader.WarmupAllShaders(); // now, not in the frame in which each is first needed
+            if (_options.Fails is Mishap mishap)
+            {
+                StartHome(_options).StartCoroutine(ErrorWatch.Fail(mishap));
+                return;
+            }
             if (_options.Film != null)
             {
                 HomeRunner behind = StartHome(_options);
@@ -59,6 +66,7 @@ namespace HollowCrown.View
                 return;
             }
             ClientRunner runner = Start(_options);
+            if (ErrorWatch.Reports != null) ErrorWatch.Reports.Where = () => ErrorWatch.Tell(runner);
             runner.StartCoroutine(Mourn(runner));
             Alone(runner, _options);
         }
@@ -102,7 +110,7 @@ namespace HollowCrown.View
         }
 
         /// <summary>The settings it was told to go by. A check of a build goes by the game as it is at first, and leaves the player's own alone.</summary>
-        private static GameSettings? Checked(LaunchOptions options) => options.Settings != null ? GameSettings.Load(options.Settings) : options.Picture != null || options.Measure != null ? new GameSettings() : null;
+        private static GameSettings? Checked(LaunchOptions options) => options.Settings != null ? GameSettings.Load(options.Settings) : options.IsCheck ? new GameSettings() : null;
 
         /// <summary>The page of a server of private matches, in the scene that is loaded.</summary>
         public static HomeRunner StartHome(LaunchOptions options, string? seats = null)
@@ -113,6 +121,7 @@ namespace HollowCrown.View
             var home = holder.AddComponent<HomeRunner>();
             home.At(options.Host, options.Port, seats);
             home.Settings = Checked(options);
+            home.Reports = ErrorWatch.Reports;
             holder.SetActive(true);
             return home;
         }

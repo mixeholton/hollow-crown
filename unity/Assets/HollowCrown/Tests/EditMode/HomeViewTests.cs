@@ -76,6 +76,9 @@ namespace HollowCrown.Tests
         public void Everything_has_its_place_and_room()
         {
             Remember();
+            _page.Report();
+            Draw();
+            Assert.That(_view.Message.MeasureTextSize(_view.Message.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x, Is.LessThan(_view.Message.worldBound.width), "in one line");
             _page.Open();
             _page.Tell("No match has this code. It is mistyped, or the match is over: ask your friend for it again");
             Draw();
@@ -83,7 +86,7 @@ namespace HollowCrown.Tests
             Assert.That((whole.width, whole.height), Is.EqualTo((1920f, 1080f)));
             var boxes = new[]
             {
-                _view.Open, _view.Practice, _view.Learn, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Settings, _view.Credits, _view.Said, _view.Message, _view.Stop, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
+                _view.Open, _view.Practice, _view.Learn, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Settings, _view.Credits, _view.Report, _view.Said, _view.Message, _view.Stop, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
                 _view.LetterBox(0), _view.LetterBox(1), _view.LetterBox(2), _view.LetterBox(3), _view.LetterBox(4),
             };
             for (int i = 0; i < boxes.Length; i++)
@@ -149,6 +152,24 @@ namespace HollowCrown.Tests
             Assert.That((_view.Return.resolvedStyle.display, _view.ReturnWords.text), Is.EqualTo((DisplayStyle.Flex, "Back to your match WXKPT")));
             MatchWish wish = Click(_view.Return)!.Value;
             Assert.That((RoomCode.ToText(wish.Room), wish.Token), Is.EqualTo(("WXKPT", 0x1fUL)));
+        }
+
+        [Test]
+        public void A_report_has_its_button_only_when_there_is_one()
+        {
+            Vector2 there = new Vector2(1400f, 1016f);
+            Assert.That(_view.Report.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            _page.Report();
+            Draw();
+            Assert.That((_view.Report.resolvedStyle.display, _view.Report.worldBound.Contains(there), _view.Message.text.Contains("nothing was sent")), Is.EqualTo((DisplayStyle.Flex, true, true)));
+            Color before = _view.Report.resolvedStyle.borderTopColor;
+            _view.Point(there);
+            Draw();
+            Assert.That(_view.Report.resolvedStyle.borderTopColor, Is.Not.EqualTo(before));
+            Assert.That((Click(_view.Report), _page.HasReport), Is.EqualTo(((MatchWish?)null, true)), "the page's owner shows it");
+            _page.TakeReport();
+            Draw();
+            Assert.That(_view.Report.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
         }
 
         [Test]

@@ -44,6 +44,8 @@ namespace HollowCrown.Client
         public BotTier Bots { get; private set; } = BotTier.Medium;
         /// <summary>What the player is told, or nothing.</summary>
         public string Message { get; private set; } = "";
+        /// <summary>The game went wrong before, and the player has not looked at the report of it (<see cref="Reports"/>).</summary>
+        public bool HasReport { get; private set; }
         /// <summary>The server has been asked, and the page waits for it.</summary>
         public bool Waits { get; private set; }
         /// <summary>The code of the match the player still has a seat in, or nothing.</summary>
@@ -103,6 +105,22 @@ namespace HollowCrown.Client
             Waits = true;
             Say(message);
             return new MatchWish(room, room != 0 && room == _memory.Room ? _memory.Token : 0, Bots, practice, lessons);
+        }
+
+        /// <summary>There is a report to look at.</summary>
+        public void Report()
+        {
+            HasReport = true;
+            Say("The game went wrong last time. A report of it is on your computer; nothing was sent. Please pass it on to whoever gave you the game");
+        }
+
+        /// <summary>The player looks at it: true when there was one to show.</summary>
+        public bool TakeReport()
+        {
+            if (!HasReport || Waits) return false;
+            HasReport = false;
+            Say("");
+            return true;
         }
 
         /// <summary>What there is to say while it waits.</summary>

@@ -32,11 +32,13 @@ public class LobbyTests
         private readonly List<ClientSession> _all = new List<ClientSession>();
         public readonly List<string> Said = new List<string>();
         public readonly List<BotTier> Asked = new List<BotTier>();
+        public readonly List<(Room Room, Exception Error)> Failed = new List<(Room, Exception)>();
 
         public Inn(int size = 1, int rooms = 3, Func<BotTier, ServerOptions>? match = null)
         {
             Loop.First = Lobby = new Lobby(Content, Loop, new LobbyOptions
             {
+                Failed = (room, error) => Failed.Add((room, error)),
                 TeamSize = size, MaxRooms = rooms, Log = Said.Add, EmptySeconds = 2, LingerSeconds = 1, SilentSeconds = 1,
                 Match = tier =>
                 {
@@ -389,6 +391,7 @@ public class LobbyTests
         inn.Beats(5);
         Assert.That((inn.Lobby.Rooms.Count, bad.State, good.State, match.World.Tick >= 5), Is.EqualTo((1, ClientState.Disconnected, ClientState.Joined, true)));
         Assert.That(inn.Said.Count(l => l.Contains("failed: System.InvalidOperationException")), Is.EqualTo(1));
+        Assert.That((inn.Failed.Count, inn.Failed[0].Room.Match == null, inn.Failed[0].Error.Message), Is.EqualTo((1, whenMade, whenMade ? "made badly" : "thought badly")));
     }
 
     private sealed class Bad : IBot

@@ -42,6 +42,11 @@ namespace HollowCrown.View
         /// <summary>The settings over the page.</summary>
         public SettingsDoor? Door { get; private set; }
 
+        /// <summary>What went wrong before, for the page to tell of; set before the object starts, or null.</summary>
+        public Reports? Reports { get; set; }
+        /// <summary>Shows the player a folder.</summary>
+        public System.Action<string> ShowFolder { get; set; } = ErrorWatch.ShowFolder;
+
         /// <summary>The server; before the object starts.</summary>
         /// <param name="seats">Where the seat is remembered, for the game started again; the game's own folder when null.</param>
         public void At(string host, int port, string? seats = null) => (_host, _port, _seats) = (host, port, seats ?? "");
@@ -62,9 +67,18 @@ namespace HollowCrown.View
             _map.Enable();
             _driver = new ControlsDriver(_map);
             Page = new HomePage(Memory());
+            if (Reports != null) Tell(Reports, Page);
             UIDocument document = OwnHudView.CreateDocument(transform);
             document.sortingOrder = 1; // over the match, which is made behind it
             View = new HomeView(document.rootVisualElement, Page);
+        }
+
+        private void Tell(Reports reports, HomePage page)
+        {
+            reports.Where = () => ErrorWatch.Tell(Match);
+            if (!reports.HasNew) return;
+            page.Report();
+            Debug.Log("Hollow Crown: there is a report to look at");
         }
 
         private SeatMemory Memory() => SeatMemory.OfLobby(_seats, _host, _port);
@@ -111,6 +125,11 @@ namespace HollowCrown.View
             if (at == null || !_driver.ConfirmPressed) return null;
             MatchWish? wish = view.Click(at.Value, out bool quit);
             if (quit) Application.Quit();
+            if (view.Report.worldBound.Contains(at.Value) && page.TakeReport())
+            {
+                Reports!.Look();
+                ShowFolder(Reports.Folder);
+            }
             if (view.Matches.worldBound.Contains(at.Value)) OpenList();
             if (view.Settings.worldBound.Contains(at.Value) && !page.Waits) Door!.Open();
             if (view.Credits.worldBound.Contains(at.Value)) OpenCredits();

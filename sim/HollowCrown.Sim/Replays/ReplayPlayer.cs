@@ -30,16 +30,24 @@ namespace HollowCrown.Sim.Replays
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (replay == null) throw new ArgumentNullException(nameof(replay));
             var run = new ReplayRun(content, replay);
-            while (run.Step()) { }
+            Exception? failure = null;
+            try
+            {
+                while (run.Step()) { }
+            }
+            catch (Exception e) // it was kept because the match failed, and it fails again: what it is for
+            {
+                failure = e;
+            }
             var check = new ReplayCheck
             {
                 ContentChanged = content.Fingerprint != replay.ContentFingerprint,
                 FirstDifferentCheckpoint = run.StraysAt,
                 EndTick = run.World.Tick,
                 Result = run.World.Result,
-                Matches = run.EndsAsRecorded && run.StraysAt < 0,
+                Matches = failure == null && run.EndsAsRecorded && run.StraysAt < 0,
             };
-            check.Summary = check.Matches ? $"matches ({Clock(replay.EndTick)}, {replay.Result})" : Explain(check, replay);
+            check.Summary = failure != null ? $"fails at {Clock(check.EndTick)} (tick {check.EndTick}): {failure}" : check.Matches ? $"matches ({Clock(replay.EndTick)}, {replay.Result})" : Explain(check, replay);
             return check;
         }
 

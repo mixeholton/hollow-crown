@@ -27,6 +27,8 @@ namespace HollowCrown.Server
         public double SilentSeconds { get; set; } = 10;
         /// <summary>A line for each thing that happens to a room.</summary>
         public Action<string>? Log { get; set; }
+        /// <summary>Told of a room that failed, once it is closed.</summary>
+        public Action<Room, Exception>? Failed { get; set; }
     }
 
     /// <summary>
@@ -91,7 +93,7 @@ namespace HollowCrown.Server
                 }
                 catch (Exception e)
                 {
-                    Close(room, "failed: " + e);
+                    Fail(room, e);
                 }
             }
             for (int i = _guests.Count - 1; i >= 0; i--)
@@ -101,6 +103,12 @@ namespace HollowCrown.Server
                 _guests.RemoveAt(i);
                 _transport.Disconnect(guest.Id, null, 0);
             }
+        }
+
+        private void Fail(Room room, Exception e)
+        {
+            Close(room, "failed: " + e);
+            _options.Failed?.Invoke(room, e);
         }
 
         private void Close(Room room, string why)
@@ -144,7 +152,7 @@ namespace HollowCrown.Server
                 }
                 catch (Exception e)
                 {
-                    Close(room, "failed: " + e);
+                    Fail(room, e);
                 }
             }
             else if (guest == null || data == null || count < 1 || count > data.Length) Refused++;

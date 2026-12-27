@@ -194,6 +194,11 @@ Play one whole match, then write down what comes to mind; one line each is plent
 Then, with two windows: leave with one of them in the middle of the match, come back, and see whether everything is as it
 should be.
 
+**When the game goes wrong** it writes down what happened in `reports`, in its own folder on that computer:
+`%USERPROFILE%\AppData\LocalLow\DefaultCompany\unity\reports`. The next time, the start page of `play.cmd --lobby` tells of it, and
+**Show the report** opens the folder. Nothing is sent: whoever plays sends you the newest file, if they like. It names the computer's
+kind and Windows' version, but not the player. A match that failed on the server is in `playtests/failed`.
+
 Each match leaves a replay and logs in `playtests/`, by date and time. With the clock's time, what you saw can be played
 again exactly.
 

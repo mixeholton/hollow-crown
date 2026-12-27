@@ -15,6 +15,8 @@
 #   tools/play.sh ... --bad   the same over a bad connection: 60 to 110 ms each way, and 5 of 100 messages lost
 #   tools/play.sh ... --set NAME=CHOICE   with this setting in place of your own, by its name in settings.txt; again for more
 #   tools/play.sh --check   plays nothing: starts the same, without a window, and saves a picture 20 s into the match
+#   tools/play.sh --reports   plays nothing: lets the game make a mistake, break off and end well, and looks at what it
+#                           writes down of that (docs/PLAYTEST.md)
 #   tools/play.sh --measure [WIDTHxHEIGHT]   plays nothing: a staged team fight without a window, and what its frames cost;
 #                           fails when a budget of docs/BLUEPRINT.md §4 is broken (docs/PERFORMANCE.md); 2560x1440
 #                           unless told otherwise
@@ -22,8 +24,8 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=() practice=0 learn=0
-usage() { sed -n '4,21p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=() practice=0 learn=0 reports=0
+usage() { sed -n '4,23p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
@@ -32,6 +34,7 @@ while [ $# -gt 0 ]; do
     --lobby) lobby=1; shift ;;
     --practice) practice=1; shift ;;
     --learn) learn=1 lobby=1; shift ;;
+    --reports) reports=1; shift ;;
     --film) film=newest; shift
       case "${1:-}" in *.hcr) film=$1; shift ;; esac ;;
     --set) [ $# -ge 2 ] || usage; sets+=("$2"); shift 2 ;;
@@ -81,6 +84,24 @@ fi
 
 windows() { command -v cygpath >/dev/null && cygpath -w "$1" || echo "$1"; } # a path as the game and .NET read it
 name="playtests/$(date +%Y-%m-%d_%H%M%S)"
+if [ "$reports" -eq 1 ]; then # the game four times, one after another, with a folder of its own for its reports
+  kept="$name.reports" code=0
+  for fail in error stop quit quit; do
+    round=$((${round:-0} + 1))
+    timeout 60 "$game" -batchmode -logFile "$(windows "$root/$name.$round-$fail.log")" -hc-lobby "127.0.0.1:$port" -hc-reports "$(windows "$root/$kept")" -hc-fail "$fail" > /dev/null 2>&1 || true
+    grep -q "^Hollow Crown: trying the reports" "$name.$round-$fail.log" || { echo "the game did not come to trying to $fail"; code=1; }
+    echo "after $fail: $(cd "$kept" && ls | tr '\n' ' ')"
+  done
+  count() { find "$kept" -name "$1" | wc -l; }
+  [ "$(count '*_error.txt') $(count '*_broke-off.txt') $(count 'running-*')" = "1 1 0" ] || { echo "there should be one of an error, one of breaking off, and no game running"; code=1; }
+  grep -q "an error on purpose" "$kept"/*_error.txt || code=1
+  grep -q "trying the reports: Stop" "$kept"/*_broke-off.txt || code=1
+  ! grep -q "there is a report" "$name.1-error.log" || code=1
+  for told in 2-stop 3-quit 4-quit; do grep -q "^Hollow Crown: there is a report to look at" "$name.$told.log" || code=1; done
+  ! grep -rqi "users.${USERNAME:-$(id -un)}" "$kept" || { echo "a report has the name of whoever plays in it"; code=1; }
+  if [ "$code" -eq 0 ]; then echo "REPORTS CHECK: PASS ($kept)"; else echo "REPORTS CHECK: FAIL"; exit 1; fi
+  exit 0
+fi
 set_to=()
 if [ ${#sets[@]} -gt 0 ]; then
   mkdir -p "$name.set"
@@ -107,7 +128,7 @@ serve=(--bots "$bots" --wait "${#seats[@]}" "${who[@]}" --seed "$seed" "${kept[@
 [ "$lobby" -eq 0 ] || serve=(--lobby 4) up='^server: private'
 serve+=("${bad[@]}")
 coproc SERVER { exec dotnet "$(windows "$server")" --port "$port" "${serve[@]}" --stats-every 0 --stop-on-input \
-  --content "$(windows "$root/content")" > "$name.server.txt" 2>&1; }
+  --reports "$(windows "$root/playtests/failed")" --content "$(windows "$root/content")" > "$name.server.txt" 2>&1; }
 server_pid=$SERVER_PID
 exec {to_server}>&"${SERVER[1]}"
 stop_server() { echo stop 2>/dev/null >&"$to_server" || true; wait "$server_pid" 2>/dev/null || true; }

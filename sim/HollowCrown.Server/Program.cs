@@ -15,8 +15,8 @@ namespace HollowCrown.Server
     {
         public const string Usage =
             "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,... | --choose SECONDS] [--wait PLAYERS] [--ticks N] [--fast]\n" +
-            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input] [--fight | --practice]\n" +
-            "       or, for private matches that players open and join by a code: --lobby ROOMS [--port N] [--size 1|3|5] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
+            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--reports DIR] [--stop-on-input] [--fight | --practice]\n" +
+            "       or, for private matches that players open and join by a code: --lobby ROOMS [--port N] [--size 1|3|5] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--reports DIR] [--stop-on-input]";
 
         public sealed class Options
         {
@@ -48,6 +48,8 @@ namespace HollowCrown.Server
             public bool Fight;
             /// <summary>A match to try a Claimant in, against dummies (<see cref="PracticeGround"/>): the picks are the players', in their order.</summary>
             public bool Practice;
+            /// <summary>Where a match that fails is written down (<see cref="Failures"/>).</summary>
+            public string Reports = "reports";
             /// <summary>Seconds of match time between bandwidth lines (0: only the summary at the end).</summary>
             public int StatsEvery = 60;
         }
@@ -105,11 +107,20 @@ namespace HollowCrown.Server
             var host = new ServerHost(server!, transport);
             var bandwidth = new BandwidthLog(server!, transport);
             long every = (long)o.StatsEvery * ServerHost.TicksPerSecond;
-            host.Run(o.Ticks, paced: !o.Fast, cancel.Token, TimeSpan.FromSeconds(1), s =>
+            try
             {
-                if ((o.Wait > 0 || choosing != null) && s.World.Tick == 1) Console.WriteLine($"match: begun with {s.Players} in");
-                foreach (string line in StatsLines(bandwidth, s.World.Tick, every)) Console.WriteLine(line);
-            });
+                host.Run(o.Ticks, paced: !o.Fast, cancel.Token, TimeSpan.FromSeconds(1), s =>
+                {
+                    if ((o.Wait > 0 || choosing != null) && s.World.Tick == 1) Console.WriteLine($"match: begun with {s.Players} in");
+                    foreach (string line in StatsLines(bandwidth, s.World.Tick, every)) Console.WriteLine(line);
+                });
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine("match failed: " + e);
+                new Failures(o.Reports, Console.WriteLine).Keep("match", e, server);
+                return 3;
+            }
 
             Console.WriteLine(Summary(server!, host));
             foreach (string line in bandwidth.Final()) Console.WriteLine(line);
@@ -247,6 +258,7 @@ namespace HollowCrown.Server
                     case "--wait": o.Wait = Whole(flag, value, 0, 10); break;
                     case "--ticks": o.Ticks = Whole(flag, value, 1, int.MaxValue); break;
                     case "--replay": o.Replay = value; break;
+                    case "--reports": o.Reports = value; break;
                     case "--loss": o.Loss = Whole(flag, value, 0, 100); break;
                     case "--latency":
                         string[] parts = value.Split('-');
@@ -267,7 +279,7 @@ namespace HollowCrown.Server
             if (o.Practice && (o.Fight || o.Replay != null)) throw new ArgumentException("--practice is no fight and cannot be recorded");
             if (o.Practice) o.Size = PracticeGround.TeamSize;
             if (o.Lobby > 0 && (o.Choose >= 0 || o.Picks.Length > 0 || o.Wait > 0 || o.Fight || o.Practice || o.Fast || o.Replay != null))
-                throw new ArgumentException("--lobby takes only --port, --size, --latency, --loss, --stats-every, --content and --stop-on-input: the players decide the rest");
+                throw new ArgumentException("--lobby takes only --port, --size, --latency, --loss, --stats-every, --content, --reports and --stop-on-input: the players decide the rest");
             if (o.Wait > 2 * o.Size) throw new ArgumentException($"--wait {o.Wait}: a {o.Size}v{o.Size} has {2 * o.Size} seats");
             return o;
         }
