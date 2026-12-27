@@ -1,0 +1,26 @@
+# One server of private matches (docs/HOSTING.md). On the machine that serves them:
+#   docker compose -f deploy/compose.yaml up -d --build
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: hollow-crown-server
+    # The machine's own network: behind Docker's, IPv6 players would all seem to come from one address and share its limits.
+    network_mode: host
+    restart: unless-stopped
+    # Told to stop, it takes in no new matches and plays the others out; the longest lasts about 40 minutes.
+    stop_grace_period: 45m
+    # 20 matches fit well inside it; a server that leaks is started again before the machine suffers.
+    mem_limit: 900m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["reports:/reports"]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  reports:

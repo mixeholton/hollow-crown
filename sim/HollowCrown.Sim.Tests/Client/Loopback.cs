@@ -22,6 +22,7 @@ internal sealed class Loopback : IServerTransport
         public readonly int Peer;
         public ClientSession? Session;
         public bool Up;
+        public string? Address;
         public Link(Loopback loop, int peer)
         {
             _loop = loop;
@@ -83,7 +84,7 @@ internal sealed class Loopback : IServerTransport
     /// <summary>A client on this loopback, connected at the next pump.</summary>
     public ClientSession Join(TeamId team, int pick, WireContent? wire = null, ulong token = 0)
     {
-        var link = new Link(this, peer: 100 + _links.Count);
+        var link = new Link(this, peer: 100 + _links.Count) { Address = Address };
         link.Session = new ClientSession(wire ?? Server!.Wire, link, team, pick, token);
         _links.Add(link);
         return link.Session;
@@ -158,6 +159,11 @@ internal sealed class Loopback : IServerTransport
     // ---------------- IServerTransport ----------------
 
     public int MaxUnreliableBytes(int peer) => Unreliable;
+
+    /// <summary>Whose the next clients are; null for nobody to be counted.</summary>
+    public string? Address { get; set; }
+
+    public string? AddressOf(int peer) => _links.Find(l => l.Peer == peer)?.Address;
 
     public void Send(int peer, byte[] data, int count, bool reliable)
     {

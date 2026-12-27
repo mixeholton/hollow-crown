@@ -25,6 +25,9 @@ namespace HollowCrown.Server
         /// <summary>Sends the first <paramref name="count"/> bytes; the transport copies them before returning.</summary>
         void Send(int peer, byte[] data, int count, bool reliable);
 
+        /// <summary>Whose connection it is, as <see cref="NetAddress"/> says it; null for nobody to be counted.</summary>
+        string? AddressOf(int peer) => null;
+
         /// <summary>Drops the connection, sending <paramref name="data"/> (a refusal) as its last message if given.</summary>
         void Disconnect(int peer, byte[]? data, int count);
     }

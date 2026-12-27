@@ -1,0 +1,10 @@
+# What the server is built from, and nothing else (deploy/Dockerfile).
+*
+!sim/Directory.Build.props
+!sim/HollowCrown.Sim
+!sim/HollowCrown.Net
+!sim/HollowCrown.Server
+!content
+**/bin
+**/obj
+**/*.meta

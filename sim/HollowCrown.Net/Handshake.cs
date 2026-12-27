@@ -34,8 +34,9 @@ namespace HollowCrown.Net
         /// (<see cref="Sim.Commands.CommandType.Practise"/>).
         /// 30: what an own Claimant may undo at the shop, and undoing it.
         /// 31: what the team points out to each other, and of which kind.
+        /// 32: two more reasons to turn a client away, for a server on the internet.
         /// </summary>
-        public const uint Version = 31;
+        public const uint Version = 32;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;
@@ -63,6 +64,10 @@ namespace HollowCrown.Net
         RoomFull = 9,
         /// <summary>No more private matches fit on the server now.</summary>
         ServerFull = 10,
+        /// <summary>Too much came from the client's address: connections, matches opened, or codes that were wrong.</summary>
+        TooMany = 11,
+        /// <summary>The server is about to stop: it opens no match, and closes those nobody is playing yet.</summary>
+        Closing = 12,
     }
 
     /// <summary>
@@ -203,14 +208,14 @@ namespace HollowCrown.Net
         public bool Write(BitWriter w)
         {
             w.WriteBits((uint)MessageType.Refusal, 8);
-            w.WriteRanged((int)Reason, 1, (int)RefusalReason.ServerFull);
+            w.WriteRanged((int)Reason, 1, (int)RefusalReason.Closing);
             return !w.Overflowed;
         }
 
         public bool TryRead(BitReader r)
         {
             if (r.ReadBits(8) != (uint)MessageType.Refusal) return false;
-            int reason = r.ReadRanged(1, (int)RefusalReason.ServerFull);
+            int reason = r.ReadRanged(1, (int)RefusalReason.Closing);
             if (!Handshake.Ends(r)) return false;
             Reason = (RefusalReason)reason;
             return true;

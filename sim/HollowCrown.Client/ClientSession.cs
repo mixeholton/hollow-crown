@@ -220,7 +220,7 @@ namespace HollowCrown.Client
                         State = ClientState.Disconnected;
                         return;
                     }
-                    if (_refusal.Reason == RefusalReason.ServerFull && (HasJoined || HasChosen))
+                    if ((_refusal.Reason == RefusalReason.ServerFull || _refusal.Reason == RefusalReason.TooMany) && (HasJoined || HasChosen))
                     {
                         State = ClientState.Disconnected; // a place is ours, and there will be room again
                         return;

@@ -16,7 +16,7 @@ namespace HollowCrown.Server
         private readonly Action<string> _log;
         private readonly ChoosingServer _choosing;
         private Task<MatchServer>? _making;
-        private double _empty, _over;
+        private double _empty, _over, _age;
 
         internal Room(GameContent content, IServerTransport transport, LobbyOptions options, uint code, BotTier bots, bool practice, ulong seed, Action<string> log)
         {
@@ -35,6 +35,10 @@ namespace HollowCrown.Server
         public BotTier Bots { get; }
         /// <summary>Nobody does: it is for practice, with dummies in them.</summary>
         public bool IsPractice { get; }
+        /// <summary>The address it was opened from (<see cref="IServerTransport.AddressOf"/>), if that is known.</summary>
+        internal string? Opener { get; set; }
+        /// <summary>Everybody has chosen: the match is there or being made.</summary>
+        internal bool IsBegun => _making != null;
         /// <summary>The match, once everybody has chosen.</summary>
         public MatchServer? Match { get; private set; }
         public int Players => Match?.Players ?? _choosing.Players;
@@ -70,7 +74,8 @@ namespace HollowCrown.Server
             else if (!Match.IsOver) Play(Match);
             else if ((_over += seconds) >= _options.LingerSeconds) return false;
             _empty = Players > 0 ? 0 : _empty + seconds;
-            return _empty < _options.EmptySeconds;
+            _age += seconds;
+            return _empty < _options.EmptySeconds && _age < (Match == null ? _options.GatherSeconds : _options.PlaySeconds);
         }
 
         private void Gather()
@@ -84,6 +89,7 @@ namespace HollowCrown.Server
             }
             if (_making == null || !_making.IsCompleted) return;
             Match = _making.GetAwaiter().GetResult();
+            _age = 0;
             _choosing.HandOver(Match);
             _log($"begun with {Players} in");
         }

@@ -93,6 +93,8 @@ namespace HollowCrown.Client
             RefusalReason.NoSuchRoom => Was(session) ? "The match you were in is over" : "No match has this code. It is mistyped, or the match is over: ask your friend for it again",
             RefusalReason.RoomFull => "Every seat in this match is taken. Open one of your own, or join another",
             RefusalReason.ServerFull => "The server is full. Try again in a few minutes",
+            RefusalReason.TooMany => "Too much came from your network at once. Wait a minute and try again",
+            RefusalReason.Closing => Was(session) ? "The server is stopping, and your match with it. Try again in a few minutes" : "The server is about to stop. Try again in a few minutes",
             _ => "The server did not understand your game. Try again; if it stays so, get the newest game",
         };
     }

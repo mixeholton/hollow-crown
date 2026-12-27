@@ -166,6 +166,32 @@ public class ClientNoticeTests
     }
 
     [Test]
+    public void A_server_that_has_heard_too_much_from_this_address_is_waited_for_by_who_has_a_seat()
+    {
+        ClientLink one = Join();
+        Turn(one.Session, RefusalReason.TooMany);
+        Assert.That((one.Session.State, ClientNotice.Of(one, 0).Detail), Is.EqualTo((ClientState.Refused, "Too much came from your network at once. Wait a minute and try again")));
+        ClientLink two = Join(TeamId.Team2);
+        Run(1, two);
+        _loop.Leave(two.Session);
+        two.Session.Reconnect();
+        Turn(two.Session, RefusalReason.TooMany);
+        Assert.That((two.Session.State, Title(two)), Is.EqualTo((ClientState.Disconnected, "Connection lost")));
+    }
+
+    [Test]
+    public void A_server_that_stops_says_so_and_nobody_waits_for_it()
+    {
+        ClientLink one = Join();
+        Turn(one.Session, RefusalReason.Closing);
+        Assert.That((one.Session.State, ClientNotice.Of(one, 0).Detail), Is.EqualTo((ClientState.Refused, "The server is about to stop. Try again in a few minutes")));
+        ClientLink two = Join(TeamId.Team2);
+        Run(1, two);
+        Turn(two.Session, RefusalReason.Closing);
+        Assert.That((two.Session.State, ClientNotice.Of(two, 0).Detail), Is.EqualTo((ClientState.Refused, "The server is stopping, and your match with it. Try again in a few minutes")));
+    }
+
+    [Test]
     public void Whoever_drops_while_choosing_is_told_so()
     {
         var wire = new WireContent(Content);

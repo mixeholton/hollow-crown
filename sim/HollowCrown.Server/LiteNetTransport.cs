@@ -30,19 +30,23 @@ namespace HollowCrown.Server
         private readonly Dictionary<int, NetPeer> _peers = new Dictionary<int, NetPeer>();
         private readonly byte[] _receive = new byte[64 * 1024];
         private readonly int _maxConnections;
+        private readonly Crowd? _crowd;
         private IServerEvents? _server;
 
         /// <param name="maxConnections">Connections accepted at once: the seats, and a few spare for refusals.</param>
-        public LiteNetTransport(int maxConnections)
+        /// <param name="crowd">What one address and one connection may do; null for no limits, among friends.</param>
+        public LiteNetTransport(int maxConnections, Crowd? crowd = null)
         {
             if (maxConnections < 1) throw new ArgumentOutOfRangeException(nameof(maxConnections));
             _maxConnections = maxConnections;
-            _manager = new NetManager(_listener) { AutoRecycle = true, EnableStatistics = true };
+            _crowd = crowd;
+            _manager = new NetManager(_listener, new WholeOnly()) { AutoRecycle = true, EnableStatistics = true };
             _listener.ConnectionRequestEvent += request =>
             {
                 if (!request.Data.TryGetString(out string key) || key != Key) request.Reject(No(Net.RefusalReason.Version));
-                else if (_manager.ConnectedPeersCount < _maxConnections) request.Accept();
-                else request.Reject(No(Net.RefusalReason.ServerFull));
+                else if (_manager.ConnectedPeersCount >= _maxConnections) request.Reject(No(Net.RefusalReason.ServerFull));
+                else if (_crowd != null && !_crowd.HasRoomFor(request.RemoteEndPoint.Address)) request.Reject(No(Net.RefusalReason.TooMany));
+                else if (request.Accept() is NetPeer peer) _crowd?.Enter(peer.Id, request.RemoteEndPoint.Address);
             };
             _listener.PeerConnectedEvent += peer =>
             {
@@ -52,6 +56,7 @@ namespace HollowCrown.Server
             _listener.PeerDisconnectedEvent += (peer, info) =>
             {
                 _peers.Remove(peer.Id);
+                _crowd?.Leave(peer.Id);
                 _server?.OnDisconnected(peer.Id);
             };
             _listener.NetworkReceiveEvent += (peer, reader, channel, method) =>
@@ -94,7 +99,15 @@ namespace HollowCrown.Server
         /// Everything sent so far goes out now. Call it after each tick: left alone, the library looks for something to
         /// send every 15 ms, which holds a snapshot up by as much and makes them arrive unevenly.
         /// </summary>
-        public void Flush() => _manager.TriggerUpdate();
+        public void Flush()
+        {
+            _manager.TriggerUpdate();
+            if (_crowd == null || !_crowd.IsDue()) return;
+            foreach (NetPeer peer in _peers.Values)
+                if (_crowd.IsFlood(peer.Id, peer.Statistics.PacketsReceived)) _manager.DisconnectPeer(peer);
+        }
+
+        public string? AddressOf(int peer) => _crowd?.AddressOf(peer);
 
         public void Disconnect(int peer, byte[]? data, int count)
         {

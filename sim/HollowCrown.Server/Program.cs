@@ -16,7 +16,8 @@ namespace HollowCrown.Server
         public const string Usage =
             "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,... | --choose SECONDS] [--wait PLAYERS] [--ticks N] [--fast]\n" +
             "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--reports DIR] [--stop-on-input] [--fight | --practice]\n" +
-            "       or, for private matches that players open and join by a code: --lobby ROOMS [--port N] [--size 1|3|5] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--reports DIR] [--stop-on-input]";
+            "       or, for private matches that players open and join by a code: --lobby ROOMS [--port N] [--size 1|3|5] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--reports DIR] [--stop-on-input] [--per-address N]\n" +
+            "       or, to ask whether a server on this computer lives: --probe PORT";
 
         public sealed class Options
         {
@@ -44,6 +45,10 @@ namespace HollowCrown.Server
             public int Choose = -1;
             /// <summary>Private matches, this many at once, until the server is stopped (<see cref="Server.Lobby"/>); 0: one match.</summary>
             public int Lobby;
+            /// <summary>Connections to private matches from one address at once, and a third as many matches opened by it; 0: no limits.</summary>
+            public int PerAddress = 12;
+            /// <summary>The port of a server to be asked whether it lives (<see cref="Server.Probe"/>); 0: none.</summary>
+            public int Probe;
             /// <summary>One fight in the middle that never ends, to measure the game by, not to play.</summary>
             public bool Fight;
             /// <summary>A match to try a Claimant in, against dummies (<see cref="PracticeGround"/>): the picks are the players', in their order.</summary>
@@ -67,6 +72,7 @@ namespace HollowCrown.Server
                 Console.Error.WriteLine(Usage);
                 return 2;
             }
+            if (o.Probe > 0) return Server.Probe.Answers("127.0.0.1", o.Probe) ? 0 : 1;
             string root = o.Content ?? FindContent();
             GameContent content = GameContent.Load(relative => File.ReadAllText(Path.Combine(root, relative)));
             if (o.Lobby > 0) return LobbyProgram.Run(o, content);
@@ -270,6 +276,8 @@ namespace HollowCrown.Server
                     case "--pick": o.Picks = value.Split(',', StringSplitOptions.RemoveEmptyEntries); break;
                     case "--choose": o.Choose = Whole(flag, value, 0, Net.Choosing.MostSeconds); break;
                     case "--lobby": o.Lobby = Whole(flag, value, 1, 1000); break;
+                    case "--per-address": o.PerAddress = Whole(flag, value, 0, 10000); break;
+                    case "--probe": o.Probe = Whole(flag, value, 1, 65535); break;
                     case "--stats-every": o.StatsEvery = Whole(flag, value, 0, 3600); break;
                     default: throw new ArgumentException($"unknown option {flag}");
                 }
@@ -279,7 +287,7 @@ namespace HollowCrown.Server
             if (o.Practice && (o.Fight || o.Replay != null)) throw new ArgumentException("--practice is no fight and cannot be recorded");
             if (o.Practice) o.Size = PracticeGround.TeamSize;
             if (o.Lobby > 0 && (o.Choose >= 0 || o.Picks.Length > 0 || o.Wait > 0 || o.Fight || o.Practice || o.Fast || o.Replay != null))
-                throw new ArgumentException("--lobby takes only --port, --size, --latency, --loss, --stats-every, --content, --reports and --stop-on-input: the players decide the rest");
+                throw new ArgumentException("--lobby takes only --port, --size, --latency, --loss, --stats-every, --content, --reports, --stop-on-input and --per-address: the players decide the rest");
             if (o.Wait > 2 * o.Size) throw new ArgumentException($"--wait {o.Wait}: a {o.Size}v{o.Size} has {2 * o.Size} seats");
             return o;
         }

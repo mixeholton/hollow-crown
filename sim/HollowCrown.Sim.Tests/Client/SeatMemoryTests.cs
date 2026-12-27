@@ -170,6 +170,23 @@ public class SeatMemoryTests
         Assert.That((File.Exists(memory.File), Memory().Token), Is.EqualTo((false, 0UL)));
     }
 
+    [TestCase(RefusalReason.Closing, false)]
+    [TestCase(RefusalReason.TooMany, true)]
+    public void A_match_that_ended_with_its_server_is_forgotten_but_not_one_that_must_wait(RefusalReason reason, bool kept)
+    {
+        var (_, loop) = Start();
+        var (memory, session) = Game(loop);
+        loop.Pump();
+        memory.Keep(session);
+        Assert.That(File.Exists(memory.File), Is.True);
+        var bytes = new byte[Refusal.MaxBytes];
+        var w = new BitWriter(bytes);
+        new Refusal { Reason = reason }.Write(w);
+        session.OnDisconnected(bytes, w.ByteCount);
+        memory.Keep(session);
+        Assert.That((File.Exists(memory.File), Memory().Token != 0), Is.EqualTo((kept, kept)));
+    }
+
     [Test]
     public void Only_the_same_host_port_and_seat_get_the_token_and_a_broken_file_is_none()
     {

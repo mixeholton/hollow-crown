@@ -54,7 +54,7 @@ namespace HollowCrown.Client
         {
             if (session == null) throw new ArgumentNullException(nameof(session));
             _follows |= session.HasJoined || session.Token == Token;
-            bool gone = session.IsOver || session.State == ClientState.Refused && (session.Refusal == RefusalReason.NoSuchRoom || session.Refusal == RefusalReason.MatchOver);
+            bool gone = session.IsOver || session.State == ClientState.Refused && (session.Refusal == RefusalReason.NoSuchRoom || session.Refusal == RefusalReason.MatchOver || session.Refusal == RefusalReason.Closing);
             ulong token = gone ? 0 : session.Token;
             if (token == Token || !_follows) return;
             Token = token;
