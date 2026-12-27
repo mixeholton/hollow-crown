@@ -1,0 +1,40 @@
+using System.Collections.Generic;
+
+namespace HollowCrown.Client
+{
+    /// <summary>What a Claimant can by nature (<see cref="TraitText"/>), where no ability of its own already shows it.</summary>
+    public static partial class PictureBook
+    {
+        internal static readonly Dictionary<string, (int Colour, string Page)> Traits = new Dictionary<string, (int, string)>
+        {
+            // Mordaunt keeps a tally
+            ["trait.sentence"] = (0xD9CFB4, "own @scroll 50 52 96 0|deep5 M35 32 L35 60|deep5 M45 32 L45 60|deep5 M55 32 L55 60|deep5 M65 32 L65 60|fire5 M28 58 L72 36"),
+            // Ilse: three threads to one ring
+            ["trait.threads"] = (0xCDBE8A, "own5 M6 12 Q44 14 74 60|own5 M6 50 Q40 42 74 64|own5 M6 88 Q44 88 74 70|pale6 O 82 65 12|pale O 6 12 6|pale O 6 50 6|pale O 6 88 6"),
+            // Tobias
+            ["trait.bell"] = (0xC7A766, "own @bell 50 50 86 0|dark4 M56 14 L50 32 L60 44 L52 62|pale4 M10 24 Q2 42 8 60|pale4 M90 24 Q98 42 92 60"),
+            // Gawen: the way is measured
+            ["trait.long_shot"] = (0xB8A06A, "pale @arrow 50 34 88 90|own5 M8 74 L92 74|own5 M8 64 L8 84|own5 M36 66 L36 82|own5 M64 66 L64 82|fire7 M92 60 L92 88"),
+            // Lenore: blood taken, and given back
+            ["trait.blood"] = (0x8C3F58, "own @drop 34 42 76 0|deep @drop 34 50 38 0|pale6 M46 90 Q80 92 82 56|pale M68 58 L82 32 L96 58 Z"),
+            // Bram: a hide stretched to dry
+            ["trait.hide"] = (0xA67B4E, "own M20 8 L40 18 L60 18 L80 8 L92 24 L78 40 L80 64 L94 84 L78 96 L58 84 L42 84 L22 96 L6 84 L20 64 L22 40 L8 24 Z|deep M36 34 L64 34 L62 68 L38 68 Z|pale4 M34 27 L66 27|pale4 M36 76 L64 76"),
+            // Hob: two plates, one with a crack
+            ["trait.plates"] = (0xC98F6A, "own O 36 38 31|deep4 O 36 38 19|pale O 62 62 34|deep4 O 62 62 21|dark4 M62 28 L56 44 L68 56"),
+            // Rafe
+            ["trait.edge"] = (0xB4B6B0, "deep M6 86 L94 86 L94 96 L6 96 Z|own @knife 48 48 98 60|fire @star 88 18 28 0|fire3 M66 12 L74 4"),
+            // Osric: five blows and it glows
+            ["trait.heat"] = (0xE8923C, "own M4 60 L96 60 L90 86 L10 86 Z|fire @flame 50 32 60 0|fire @flame 20 44 28 0|fire @flame 80 44 28 0|dark5 M19 73 L23 73|dark5 M34 73 L38 73|dark5 M48 73 L52 73|dark5 M62 73 L66 73|dark5 M77 73 L81 73"),
+            // Cuthbert: it drips out
+            ["trait.cask"] = (0xA27C50, "own M22 6 L78 6 Q92 34 78 62 L22 62 Q8 34 22 6 Z|deep5 M16 22 L84 22|deep5 M16 46 L84 46|dark3 M40 8 L40 60|dark3 M60 8 L60 60|pale @drop 28 82 24 0|pale @drop 50 88 18 0|pale @drop 72 80 24 0"),
+            // Tamsin: from one to the next
+            ["trait.nails"] = (0xB88A5A, "own7 M12 92 L32 50|own8 M4 86 L20 96|pale4 M36 40 Q54 2 74 34|own7 M74 36 L80 56|own M72 62 L90 56 L90 86 Z|fire @burst 34 42 30 0"),
+            // Ambrose: it grows
+            ["trait.loan"] = (0xC09A62, "own M6 82 L30 82 L30 94 L6 94 Z|own M38 68 L62 68 L62 94 L38 94 Z|own M70 42 L94 42 L94 94 L70 94 Z|dark3 M38 81 L62 81|dark3 M70 55 L94 55|dark3 M70 68 L94 68|dark3 M70 81 L94 81|pale5 M10 64 Q42 50 58 22|pale M46 18 L68 4 L68 30 Z"),
+            // Hugh
+            ["trait.roll"] = (0xA88A5E, "own9 O 62 48 34|own5 M62 16 L62 80|own5 M30 48 L94 48|deep O 62 48 9|pale4 M0 30 L22 30|pale4 M-2 48 L18 48|pale4 M0 66 L22 66|fire4 M6 94 L94 94"),
+            // Osmund: into the back
+            ["trait.backs"] = (0xA6805A, "own @cloak 40 52 96 0|deep3 M40 22 L40 84|fire @burst 52 48 34 0|pale @knife 76 32 66 235"),
+        };
+    }
+}

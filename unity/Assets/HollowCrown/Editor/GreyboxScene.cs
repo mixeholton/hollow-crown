@@ -133,6 +133,7 @@ namespace HollowCrown.Editor
             Shot(camera, 1920, 1080, "says-vesper.png", target => HudShot.Draw(content, target, rests: 3, who: "claimant.vesper"));
             Shot(camera, 1920, 1080, "says-kesh.png", target => HudShot.Draw(content, target, rests: 2, who: "claimant.kesh"));
             Shot(camera, 1920, 1080, "says-nature.png", target => HudShot.Draw(content, target, rests: -1, who: "claimant.tobias"));
+            Shot(camera, 1920, 1080, "says-trait.png", target => HudShot.Draw(content, target, rests: -3, who: "claimant.osric"));
             Shot(camera, 1920, 1080, "says-stats.png", target => HudShot.Draw(content, target, rests: -2));
             Shot(camera, 1800, PictureShot.Height(content, 1800), "pictures.png", target => PictureShot.Draw(content, target));
             Shot(camera, 1920, 1080, "notice.png", target => HudShot.Draw(content, target, notice: true));

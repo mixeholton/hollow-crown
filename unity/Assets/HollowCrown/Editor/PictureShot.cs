@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace HollowCrown.Editor
 {
     /// <summary>
-    /// Every picture of the HUD on one sheet (tools/unity.sh shot), a Claimant's four side by side and then the Regalia.
+    /// Every picture of the HUD on one sheet (tools/unity.sh shot), a Claimant's four side by side, what they can by nature, and then the Regalia.
     /// Nothing is ever drawn in a picture's corners: where something is, Unity drew a line that is not in the book.
     /// </summary>
     public static class PictureShot
@@ -25,7 +25,8 @@ namespace HollowCrown.Editor
         private static string[] Ids(GameContent content)
         {
             IEnumerable<string> abilities = Enumerable.Range(0, content.Claimants.Count).SelectMany(c => content.Claimants[c].Abilities).Where(a => a != null).Select(a => a!.Id);
-            return abilities.Concat(Enumerable.Range(0, content.Regalia.Count).Select(i => content.Regalia[i].Id)).ToArray();
+            IEnumerable<string> traits = Enumerable.Range(0, content.Claimants.Count).Select(c => TraitText.PictureOf(content.Claimants[c])).Where(t => t.Length > 0);
+            return abilities.Concat(traits).Concat(Enumerable.Range(0, content.Regalia.Count).Select(i => content.Regalia[i].Id)).ToArray();
         }
 
         public static void Draw(GameContent content, RenderTexture target)

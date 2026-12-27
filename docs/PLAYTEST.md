@@ -103,6 +103,7 @@ The rest of the match is bots of the first ten. Those ten have their finished mo
 | Q W E R | aim an ability, then the **left mouse button** casts it there; right button calls it off. Drawn on the ground while you aim: the thin ring is how far it reaches, the filled shape what it hits. White: it goes off. Orange: too far, you walk there first. Grey: not now |
 | D, F | set down a Watch Candle (sight) or a Rusty Shackle (a hidden trap); buy them in the shop first |
 | 1, 2 | the two **spells** you chose in the shop, aimed and cast like an ability. The Servant's Door reaches the whole map: press its key, then click on the **minimap** |
+| mouse on a picture of your panel | what it does, in words. The small one on your level's ring is what your Claimant can **by nature**, without a key: 21 of the 50 have such a thing |
 | Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
 | A, then left button | walk there and attack what you meet |
 | Right button on a Levy of **your own** whose bar has a white rim | deny it: the enemy gets no gold for it and half the experience. A, then left button, does it from half its health down |

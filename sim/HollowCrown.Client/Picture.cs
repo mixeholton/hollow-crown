@@ -78,6 +78,7 @@ namespace HollowCrown.Client
         public static Picture? Of(string id)
         {
             if (Read.TryGetValue(id, out Picture? known)) return known;
+            if (PictureBook.Traits.TryGetValue(id, out (int Colour, string Page) trait)) return Read[id] = Parse(id, trait.Colour, trait.Page);
             if (!PictureBook.Pages.TryGetValue(id, out string? page)) return null;
             int colour = PictureBook.Metals.TryGetValue(id, out int metal) ? metal : EffectLooks.ColourOf(id);
             return Read[id] = Parse(id, colour, page);

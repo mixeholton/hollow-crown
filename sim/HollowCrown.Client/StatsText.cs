@@ -60,7 +60,7 @@ namespace HollowCrown.Client
 
         private static string N(float value, string format) => HudText.Number(value, format);
 
-        /// <summary>What a Claimant is good at and its trait, if it has one: no button shows either.</summary>
+        /// <summary>What a Claimant is good at and its trait, if it has one.</summary>
         public static string Nature(ClaimantDefinition claimant)
         {
             if (claimant == null) throw new ArgumentNullException(nameof(claimant));
@@ -69,7 +69,8 @@ namespace HollowCrown.Client
             return trait.Length == 0 ? strong : strong + "\n\n" + trait;
         }
 
-        private static string Trait(ClaimantDefinition c)
+        /// <summary>What it can by nature: a name, a colon, and what that does; "" for none. <see cref="TraitText"/> takes it apart.</summary>
+        internal static string Trait(ClaimantDefinition c)
         {
             if (c.SentenceRatio > 0f)
                 return $"Sentence: {Percent(c.SentenceRatio)} of the health you take from an enemy is its Sentence. " +
@@ -77,7 +78,7 @@ namespace HollowCrown.Client
             if (c.TetherLimit > 0)
                 return $"Threads: each attack ties a thread to its target, up to {c.TetherLimit}. They hold for {N(c.TetherSeconds, "0.#")} s.";
             if (c.PealRatio > 0f)
-                return $"The bell: {Percent(c.PealRatio)} of every enemy blow is stored in it, up to {Percent(c.PealCap)} of your max health. " +
+                return $"The bell: {Percent(c.PealRatio)} of every enemy blow is stored in your bell, up to {Percent(c.PealCap)} of your max health. " +
                        $"It dies away {N(PealSystem.FadeDelaySeconds, "0.#")} s after the last blow.";
             if (c.LongShot.Max > 0f)
                 return $"Long shot: attacks hit {Percent(c.LongShot.PerMetre)} harder for each metre beyond {N(c.LongShot.From, "0.#")}, up to {Percent(c.LongShot.Max)}.";
@@ -91,7 +92,7 @@ namespace HollowCrown.Client
                 return $"The edge: sharp, your attacks deal {Percent(c.Edge.Bonus)} more. Every blow takes an equal part of that, until after {c.Edge.Blows} there is none. " +
                        $"{N(c.Edge.AfterTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s after your last attack it grinds itself sharp again in {N(c.Edge.GrindTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s.";
             if (c.Heat.Most > 0)
-                return $"Hot iron: each of your attacks makes it hotter by 1. At {c.Heat.Most} it is white hot, and the next ability that says so does more and quenches it. " +
+                return $"Hot iron: each of your attacks makes your iron hotter by 1. At {c.Heat.Most} it is white hot, and the next ability that says so does more and quenches it. " +
                        $"{N(c.Heat.AfterTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s after it was last heated it cools by 1 a second.";
             if (c.Burial != null)
                 return $"The parish dead: where somebody dies within {N(c.Burial.Within, "0.#")} m of you a grave lies open, at most every {N(c.Burial.EveryTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s. " +
@@ -105,7 +106,7 @@ namespace HollowCrown.Client
             if (c.Bread != null)
                 return $"Fresh bread: a hurt friend, or you, who steps on a loaf of yours eats it: {Short(c.Bread).Replace("the ally", "it", StringComparison.OrdinalIgnoreCase)}. It grows at levels 6, 11 and 16.";
             if (c.Pelts != null)
-                return "The skin of the last beast you killed hangs over your shoulder, and you can put it on. " +
+                return "The last skin: the skin of the last beast you killed hangs over your shoulder, and you can put it on. " +
                        string.Join(" ", new[] { Pelt.Wolf, Pelt.Stone, Pelt.Raven, Pelt.Boar }.Select(p => $"{PeltName(p)}: {Short(c.Pelts[p])}.")) +
                        $" Before the first you have only homespun: {Short(c.Pelts[Pelt.Homespun])}.";
             if (c.Usury.IsAny)
@@ -134,7 +135,7 @@ namespace HollowCrown.Client
         /// <summary>What each blow of a rota does, at its first rank.</summary>
         private static string Blows(Sim.Combat.BlowRota rota)
         {
-            string text = rota.SameTarget ? $"Every {Ordinal(rota.Blows.Length)} blow on the same enemy is heavy" : $"Your attacks carry {rota.Blows.Length} heads in turn";
+            string text = rota.SameTarget ? $"The {Ordinal(rota.Blows.Length)} blow: every {Ordinal(rota.Blows.Length)} blow on the same enemy is heavy" : $"Arrowheads: your attacks carry {rota.Blows.Length} heads in turn";
             for (int i = 0; i < rota.Blows.Length; i++)
                 if (rota.Blows[i] is Sim.Abilities.AbilityDefinition blow)
                     text += (rota.SameTarget ? ": " : i == 0 ? ": " : "; ") + Short(blow);

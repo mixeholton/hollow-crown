@@ -361,6 +361,37 @@ namespace HollowCrown.Tests
             Assert.That(_view.Hint.Shown, Is.False);
         }
 
+        /// <summary>Who has something besides the four abilities has a picture for it on the ring, with its words; the others have none.</summary>
+        [TestCase("claimant.osric", "Hot iron")]
+        [TestCase("claimant.hedda", "The last skin")]
+        [TestCase("claimant.brakka", "")]
+        public void What_the_Claimant_can_by_nature_has_a_picture_on_the_ring(string who, string name)
+        {
+            _session = MatchFactory.Create(Content, new MatchConfig { Team1 = new[] { who }, Team2 = new[] { "claimant.quill" } });
+            _me = _session.Team1[0];
+            Show();
+            RuntimePanels.Layout();
+            PictureElement icon = _view.Trait.Icon;
+            Assert.That(Displayed(icon), Is.EqualTo(name.Length > 0));
+            if (name.Length > 0)
+            {
+                Assert.That(icon.Picture, Is.Not.Null.And.SameAs(Picture.Of(TraitText.PictureOf(_hud.Claimant!))));
+                Rect at = icon.worldBound;
+                Assert.That(at.width, Is.EqualTo(TraitView.Size).Within(1f));
+                Assert.That(at.xMax, Is.LessThan(_view.Ability(0).Root.worldBound.xMin), "beside the first ability");
+                Assert.That(at.yMin, Is.GreaterThan(_view.Panel.worldBound.yMin), "on the panel");
+                Assert.That(at.Overlaps(_view.Stats.Root.worldBound), Is.False);
+                _view.Point(at.center, _hud);
+                RuntimePanels.Layout();
+                Assert.That((_view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo((name, TraitText.Words(_hud.Claimant!))));
+                Assert.That(_view.Hint.Root.worldBound.yMin, Is.GreaterThanOrEqualTo(0f), "all of it on the screen");
+                Vector2 rests = at.center;
+                Assert.That(() => _view.Point(rests, _hud), Is.Not.AllocatingGCMemory());
+            }
+            _view.Point(_view.LevelRing.worldBound.center, _hud);
+            Assert.That((_view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo((_hud.Claimant!.Name, StatsText.Nature(_hud.Claimant))));
+        }
+
         /// <summary>A gold button that beats over every ability that may be levelled, and the points left under the level.</summary>
         [Test]
         public void Points_to_spend_are_not_to_be_missed()

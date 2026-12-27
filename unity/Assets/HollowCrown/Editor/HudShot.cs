@@ -29,7 +29,7 @@ namespace HollowCrown.Editor
         /// </summary>
         /// <param name="shop">Later in the match, with gold to spend and the shop open.</param>
         /// <param name="notice">With a message of the client's over it.</param>
-        /// <param name="rests">The ability the pointer rests on, or -1 the level's ring, or -2 the stats; null nowhere.</param>
+        /// <param name="rests">The ability the pointer rests on, or -1 the level's ring, or -2 the stats, or -3 the picture on the ring; null nowhere.</param>
         /// <param name="who">The Claimant, or null for a standard match's first.</param>
         public static void Draw(GameContent content, RenderTexture target, bool shop = false, bool notice = false, int? rests = null, string? who = null)
         {
@@ -86,7 +86,7 @@ namespace HollowCrown.Editor
                 {
                     view.Apply(hud);
                     RuntimePanels.Layout();
-                    view.Point((on == -2 ? view.Stats.Root : on == -1 ? view.LevelRing : view.Ability(on).Root).worldBound.center, hud);
+                    view.Point((on == -2 ? view.Stats.Root : on == -1 ? view.LevelRing : on == -3 ? view.Trait.Icon : view.Ability(on).Root).worldBound.center, hud);
                 }
                 if (!notice) return;
                 var session = new ClientSession(wire, new Nowhere(), TeamId.Team1, 0);

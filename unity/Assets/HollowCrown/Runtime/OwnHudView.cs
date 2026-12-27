@@ -2,7 +2,6 @@ using System;
 using System.Globalization;
 using HollowCrown.Client;
 using HollowCrown.Sim.Abilities;
-using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Spells;
@@ -101,6 +100,7 @@ namespace HollowCrown.View
             Points.style.unityFontStyleAndWeight = FontStyle.Bold;
             Points.style.unityTextAlign = TextAnchor.UpperCenter;
             LevelRing.Add(Points);
+            Trait = new TraitView(LevelRing);
 
             var middle = new VisualElement();
             middle.style.width = BarWidth;
@@ -168,6 +168,8 @@ namespace HollowCrown.View
         public Label LevelText { get; }
         /// <summary>Under the ring: how many points there are to spend.</summary>
         public Label Points { get; } = new Label();
+        /// <summary>On the ring: what the Claimant can by nature.</summary>
+        public TraitView Trait { get; }
         public VisualElement HealthFill { get; }
         public VisualElement ShieldFill { get; }
         public Label HealthText { get; }
@@ -249,11 +251,7 @@ namespace HollowCrown.View
                     if (!Hint.Says(Stats, hud.StatsVersion)) Hint.Say(Stats, hud.StatsVersion, "Your stats", StatsText.Meaning(hud.Stats), Stats.Root);
                     return;
                 }
-                if (hud.Claimant is ClaimantDefinition claimant && LevelRing.worldBound.Contains(at))
-                {
-                    if (!Hint.Says(claimant, 0)) Hint.Say(claimant, 0, claimant.Name, StatsText.Nature(claimant), LevelRing);
-                    return;
-                }
+                if (Trait.Point(at, Hint)) return;
             }
             Hint.Hide();
         }
@@ -273,6 +271,7 @@ namespace HollowCrown.View
             if (clock != _clock) Clock.text = HudText.Clock(_clock = clock);
             if (hud.Level != _level) LevelText.text = Number(_level = hud.Level);
             LevelRing.Share = hud.LevelShare;
+            Trait.Apply(hud.Claimant);
             if (hud.SkillPoints != _points) Points.text = (_points = hud.SkillPoints) == 0 ? "" : _points == 1 ? "1 point" : Number(_points) + " points";
             if (hud.Gold != _gold) GoldText.text = string.Format(CultureInfo.InvariantCulture, "{0} gold", _gold = hud.Gold);
             Stats.Apply(hud);
