@@ -62,6 +62,13 @@ namespace HollowCrown.Client
         public int Count => _offers.Length;
         public ref readonly ShopOffer this[int regalia] => ref _offers[regalia];
 
+        /// <summary>The piece whose buying, or whose sale, can be undone now; null for none.</summary>
+        public RegaliaDefinition? Undoes { get; private set; }
+        /// <summary>It is a sale that would be undone.</summary>
+        public bool UndoesSale { get; private set; }
+        /// <summary>Only parts of that piece were bought: it is not among those held.</summary>
+        public bool UndoesParts => Undoes != null && !UndoesSale && System.Array.IndexOf(_held, Undoes) < 0;
+
         /// <summary>What selling this slot pays; 0 when it is empty.</summary>
         public int SellPrice(int slot) => _sell[slot];
 
@@ -72,16 +79,18 @@ namespace HollowCrown.Client
             return new System.ReadOnlySpan<int>(_parts, 0, _shop.PartsInReach(_held, _gold, _offers[regalia].Definition, _parts, out _));
         }
 
-        internal void Update(in UnitView me, RegaliaDefinition?[] regalia, int gold, int draughtTicks, int[] ranks, ClaimantRole role)
+        internal void Update(in UnitView me, RegaliaDefinition?[] regalia, ClaimantPrivate own)
         {
             IsOpen = _shop.CanShop(me.Role, me.Team, me.Position, me.IsDead);
-            _gold = gold;
+            int gold = _gold = own.Gold;
+            Undoes = IsOpen && own.Undoes > 0 ? _shop.Catalogue[own.Undoes - 1] : null;
+            UndoesSale = Undoes != null && own.UndoesSale;
             System.Array.Copy(regalia, _held, _held.Length);
             for (int i = 0; i < _offers.Length; i++)
             {
                 ref ShopOffer o = ref _offers[i];
-                Deal deal = Deal.For(_shop.Catalogue, regalia, o.Definition, me.Level, draughtTicks,
-                    o.Definition.Device == null ? 0 : ranks[o.Definition.Device.Slot], role);
+                Deal deal = Deal.For(_shop.Catalogue, regalia, o.Definition, me.Level, own.DraughtTicks,
+                    o.Definition.Device == null ? 0 : own.Ranks[o.Definition.Device.Slot], own.Calling);
                 o.Price = deal.Price;
                 o.UsedSlots = deal.UsedSlots;
                 o.HandedIn = deal.HandedIn;
@@ -102,7 +111,8 @@ namespace HollowCrown.Client
         /// <summary>No Claimant to shop for: full prices, nothing to buy or sell.</summary>
         internal void Close()
         {
-            IsOpen = HoldsHunt = false;
+            IsOpen = HoldsHunt = UndoesSale = false;
+            Undoes = null;
             for (int i = 0; i < _offers.Length; i++)
                 _offers[i] = new ShopOffer { Definition = _offers[i].Definition, Price = _offers[i].Definition.Cost, HandedIn = -1 };
             System.Array.Clear(_sell, 0, _sell.Length);

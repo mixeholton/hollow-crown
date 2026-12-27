@@ -598,6 +598,11 @@ public class PlayerControlsTests
         Assert.That((link.Hud.Regalia(0), link.Hud.Shop.SellPrice(0)), Is.EqualTo((content.Regalia[gauntlet], 210)));
         Press(() => controls.Sell(0));
         Assert.That(me.Regalia[0], Is.Null);
+        Assert.That((link.Hud.Shop.Undoes, link.Hud.Shop.UndoesSale), Is.EqualTo((content.Regalia[gauntlet], true)));
+        Press(controls.Undo);
+        Assert.That((me.Regalia[0], link.Hud.Shop.UndoesSale), Is.EqualTo((content.Regalia[gauntlet], false)));
+        Press(() => controls.Sell(0));
+        Assert.That(me.Regalia[0], Is.Null);
         Assert.That(me.Gold, Is.EqualTo(content.Economy.StartingGold - 90));
         Press(controls.Recall);
         Assert.That(me.Order.Type, Is.EqualTo(OrderType.Recall));

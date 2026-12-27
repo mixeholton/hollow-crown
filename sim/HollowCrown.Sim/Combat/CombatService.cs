@@ -102,6 +102,8 @@ namespace HollowCrown.Sim.Combat
             {
                 // Remembered even if a shield took it all: brains react to being attacked, not to health lost.
                 target.LastAttacker = source.Id;
+                source.Regalia.Trades?.Forget(); // what was bought has served
+                target.Regalia.Trades?.Forget();
                 target.LastAttackedAtTick = Tick;
                 if (target.Brain.Kind == BrainKind.Monster) target.Brain.Struck.Note(source.Id, Tick);
                 _score.Acted(source, target, Tick);

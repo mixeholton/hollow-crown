@@ -23,6 +23,7 @@ public class ClientInputTests
         Command.Cast(Me, AbilitySlots.Count - 1, new Vec2(1f, 2f), Foe),
         Command.Buy(Me, 23),
         Command.Sell(Me, 5),
+        Command.Undo(Me),
         Command.LevelUp(Me, AbilitySlots.Ultimate),
         Command.Practise(Me, PracticeAsk.Last),
         Command.Stop(Me),
@@ -248,7 +249,7 @@ public class ClientInputTests
         Assert.That(back.TryRead(new BitReader(new byte[] { 2, 0, 0, 0, 0 }, 5), Me), Is.False);
         Assert.That(back.TryRead(new BitReader(Array.Empty<byte>(), 0), Me), Is.False);
 
-        foreach (uint type in new uint[] { 0, 12, 15 })
+        foreach (uint type in new uint[] { 0, 12 })
         {
             var buffer = new byte[16];
             var writer = new BitWriter(buffer);

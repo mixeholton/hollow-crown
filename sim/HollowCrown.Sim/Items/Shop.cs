@@ -12,7 +12,8 @@ namespace HollowCrown.Sim.Items
     /// team's spawn point, or anywhere while dead. Buying uses up owned components of the piece (one slot each) and
     /// charges the full price minus their prices; with no slot free an old piece is handed in (<see cref="Deal"/>). What
     /// the purse does not reach is begun instead: whatever parts of it can be paid, the dearest first. A
-    /// draught is drunk on the spot (<see cref="Draughts"/>). Selling pays back the sell refund of the full price. Commands reach these through <see cref="Commands.CommandSystem"/>.
+    /// draught is drunk on the spot (<see cref="Draughts"/>). Selling pays back the sell refund of the full price. What was
+    /// bought or sold in this visit can be undone (<see cref="Trades"/>). Commands reach these through <see cref="Commands.CommandSystem"/>.
     /// </summary>
     public sealed class Shop
     {
@@ -147,11 +148,25 @@ namespace HollowCrown.Sim.Items
             RegaliaDefinition regalia = Catalogue[regaliaIndex];
             Deal deal = DealFor(unit, regalia, world.Tick);
             if (deal.Refusal != ShopRefusal.None) return false;
-            if (unit.Gold >= deal.Price) return Buy(world, unit, regalia, deal);
-            int count = PartsInReach(unit.Regalia.AsSpan(), unit.Gold, regalia, _parts, out _);
+            if (regalia.Device != null || regalia.Kind == RegaliaKind.Draught)
+            {
+                // Used up, or soon set down: nothing before it can be undone either, for its gold is gone.
+                if (unit.Gold < deal.Price || !Buy(world, unit, regalia, deal)) return false;
+                unit.Regalia.Trades?.Forget();
+                return true;
+            }
+            int gold = unit.Gold, count = gold >= deal.Price ? 0 : PartsInReach(unit.Regalia.AsSpan(), gold, regalia, _parts, out _);
+            if (gold < deal.Price && count == 0) return false;
+            Trades trades = unit.Regalia.KeepTrades();
+            trades.Begin(unit.Regalia, count == 1 ? Catalogue[_parts[0]] : regalia, sale: false);
+            if (count == 0) Buy(world, unit, regalia, deal);
             for (int i = 0; i < count; i++) Buy(world, unit, Catalogue[_parts[i]], DealFor(unit, Catalogue[_parts[i]], world.Tick));
-            return count > 0;
+            trades.Settle(gold - unit.Gold);
+            return true;
         }
+
+        /// <summary>Undoes the last of what was bought and sold in this visit.</summary>
+        public bool TryUndo(Unit unit) => CanShop(unit) && unit.Regalia.Trades is Trades trades && trades.Undo(unit);
 
         private static bool Buy(World world, Unit unit, RegaliaDefinition regalia, in Deal deal)
         {
@@ -181,6 +196,7 @@ namespace HollowCrown.Sim.Items
         {
             if (role < 0 || role >= ClaimantCatalogue.Roles || (int)unit.Calling == role || !CanShop(unit) || Hunting.Holds(unit)) return false;
             unit.Calling = (ClaimantRole)role;
+            unit.Regalia.Trades?.Forget(); // a piece of the hunt sold for it does not come back
             return true;
         }
 
@@ -189,8 +205,11 @@ namespace HollowCrown.Sim.Items
             if (!Inventory.IsValidSlot(slot) || !CanShop(unit)) return false;
             RegaliaDefinition? regalia = unit.Regalia[slot];
             if (regalia == null) return false;
+            Trades trades = unit.Regalia.KeepTrades();
+            trades.Begin(unit.Regalia, regalia, sale: true);
             Remove(unit, slot);
             unit.Gold += Catalogue.SellPriceOf(regalia);
+            trades.Settle(-Catalogue.SellPriceOf(regalia));
             return true;
         }
 

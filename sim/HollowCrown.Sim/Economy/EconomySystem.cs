@@ -44,6 +44,7 @@ namespace HollowCrown.Sim.Economy
                 {
                     RegaliaGrowth.Tick(unit, world.Tick);
                     Draughts.Tick(unit, world.Tick);
+                    if (unit.Regalia.Trades is { Count: > 0 } trades && world.Shop?.CanShop(unit) != true) trades.Forget();
                     if (world.CanSee(unit.Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1, unit)) world.Score.Show(unit);
                 }
                 if (unit.IsDead)

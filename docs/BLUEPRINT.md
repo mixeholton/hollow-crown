@@ -88,7 +88,7 @@ hollow-crown/
   has only ~200 to 400 live units, so struct-of-arrays or a full ECS buys little speed and costs a lot of
   readability. Revisit only if the server profile says so (see §2.4). *(Revised 2026-12-16: was struct-of-arrays.)*
 - **Commands (the only way to change the world):** `Move(point)`, `AttackMove(point)`, `Attack(target)`,
-  `Cast(slot, point|target|direction)`, `Stop`, `Buy(item)`, `Sell(slot)`, `LevelUp(slot)`, `Recall`, `Ping`.
+  `Cast(slot, point|target|direction)`, `Stop`, `Buy(item)`, `Sell(slot)`, `Undo`, `LevelUp(slot)`, `Recall`, `Ping`.
   Players, bots, replays and tests all go through this single path.
 - **Events out:** `Damaged`, `Healed`, `Died`, `AbilityCast`, `ProjectileSpawned`, `GoldGained` and so on.
   The view layer turns events into VFX, SFX and floating text. The sim never knows about visuals.
@@ -1032,6 +1032,12 @@ alive (Lasting Taper, 10 times). The count is kept in the slot, is part of the s
 shows it, bots reckon with it): one click hands in the cheapest piece held at its selling price, if it costs less than
 the new one and is no pair of boots; one that grows only when there is no other. Other boots that cost no less take the
 place of those worn. A swap never pays out. The shop writes "swap" at the price and rims the piece that would go.
+
+**Undoing** (`Items/Trades`, protocol 30): the last eight trades of a visit to the shop can be undone, the newest first, by the button
+above the slots, which names what it takes back. Before each trade the slots are noted as they stand, so a piece comes back as
+grown as it was, a swap gives both pieces back, and several parts bought with one press go back with one. Nothing may be won by it: it is all
+forgotten with a cast, a blow given or taken, a draught or a device bought, another role taken, or a step out of the shop. The notes
+are part of the state hash; the owner's client is told only which piece the last was about and whether it was a sale.
 
 **Draughts** (`Items/Draughts`; three, 500 gold, from level 9): drunk where they are bought, no slot, at work for three
 minutes, through a fall too; one at a time, the next in the last minute. Part of the state hash; its owner's client is

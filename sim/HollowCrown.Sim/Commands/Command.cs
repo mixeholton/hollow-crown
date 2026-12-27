@@ -50,6 +50,9 @@ namespace HollowCrown.Sim.Commands
         /// <summary>Buy the Regalia at <paramref name="regalia"/> in the catalogue (in base, or while dead).</summary>
         public static Command Buy(UnitId unit, int regalia) => new Command(CommandType.Buy, unit, Vec2.Zero, UnitId.None, regalia);
 
+        /// <summary>Undo the last of what was bought and sold in this visit to the shop.</summary>
+        public static Command Undo(UnitId unit) => new Command(CommandType.Undo, unit, Vec2.Zero, UnitId.None, 0);
+
         /// <summary>Sell the Regalia in inventory slot <paramref name="slot"/> (in base, or while dead).</summary>
         public static Command Sell(UnitId unit, int slot) => new Command(CommandType.Sell, unit, Vec2.Zero, UnitId.None, slot);
 

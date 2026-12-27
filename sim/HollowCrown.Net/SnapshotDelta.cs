@@ -594,6 +594,7 @@ namespace HollowCrown.Net
             for (int s = 0; s < now.Spells.Length; s++) if (now.Spells[s] != was.Spells[s]) m |= 1 << PRanks;
             for (int s = 0; s < Inventory.Slots; s++)
                 if (now.Regalia[s] != was.Regalia[s] || now.Grown[s] != was.Grown[s]) m |= 1 << PRegalia;
+            if (now.Undoes != was.Undoes || now.UndoesSale != was.UndoesSale) m |= 1 << PRegalia;
             if (now.Order != was.Order || now.OrderSlot != was.OrderSlot || now.OrderTarget != was.OrderTarget ||
                 now.OrderPoint != was.OrderPoint) m |= 1 << POrder;
             if (now.HitTicksAgo != CountUp(was.HitTicksAgo, gap)) m |= 1 << PHit;
@@ -687,6 +688,8 @@ namespace HollowCrown.Net
                 {
                     Array.Copy(was.Regalia, p.Regalia, Inventory.Slots);
                     Array.Copy(was.Grown, p.Grown, Inventory.Slots);
+                    p.Undoes = was.Undoes;
+                    p.UndoesSale = was.UndoesSale;
                 }
                 if ((mask & 1 << POrder) != 0) { if (!ReadOrder(r, p)) return false; }
                 else
@@ -790,7 +793,7 @@ namespace HollowCrown.Net
                 a.Draught != b.Draught || a.DraughtTicks != b.DraughtTicks) return false;
             for (int i = 0; i < AbilitySlots.Count; i++)
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
-            if (a.Calling != b.Calling) return false;
+            if (a.Calling != b.Calling || a.Undoes != b.Undoes || a.UndoesSale != b.UndoesSale) return false;
             for (int i = 0; i < a.Spells.Length; i++) if (a.Spells[i] != b.Spells[i]) return false;
             for (int i = 0; i < Inventory.Slots; i++)
                 if (a.Regalia[i] != b.Regalia[i] || a.Grown[i] != b.Grown[i]) return false;

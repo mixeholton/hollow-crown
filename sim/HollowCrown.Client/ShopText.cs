@@ -25,6 +25,10 @@ namespace HollowCrown.Client
             _ => "Draughts: drunk at once, no slot needed",
         };
 
+        /// <summary>What a press on the undo button takes back; "" when there is nothing.</summary>
+        public static string Undo(OwnShop shop) =>
+            shop.Undoes == null ? "" : $"Undo: {(shop.UndoesParts ? "parts of " : "")}{HudText.Name(shop.Undoes.Id)} {(shop.UndoesSale ? "sold" : "bought")}";
+
         /// <summary>The piece's place in what is best for this Claimant in this match, from 0; −1 if it is not in it.</summary>
         public static int PlaceInBuild(OwnHud hud, RegaliaDefinition piece) => hud.Advice.Build.PlaceOf(piece);
 

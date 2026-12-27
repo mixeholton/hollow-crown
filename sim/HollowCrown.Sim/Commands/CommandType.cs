@@ -23,7 +23,9 @@ namespace HollowCrown.Sim.Commands
         Serve,
         /// <summary>In a practice match only: a <see cref="Setup.PracticeAsk"/>.</summary>
         Practise,
+        /// <summary>Undo the last of what was bought and sold in this visit to the shop.</summary>
+        Undo,
         /// <summary>The last there is; all from <see cref="Move"/> to here travel and are recorded.</summary>
-        Last = Practise,
+        Last = Undo,
     }
 }

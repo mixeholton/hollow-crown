@@ -143,6 +143,7 @@ namespace HollowCrown.Sim.Abilities
             if (ability.CostsHealth) unit.Health -= ability.Cost.At(rank); // no blow: nobody dealt it, and no shield takes it
             else unit.Resource -= ability.Cost.At(rank);
             world.Casts.GoOff(unit, ability, point);
+            unit.Regalia.Trades?.Forget(); // it was cast with what was bought
             slot.ReadyAtTick = tick + CastRules.CooldownTicks(ability, rank, unit.Stats);
 
             var ctx = new EffectContext(world, unit, rank, point, target);

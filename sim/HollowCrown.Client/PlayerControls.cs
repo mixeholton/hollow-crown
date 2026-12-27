@@ -275,6 +275,9 @@ namespace HollowCrown.Client
             if (Sim.Items.Inventory.IsValidSlot(slot)) Send(Sim.Commands.Command.Sell(Me, slot));
         }
 
+        /// <summary>Asks to undo what was bought or sold last.</summary>
+        public void Undo() => Send(Sim.Commands.Command.Undo(Me));
+
         /// <summary>Escape: drops any aim, sends nothing.</summary>
         public void Cancel() => (Aiming, AimingAttackMove) = (-1, false);
 

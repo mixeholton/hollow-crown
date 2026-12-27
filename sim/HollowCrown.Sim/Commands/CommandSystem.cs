@@ -45,6 +45,8 @@ namespace HollowCrown.Sim.Commands
                 return world.Shop != null && world.Shop.TryBuy(world, unit, command.Slot);
             if (command.Type == CommandType.Sell)
                 return world.Shop != null && world.Shop.TrySell(unit, command.Slot);
+            if (command.Type == CommandType.Undo)
+                return world.Shop != null && world.Shop.TryUndo(unit);
             if (command.Type == CommandType.Choose)
                 return world.Shop != null && world.Shop.TryChoose(unit, command.Slot);
             if (command.Type == CommandType.Serve)

@@ -159,6 +159,30 @@ public class OwnShopTests
         Assert.That(rig.Shop.SellPrice(3), Is.Zero);
     }
 
+    /// <summary>The button says what it takes back, only where the shop is open, and as soon as the server has it.</summary>
+    [Test]
+    public void It_names_what_can_be_undone()
+    {
+        var rig = new Rig();
+        rig.Step(60 * 30);
+        Assert.That((rig.Shop.Undoes, ShopText.Undo(rig.Shop)), Is.EqualTo(((RegaliaDefinition?)null, "")));
+        Assert.That(rig.Buy("regalia.ember_shard"), Is.True);
+        rig.Show();
+        Assert.That((rig.Shop.Undoes, rig.Shop.UndoesSale, ShopText.Undo(rig.Shop)), Is.EqualTo((Rich.Regalia.Get("regalia.ember_shard"), false, "Undo: Ember Shard bought")));
+        Assert.That(rig.World.Shop!.TrySell(rig.Me, 0), Is.True);
+        rig.Show();
+        Assert.That((rig.Shop.UndoesSale, ShopText.Undo(rig.Shop)), Is.EqualTo((true, "Undo: Ember Shard sold")));
+        typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(rig.Me, 700);
+        Assert.That(rig.Buy("regalia.regicide"), Is.True);
+        rig.Show();
+        Assert.That((rig.Shop.UndoesParts, ShopText.Undo(rig.Shop)), Is.EqualTo((true, "Undo: parts of Regicide bought")));
+        rig.Me.Position = new Vec2(60f, 64f);
+        rig.Show();
+        Assert.That((rig.Shop.Undoes, rig.Shop.UndoesSale, ShopText.Undo(rig.Shop)), Is.EqualTo(((RegaliaDefinition?)null, false, "")), "away from the shop, a moment before the server forgets it");
+        rig.Step();
+        Assert.That(rig.World.Shop.TryUndo(rig.Me), Is.False);
+    }
+
     [Test]
     public void Exactly_the_price_is_enough()
     {

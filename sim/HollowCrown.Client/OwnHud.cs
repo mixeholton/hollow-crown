@@ -261,7 +261,7 @@ namespace HollowCrown.Client
             Array.Copy(p.Grown, _grown, _grown.Length);
             Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
             DraughtSeconds = p.DraughtTicks / (float)SimInfo.TicksPerSecond;
-            Shop.Update(in v, _regalia, Gold, p.DraughtTicks, p.Ranks, p.Calling);
+            Shop.Update(in v, _regalia, p);
             Spells.Update(Claimant, p, Shop);
         }
 

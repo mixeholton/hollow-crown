@@ -220,6 +220,7 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Regalia.Draught?.Index ?? -1);
                 WriteInt(unit.Regalia.DraughtSource.Value);
                 WriteLong(unit.Regalia.DraughtUntil);
+                if (unit.Regalia.Trades is { Count: > 0 } trades) trades.Tell(_tell ??= WriteLong);
                 WriteInt(unit.DeathProcessed ? 1 : 0);
                 WriteInt(unit.Gold);
                 WriteFloat(unit.Experience);
@@ -460,6 +461,8 @@ namespace HollowCrown.Sim
 
         // Floats are hashed by their exact bits, so even the smallest drift is caught.
         private void WriteFloat(float value) => WriteInt(BitConverter.SingleToInt32Bits(value));
+
+        private System.Action<long>? _tell;
 
         private void WriteInt(int value)
         {

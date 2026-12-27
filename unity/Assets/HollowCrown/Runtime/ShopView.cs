@@ -22,7 +22,7 @@ namespace HollowCrown.View
     /// <summary>
     /// The shop's window (M6 HUD c), drawn from <see cref="OwnShop"/>: every piece of Regalia on the shelf of its kind
     /// with its price now (parts owned taken off), gold-edged when it can be bought this moment, in candlelight with what can
-    /// be paid of it when a press only begins it, and numbered when it is advised, and a row of the pieces held with what each sells for. Beside it, on the right, the
+    /// be paid of it when a press only begins it, and numbered when it is advised, and a row of the pieces held with what each sells for, above it the button that undoes the last trade. Beside it, on the right, the
     /// <see cref="AdviceView"/>, and between them the <see cref="SpellsView"/>. It may be opened anywhere, to plan; it sells only where the server does. Built once
     /// in code on the <see cref="OwnHudView"/>'s screen; <see cref="Apply"/> writes only what changed. Clicks are
     /// <see cref="HudInput"/>'s.
@@ -42,7 +42,7 @@ namespace HollowCrown.View
         private readonly Label[] _held = new Label[Inventory.Slots];
         private readonly PictureElement[] _heldPictures = new PictureElement[Inventory.Slots];
         private readonly RegaliaDefinition?[] _shownHeld = new RegaliaDefinition?[Inventory.Slots];
-        private int _shownAdvice = -1, _shownOpen = -1, _handedIn = -1;
+        private int _shownAdvice = -1, _shownOpen = -1, _handedIn = -1, _shownUndo = -1;
 
         public ShopView(VisualElement screen, OwnHud hud, InputActionMap keys)
         {
@@ -93,7 +93,19 @@ namespace HollowCrown.View
             mine.style.fontSize = 14;
             mine.style.marginTop = 2;
             mine.style.marginBottom = 4;
-            Window.Add(mine);
+            VisualElement above = Row();
+            above.style.justifyContent = Justify.SpaceBetween;
+            above.style.marginRight = 24f + Gap;
+            Window.Add(above);
+            above.Add(mine);
+            Undo = OwnHudView.Box(new Label(), OwnHudView.Slot, OwnHudView.Gold);
+            Undo.style.fontSize = 13;
+            Undo.style.color = OwnHudView.Gold;
+            Undo.style.marginTop = Undo.style.marginBottom = Undo.style.paddingTop = Undo.style.paddingBottom = 0;
+            Undo.style.paddingLeft = Undo.style.paddingRight = 10;
+            Undo.style.unityTextAlign = TextAnchor.MiddleCenter;
+            Undo.style.visibility = Visibility.Hidden; // its place is kept: the slots below do not move
+            above.Add(Undo);
             VisualElement held = Row();
             Window.Add(held);
             for (int s = 0; s < _held.Length; s++)
@@ -121,6 +133,8 @@ namespace HollowCrown.View
         public VisualElement Window { get; }
         /// <summary>Whether one may buy here, and if not, where.</summary>
         public Label Note { get; }
+        /// <summary>The button that undoes the last trade; seen only when there is one.</summary>
+        public Label Undo { get; }
         public ShopCard Card(int regalia) => _cards[regalia];
         public IReadOnlyList<Label> Shelves => _shelves;
         /// <summary>What is best to buy, and all about the piece the pointer rests on.</summary>
@@ -157,6 +171,9 @@ namespace HollowCrown.View
             return -1;
         }
 
+        /// <summary>Whether this place of the panel is on the undo button, seen or not.</summary>
+        public bool UndoAt(Vector2 place) => Shown && Undo.worldBound.Contains(place);
+
         /// <summary>Says all there is to say about the piece the pointer rests on, on offer or held; it stays until the next.</summary>
         public void Point(Vector2? place, OwnHud hud)
         {
@@ -188,6 +205,13 @@ namespace HollowCrown.View
             {
                 _shownOpen = open;
                 Note.text = shop.IsOpen ? "Click a piece to buy it, or as much of it as you can pay. The numbers: what is best for you, in that order." : "You can buy and sell at your fountain, or while fallen.";
+            }
+            int undo = shop.Undoes == null ? 0 : (shop.Undoes.Index + 1) * 4 + (shop.UndoesSale ? 1 : 0) + (shop.UndoesParts ? 2 : 0);
+            if (undo != _shownUndo)
+            {
+                _shownUndo = undo;
+                Undo.text = ShopText.Undo(shop);
+                Undo.style.visibility = undo == 0 ? Visibility.Hidden : Visibility.Visible;
             }
             for (int i = 0; i < _cards.Length; i++) Write(_cards[i], in shop[i]);
             if (hud.Advice.Version != _shownAdvice)

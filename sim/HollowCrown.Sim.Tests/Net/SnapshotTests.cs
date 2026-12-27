@@ -182,6 +182,7 @@ public class SnapshotTests
             }
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)
                 Assert.That(p.Regalia[r], Is.EqualTo(u.Regalia[r] == null ? 0 : u.Regalia[r]!.Index + 1));
+            Assert.That((p.Undoes, p.UndoesSale), Is.EqualTo((u.Regalia.Trades?.Last is { } last ? last.Index + 1 : 0, u.Regalia.Trades?.WasSale ?? false)));
             Assert.That(p.DraughtTicks, Is.EqualTo(u.Regalia.DraughtTicks(world.Tick)));
             Assert.That(p.Order, Is.EqualTo(u.Order.Type));
             Assert.That(p.OrderSlot, Is.EqualTo(u.Order.Type == OrderType.Cast ? u.Order.Slot : 0));
@@ -298,6 +299,7 @@ public class SnapshotTests
             Assert.That(a.Ranks, Is.EqualTo(b.Ranks));
             Assert.That(a.CooldownTicks, Is.EqualTo(b.CooldownTicks));
             Assert.That(a.Regalia, Is.EqualTo(b.Regalia));
+            Assert.That((a.Undoes, a.UndoesSale), Is.EqualTo((b.Undoes, b.UndoesSale)));
             Assert.That((a.MoveSpeedMm, a.CanMove, a.Displaced), Is.EqualTo((b.MoveSpeedMm, b.CanMove, b.Displaced)));
             Assert.That(a.Stats, Is.EqualTo(b.Stats));
         }
@@ -654,6 +656,7 @@ public class SnapshotTests
                 w.WriteRanged(i == 0 && c == 1 && l.Spell >= 0 ? l.Spell : p.Spells[c], 0, HollowCrown.Sim.Spells.SpellCatalogue.MostSpells);
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)
                 w.WriteVarUInt((uint)(i == 0 && r == 0 && l.Regalia >= 0 ? l.Regalia : p.Regalia[r]) << 1); // none of them has grown
+            w.WriteVarUInt((uint)p.Undoes << 1 | (p.UndoesSale ? 1u : 0u));
             w.WriteBool(false); // nor is anyone under a draught
             w.WriteRanged((int)p.Order, 0, (int)Snapshot.LastOrder);
             if (p.Order == OrderType.Cast) w.WriteRanged(p.OrderSlot, 0, CommandCodec.MaxCastSlot);

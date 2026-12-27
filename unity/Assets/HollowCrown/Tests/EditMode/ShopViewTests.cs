@@ -259,6 +259,40 @@ namespace HollowCrown.Tests
         private static int Piece(string id) => Content.Regalia.Get("regalia." + id).Index;
 
         [Test]
+        public void The_undo_button_is_there_after_a_trade_takes_it_back_and_moves_nothing()
+        {
+            Enrich(3000);
+            Open();
+            Rect slots = _shop.Held(0).worldBound;
+            Assert.That(_shop.Undo.style.visibility.value, Is.EqualTo(Visibility.Hidden));
+            Assert.That(Asked(_shop.Undo), Is.Zero, "nothing to undo");
+            Buy("iron_band");
+            Assert.That((_shop.Undo.style.visibility.value, _shop.Undo.text), Is.EqualTo((Visibility.Visible, "Undo: Iron Band bought")));
+            Assert.That(_shop.Held(0).worldBound, Is.EqualTo(slots));
+            Assert.That(Within(_shop.Undo.worldBound, _shop.Window.worldBound) && _shop.Undo.worldBound.yMax <= slots.yMin + 0.5f, Is.True);
+            typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(_me, 700);
+            Buy("regicide");
+            Assert.That(_shop.Undo.text, Is.EqualTo("Undo: parts of Regicide bought"));
+            typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(_me, 3000);
+            Buy("regicide");
+            Assert.That(_shop.Undo.text, Is.EqualTo("Undo: Regicide bought"), "the whole of it now");
+            Assert.That(Within(_shop.Undo.worldBound, _shop.Window.worldBound), Is.True);
+            foreach (int _ in new[] { 1, 2 })
+            {
+                Assert.That(Asked(_shop.Undo), Is.EqualTo(1));
+                Step();
+            }
+            Assert.That(_shop.Undo.text, Is.EqualTo("Undo: Iron Band bought"));
+            int gold = _me.Gold;
+            Assert.That(Asked(_shop.Held(0)), Is.EqualTo(1));
+            Step();
+            Assert.That((_me.Regalia[0], _shop.Undo.text), Is.EqualTo(((RegaliaDefinition?)null, "Undo: Iron Band sold")));
+            Assert.That(Asked(_shop.Undo), Is.EqualTo(1));
+            Step();
+            Assert.That((_me.Regalia[0]?.Index, _me.Gold), Is.EqualTo(((int?)Piece("iron_band"), gold)));
+        }
+
+        [Test]
         public void P_opens_and_closes_it_and_Escape_closes_it()
         {
             Assert.That(_shop.Shown, Is.False);

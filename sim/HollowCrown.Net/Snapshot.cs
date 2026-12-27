@@ -175,6 +175,10 @@ namespace HollowCrown.Net
         public readonly int[] Regalia = new int[Inventory.Slots];
         /// <summary>How often each of them has grown.</summary>
         public readonly int[] Grown = new int[Inventory.Slots];
+        /// <summary>The piece its last trade in this visit to the shop was about, as catalogue index + 1, which it may undo; 0 for none.</summary>
+        public int Undoes;
+        /// <summary>That trade was a sale.</summary>
+        public bool UndoesSale;
         /// <summary>The draught it is under as catalogue index + 1, 0 for none, and the ticks it still works.</summary>
         public int Draught, DraughtTicks;
         /// <summary>The order it is carrying out: what its player last told it, until done. The point quantised.</summary>
@@ -405,6 +409,8 @@ namespace HollowCrown.Net
                         p.Regalia[r] = item == null ? 0 : item.Index + 1;
                         p.Grown[r] = u.Regalia.Grown(r);
                     }
+                    p.Undoes = u.Regalia.Trades?.Last is RegaliaDefinition last ? last.Index + 1 : 0;
+                    p.UndoesSale = u.Regalia.Trades?.WasSale ?? false;
                     p.DraughtTicks = (int)u.Regalia.DraughtTicks(tick);
                     p.Draught = p.DraughtTicks == 0 ? 0 : u.Regalia.Draught!.Index + 1;
                     p.Order = u.Order.Type;
@@ -1192,7 +1198,7 @@ namespace HollowCrown.Net
             return !r.IsBad;
         }
 
-        /// <summary>Each slot's piece, doubled, and one more if it has grown: then how often follows.</summary>
+        /// <summary>Each slot's piece, doubled, and one more if it has grown: then how often follows. Last what may be undone, doubled, and one more for a sale.</summary>
         private static void WriteRegalia(BitWriter w, ClaimantPrivate p)
         {
             for (int s = 0; s < Inventory.Slots; s++)
@@ -1200,6 +1206,7 @@ namespace HollowCrown.Net
                 w.WriteVarUInt((uint)p.Regalia[s] << 1 | (p.Grown[s] > 0 ? 1u : 0u));
                 if (p.Grown[s] > 0) w.WriteVarUInt((uint)p.Grown[s]);
             }
+            w.WriteVarUInt((uint)p.Undoes << 1 | (p.UndoesSale ? 1u : 0u));
         }
 
         private static bool ReadRegalia(BitReader r, WireContent content, ClaimantPrivate p)
@@ -1212,7 +1219,10 @@ namespace HollowCrown.Net
                 if (p.Regalia[s] > content.RegaliaCount) return false;
                 if ((raw & 1) != 0 && (!ReadInt(r, out p.Grown[s]) || p.Grown[s] < 1 || p.Grown[s] > content.GrowsMost(p.Regalia[s]))) return false;
             }
-            return true;
+            if (!ReadInt(r, out int undo)) return false;
+            p.Undoes = undo >> 1;
+            p.UndoesSale = (undo & 1) != 0;
+            return p.Undoes <= content.RegaliaCount && (p.Undoes > 0 || !p.UndoesSale);
         }
 
         private static void WriteDraught(BitWriter w, ClaimantPrivate p)

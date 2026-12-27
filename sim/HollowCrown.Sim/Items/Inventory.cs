@@ -24,6 +24,10 @@ namespace HollowCrown.Sim.Items
         public long HeldSince(int slot) => _heldSince[slot];
         internal void SetGrown(int slot, int grown) => _grown[slot] = grown;
 
+        /// <summary>What was bought and sold and can still be undone; null before the first trade.</summary>
+        public Trades? Trades { get; private set; }
+        internal Trades KeepTrades() => Trades ??= new Trades();
+
         /// <summary>The draught that works on it; null for none.</summary>
         public RegaliaDefinition? Draught { get; private set; }
         public ModifierSource DraughtSource { get; private set; }
@@ -77,6 +81,7 @@ namespace HollowCrown.Sim.Items
         {
             for (int i = 0; i < Slots; i++) Take(i);
             Drink(null, default, 0);
+            Trades?.Forget();
         }
     }
 }

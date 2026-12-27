@@ -50,7 +50,7 @@ namespace HollowCrown.Net
                     if (command.Slot < 0) throw new ArgumentException("negative slot", nameof(command));
                     writer.WriteVarUInt((uint)command.Slot);
                     break;
-                // Stop, Recall and Claim carry nothing.
+                // Stop, Recall, Claim and Undo carry nothing.
             }
         }
 
@@ -93,6 +93,7 @@ namespace HollowCrown.Net
                 case CommandType.Stop:
                 case CommandType.Recall:
                 case CommandType.Claim:
+                case CommandType.Undo:
                     break;
                 default:
                     return false;

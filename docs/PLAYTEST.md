@@ -207,4 +207,4 @@ again exactly.
 
 The first ten have their finished models; the other forty are simple stand-ins that walk and strike but have no clips of their own for
 their abilities. A bush or a tower can hide the
-ground behind it. Selling in the shop is one click and cannot be undone.
+ground behind it. A wrong click in the shop can be undone by the button above your slots, until you cast, fight or walk out.

@@ -32,8 +32,9 @@ namespace HollowCrown.Net
         /// change (<see cref="SeatWish"/>).
         /// 29: practice matches: a hello may ask for one, the public news tell how it is set, and its orders
         /// (<see cref="Sim.Commands.CommandType.Practise"/>).
+        /// 30: what an own Claimant may undo at the shop, and undoing it.
         /// </summary>
-        public const uint Version = 29;
+        public const uint Version = 30;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

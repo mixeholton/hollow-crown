@@ -782,8 +782,8 @@ public class DeltaTests
         Assert.That(Forged(before, w => { Gone(w, 0, 0); None(w); }), Is.False, "the same slot gone twice can't be written: gaps only rise");
 
         // Private mask bit 6 is Regalia: one var int per inventory slot, 0 for empty, else the piece doubled and one more
-        // before how often it has grown.
-        void Regalia(BitWriter p, int id, int grown = -1)
+        // before how often it has grown; then what may be undone, doubled, and one more for a sale.
+        void Regalia(BitWriter p, int id, int grown = -1, uint undo = 0)
         {
             p.WriteBits(1 << 6, PrivateMaskBits);
             for (int slot = 0; slot < Inventory.Slots; slot++)
@@ -791,6 +791,7 @@ public class DeltaTests
                 p.WriteVarUInt(slot == 0 ? (uint)id << 1 | (grown < 0 ? 0u : 1u) : 0);
                 if (slot == 0 && grown >= 0) p.WriteVarUInt((uint)grown);
             }
+            p.WriteVarUInt(undo);
         }
         Assert.That(Forged(before, None2, p => Regalia(p, Wire.RegaliaCount)), Is.True, "the last Regalia there is");
         Assert.That(Forged(before, None2, p => Regalia(p, Wire.RegaliaCount + 1)), Is.False, "a Regalia we do not have");
@@ -800,6 +801,10 @@ public class DeltaTests
         Assert.That(Forged(before, None2, p => Regalia(p, axe, 0)), Is.False, "grown, but not once");
         Assert.That(Forged(before, None2, p => Regalia(p, band, 1)), Is.False, "a piece that does not grow");
         Assert.That(Forged(before, None2, p => Regalia(p, 0, 1)), Is.False, "nothing cannot grow");
+        uint last = (uint)Wire.RegaliaCount << 1;
+        Assert.That(Forged(before, None2, p => Regalia(p, 0, undo: last)) && Forged(before, None2, p => Regalia(p, 0, undo: last | 1)), Is.True, "bought or sold, the last there is");
+        Assert.That(Forged(before, None2, p => Regalia(p, 0, undo: last + 2)), Is.False, "no such piece to undo");
+        Assert.That(Forged(before, None2, p => Regalia(p, 0, undo: 1)), Is.False, "a sale of nothing");
 
         // Bit 9 is motion: the speed in mm/s, then whether it may walk and whether it is being moved.
         void Motion(BitWriter p, uint speed)
