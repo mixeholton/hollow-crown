@@ -6,6 +6,7 @@ namespace HollowCrown.View
     /// <summary>
     /// What the pointer rests on in the player's panel, in words over it: what an ability does and takes, what a piece of
     /// Regalia gives, what the stats mean, what the Claimant can by nature. The panel itself shows pictures and numbers.
+    /// The scoreboard has one of its own, under it.
     /// </summary>
     public sealed class HintView
     {
@@ -14,12 +15,14 @@ namespace HollowCrown.View
         private int _version;
 
         /// <param name="panel">It stands over this one, never beyond its sides, and moves and grows with it.</param>
-        internal HintView(VisualElement panel)
+        /// <param name="under">Under it instead.</param>
+        internal HintView(VisualElement panel, bool under = false)
         {
             Root = OwnHudView.Box(new VisualElement { name = "hint", pickingMode = PickingMode.Ignore }, new Color(0.07f, 0.06f, 0.09f, 0.96f), OwnHudView.Trim);
             Root.style.position = Position.Absolute;
-            Root.style.bottom = Length.Percent(100);
-            Root.style.marginBottom = 16;
+            if (under) Root.style.top = Length.Percent(100);
+            else Root.style.bottom = Length.Percent(100);
+            Root.style.marginTop = Root.style.marginBottom = under ? 8 : 16;
             Root.style.width = Width;
             Root.style.paddingLeft = Root.style.paddingRight = 12;
             Root.style.paddingTop = Root.style.paddingBottom = 8;

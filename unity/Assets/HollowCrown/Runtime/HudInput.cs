@@ -12,7 +12,7 @@ namespace HollowCrown.View
     /// closes it, and a click on the HUD, with either button, buys the piece under it, sells the piece held, chooses a spell, or spends a
     /// skill point on the ability whose + it hits. It asks only for what the HUD shows as possible; the server decides.
     /// The scoreboard is up while its key is held; orders go through it to the ground, but no click reaches the shop
-    /// behind it (M6 HUD f). On the minimap the left button looks there while held and the right one walks there (M6 HUD e).
+    /// behind it (M6 HUD f), and where it rests on a piece somebody carries the board says what that is. On the minimap the left button looks there while held and the right one walks there (M6 HUD e).
     /// In a practice match a click on its panel asks the match for something. Where it rests on an ability or a piece of Regalia the panel, or the shop, says what that is.
     /// It goes by the layout last drawn, what the player saw when clicking, and through the same input actions as every
     /// key, so a rebound button works here too.
@@ -54,6 +54,7 @@ namespace HollowCrown.View
             if (!_hud.Shown || !_hud.TryPlace(driver.Pointer, screenWidth, screenHeight, out Vector2 at))
             {
                 _hud.Point(null, model);
+                _score?.Point(null);
                 _practice?.Point(null);
                 _lessons?.Point(null);
                 return false;
@@ -62,6 +63,7 @@ namespace HollowCrown.View
             if (_map != null) OnMap(_map, driver, controls, at);
             bool on = _hud.Panel.worldBound.Contains(at) || _hud.LevelAt(at) >= 0 || _shop.Covers(at) || _practice != null && _practice.Covers(at) || _lessons != null && _lessons.Covers(at);
             bool covered = _score != null && _score.Shown && _score.Board.worldBound.Contains(at);
+            _score?.Point(covered ? at : (Vector2?)null);
             _hud.Point(covered ? (Vector2?)null : at, model);
             _shop.Point(covered ? (Vector2?)null : at, model);
             _practice?.Point(covered ? (Vector2?)null : at);

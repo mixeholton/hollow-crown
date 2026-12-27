@@ -111,7 +111,7 @@ The rest of the match is bots of the first ten. Those ten have their finished mo
 | Alt + ability | on yourself |
 | B | go home (eight seconds, standing still) |
 | P | shop, at home or dead |
-| Tab | scoreboard, while held |
+| Tab | scoreboard, while held, with what everybody carries; the mouse on a piece says what it is. An enemy's are those your team last saw |
 | Space / Y | hold Space: the camera is on you. Y: it stays on you, on and off. Otherwise it is free: the pointer at the screen's edge moves it, and it comes along when you go home or return from the dead |
 | F9, F10, F11 | the music off and on; everything quieter; everything louder. Remembered for the next game. Only the window in front is heard |
 

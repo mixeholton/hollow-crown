@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Net;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
@@ -37,7 +38,8 @@ namespace HollowCrown.Client
 
     /// <summary>
     /// The scoreboard and the kill feed as the player sees them (M6 HUD f), from the snapshot's
-    /// <see cref="PublicScore"/>: the own team's lines first, each team in pick order, with both teams' kills; and the
+    /// <see cref="PublicScore"/>: the own team's lines first, each team in pick order, with both teams' kills and what each
+    /// Claimant carries, an enemy as this team last saw it; and the
     /// deaths of the last <see cref="FeedSeconds"/>, the oldest first. What is in the feed follows from the deaths' own
     /// ticks, so a client that joins late or missed some snapshots shows neither old news nor the same news twice.
     /// Fixed arrays, names made once: updating allocates nothing.
@@ -49,6 +51,8 @@ namespace HollowCrown.Client
         public const int MaxFeed = 5;
 
         private readonly string[] _names;
+        private readonly RegaliaCatalogue _regalia;
+        private readonly RegaliaDefinition?[] _pieces = new RegaliaDefinition?[MatchScore.MaxSeats * Inventory.Slots];
         private readonly ScoreLine[] _lines = new ScoreLine[MatchScore.MaxSeats];
         private readonly FeedLine[] _feed = new FeedLine[MaxFeed];
 
@@ -56,6 +60,7 @@ namespace HollowCrown.Client
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (wire == null) throw new ArgumentNullException(nameof(wire));
+            _regalia = content.Regalia;
             _names = new string[wire.ArchetypeCount];
             for (int i = 0; i < _names.Length; i++) _names[i] = HudText.Name(wire.Archetype(i));
             for (int i = 0; i < content.Claimants.Count; i++)
@@ -66,6 +71,18 @@ namespace HollowCrown.Client
         /// <summary>The own team's lines come first: this many.</summary>
         public int OwnCount { get; private set; }
         public ref readonly ScoreLine this[int line] => ref _lines[Check(line, Count)];
+
+        /// <summary>What a line's Claimant carries in this slot, an enemy when last seen; null for nothing.</summary>
+        public RegaliaDefinition? Regalia(int line, int slot) => _pieces[Check(line, Count) * Inventory.Slots + Check(slot, Inventory.Slots)];
+
+        /// <summary>What a piece on the board gives, in words.</summary>
+        /// <param name="side">Whose it is.</param>
+        public static string Words(RegaliaDefinition piece, BarSide side)
+        {
+            string text = HudText.Stats(piece);
+            if (piece.Grows != GrowsWith.Nothing) text += "\n" + HudText.Growth(piece);
+            return side == BarSide.Enemy ? text + "\nCarried when your team last saw them." : text;
+        }
 
         /// <summary>All the kills of the own team, and of the other.</summary>
         public int OwnKills { get; private set; }
@@ -93,6 +110,11 @@ namespace HollowCrown.Client
                     bool own = seat.Team == snapshot.Team;
                     if (own != (pass == 0)) continue;
                     if (seat.Unit == me) mine = s;
+                    for (int slot = 0; slot < Inventory.Slots; slot++)
+                    {
+                        int piece = score.Regalia(s, slot);
+                        _pieces[Count * Inventory.Slots + slot] = piece == 0 ? null : _regalia[piece - 1];
+                    }
                     ref ScoreLine line = ref _lines[Count++];
                     line.Unit = seat.Unit;
                     line.Name = _names[seat.Archetype];

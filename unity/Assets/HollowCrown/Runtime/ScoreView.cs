@@ -1,16 +1,19 @@
 using System;
 using System.Globalization;
 using HollowCrown.Client;
+using HollowCrown.Sim.Items;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace HollowCrown.View
 {
-    /// <summary>One Claimant on the scoreboard: name, kills / deaths / assists, seconds until it is back.</summary>
+    /// <summary>One Claimant on the scoreboard: name, kills / deaths / assists, what it carries, seconds until it is back.</summary>
     public sealed class ScoreRow
     {
         public readonly VisualElement Root = new VisualElement();
         public readonly Label Name = new Label(), Score = new Label(), Back = new Label();
+        public readonly PictureElement[] Pieces = new PictureElement[Inventory.Slots];
+        internal readonly RegaliaDefinition?[] ShownPieces = new RegaliaDefinition?[Inventory.Slots];
         internal string ShownName = "";
         internal int ShownKills = -1, ShownDeaths = -1, ShownAssists = -1, ShownBack = -1;
         internal BarSide ShownSide = BarSide.Neutral;
@@ -27,13 +30,15 @@ namespace HollowCrown.View
     /// <summary>
     /// The score on screen (M6 HUD f), drawn from <see cref="ScoreHud"/>: both teams' kills on either side of the clock,
     /// the kill feed at the top right, and the scoreboard while its key is held (<see cref="HudInput"/>), the own team
-    /// on the left. Colours are the bars' (<see cref="UnitBarsView"/>); a line the player had a part in has a gold edge.
+    /// on the left, with the Regalia each Claimant carries; the pointer on a piece has it said under the board. Colours are the bars' (<see cref="UnitBarsView"/>); a line the player had a part in has a gold edge.
     /// Every row is made once; <see cref="Apply"/> writes only what changed and the board only while it is up, so a
     /// frame without news allocates nothing.
     /// </summary>
     public sealed class ScoreView
     {
-        private const float NameWidth = 170f, ScoreWidth = 110f, BackWidth = 56f, Gap = 24f;
+        private const float NameWidth = 170f, ScoreWidth = 104f, BackWidth = 48f, Gap = 24f, PieceSize = 26f, PieceStep = 28f;
+        /// <summary>Under the kill feed at its longest, which it would reach on a narrow screen.</summary>
+        private const float BoardTop = 206f;
         /// <summary>A tally, and how far from the middle of the screen it begins.</summary>
         public const float TallyWidth = 52f, FromClock = 62f;
 
@@ -65,7 +70,7 @@ namespace HollowCrown.View
             var middle = new VisualElement { pickingMode = PickingMode.Ignore };
             middle.style.position = Position.Absolute;
             middle.style.left = middle.style.right = 0;
-            middle.style.top = 150;
+            middle.style.top = BoardTop;
             middle.style.alignItems = Align.Center;
             screen.Add(middle);
             Board = HudOrnaments.Plate(new VisualElement { name = "scoreboard" }, OwnHudView.Trim);
@@ -87,6 +92,7 @@ namespace HollowCrown.View
                 column.Add(total);
                 for (int i = 0; i < Lines; i++) column.Add((_rows[team][i] = Row()).Root);
             }
+            Hint = new HintView(Board, under: true);
         }
 
         public Label OwnTally { get; }
@@ -97,6 +103,8 @@ namespace HollowCrown.View
         /// <summary>A line of the board: 0 the own team, 1 the other.</summary>
         public ScoreRow Row(int team, int line) => _rows[team][line];
         public Label Total(int team) => _totals[team];
+        /// <summary>What the piece under the pointer is.</summary>
+        public HintView Hint { get; }
         /// <summary>The board is up.</summary>
         public bool Shown { get; private set; }
 
@@ -105,6 +113,25 @@ namespace HollowCrown.View
             if (shown == Shown) return;
             Shown = shown;
             Board.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!shown) Hint.Hide();
+        }
+
+        /// <summary>Where the pointer is on the board; null for elsewhere.</summary>
+        public void Point(Vector2? pointer)
+        {
+            if (Shown && pointer is Vector2 at)
+                foreach (ScoreRow[] team in _rows)
+                    foreach (ScoreRow row in team)
+                    {
+                        if (!row.Root.worldBound.Contains(at)) continue;
+                        for (int s = 0; s < row.Pieces.Length; s++)
+                        {
+                            if (!(row.ShownPieces[s] is RegaliaDefinition piece) || !row.Pieces[s].worldBound.Contains(at)) continue;
+                            if (!Hint.Says(row.Pieces[s], piece.Index)) Hint.Say(row.Pieces[s], piece.Index, HudText.Name(piece.Id), ScoreHud.Words(piece, row.ShownSide), row.Pieces[s]);
+                            return;
+                        }
+                    }
+            Hint.Hide();
         }
 
         public void Apply(ScoreHud score)
@@ -134,7 +161,11 @@ namespace HollowCrown.View
             {
                 int first = team == 0 ? 0 : score.OwnCount, count = team == 0 ? score.OwnCount : score.Count - score.OwnCount;
                 count = Math.Min(count, Lines);
-                for (int i = 0; i < count; i++) Write(_rows[team][i], in score[first + i]);
+                for (int i = 0; i < count; i++)
+                {
+                    Write(_rows[team][i], in score[first + i]);
+                    for (int s = 0; s < Inventory.Slots; s++) Write(_rows[team][i], s, score.Regalia(first + i, s));
+                }
                 if (count == _shownLines[team]) continue;
                 _shownLines[team] = count;
                 for (int i = 0; i < Lines; i++) _rows[team][i].Root.style.display = i < count ? DisplayStyle.Flex : DisplayStyle.None;
@@ -156,6 +187,13 @@ namespace HollowCrown.View
             row.ShownBack = line.RespawnSeconds;
             row.Back.text = line.RespawnSeconds == 0 ? "" : string.Format(CultureInfo.InvariantCulture, "{0} s", line.RespawnSeconds);
             row.Name.style.opacity = line.RespawnSeconds == 0 ? 1f : 0.5f;
+        }
+
+        private static void Write(ScoreRow row, int slot, RegaliaDefinition? piece)
+        {
+            if (ReferenceEquals(piece, row.ShownPieces[slot])) return;
+            row.ShownPieces[slot] = piece;
+            row.Pieces[slot].Picture = piece == null ? null : Picture.Of(piece.Id);
         }
 
         private static void Write(FeedRow row, in FeedLine line)
@@ -212,6 +250,14 @@ namespace HollowCrown.View
             Cell(row.Back, BackWidth, TextAnchor.MiddleRight);
             row.Root.Add(row.Name);
             row.Root.Add(row.Score);
+            for (int s = 0; s < row.Pieces.Length; s++)
+            {
+                PictureElement piece = row.Pieces[s] = new PictureElement();
+                piece.style.width = piece.style.height = PieceSize;
+                piece.style.marginLeft = PieceStep - PieceSize;
+                piece.style.backgroundColor = OwnHudView.Slot;
+                row.Root.Add(piece);
+            }
             row.Root.Add(row.Back);
             return row;
         }

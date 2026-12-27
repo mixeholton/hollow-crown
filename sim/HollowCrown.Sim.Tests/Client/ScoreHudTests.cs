@@ -4,6 +4,8 @@ using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Server;
 using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Core;
@@ -81,6 +83,67 @@ public class ScoreHudTests
         Assert.That(Board()[5], Is.EqualTo("Brakka Enemy 1/0/0"));
         Assert.That((_hud.OwnCount, _hud.OwnKills, _hud.EnemyKills), Is.EqualTo((5, 1, 2)));
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = _hud[10]);
+    }
+
+    /// <summary>The own team's pieces as they are; an enemy's only once it has been seen with them, and then as it was seen.</summary>
+    [Test]
+    public void Each_line_has_what_its_Claimant_carries_the_enemies_as_last_seen()
+    {
+        RegaliaDefinition iron = Content.Regalia.Get("regalia.iron_band"), shoes = Content.Regalia.Get("regalia.pilgrim_boots");
+        Buy(One(2), iron);
+        Buy(Two(1), shoes);
+        Step(3);
+        Show(TeamId.Team1, One(0));
+        Assert.That(Carried(2), Is.EqualTo(new[] { iron.Id }), "a teammate's");
+        Assert.That(Carried(6), Is.Empty, "nobody has seen that enemy yet");
+        Assert.That(Enumerable.Range(0, 10).Where(i => i != 2).SelectMany(Carried), Is.Empty);
+        Show(TeamId.Team2, Two(0));
+        Assert.That((Carried(1), Carried(7)), Is.EqualTo((new[] { shoes.Id }, Array.Empty<string>())), "to the others the other way round");
+        Assert.That(Enumerable.Range(0, 10).Where(i => i != 1).SelectMany(Carried), Is.Empty, "nothing stays from before");
+
+        One(0).Position = new Vec2(100f, 64f);
+        Two(1).Position = new Vec2(103f, 64f);
+        Step(6);
+        Show(TeamId.Team1, One(0));
+        Assert.That(Carried(6), Is.EqualTo(new[] { shoes.Id }));
+
+        Two(1).Position = _session.Team2[0].Position;
+        Step(6);
+        Buy(Two(1), iron);
+        Step(6);
+        Show(TeamId.Team1, One(0));
+        Assert.That(Carried(6), Is.EqualTo(new[] { shoes.Id }), "what it bought at home nobody has seen");
+        Assert.Throws<ArgumentOutOfRangeException>(() => _hud.Regalia(10, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _hud.Regalia(0, Inventory.Slots));
+        _hud.Update(new Snapshot(), One(0).Id);
+        Assert.Throws<ArgumentOutOfRangeException>(() => _hud.Regalia(0, 0));
+    }
+
+    private void Buy(Unit who, RegaliaDefinition piece)
+    {
+        typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(who, 5000);
+        Assert.That(_session.World.Shop!.TryBuy(_session.World, who, piece.Index), Is.True);
+    }
+
+    private string[] Carried(int line) => Enumerable.Range(0, Inventory.Slots)
+        .Select(s => _hud.Regalia(line, s)?.Id ?? "").Where(id => id.Length > 0).ToArray();
+
+    [Test]
+    public void A_piece_on_the_board_says_what_it_gives_and_of_an_enemys_that_it_was_seen()
+    {
+        RegaliaDefinition plain = Content.Regalia.Get("regalia.iron_band");
+        Assert.That(ScoreHud.Words(plain, BarSide.Ally), Is.EqualTo(HudText.Stats(plain)));
+        Assert.That(ScoreHud.Words(plain, BarSide.Own), Is.EqualTo(HudText.Stats(plain)));
+        Assert.That(ScoreHud.Words(plain, BarSide.Enemy), Is.EqualTo(HudText.Stats(plain) + "\nCarried when your team last saw them."));
+        int growing = 0;
+        for (int i = 0; i < Content.Regalia.Count; i++)
+        {
+            RegaliaDefinition piece = Content.Regalia[i];
+            if (piece.Grows == GrowsWith.Nothing) continue;
+            growing++;
+            Assert.That(ScoreHud.Words(piece, BarSide.Ally), Is.EqualTo(HudText.Stats(piece) + "\n" + HudText.Growth(piece)));
+        }
+        Assert.That(growing, Is.Positive);
     }
 
     [Test]

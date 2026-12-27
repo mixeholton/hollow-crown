@@ -3,6 +3,7 @@ using HollowCrown.Editor;
 using HollowCrown.Net;
 using HollowCrown.Sim.Combat;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 using HollowCrown.View;
@@ -162,6 +163,62 @@ namespace HollowCrown.Tests
             while (_session.Team2[1].IsDead) _session.Match.Step();
             Draw();
             Assert.That((_view.Row(1, 1).Back.text, _view.Row(1, 1).Name.style.opacity.value), Is.EqualTo(("", 1f)), "back");
+        }
+
+        /// <summary>What each carries stands in its line, and the pointer on a piece has it said under the board.</summary>
+        [Test]
+        public void It_shows_what_everybody_carries_and_says_what_a_piece_is()
+        {
+            RegaliaDefinition iron = Content.Regalia.Get("regalia.iron_band"), shoes = Content.Regalia.Get("regalia.pilgrim_boots");
+            Unit mate = _session.Team1[2], enemy = _session.Team2[4];
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, mate, iron.Index), Is.True);
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, enemy, shoes.Index), Is.True);
+            (_me.Position, enemy.Position) = (new Vec2(100f, 64f), new Vec2(103f, 64f));
+            Press(_keyboard.tabKey);
+            Frame();
+            Step(6);
+            PictureElement mates = _view.Row(0, 2).Pieces[0], enemies = _view.Row(1, 4).Pieces[0];
+            Assert.That((mates.Picture, enemies.Picture), Is.EqualTo((Picture.Of(iron.Id), Picture.Of(shoes.Id))));
+            Assert.That((_view.Row(0, 2).Pieces[1].Picture, _view.Row(0, 1).Pieces[0].Picture), Is.EqualTo(((Picture?)null, (Picture?)null)));
+            foreach (int team in new[] { 0, 1 })
+            {
+                ScoreRow row = _view.Row(team, 0);
+                Assert.That(row.Score.worldBound.xMax, Is.LessThanOrEqualTo(row.Pieces[0].worldBound.xMin));
+                for (int s = 1; s < Inventory.Slots; s++) Assert.That(row.Pieces[s].worldBound.xMin, Is.GreaterThan(row.Pieces[s - 1].worldBound.xMax));
+                Assert.That(row.Pieces[Inventory.Slots - 1].worldBound.xMax, Is.LessThanOrEqualTo(row.Back.worldBound.xMin));
+            }
+
+            PointAt(mates.worldBound.center);
+            Frame();
+            Draw();
+            Assert.That((_view.Hint.Shown, _view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo((true, HudText.Name(iron.Id), ScoreHud.Words(iron, BarSide.Ally))));
+            Rect hint = _view.Hint.Root.worldBound, board = _view.Board.worldBound;
+            Assert.That(hint.yMin >= board.yMax && hint.xMin >= board.xMin - 1f && hint.xMax <= board.xMax + 1f, Is.True, $"{hint} under {board}");
+            Assert.That(() => { _input.Frame(_driver, _controls, _hud, Width, Height); }, Is.Not.AllocatingGCMemory(), "while it rests");
+            PointAt(enemies.worldBound.center);
+            Frame();
+            Assert.That((_view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo((HudText.Name(shoes.Id), ScoreHud.Words(shoes, BarSide.Enemy))));
+            PointAt(_view.Row(0, 1).Pieces[0].worldBound.center);
+            Frame();
+            Assert.That(_view.Hint.Shown, Is.False, "nothing there");
+            PointAt(mates.worldBound.center);
+            Frame();
+            Release(_keyboard.tabKey);
+            Frame();
+            Assert.That(_view.Hint.Shown, Is.False, "gone with the board");
+        }
+
+        /// <summary>On a narrow screen the board, at its widest, keeps clear of a kill feed at its longest.</summary>
+        [Test]
+        public void The_board_stands_below_a_full_feed()
+        {
+            for (int i = 0; i < ScoreHud.MaxFeed; i++) Kill(_me, _session.Team2[i]);
+            Step();
+            _view.Show(true);
+            Draw();
+            Assert.That(Up(_view.Feed(ScoreHud.MaxFeed - 1).Root), Is.True);
+            Assert.That(_view.Board.worldBound.yMin, Is.GreaterThanOrEqualTo(_view.Feed(ScoreHud.MaxFeed - 1).Root.worldBound.yMax));
+            Assert.That(_view.Board.worldBound.width, Is.LessThan(1440f), "a screen of 4:3");
         }
 
         [Test]
