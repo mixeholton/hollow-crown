@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Net;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Tests.Net;
@@ -23,6 +24,7 @@ public class ClientInputTests
         Command.Buy(Me, 23),
         Command.Sell(Me, 5),
         Command.LevelUp(Me, AbilitySlots.Ultimate),
+        Command.Practise(Me, PracticeAsk.Last),
         Command.Stop(Me),
         Command.Recall(Me),
         Command.Claim(Me),

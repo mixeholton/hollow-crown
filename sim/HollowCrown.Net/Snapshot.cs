@@ -433,6 +433,7 @@ namespace HollowCrown.Net
             MatchNews source = t_source ??= new MatchNews();
             source.Update(world);
             _news.Capture(source, team);
+            _news.Capture(world.Practice);
 
             CrownState? crown = world.Crown;
             CrownStatus = crown?.Status ?? CrownStatus.Absent;

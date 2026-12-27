@@ -89,6 +89,9 @@ namespace HollowCrown.Sim
         /// <summary>Where and what Claimants can buy; null when the match has no shop.</summary>
         public Items.Shop? Shop { get; set; }
 
+        /// <summary>What makes this a practice match; null in every other.</summary>
+        public Setup.PracticeGround? Practice { get; internal set; }
+
         /// <summary>The Hollow Crown, set by <see cref="Objectives.CrownSystem.Setup"/>; null on maps without one.</summary>
         public Objectives.CrownState? Crown { get; internal set; }
 

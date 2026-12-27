@@ -83,7 +83,9 @@ namespace HollowCrown.Sim.Setup
             return new MatchConfig { Seed = seed, Team1 = teams[0], Team2 = teams[1] };
         }
 
-        private static Claimants.ClaimantDefinition Named(GameContent content, string name)
+        /// <summary>"tobias" or "claimant.tobias", in large letters or small.</summary>
+        /// <exception cref="ArgumentException">Nobody has that name.</exception>
+        public static Claimants.ClaimantDefinition Named(GameContent content, string name)
         {
             for (int i = 0; i < content.Claimants.Count; i++)
             {

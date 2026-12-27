@@ -44,6 +44,7 @@ namespace HollowCrown.Client
             Events = new EventsHud(content, session.Wire);
             Recap = new RecapHud(content, session.Wire);
             Report = new ReportHud(content, session.Wire);
+            Practice = new PracticeHud();
         }
 
         public ClientSession Session { get; }
@@ -68,6 +69,8 @@ namespace HollowCrown.Client
         public RecapHud Recap { get; }
         /// <summary>What everybody did, a moment after the match is over.</summary>
         public ReportHud Report { get; }
+        /// <summary>A practice match: how it is set, and what the player's own blows do.</summary>
+        public PracticeHud Practice { get; }
         /// <summary>Where the Crown lies, for the player to claim it: null unless it is on the ground.</summary>
         public Vec2? CrownOnGround => View.News.CrownStatus == CrownStatus.OnGround ? View.News.CrownPosition : (Vec2?)null;
         public SnapshotInterpolator Interpolator { get; } = new SnapshotInterpolator();
@@ -111,6 +114,7 @@ namespace HollowCrown.Client
                 View.Update(latest);
                 if (!_watches) Own.OnSnapshot(latest, View, Session.Claimant);
                 Hud.Update(latest, Session.Claimant);
+                Practice.Update(latest, Session.Claimant);
                 Map.Update(View, Session.Claimant);
                 Fog.Update(latest);
                 Score.Update(latest, Session.Claimant);

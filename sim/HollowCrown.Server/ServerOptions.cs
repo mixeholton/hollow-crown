@@ -20,6 +20,12 @@ namespace HollowCrown.Server
         public bool Fight { get; set; }
 
         /// <summary>
+        /// The match is for practice (<see cref="HollowCrown.Sim.Setup.PracticeGround"/>): whatever <see cref="Bots"/> says, nobody plays
+        /// the seats left over, and it is not recorded.
+        /// </summary>
+        public bool Practice { get; set; }
+
+        /// <summary>
         /// A client with no acknowledged snapshot gets a full one this often, not every tick: it cannot use deltas
         /// yet, and a full snapshot every tick over the reliable channel would pile up behind a slow link.
         /// </summary>

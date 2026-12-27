@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Client;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Setup;
 using UnityEngine;
 
 namespace HollowCrown.View
@@ -12,7 +13,7 @@ namespace HollowCrown.View
     /// skill point on the ability whose + it hits. It asks only for what the HUD shows as possible; the server decides.
     /// The scoreboard is up while its key is held; orders go through it to the ground, but no click reaches the shop
     /// behind it (M6 HUD f). On the minimap the left button looks there while held and the right one walks there (M6 HUD e).
-    /// Where it rests on an ability or a piece of Regalia the panel, or the shop, says what that is.
+    /// In a practice match a click on its panel asks the match for something. Where it rests on an ability or a piece of Regalia the panel, or the shop, says what that is.
     /// It goes by the layout last drawn, what the player saw when clicking, and through the same input actions as every
     /// key, so a rebound button works here too.
     /// </summary>
@@ -23,17 +24,19 @@ namespace HollowCrown.View
         private readonly MiniMapView? _map;
         private readonly CameraRig? _rig;
         private readonly ScoreView? _score;
+        private readonly PracticeView? _practice;
         /// <summary>The left button went down on the minimap to look, and has not come up.</summary>
         private bool _looking;
 
         /// <param name="rig">The camera a click on the minimap moves; call <see cref="Frame"/> before its own frame.</param>
-        public HudInput(OwnHudView hud, ShopView shop, MiniMapView? map = null, CameraRig? rig = null, ScoreView? score = null)
+        public HudInput(OwnHudView hud, ShopView shop, MiniMapView? map = null, CameraRig? rig = null, ScoreView? score = null, PracticeView? practice = null)
         {
             _hud = hud ?? throw new ArgumentNullException(nameof(hud));
             _shop = shop ?? throw new ArgumentNullException(nameof(shop));
             _map = map;
             _rig = rig;
             _score = score;
+            _practice = practice;
         }
 
         /// <summary>
@@ -49,14 +52,16 @@ namespace HollowCrown.View
             if (!_hud.Shown || !_hud.TryPlace(driver.Pointer, screenWidth, screenHeight, out Vector2 at))
             {
                 _hud.Point(null, model);
+                _practice?.Point(null);
                 return false;
             }
             bool onMap = _map != null && _map.Window.worldBound.Contains(at);
             if (_map != null) OnMap(_map, driver, controls, at);
-            bool on = _hud.Panel.worldBound.Contains(at) || _hud.LevelAt(at) >= 0 || _shop.Covers(at);
+            bool on = _hud.Panel.worldBound.Contains(at) || _hud.LevelAt(at) >= 0 || _shop.Covers(at) || _practice != null && _practice.Covers(at);
             bool covered = _score != null && _score.Shown && _score.Board.worldBound.Contains(at);
             _hud.Point(covered ? (Vector2?)null : at, model);
             _shop.Point(covered ? (Vector2?)null : at, model);
+            _practice?.Point(covered ? (Vector2?)null : at);
             if (on && !covered && controls != null && driver.ClickPressed) Click(controls, model, at);
             if (driver.ShopPressed) _shop.Show(!_shop.Shown);
             else if (driver.CancelPressed) _shop.Show(false);
@@ -76,6 +81,11 @@ namespace HollowCrown.View
 
         private void Click(PlayerControls controls, OwnHud model, Vector2 at)
         {
+            if (_practice?.AskAt(at) is PracticeAsk ask)
+            {
+                controls.Practise(ask);
+                return;
+            }
             int piece = _shop.PieceAt(at);
             if (piece >= 0)
             {

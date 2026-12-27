@@ -20,7 +20,7 @@ namespace HollowCrown.View
         private readonly HomePage _page;
         private readonly VisualElement[] _bots = new VisualElement[3], _letters = new VisualElement[RoomCode.Length], _pressed;
         private readonly Label[] _botWords = new Label[3], _letterWords = new Label[RoomCode.Length];
-        private readonly Label _openWords, _joinWords;
+        private readonly Label _openWords, _practiceWords, _joinWords;
         private int _version = -1;
         private VisualElement? _over, _drawnOver;
 
@@ -33,7 +33,7 @@ namespace HollowCrown.View
             Screen.Add(Across(Line("Hollow Crown", 116, OwnHudView.Gold, bold: true), 110));
             Screen.Add(Across(Line("The king is dead, and it is the household that goes to war for his throne.", 24, Quiet), 256));
 
-            VisualElement mine = Plate(400f, "A match of your own", "Against bots, or with friends: it gets a code to give them, and bots take the seats left over.");
+            VisualElement mine = Plate(400f, "A match of your own", "Against bots, or with friends: a code lets them in, and bots take the seats left over. Practice is you alone, against dummies.");
             Said = mine.Q<Label>("words");
             mine.Add(At(Line("The bots", 17, Quiet), Inside, 178));
             string[] names = { "Easy", "Medium", "Hard" };
@@ -42,8 +42,11 @@ namespace HollowCrown.View
                 mine.Add(_bots[i] = At(PageParts.Button(148, 46), Inside + i * 158f, 206));
                 _bots[i].Add(_botWords[i] = Line(names[i], 19, OwnHudView.Text));
             }
-            mine.Add(Open = At(PageParts.Button(464, 66), Inside, 282));
+            mine.Add(Open = At(PageParts.Button(304, 66), Inside, 282));
             Open.Add(_openWords = Line("Open a match", 25, OwnHudView.Gold, bold: true));
+
+            mine.Add(Practice = At(PageParts.Button(150, 66), Inside + 314f, 282));
+            Practice.Add(_practiceWords = Line("Practice", 25, OwnHudView.Gold, bold: true));
 
             VisualElement friends = Plate(980f, "A friend's match", "Type or paste the five letters your friend sees while choosing.");
             for (int i = 0; i < _letters.Length; i++)
@@ -64,13 +67,14 @@ namespace HollowCrown.View
             Matches.Add(Line("Your matches", 19, OwnHudView.Text));
             Screen.Add(Settings = At(PageParts.Button(220, 54), 280, 990));
             Settings.Add(Line("Settings", 19, OwnHudView.Text));
-            _pressed = new[] { Open, Join, Quit, Matches, Settings, _bots[0], _bots[1], _bots[2] };
+            _pressed = new[] { Open, Practice, Join, Quit, Matches, Settings, _bots[0], _bots[1], _bots[2] };
         }
 
         public VisualElement Screen { get; }
         /// <summary>What a match of one's own is.</summary>
         public Label Said { get; }
         public VisualElement Open { get; }
+        public VisualElement Practice { get; }
         public VisualElement Join { get; }
         public VisualElement Return { get; }
         public Label ReturnWords { get; }
@@ -95,6 +99,7 @@ namespace HollowCrown.View
             VisualElement? on = At(at);
             quit = on == Quit;
             if (on == Open) return _page.Open();
+            if (on == Practice) return _page.Practise();
             if (on == Join) return _page.Join();
             if (on == Return) return _page.Return();
             int tier = on == null ? -1 : Array.IndexOf(_bots, on);
@@ -125,6 +130,7 @@ namespace HollowCrown.View
                 OwnHudView.Border(_letters[i], i == _page.Code.Length && !_page.Waits ? Glow : OwnHudView.Trim); // the next one goes there
             }
             Show(Open, _openWords, !_page.Waits);
+            Show(Practice, _practiceWords, !_page.Waits);
             Show(Join, _joinWords, _page.MayJoin);
             Show(Return, ReturnWords, _page.MayReturn);
             Return.style.display = _page.Left.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;

@@ -18,6 +18,8 @@ namespace HollowCrown.Sim.Commands
             {
                 if (!TryApply(world, in queue[i]))
                     queue.CountRejected();
+                else if (world.Practice != null && world.Units.TryGet(queue[i].Unit, out Unit? unit))
+                    world.Practice.Plays(unit);
             }
             queue.Clear();
         }
@@ -47,6 +49,8 @@ namespace HollowCrown.Sim.Commands
                 return world.Shop != null && world.Shop.TryChoose(unit, command.Slot);
             if (command.Type == CommandType.Serve)
                 return world.Shop != null && world.Shop.TryServe(unit, command.Slot);
+            if (command.Type == CommandType.Practise)
+                return world.Practice != null && world.Practice.Grant(world, unit, command.Slot);
             if (unit.IsDead)
                 return false; // the dead give no orders, but may shop
 

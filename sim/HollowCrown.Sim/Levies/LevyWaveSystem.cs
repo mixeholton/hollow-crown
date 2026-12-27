@@ -48,6 +48,7 @@ namespace HollowCrown.Sim.Levies
 
         public void Tick(World world)
         {
+            if (world.Practice is { HasLevies: false }) return;
             long elapsed = world.Tick - _firstTick;
             if (elapsed < 0) return;
             long wave = elapsed / _intervalTicks;

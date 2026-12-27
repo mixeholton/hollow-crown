@@ -21,7 +21,9 @@ namespace HollowCrown.Sim.Commands
         Choose,
         /// <summary>Take a role, at the shop.</summary>
         Serve,
+        /// <summary>In a practice match only: a <see cref="Setup.PracticeAsk"/>.</summary>
+        Practise,
         /// <summary>The last there is; all from <see cref="Move"/> to here travel and are recorded.</summary>
-        Last = Serve,
+        Last = Practise,
     }
 }

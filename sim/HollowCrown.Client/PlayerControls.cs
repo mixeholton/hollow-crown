@@ -254,6 +254,9 @@ namespace HollowCrown.Client
         /// <summary>Asks to play this role from now on.</summary>
         public void Serve(ClaimantRole role) => Send(Sim.Commands.Command.Serve(Me, role));
 
+        /// <summary>Asks for this in a practice match; an aim goes on, and the fallen may too.</summary>
+        public void Practise(Sim.Setup.PracticeAsk ask) => Send(Sim.Commands.Command.Practise(Me, ask));
+
         /// <summary>Which spell is in this place now, as the own panel has it; one that changes while it is aimed is aimed no more.</summary>
         public void Hold(int place, AbilityDefinition? spell)
         {

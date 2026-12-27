@@ -119,6 +119,8 @@ namespace HollowCrown.Client
         public uint Room { get; set; }
         /// <summary>Who shall play the seats left over in a match this opens.</summary>
         public BotTier Bots { get; set; } = BotTier.Medium;
+        /// <summary>One this opens is for practice, against dummies.</summary>
+        public bool Practice { get; set; }
         /// <summary>The Claimant this client plays, once joined.</summary>
         public UnitId Claimant { get; private set; }
         /// <summary>The seat's token: given in the welcome, and what takes the seat back after a drop. 0 until then for a first join.</summary>
@@ -184,7 +186,7 @@ namespace HollowCrown.Client
         {
             if (State != ClientState.Connecting) return;
             Trouble = ConnectTrouble.None;
-            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token, Session = Id, Room = Room, Bots = Bots };
+            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token, Session = Id, Room = Room, Bots = Bots, Practice = Practice };
             _writer.Reset();
             hello.Write(_writer);
             Send(reliable: true);
@@ -425,7 +427,7 @@ namespace HollowCrown.Client
         public bool Queue(in Command command)
         {
             if (command.Type == CommandType.None || command.Type > CommandType.Last) return false;
-            if ((command.Type == CommandType.Buy || command.Type == CommandType.Sell || command.Type == CommandType.LevelUp || command.Type == CommandType.Choose || command.Type == CommandType.Serve) && command.Slot < 0)
+            if ((command.Type == CommandType.Buy || command.Type == CommandType.Sell || command.Type == CommandType.LevelUp || command.Type == CommandType.Choose || command.Type == CommandType.Serve || command.Type == CommandType.Practise) && command.Slot < 0)
                 return false;
             if (_openCount == _open.Length) return false;
             _open[_openCount++] = command;

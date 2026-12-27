@@ -49,7 +49,7 @@ public class HomePageTests
     {
         SeatMemory memory = Memory();
         ClientSession session = _loop.Join(TeamId.Team1, 0, Wire, wish.Token);
-        (session.Room, session.Bots) = (wish.Room, wish.Bots);
+        (session.Room, session.Bots, session.Practice) = (wish.Room, wish.Bots, wish.Practice);
         memory.Keep(session);
         _loop.Pump();
         memory.Keep(session);
@@ -120,6 +120,17 @@ public class HomePageTests
         Assert.That((page.Waits, page.Message, page.Code, page.MayJoin), Is.EqualTo((false, "Full", "BCDFG", true)));
         page.Erase();
         Assert.That(page.Message, Is.Empty, "read, and answered");
+    }
+
+    [Test]
+    public void One_opens_a_match_to_practise_in()
+    {
+        HomePage page = Page();
+        MatchWish wish = page.Practise()!.Value;
+        Assert.That((wish.Practice, wish.Room, wish.Token, page.Waits, page.Message, page.Practise()), Is.EqualTo((true, 0u, 0UL, true, "Opening a practice match", (MatchWish?)null)));
+        Assert.That((Page().Open()!.Value.Practice, Typed(Page(), "BCDFG").Join()!.Value.Practice), Is.EqualTo((false, false)));
+        var (mine, _) = Go(wish);
+        Assert.That(_lobby.Find(mine.Room)!.IsPractice, Is.True);
     }
 
     [Test]

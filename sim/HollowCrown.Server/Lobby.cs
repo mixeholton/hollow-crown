@@ -180,9 +180,9 @@ namespace HollowCrown.Server
             uint code;
             do code = 1 + (uint)RandomNumberGenerator.GetInt32((int)RoomCode.Last);
             while (Find(code) != null);
-            var room = new Room(_content, _transport, _options, code, _hello.Bots, (ulong)RandomNumberGenerator.GetInt32(int.MaxValue), what => Log(code, what));
+            var room = new Room(_content, _transport, _options, code, _hello.Bots, _hello.Practice, (ulong)RandomNumberGenerator.GetInt32(int.MaxValue), what => Log(code, what));
             _rooms.Add(room);
-            Log(code, $"opened, {_hello.Bots} bots");
+            Log(code, _hello.Practice ? "opened for practice" : $"opened, {_hello.Bots} bots");
             return room;
         }
 

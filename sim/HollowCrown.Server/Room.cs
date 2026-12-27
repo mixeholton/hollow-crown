@@ -18,7 +18,7 @@ namespace HollowCrown.Server
         private Task<MatchServer>? _making;
         private double _empty, _over;
 
-        internal Room(GameContent content, IServerTransport transport, LobbyOptions options, uint code, BotTier bots, ulong seed, Action<string> log)
+        internal Room(GameContent content, IServerTransport transport, LobbyOptions options, uint code, BotTier bots, bool practice, ulong seed, Action<string> log)
         {
             _content = content;
             _transport = transport;
@@ -26,12 +26,15 @@ namespace HollowCrown.Server
             _log = log;
             Code = code;
             Bots = bots;
-            _choosing = new ChoosingServer(content, transport, new ChoosingOptions { TeamSize = options.TeamSize, Seed = seed, Room = code });
+            IsPractice = practice;
+            _choosing = new ChoosingServer(content, transport, new ChoosingOptions { TeamSize = practice ? PracticeGround.TeamSize : options.TeamSize, Seed = seed, Room = code });
         }
 
         public uint Code { get; }
         /// <summary>Who plays the seats nobody holds, as the opener asked.</summary>
         public BotTier Bots { get; }
+        /// <summary>Nobody does: it is for practice, with dummies in them.</summary>
+        public bool IsPractice { get; }
         /// <summary>The match, once everybody has chosen.</summary>
         public MatchServer? Match { get; private set; }
         public int Players => Match?.Players ?? _choosing.Players;
@@ -75,7 +78,9 @@ namespace HollowCrown.Server
             if (_making == null && _choosing.IsDone)
             {
                 MatchConfig config = _choosing.Config();
-                _making = Task.Run(() => new MatchServer(_content, config, _transport, _options.Match(Bots)));
+                ServerOptions options = _options.Match(Bots);
+                options.Practice |= IsPractice;
+                _making = Task.Run(() => new MatchServer(_content, config, _transport, options));
             }
             if (_making == null || !_making.IsCompleted) return;
             Match = _making.GetAwaiter().GetResult();

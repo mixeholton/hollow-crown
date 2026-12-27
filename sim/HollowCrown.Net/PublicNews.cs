@@ -49,6 +49,10 @@ namespace HollowCrown.Net
         /// <summary>When the Crown appears; 0 without a Crown.</summary>
         public long CrownSpawnTick { get; private set; }
         public TeamId CrownHolder { get; private set; }
+        /// <summary>This is a practice match, and how it is set (<see cref="Sim.Setup.PracticeGround"/>).</summary>
+        public bool IsPractice { get; private set; }
+        public bool NoCooldowns { get; private set; }
+        public bool HasLevies { get; private set; }
 
         private static int Check(int index, int count) =>
             (uint)index < (uint)count ? index : throw new ArgumentOutOfRangeException(nameof(index));
@@ -80,11 +84,17 @@ namespace HollowCrown.Net
             CrownHolder = HasCrown ? news.CrownHolder : TeamId.Neutral;
         }
 
+        internal void Capture(Sim.Setup.PracticeGround? practice) =>
+            (IsPractice, NoCooldowns, HasLevies) = (practice != null, practice?.NoCooldowns ?? false, practice?.HasLevies ?? false);
+
         /// <summary>A tick as the wire carries it (a match never comes near the bound).</summary>
         private static long Tick(long tick) => Math.Min(uint.MaxValue, tick); // never negative
 
         internal void Write(BitWriter w)
         {
+            w.WriteBool(IsPractice);
+            if (IsPractice) w.WriteBool(NoCooldowns);
+            if (IsPractice) w.WriteBool(HasLevies);
             w.WriteRanged(PitCount, 0, MatchNews.MaxPits);
             for (int i = 0; i < PitCount; i++)
             {
@@ -139,6 +149,9 @@ namespace HollowCrown.Net
         /// <summary>Reads what <see cref="Write"/> wrote; on a malformed message the reader turns bad, and the caller keeps nothing.</summary>
         internal void Read(BitReader r)
         {
+            IsPractice = r.ReadBool();
+            NoCooldowns = IsPractice && r.ReadBool();
+            HasLevies = IsPractice && r.ReadBool();
             PitCount = r.ReadRanged(0, MatchNews.MaxPits);
             for (int i = 0; i < PitCount; i++)
             {
@@ -170,6 +183,7 @@ namespace HollowCrown.Net
         public bool ContentEquals(PublicNews other)
         {
             if (other == null) throw new ArgumentNullException(nameof(other));
+            if (IsPractice != other.IsPractice || NoCooldowns != other.NoCooldowns || HasLevies != other.HasLevies) return false;
             if (PitCount != other.PitCount || CampCount != other.CampCount || BulwarkCount != other.BulwarkCount ||
                 HasCrown != other.HasCrown || CrownSpawnTick != other.CrownSpawnTick || CrownHolder != other.CrownHolder) return false;
             for (int i = 0; i < PitCount; i++)
@@ -188,6 +202,7 @@ namespace HollowCrown.Net
 
         internal void CopyFrom(PublicNews other)
         {
+            (IsPractice, NoCooldowns, HasLevies) = (other.IsPractice, other.NoCooldowns, other.HasLevies);
             PitCount = other.PitCount;
             Array.Copy(other._pits, _pits, PitCount);
             CampCount = other.CampCount;

@@ -37,12 +37,12 @@ public class HandshakeTests
         Assert.That(withToken, Is.LessThanOrEqualTo(Hello.MaxBytes));
         Assert.That(back.TryRead(new BitReader(b, withToken)), Is.True);
         Assert.That((back.Token, back.Session), Is.EqualTo((0x8000_0000_0000_0001UL, 0xDEAD_BEEFu)));
-        Assert.That((back.Room, back.Bots), Is.EqualTo((0u, BotTier.Medium)));
-        (hello.Room, hello.Bots) = (RoomCode.Last, BotTier.Hard);
+        Assert.That((back.Room, back.Bots, back.Practice), Is.EqualTo((0u, BotTier.Medium, false)));
+        (hello.Room, hello.Bots, hello.Practice) = (RoomCode.Last, BotTier.Hard, true);
         b = Bytes(hello.Write, out n);
         Assert.That(n, Is.LessThanOrEqualTo(Hello.MaxBytes));
         Assert.That(back.TryRead(new BitReader(b, n)), Is.True);
-        Assert.That((back.Room, back.Bots, back.Session), Is.EqualTo((RoomCode.Last, BotTier.Hard, 0xDEAD_BEEFu)));
+        Assert.That((back.Room, back.Bots, back.Practice, back.Session), Is.EqualTo((RoomCode.Last, BotTier.Hard, true, 0xDEAD_BEEFu)));
     }
 
     [Test]

@@ -7,6 +7,8 @@
 # names: a window for each. Bots are easy unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
 #   tools/play.sh --lobby [--two] [--check]   the game's start page and a server of private matches: open one against
 #                           bots or for friends, or join one by its code; two windows to try both. Bots are chosen there
+#   tools/play.sh --practice [CLAIMANT] [--check]   alone against dummies, to try somebody: levels, gold and no cooldowns
+#                           for the asking. Nothing of it is kept
 #   tools/play.sh --film [FILE] [--check]   no match but one that was played, to look at again: the newest in playtests/, or
 #                           this file. Those the game keeps itself are in the game: --lobby, Your matches
 #   tools/play.sh ... --bad   the same over a bad connection: 60 to 110 ms each way, and 5 of 100 messages lost
@@ -19,14 +21,15 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=()
-usage() { sed -n '4,18p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=() practice=0
+usage() { sed -n '4,20p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
     --check) check=1; port=7771; shift ;;
     --two) two=1; shift ;;
     --lobby) lobby=1; shift ;;
+    --practice) practice=1; shift ;;
     --film) film=newest; shift
       case "${1:-}" in *.hcr) film=$1; shift ;; esac ;;
     --set) [ $# -ge 2 ] || usage; sets+=("$2"); shift 2 ;;
@@ -41,6 +44,7 @@ case "$bots" in easy|medium|hard) ;; *) usage ;; esac
 [ ${#seats[@]} -le 2 ] || usage
 [ "$two" -eq 0 ] || [ ${#seats[@]} -eq 0 ] || usage # with names there are as many windows as names
 [ "$lobby" -eq 0 ] || { [ ${#seats[@]} -eq 0 ] && [ -z "$measure" ]; } || usage # who they are is chosen in the game
+[ "$practice" -eq 0 ] || { [ "$lobby" -eq 0 ] && [ -z "$measure$film" ]; } || usage # the start page has a button for it
 [ -z "$measure" ] || [ ${#seats[@]} -gt 0 ] || seats=(vesper)
 if [ ${#seats[@]} -eq 0 ]; then
   # who they are is chosen in the game; a check chooses these by itself
@@ -95,7 +99,7 @@ if [ -n "$film" ]; then # no server: the game plays it again by itself
 fi
 seed=$(( $(date +%s) % 100000 ))
 if [ "$choose" -eq 1 ]; then who=(--choose 0) up='^choosing: '; else who=(--pick "$(IFS=,; echo "${seats[*],,}")") up='^seats: '; fi
-if [ -n "$measure" ]; then kept=(--fight); else kept=(--replay "$(windows "$root/$name.hcr")"); fi
+if [ -n "$measure" ]; then kept=(--fight); elif [ "$practice" -eq 1 ]; then kept=(--practice); else kept=(--replay "$(windows "$root/$name.hcr")"); fi
 serve=(--bots "$bots" --wait "${#seats[@]}" "${who[@]}" --seed "$seed" "${kept[@]}")
 [ "$lobby" -eq 0 ] || serve=(--lobby 4) up='^server: private'
 serve+=("${bad[@]}")
@@ -150,6 +154,7 @@ play() {
   for i in "${pids[@]}"; do wait "$i" || code=$?; done
 }
 if [ "$lobby" -eq 1 ]; then echo "private matches: open one in the game, or join one by its code. Alt+F4 leaves the game."
+elif [ "$practice" -eq 1 ]; then echo "practice, alone against dummies. Alt+F4 leaves the game."
 elif [ "$choose" -eq 1 ]; then echo "a 5v5 with $bots bots: choose your Claimant in the game. Alt+F4 leaves it."
 else echo "a 5v5 with $bots bots, you as ${seats[*]}. Alt+F4 leaves the game."; fi
 play

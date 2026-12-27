@@ -140,7 +140,7 @@ public class MatchFactoryTests
             .Where(t => typeof(ISimSystem).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract).ToArray();
         Type[] registered = MatchFactory.Systems(Content()).Select(sys => sys.GetType()).ToArray();
         Assert.That(registered, Is.Unique);
-        Assert.That(registered, Is.EquivalentTo(all.Where(t => t != typeof(TeamFight))), "a new system must be added to MatchFactory.Systems (the staged fight is never part of a match)");
+        Assert.That(registered, Is.EquivalentTo(all.Where(t => t != typeof(TeamFight) && t != typeof(PracticeGround))), "a new system must be added to MatchFactory.Systems (the staged fight and practice are never part of a match)");
     }
 
     [Test]

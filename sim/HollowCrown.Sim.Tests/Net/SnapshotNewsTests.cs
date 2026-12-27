@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Net;
 using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Combat;
+using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Setup;
@@ -30,6 +31,7 @@ public class SnapshotNewsTests
     /// <summary>The news part alone, for a message whose score is written after it.</summary>
     internal static void WriteEmptyNews(BitWriter w)
     {
+        w.WriteBool(false); // no practice
         w.WriteRanged(0, 0, MatchNews.MaxPits);
         w.WriteRanged(0, 0, MatchNews.MaxCamps);
         w.WriteRanged(0, 0, MatchNews.MaxBulwarks);
@@ -65,6 +67,31 @@ public class SnapshotNewsTests
         var back = new Snapshot();
         Assert.That(back.TryRead(new BitReader(buffer, writer.ByteCount), Wire), Is.True);
         return back.News;
+    }
+
+    [Test]
+    public void A_practice_match_tells_how_it_is_set_and_no_other_does()
+    {
+        var before = new Snapshot();
+        var after = new Snapshot();
+        World world = PracticeGround.Create(Content, MatchConfig.Standard(3, 1)).World;
+        UnitId me = default;
+        foreach (Unit u in world.Units) if (u.Role == UnitRole.Claimant) me = u.Id;
+        var match = MatchFactory.Create(Content, MatchConfig.Standard(1, 1));
+        PublicNews none = Told(match.World, TeamId.Team1), some = Told(world, TeamId.Team2);
+        Assert.That((none.IsPractice, none.NoCooldowns, none.HasLevies), Is.EqualTo((false, false, false)));
+        Assert.That((some.IsPractice, some.NoCooldowns, some.HasLevies), Is.EqualTo((true, false, false)));
+        foreach (var (ask, ready, levies) in new[] { (PracticeAsk.CooldownsOff, true, false), (PracticeAsk.LeviesOn, true, true), (PracticeAsk.CooldownsOn, false, true), (PracticeAsk.LeviesOff, false, false) })
+        {
+            before.Capture(world, TeamId.Team1, Wire);
+            world.Commands.Enqueue(Command.Practise(me, ask));
+            new CommandSystem().Tick(world);
+            after.Capture(world, TeamId.Team1, Wire);
+            Assert.That(after.News.ContentEquals(before.News), Is.False, $"{ask}: a delta must say it");
+            PublicNews told = Told(world, TeamId.Team1);
+            Assert.That((told.IsPractice, told.NoCooldowns, told.HasLevies), Is.EqualTo((true, ready, levies)), ask.ToString());
+            Assert.That(told.ContentEquals(after.News), Is.True);
+        }
     }
 
     /// <summary>The news <paramref name="team"/> may be told, straight from the server's MatchNews.</summary>
@@ -169,6 +196,9 @@ public class SnapshotNewsTests
     /// <summary>A news section by hand: every field set, <paramref name="change"/> picks one to set otherwise.</summary>
     private static void WriteNews(BitWriter w, string change)
     {
+        w.WriteBool(change != "practice");
+        if (change != "practice") w.WriteBool(change == "cooldowns");
+        if (change != "practice") w.WriteBool(change != "levies");
         w.WriteRanged(2, 0, MatchNews.MaxPits);
         w.WriteBool(true); // pit 0 up, its Gaoler slot 7 generation 1 (or 2)
         w.WriteVarUInt(change == "pit tick" ? 15_000u : 14_400u);
@@ -240,9 +270,10 @@ public class SnapshotNewsTests
         Assert.That((n.Alive(TeamId.Team1), one.Gaolers, one.Until(2), one.UntilLast, one.Hounds(1), one.AllHounds), Is.EqualTo((4, 1, 9_000L, 9_000L, 2, 2)));
         Assert.That((n.Alive(TeamId.Team2), two.Gaolers, two.UntilLast, two.Hounds(1), two.AllHounds), Is.EqualTo((5, 0, 0L, 1, 1)));
         Assert.That((n.HasCrown, n.CrownSpawnTick, n.CrownHolder), Is.EqualTo((true, 36_000L, TeamId.Team1)));
+        Assert.That((n.IsPractice, n.NoCooldowns, n.HasLevies), Is.EqualTo((true, false, true)));
 
         var buffer = new byte[256];
-        foreach (string change in new[] { "pit tick", "gaoler", "pit up", "camp up", "camp tick", "standing", "alive", "which", "elder", "gaolers", "hounds", "until", "crown tick", "holder" })
+        foreach (string change in new[] { "pit tick", "gaoler", "pit up", "camp up", "camp tick", "standing", "alive", "which", "elder", "gaolers", "hounds", "until", "crown tick", "holder", "practice", "cooldowns", "levies" })
         {
             Snapshot other = Forged(10, change);
             Assert.That((other.News.ContentEquals(was.News), other.ContentEquals(was)), Is.EqualTo((false, false)), change);
@@ -265,6 +296,7 @@ public class SnapshotNewsTests
         Assert.That((k.Boons(TeamId.Team1).ContentEquals(one), k.Boons(TeamId.Team2).ContentEquals(two), one.ContentEquals(two)), Is.EqualTo((true, true, false)));
         Assert.That((k.Pit(0).Which, k.Pit(0).IsElder, k.Alive(TeamId.Team1), k.Alive(TeamId.Team2), k.HasCrown, k.CrownSpawnTick, k.CrownHolder),
             Is.EqualTo((2, true, 4, 5, true, 36_000L, TeamId.Team1)));
+        Assert.That((k.IsPractice, k.NoCooldowns, k.HasLevies), Is.EqualTo((true, false, true)));
     }
 
     [Test]

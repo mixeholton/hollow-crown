@@ -30,8 +30,10 @@ namespace HollowCrown.Net
         /// 24: choosing a Claimant before the match (<see cref="Choosing"/>, <see cref="Choice"/>).
         /// 25: private matches: a hello names a <see cref="RoomCode"/>, the choosing says it and one's own seat, which one may
         /// change (<see cref="SeatWish"/>).
+        /// 29: practice matches: a hello may ask for one, the public news tell how it is set, and its orders
+        /// (<see cref="Sim.Commands.CommandType.Practise"/>).
         /// </summary>
-        public const uint Version = 28;
+        public const uint Version = 29;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;
@@ -85,6 +87,8 @@ namespace HollowCrown.Net
         public uint Room { get; set; }
         /// <summary>Who shall play the seats left over in a room this opens.</summary>
         public BotTier Bots { get; set; } = BotTier.Medium;
+        /// <summary>A room this opens is for practice (<see cref="PracticeGround"/>): dummies in the seats left over, no bots.</summary>
+        public bool Practice { get; set; }
 
         public bool Write(BitWriter w)
         {
@@ -98,6 +102,7 @@ namespace HollowCrown.Net
             w.WriteBits(Session, 32);
             w.WriteRanged((int)Room, 0, (int)RoomCode.Last);
             w.WriteRanged((int)Bots, 0, (int)BotTier.Hard);
+            w.WriteBool(Practice);
             return !w.Overflowed;
         }
 
@@ -117,7 +122,9 @@ namespace HollowCrown.Net
             uint session = r.ReadBits(32);
             int room = r.ReadRanged(0, (int)RoomCode.Last);
             int bots = r.ReadRanged(0, (int)BotTier.Hard);
+            bool practice = r.ReadBool();
             if (!Handshake.Ends(r)) return false;
+            Practice = practice;
             Session = session;
             Room = (uint)room;
             Bots = (BotTier)bots;

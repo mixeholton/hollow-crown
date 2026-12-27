@@ -51,6 +51,7 @@ namespace HollowCrown.Sim
             WriteLong(world.SiegeUntilTick(TeamId.Team1));
             WriteLong(world.SiegeUntilTick(TeamId.Team2));
             WriteBoons(world.Boons);
+            if (world.Practice != null) WritePractice(world.Practice);
             WriteInt(world.Navigation?.Revision ?? -1);
             WriteInt(world.Units.Count);
 

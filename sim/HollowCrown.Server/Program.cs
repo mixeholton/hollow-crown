@@ -15,7 +15,7 @@ namespace HollowCrown.Server
     {
         public const string Usage =
             "usage: [--port N] [--size 1|3|5] [--seed N] [--no-bots] [--bots easy|medium|hard] [--pick CLAIMANT,... | --choose SECONDS] [--wait PLAYERS] [--ticks N] [--fast]\n" +
-            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input] [--fight]\n" +
+            "       [--replay FILE] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input] [--fight | --practice]\n" +
             "       or, for private matches that players open and join by a code: --lobby ROOMS [--port N] [--size 1|3|5] [--latency MIN-MAX] [--loss PERCENT] [--stats-every SECONDS] [--content DIR] [--stop-on-input]";
 
         public sealed class Options
@@ -46,6 +46,8 @@ namespace HollowCrown.Server
             public int Lobby;
             /// <summary>One fight in the middle that never ends, to measure the game by, not to play.</summary>
             public bool Fight;
+            /// <summary>A match to try a Claimant in, against dummies (<see cref="PracticeGround"/>): the picks are the players', in their order.</summary>
+            public bool Practice;
             /// <summary>Seconds of match time between bandwidth lines (0: only the summary at the end).</summary>
             public int StatsEvery = 60;
         }
@@ -69,7 +71,7 @@ namespace HollowCrown.Server
             MatchConfig config;
             try
             {
-                config = MatchConfig.WithPicks(content, o.Size, o.Seed, o.Picks);
+                config = o.Practice ? Practising(content, o) : MatchConfig.WithPicks(content, o.Size, o.Seed, o.Picks);
             }
             catch (ArgumentException e)
             {
@@ -178,7 +180,17 @@ namespace HollowCrown.Server
             Bots = o.Bots ? (unit, seat, phase) => new UtilityBot(unit, seat, phase, BotProfile.For(o.Tier)) : (BotMatch.Factory?)null,
             WaitForPlayers = o.Choose < 0 ? o.Wait : 0, // whoever chose is in
             Fight = o.Fight,
+            Practice = o.Practice,
         };
+
+        /// <summary>The players in the first seats, a side each in turn, and dummies of the whole roster in the others.</summary>
+        public static MatchConfig Practising(GameContent content, Options o)
+        {
+            if (o.Picks.Length > 2 * o.Size) throw new ArgumentException($"a practice match has {2 * o.Size} seats");
+            string?[][] teams = { new string?[o.Size], new string?[o.Size] };
+            for (int i = 0; i < o.Picks.Length; i++) teams[i % 2][i / 2] = MatchConfig.Named(content, o.Picks[i]).Id;
+            return Lineup.Fill(content, o.Seed, teams[0], teams[1]);
+        }
 
         /// <summary>
         /// "seats: brakka 1-1, mordaunt 1-2, ...": who sits where, as the game's -hc-seat takes it (tools/play.sh reads it).
@@ -206,6 +218,7 @@ namespace HollowCrown.Server
                     case "--fast": o.Fast = true; continue;
                     case "--stop-on-input": o.StopOnInput = true; continue;
                     case "--fight": o.Fight = true; continue;
+                    case "--practice": o.Practice = true; continue;
                 }
                 if (i + 1 >= args.Length) throw new ArgumentException($"{flag} needs a value");
                 string value = args[++i];
@@ -251,7 +264,9 @@ namespace HollowCrown.Server
             }
             if (o.Choose >= 0 && o.Picks.Length > 0) throw new ArgumentException("--pick chooses for the players, --choose lets them: not both");
             if (o.Fight && o.Replay != null) throw new ArgumentException("--fight cannot be recorded: no replay plays it again");
-            if (o.Lobby > 0 && (o.Choose >= 0 || o.Picks.Length > 0 || o.Wait > 0 || o.Fight || o.Fast || o.Replay != null))
+            if (o.Practice && (o.Fight || o.Replay != null)) throw new ArgumentException("--practice is no fight and cannot be recorded");
+            if (o.Practice) o.Size = PracticeGround.TeamSize;
+            if (o.Lobby > 0 && (o.Choose >= 0 || o.Picks.Length > 0 || o.Wait > 0 || o.Fight || o.Practice || o.Fast || o.Replay != null))
                 throw new ArgumentException("--lobby takes only --port, --size, --latency, --loss, --stats-every, --content and --stop-on-input: the players decide the rest");
             if (o.Wait > 2 * o.Size) throw new ArgumentException($"--wait {o.Wait}: a {o.Size}v{o.Size} has {2 * o.Size} seats");
             return o;

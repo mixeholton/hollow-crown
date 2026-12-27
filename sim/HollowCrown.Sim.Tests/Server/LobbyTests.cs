@@ -46,10 +46,10 @@ public class LobbyTests
             });
         }
 
-        public ClientSession Come(uint room = 0, TeamId team = TeamId.Team1, int pick = 0, ulong token = 0, BotTier bots = BotTier.Medium)
+        public ClientSession Come(uint room = 0, TeamId team = TeamId.Team1, int pick = 0, ulong token = 0, BotTier bots = BotTier.Medium, bool practice = false)
         {
             ClientSession s = Loop.Join(team, pick, Wire, token);
-            (s.Room, s.Bots) = (room, bots);
+            (s.Room, s.Bots, s.Practice) = (room, bots, practice);
             _all.Add(s);
             Loop.Pump();
             return s;
@@ -116,6 +116,19 @@ public class LobbyTests
         Assert.That((options.Bots != null, options.RecordReplay, options.SendRecording), Is.EqualTo((true, true, true)));
         var match = new MatchServer(Content, MatchConfig.Standard(1, 1), new Loopback(), options);
         Assert.That(match.Driver, Is.Not.Null);
+    }
+
+    [Test]
+    public void One_is_opened_for_practice_and_has_dummies_and_no_bots_and_is_never_recorded()
+    {
+        var inn = new Inn(size: 5, match: tier => new LobbyOptions().Match(tier));
+        ClientSession me = inn.Come(practice: true), other = inn.Come();
+        Assert.That((me.Choosing.TeamSize, other.Choosing.TeamSize), Is.EqualTo((PracticeGround.TeamSize, 5)), "the next is a match as ever");
+        MatchServer match = inn.Begin(me.Room, (me, "nell"))!;
+        Assert.That((match.World.Practice != null, match.Driver, match.Recording, match.TeamSize), Is.EqualTo((true, (BotDriver?)null, (Replay?)null, 3)));
+        Assert.That((Played(match, me), inn.Said[0]), Is.EqualTo(("claimant.nell", $"room {RoomCode.ToText(me.Room)}: opened for practice")));
+        MatchServer ordinary = inn.Begin(other.Room, (other, "nell"))!;
+        Assert.That((ordinary.World.Practice, ordinary.Driver != null, ordinary.Recording != null), Is.EqualTo(((PracticeGround?)null, true, true)));
     }
 
     [Test]
@@ -530,7 +543,7 @@ public class LobbyTests
     public void The_program_keeps_a_lobby_or_plays_one_match_and_not_both()
     {
         Assert.That((Program.Parse(new[] { "--lobby", "12" }).Lobby, Program.Parse(Array.Empty<string>()).Lobby), Is.EqualTo((12, 0)));
-        foreach (string[] other in new[] { new[] { "--choose", "0" }, new[] { "--pick", "nell" }, new[] { "--wait", "1" }, new[] { "--fight" }, new[] { "--fast" }, new[] { "--replay", "x" } })
+        foreach (string[] other in new[] { new[] { "--choose", "0" }, new[] { "--pick", "nell" }, new[] { "--wait", "1" }, new[] { "--fight" }, new[] { "--practice" }, new[] { "--fast" }, new[] { "--replay", "x" } })
             Assert.Throws<ArgumentException>(() => Program.Parse(new[] { "--lobby", "2" }.Concat(other).ToArray()), other[0]);
         Assert.Throws<ArgumentException>(() => Program.Parse(new[] { "--lobby", "0" }));
         Assert.That(Program.Parse(new[] { "--lobby", "2", "--loss", "1", "--latency", "1-2" }).Loss, Is.EqualTo(1), "over a bad link, though");

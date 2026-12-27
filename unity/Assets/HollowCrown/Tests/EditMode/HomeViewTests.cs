@@ -83,7 +83,7 @@ namespace HollowCrown.Tests
             Assert.That((whole.width, whole.height), Is.EqualTo((1920f, 1080f)));
             var boxes = new[]
             {
-                _view.Open, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Settings, _view.Said, _view.Message, _view.Stop, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
+                _view.Open, _view.Practice, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Settings, _view.Said, _view.Message, _view.Stop, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
                 _view.LetterBox(0), _view.LetterBox(1), _view.LetterBox(2), _view.LetterBox(3), _view.LetterBox(4),
             };
             for (int i = 0; i < boxes.Length; i++)
@@ -110,6 +110,16 @@ namespace HollowCrown.Tests
             _page.Back(Memory(), "");
             Draw();
             Assert.That(_view.Stop.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [Test]
+        public void A_match_to_practise_in_is_opened_with_a_button_of_its_own()
+        {
+            MatchWish wish = Click(_view.Practice)!.Value;
+            Assert.That((wish.Practice, wish.Room, _view.Message.text, Click(_view.Practice)), Is.EqualTo((true, 0u, "Opening a practice match", (MatchWish?)null)));
+            _page.Back(Memory(), "");
+            Draw();
+            Assert.That(Click(_view.Open)!.Value.Practice, Is.False);
         }
 
         [Test]

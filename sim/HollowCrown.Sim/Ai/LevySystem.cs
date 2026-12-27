@@ -105,7 +105,7 @@ namespace HollowCrown.Sim.Ai
             for (int i = 0; i < nearby.Count; i++)
             {
                 Unit other = nearby[i];
-                if (!Targeting.IsHostile(world, unit, other)) continue;
+                if (!Targeting.IsHostile(world, unit, other) || world.Practice?.IsDummy(other) == true) continue;
                 int rank = Rank(world, unit, other);
                 if (rank >= below || !IsOnLane(unit, other)) continue;
                 float distance = unit.EdgeDistanceTo(other);

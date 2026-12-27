@@ -41,6 +41,9 @@ namespace HollowCrown.Client
         private readonly RegaliaDefinition?[] _held = new RegaliaDefinition?[Inventory.Slots];
         private int _gold;
 
+        /// <summary>It sells wherever one stands, as the server's does in a practice match.</summary>
+        internal bool SellsEverywhere { set => _shop.SellsEverywhere = value; }
+
         internal OwnShop(GameContent content)
         {
             _shop = new Shop(content.Map, content.Regalia, content.Spells);
@@ -49,7 +52,7 @@ namespace HollowCrown.Client
             Close();
         }
 
-        /// <summary>Near the own fountain, or fallen.</summary>
+        /// <summary>Near the own fountain, or fallen; anywhere in a practice match.</summary>
         public bool IsOpen { get; private set; }
 
         /// <summary>A piece of the hunt is among those held.</summary>

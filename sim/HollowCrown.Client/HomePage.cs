@@ -7,11 +7,12 @@ namespace HollowCrown.Client
     /// <summary>What a player asks a server of private matches for.</summary>
     public readonly struct MatchWish
     {
-        public MatchWish(uint room, ulong token, BotTier bots)
+        public MatchWish(uint room, ulong token, BotTier bots, bool practice = false)
         {
             Room = room;
             Token = token;
             Bots = bots;
+            Practice = practice;
         }
 
         /// <summary>The match to join, a <see cref="RoomCode"/>; 0 opens one.</summary>
@@ -20,6 +21,8 @@ namespace HollowCrown.Client
         public ulong Token { get; }
         /// <summary>Who plays the seats left over in a match this opens.</summary>
         public BotTier Bots { get; }
+        /// <summary>The match this opens is for practice.</summary>
+        public bool Practice { get; }
     }
 
     /// <summary>
@@ -80,17 +83,20 @@ namespace HollowCrown.Client
         /// <summary>A match of the player's own; null when it is no time to ask.</summary>
         public MatchWish? Open() => Waits ? (MatchWish?)null : Go(0, "Opening a match");
 
+        /// <summary>One to try a Claimant in, against dummies.</summary>
+        public MatchWish? Practise() => Waits ? (MatchWish?)null : Go(0, "Opening a practice match", practice: true);
+
         /// <summary>The match whose code is typed: into the seat the player has there, if any, else any free one.</summary>
         public MatchWish? Join() => MayJoin && RoomCode.TryParse(Code, out uint room) ? Go(room, "Joining " + Code) : (MatchWish?)null;
 
         /// <summary>The match the game was closed in.</summary>
         public MatchWish? Return() => MayReturn ? Go(_memory.Room, "Coming back to " + Left) : (MatchWish?)null;
 
-        private MatchWish Go(uint room, string message)
+        private MatchWish Go(uint room, string message, bool practice = false)
         {
             Waits = true;
             Say(message);
-            return new MatchWish(room, room != 0 && room == _memory.Room ? _memory.Token : 0, Bots);
+            return new MatchWish(room, room != 0 && room == _memory.Room ? _memory.Token : 0, Bots, practice);
         }
 
         /// <summary>What there is to say while it waits.</summary>

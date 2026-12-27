@@ -196,6 +196,7 @@ namespace HollowCrown.Client
                 IsShown = true;
                 Id = claimant;
                 MatchSeconds = snapshot.Tick / (double)SimInfo.TicksPerSecond;
+                Shop.SellsEverywhere = snapshot.News.IsPractice;
                 Show(in v, p, afresh, v.CastingSlot(snapshot.Tick));
                 Heat(snapshot.Tick);
                 Advice.Update(snapshot, Claimant, p.Calling, claimant, Level, _regalia, Gold, p.DraughtTicks);

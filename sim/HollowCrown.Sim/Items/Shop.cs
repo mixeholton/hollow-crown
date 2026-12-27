@@ -38,9 +38,12 @@ namespace HollowCrown.Sim.Items
 
         public bool CanShop(Unit unit) => CanShop(unit.Role, unit.Team, unit.Position, unit.IsDead);
 
+        /// <summary>It sells to a Claimant wherever it stands, as in a practice match.</summary>
+        public bool SellsEverywhere { get; set; }
+
         /// <summary>Whether a unit of this role, team and place may shop now: a Claimant dead or near its own shop.</summary>
         public bool CanShop(UnitRole role, TeamId team, Vec2 position, bool isDead) =>
-            role == UnitRole.Claimant && (isDead || (team != TeamId.Neutral &&
+            role == UnitRole.Claimant && (isDead || SellsEverywhere || (team != TeamId.Neutral &&
                 Vec2.DistanceSquared(position, ShopOf(team)) <= Catalogue.ShopRange * Catalogue.ShopRange));
 
         /// <summary>The gold <paramref name="unit"/> would pay for <paramref name="regalia"/> now (components owned count).</summary>

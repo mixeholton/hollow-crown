@@ -44,7 +44,7 @@ namespace HollowCrown.View
             transport = new LiteNetClientTransport();
             memory = seats == null ? null : wish != null ? SeatMemory.OfLobby(seats, host, port) : new SeatMemory(seats, host, port, team, pick);
             var session = new ClientSession(new WireContent(content), transport, team, pick, wish != null ? wish.Value.Token : memory?.Token ?? 0);
-            if (wish is MatchWish asked) (session.Room, session.Bots) = (asked.Room, asked.Bots);
+            if (wish is MatchWish asked) (session.Room, session.Bots, session.Practice) = (asked.Room, asked.Bots, asked.Practice);
             return session;
         }
 

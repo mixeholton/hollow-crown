@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using HollowCrown.Client;
@@ -12,6 +13,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace HollowCrown.Editor
 {
@@ -146,6 +148,7 @@ namespace HollowCrown.Editor
             FieldShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             CastShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             WallShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
+            PracticeShot.Draw(content, camera, view.Materials, (name, over) => Shot(camera, 1920, 1080, name, over));
             MoteShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             PlayerCamera.Look(camera, new Vec2(110f, 64f));
             Shot(camera, 1920, 1080, "greybox-middle.png");
@@ -164,13 +167,18 @@ namespace HollowCrown.Editor
         }
 
         /// <summary>The walls raised during a match alone (tools/unity.sh shot walls).</summary>
-        public static void ShotWalls()
+        public static void ShotWalls() => Alone((content, camera, materials) => WallShot.Draw(content, camera, materials, (width, height, name) => Shot(camera, width, height, name)));
+
+        /// <summary>A practice match alone (tools/unity.sh shot practice).</summary>
+        public static void ShotPractice() => Alone((content, camera, materials) => PracticeShot.Draw(content, camera, materials, (name, over) => Shot(camera, 1920, 1080, name, over)));
+
+        private static void Alone(Action<GameContent, Camera, GreyboxMaterials> draw)
         {
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             var view = Object.FindAnyObjectByType<MapView>();
             GameContent content = ContentSource.Load();
             view.Build(content);
-            WallShot.Draw(content, Camera.main, view.Materials, (width, height, name) => Shot(Camera.main, width, height, name));
+            draw(content, Camera.main, view.Materials);
             view.Clear();
         }
 

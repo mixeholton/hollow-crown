@@ -92,7 +92,7 @@ namespace HollowCrown.Sim.Ai
             for (int i = 0; i < nearby.Count; i++)
             {
                 Unit other = nearby[i];
-                if (!Targeting.IsHostile(world, unit, other) || other.Role == UnitRole.Structure) continue;
+                if (!Targeting.IsHostile(world, unit, other) || other.Role == UnitRole.Structure || world.Practice?.IsDummy(other) == true) continue;
                 int rank = Rank(world, unit, other, range);
                 if (callForHelpOnly && rank != RankCallForHelp) continue;
                 float distance = unit.EdgeDistanceTo(other);

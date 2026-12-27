@@ -154,6 +154,22 @@ namespace HollowCrown.Sim
             }
         }
 
+        private void WritePractice(Setup.PracticeGround practice)
+        {
+            WriteInt((practice.NoCooldowns ? 1 : 0) + (practice.HasLevies ? 2 : 0));
+            for (int seat = 0; seat < 2 * Setup.PracticeGround.TeamSize; seat++)
+            {
+                practice.Read(seat, out bool plays, out Core.Vec2 spot, out Core.Vec2 at, out float health, out long changedAt);
+                WriteInt(plays ? 1 : 0);
+                WriteFloat(spot.X);
+                WriteFloat(spot.Y);
+                WriteFloat(at.X);
+                WriteFloat(at.Y);
+                WriteFloat(health);
+                WriteLong(changedAt);
+            }
+        }
+
         /// <summary>What Hugh, Nell, Osmund and Mabel brought with them.</summary>
         private void WriteWays(Unit unit)
         {

@@ -11,15 +11,12 @@ using Cursor = UnityEngine.Cursor;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// Joins a match server when the scene starts, runs the client every frame and draws its units as pooled objects under this
-    /// one, in the scene's <see cref="MapView"/> materials. Each frame the player's input goes first, against the scene as last
-    /// drawn (what the player saw when clicking), so the commands leave with this frame's input message; then the client runs,
-    /// the camera moves and everything is drawn; a click on the panel is no order. While the match gathers, the page to choose
-    /// a Claimant on lies over all of it. The pointer is kept in the window, so its edges pan. It runs on in the background: a
-    /// client that stood still would lose its connection within seconds. In a private match the server may
-    /// give a seat on the other side than was asked for: then all of it is made anew, as that side sees it. A match that
-    /// was played can be looked at again in the same way (<see cref="Watch"/>): then nothing is ordered, and after each jump
-    /// what shows the match is made anew too, but the place it is played in is not.
+    /// Joins a match server when the scene starts, runs the client every frame and draws it all. The player's input goes
+    /// first, against the scene as last drawn (what the player saw when clicking), so it leaves with this frame's message.
+    /// The pointer is kept in the window, so its edges pan. It runs on in the background: a client that stood still would
+    /// lose its connection within seconds. In a private match the server may give a seat on the other side than was asked
+    /// for: then all of it is made anew, as that side sees it. A match that was played can be looked at again (<see cref="Watch"/>):
+    /// then nothing is ordered, and each jump makes anew what shows the match, but not the place it is played in.
     /// </summary>
     public sealed class ClientRunner : MonoBehaviour
     {
@@ -63,6 +60,7 @@ namespace HollowCrown.View
         public DarkWorld? Dark { get; private set; }
         public OwnHudView? Hud { get; private set; }
         public ShopView? Shop { get; private set; }
+        public PracticeView? Practice { get; private set; }
         public UnitBarsView? Bars { get; private set; }
         public MarksView? Marks { get; private set; }
         public MiniMapView? Map { get; private set; }
@@ -160,6 +158,7 @@ namespace HollowCrown.View
             VisualElement root = _root = _document.rootVisualElement;
             Hud = new OwnHudView(root, _map);
             Shop = new ShopView(Hud.Screen, connection.Link.Hud, _map);
+            Practice = new PracticeView(Hud.Screen, _map);
             Bars = new UnitBarsView(Hud.Screen);
             Marks = new MarksView(Bars);
             Numbers = new HitNumbersView(Hud.Screen);
@@ -171,7 +170,7 @@ namespace HollowCrown.View
             Notice = new NoticeView(root);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
-            _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score);
+            _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score, Practice);
             _heard = new MatchSound(transform, content, connection.Looks, _music, _map, Settings!);
             Cursor.lockState = CursorLockMode.Confined;
         }
@@ -250,6 +249,7 @@ namespace HollowCrown.View
             if (_camera != null) Marks?.Apply(Connection.Marks);
             if (_camera != null) Numbers?.Apply(Connection.Hits, _camera);
             Shop.Apply(Connection.Link.Hud);
+            Practice?.Apply(Connection.Link.Practice, Shop.Shown || Connection.Link.Hud.IsDead);
             Map?.Apply(_camera);
             Score?.Apply(Connection.Link.Score);
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
@@ -368,7 +368,7 @@ namespace HollowCrown.View
             Map?.Dispose();
             Map = null;
             (Hud, Shop, Bars, Marks, Numbers) = (null, null, null, null, null);
-            (Score, Events, Danger, Notice, Recap) = (null, null, null, null, null);
+            (Score, Events, Danger, Notice, Recap, Practice) = (null, null, null, null, null, null);
             Marker?.Dispose();
             Marker = null;
             Aim?.Dispose();
