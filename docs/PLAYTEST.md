@@ -43,7 +43,8 @@ without. Best is to have somebody play it who does not know this kind of game, s
 **When there is no connection** the screen says why and what you can do; Escape leaves the game, or goes back to the start
 page with `--lobby`. While a match runs, a lost connection comes back by itself.
 
-**Settings.** Escape in a match, or **Settings** on the start page of `play.cmd --lobby`: volume, music, frames per second,
+**Settings.** Escape in a match, or **Settings** on the start page of `play.cmd --lobby`, where you choose your Claimant, and
+under a match you look at again: volume, size of the HUD, music, frames per second,
 resolution, camera, colours for the colour blind, and on the second side your own keys and how each ability is cast (key and
 click, on letting go, at once). The match goes on behind it. Escape again goes back; **Leave the match** is there too. If
 it runs slowly, lower the world resolution first. They are kept in `%USERPROFILE%\AppData\LocalLow`, in the game's

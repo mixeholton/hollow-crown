@@ -113,6 +113,7 @@ namespace HollowCrown.Sim.Tests.Client
             }
             Assert.That((s.Volume, s.ClearColours, s.FrameRate, s.WorldScale, s.Windowed), Is.EqualTo((1f, true, -1, 0.5f, true)));
             Assert.That((s.CameraLocked, s.PanSpeed, s.Shakes, s.QuickAttackMove, s.KeysVersion), Is.EqualTo((true, 2f, true, true, 0)));
+            Assert.That((s.HudScale, new GameSettings().HudScale), Is.EqualTo((1.2f, 1f)));
             s[Setting.EdgePan] = 0;
             Assert.That(s.PanSpeed, Is.Zero);
             s[Setting.Frames] = 1;
@@ -134,6 +135,11 @@ namespace HollowCrown.Sim.Tests.Client
             {
                 s[Setting.Sharpness] = i;
                 Assert.That($"{MathF.Round(s.WorldScale * 100f)} %", Is.EqualTo(s.ChoiceOf(Setting.Sharpness)));
+            }
+            for (int i = 0; i < GameSettings.ChoicesOf(Setting.HudSize); i++)
+            {
+                s[Setting.HudSize] = i;
+                Assert.That($"{MathF.Round(s.HudScale * 100f)} %", Is.EqualTo(s.ChoiceOf(Setting.HudSize)));
             }
             for (int i = 0; i < GameSettings.ChoicesOf(Setting.PanSpeed); i++)
             {

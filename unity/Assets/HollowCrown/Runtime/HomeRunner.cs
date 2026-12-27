@@ -224,14 +224,14 @@ namespace HollowCrown.View
             }
             if (_watches)
             {
-                if (_driver!.CancelPressed && !(match.Shop?.Shown ?? false)) Leave(match, "");
+                if (_driver!.CancelPressed && match is { Shop: { Shown: false }, Menu: { IsSetting: false } }) Leave(match, "");
                 return;
             }
             ClientSession session = match.Connection.Session;
             if (match.Menu is { Leaves: true }) Leave(match, "");
             else if (match.Menu is { Watches: true }) Again(match.Connection);
             else if (session.State == ClientState.Refused) Leave(match, match.Connection.Notice.Detail);
-            else if (_driver!.CancelPressed && (!_inside || session.State == ClientState.Choosing || match.Menu is { Report: { IsOpen: true } })) Leave(match, "");
+            else if (_driver!.CancelPressed && match.Menu is { IsSetting: false } && (!_inside || session.State == ClientState.Choosing || match.Menu is { Report: { IsOpen: true } })) Leave(match, "");
             else if (!_inside && (session.State == ClientState.Choosing || session.State == ClientState.Joined))
             {
                 _inside = true;

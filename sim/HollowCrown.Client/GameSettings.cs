@@ -6,7 +6,7 @@ using System.Text;
 namespace HollowCrown.Client
 {
     /// <summary>What the player can set besides keys; each has a few choices (<see cref="GameSettings"/>).</summary>
-    public enum Setting { Loudness, Sounds, Music, Colours, Frames, Sharpness, Window, CameraLocked, EdgePan, PanSpeed, Shake, QuickAttackMove }
+    public enum Setting { Loudness, Sounds, Music, Colours, Frames, Sharpness, Window, HudSize, CameraLocked, EdgePan, PanSpeed, Shake, QuickAttackMove }
 
     /// <summary>
     /// The player's settings (M10): the choice made in each <see cref="Setting"/>, how each ability is cast, and the keys. Kept
@@ -20,7 +20,7 @@ namespace HollowCrown.Client
 
         private static readonly string[] Tenths = { "off", "10 %", "20 %", "30 %", "40 %", "50 %", "60 %", "70 %", "80 %", "90 %", "100 %" }, Switch = { "off", "on" };
         private static readonly int[] FrameRates = { 0, 60, 120, 144, 240, -1 };
-        private static readonly float[] Scales = { 1f, 0.85f, 0.7f, 0.5f }, PanSpeeds = { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f };
+        private static readonly float[] Scales = { 1f, 0.85f, 0.7f, 0.5f }, PanSpeeds = { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f }, HudScales = { 0.8f, 0.9f, 1f, 1.1f, 1.2f };
 
         private readonly struct Row
         {
@@ -40,6 +40,7 @@ namespace HollowCrown.Client
             new Row("Frames per second", new[] { "as the screen", "60", "120", "144", "240", "no limit" }, 0, "As the screen is the smoothest. A limit keeps a laptop cool; no limit makes it warm and may tear the picture."),
             new Row("World resolution", new[] { "100 %", "85 %", "70 %", "50 %" }, 0, "Lower is softer and faster: try it if the game does not run smoothly. Words and bars stay sharp."),
             new Row("Display", new[] { "full screen", "in a window" }, 0, "A window takes three quarters of the screen."),
+            new Row("Size of the HUD", new[] { "80 %", "90 %", "100 %", "110 %", "120 %" }, 2, "Your panel, the small map, and the clock and the news at the top. Never larger than fits on your screen; under the shop, or once you have fallen, 100 % at most."),
             new Row("Locked on you at the start", Switch, 0, "Whether the camera stays on you when a match begins. A key turns it on and off in a match."),
             new Row("Moves at the screen edge", Switch, 1, "Whether the camera goes where you push the pointer. Without it, use the small map or let it follow you."),
             new Row("Speed at the edge", new[] { "50 %", "75 %", "100 %", "125 %", "150 %", "200 %" }, 2, "How fast the camera goes over the map there."),
@@ -103,6 +104,8 @@ namespace HollowCrown.Client
         /// <summary>The world's own picture, as a share of the screen's width and height.</summary>
         public float WorldScale => Scales[this[Setting.Sharpness]];
         public bool Windowed => this[Setting.Window] == 1;
+        /// <summary>How large the HUD is to be, beside how it is laid out (<see cref="HudFit"/>).</summary>
+        public float HudScale => HudScales[this[Setting.HudSize]];
         public bool CameraLocked => this[Setting.CameraLocked] == 1;
         /// <summary>The camera's speed at the edge beside the usual, 0 when it does not go there.</summary>
         public float PanSpeed => this[Setting.EdgePan] == 0 ? 0f : PanSpeeds[this[Setting.PanSpeed]];

@@ -99,10 +99,15 @@ namespace HollowCrown.View
             Button.style.right = Button.style.bottom = 0;
             right.Add(Button);
             Button.Add(ButtonText = Line("", 25, OwnHudView.Gold, bold: true));
-            Surprise = PageParts.Button(280f, 74f);
+            Surprise = PageParts.Button(156f, 74f);
             Surprise.style.left = Surprise.style.bottom = 0;
             Surprise.Add(Line("Surprise me", 20, OwnHudView.Text));
             right.Add(Surprise);
+            Settings = PageParts.Button(124f, 74f);
+            Settings.style.left = 164f;
+            Settings.style.bottom = 0;
+            Settings.Add(Line("Settings", 20, OwnHudView.Text));
+            right.Add(Settings);
             Note = Line("", 17, OwnHudView.Text);
             Note.style.position = Position.Absolute;
             Note.style.right = 0;
@@ -123,6 +128,9 @@ namespace HollowCrown.View
         public VisualElement Button { get; }
         public Label ButtonText { get; }
         public VisualElement Surprise { get; }
+        public VisualElement Settings { get; }
+        /// <summary>The last click was for the settings.</summary>
+        public bool AsksSettings { get; private set; }
         public Label Note { get; }
         /// <summary>Everybody's portrait stands there.</summary>
         public bool IsWhole => _taken == _pictures.Length;
@@ -135,6 +143,7 @@ namespace HollowCrown.View
         {
             if (driver == null) throw new ArgumentNullException(nameof(driver));
             _page.Update(session);
+            AsksSettings = false;
             int over = -1, seat = -1;
             if (Place(Screen, driver.Pointer, screenWidth, screenHeight) is Vector2 at)
             {
@@ -152,6 +161,7 @@ namespace HollowCrown.View
             if (tile >= 0) _page.Look(tile, session);
             else if (Button.worldBound.Contains(at)) _page.Press(session);
             else if (Surprise.worldBound.Contains(at)) _page.Surprise(random >> 8, session);
+            else if (Settings.worldBound.Contains(at)) AsksSettings = true;
             else Strip.Click(at, _page, session);
         }
 

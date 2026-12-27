@@ -129,9 +129,10 @@ namespace HollowCrown.Tests
             }
             view.Apply();
             RuntimePanels.Layout();
-            var boxes = new VisualElement[7 + 5];
+            var boxes = new VisualElement[7 + 6];
             for (int i = 0; i < 7; i++) boxes[i] = view.Button((FilmKey)i);
             (boxes[7], boxes[8], boxes[9], boxes[10], boxes[11]) = (view.Who, view.Rate, view.Track, view.Time, view.Hint);
+            boxes[12] = view.Settings;
             Apart(view.Bar, boxes);
             Assert.That((view.Who.text, view.Rate.text, view.Time.text, view.Note.text), Is.EqualTo(("Lady Vesper", "1 x", "0:00 of 0:40", "")));
 
@@ -149,7 +150,17 @@ namespace HollowCrown.Tests
             Click(new Vector2(track.xMax - 2f, track.center.y));
             Assert.That(view.Note.text, Does.StartWith("One moment"));
             Click(view.Bar.worldBound.min + new Vector2(3f, 3f));
-            Assert.That(deck.Film.IsWaiting, Is.True, "no button there");
+            Assert.That((deck.Film.IsWaiting, view.AsksSettings), Is.EqualTo((true, false)), "no button there");
+            Click(view.Settings.worldBound.center);
+            Assert.That(view.AsksSettings, Is.True);
+
+            Rect before = view.Bar.worldBound, note = view.Note.worldBound;
+            view.StandOver(before.yMax + FilmView.Gap + 5f);
+            RuntimePanels.Layout();
+            Assert.That(view.Bar.worldBound, Is.EqualTo(before), "there is room");
+            view.StandOver(before.yMax - 20f);
+            RuntimePanels.Layout();
+            Assert.That((view.Bar.worldBound.yMax, view.Note.worldBound.yMin - view.Bar.worldBound.yMin), Is.EqualTo((before.yMax - 20f - FilmView.Gap, note.yMin - before.yMin)));
         }
 
         [Test]

@@ -13,7 +13,7 @@ namespace HollowCrown.View
         private object? _subject;
         private int _version;
 
-        /// <param name="panel">It stands over this one, and moves with it.</param>
+        /// <param name="panel">It stands over this one, never beyond its sides, and moves and grows with it.</param>
         internal HintView(VisualElement panel)
         {
             Root = OwnHudView.Box(new VisualElement { name = "hint", pickingMode = PickingMode.Ignore }, new Color(0.07f, 0.06f, 0.09f, 0.96f), OwnHudView.Trim);
@@ -56,7 +56,8 @@ namespace HollowCrown.View
             _version = version;
             Title.text = title;
             Body.text = body;
-            Root.style.left = over.worldBound.center.x - Root.parent.worldBound.x - Root.parent.resolvedStyle.borderLeftWidth - Width / 2f;
+            float edge = Root.parent.resolvedStyle.borderLeftWidth, middle = Root.parent.WorldToLocal(over.worldBound.center).x - edge;
+            Root.style.left = Mathf.Clamp(middle - Width / 2f, 0f, Mathf.Max(0f, Root.parent.layout.width - 2f * edge - Width));
             Root.style.display = DisplayStyle.Flex;
         }
     }

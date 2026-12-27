@@ -157,6 +157,22 @@ namespace HollowCrown.Tests
             yield return Click(_runner.Choose!.Tile(maud).worldBound.center, _mouse.leftButton);
             yield return Until(5, "the server has her down", () => page.Chosen == maud);
             Assert.That((_runner.Choose.Name.text, _runner.Hud!.Shown), Is.EqualTo(("Maud", false)));
+            SettingsDoor door = _runner.Menu!.Door;
+            yield return Click(_runner.Choose.Settings.worldBound.center, _mouse.leftButton);
+            yield return Until(1, "the settings over the page", () => door.IsOpen);
+            yield return null;
+            int nell = Enumerable.Range(0, page.Count).Single(i => page[i].Definition.Id == "claimant.nell");
+            Vector2 other = _runner.Choose.Tile(nell).worldBound.center;
+            yield return Click(other, _mouse.leftButton);
+            SettingsView view = door.View!;
+            yield return Click(view.Screen, view.Keys.worldBound.center, _mouse.leftButton);
+            yield return Click(view.Screen, view.KeyBox(0).worldBound.center, _mouse.leftButton);
+            yield return Tap(_keyboard.gKey);
+            yield return Tap(_keyboard.escapeKey);
+            Assert.That((door.IsOpen, page.Chosen, page.Looked, _runner.Connection!.Session.State), Is.EqualTo((false, maud, maud, ClientState.Choosing)), "only the settings were clicked, and left");
+            yield return Until(10, "the page again", () => _runner.Choose is { IsWhole: true });
+            yield return null;
+            Assert.That((_runner.Page == page, _runner.Choose!.AbilityName(0).text), Is.EqualTo((true, "G  " + HudText.Name(page[maud].Definition.Abilities[0].Id))), "with the new key");
             yield return Click(_runner.Choose.Button.worldBound.center, _mouse.leftButton);
             yield return InTheMatch();
             Assert.That((_runner.Choose, _runner.Page), Is.EqualTo(((ChooseView?)null, (ChoosePage?)null)), "the page is gone");
@@ -350,6 +366,23 @@ namespace HollowCrown.Tests
             Assert.That((film.Tick, FindMap().Materials.Team2!.color), Is.EqualTo((stands, blue)), "whom one looks at is blue");
             yield return Until(5, "drawn at a stand", () => runner.Views!.TryGet(film.Session.Claimant, out _));
 
+            yield return Tap(_keyboard.enterKey);
+            yield return Until(5, "it goes on", () => film.Tick > stands);
+            UIDocument bar = runner.GetComponentsInChildren<UIDocument>().Single(d => d.rootVisualElement.Q("film") != null);
+            yield return Click(bar.rootVisualElement, Bar(bar, "Settings"), _mouse.leftButton);
+            SettingsDoor door = runner.Menu!.Door;
+            yield return Until(1, "the settings over the film", () => door.IsOpen);
+            yield return null;
+            yield return Click(door.View!.Screen, door.View.More(Setting.Colours).worldBound.center, _mouse.leftButton);
+            yield return Click(door.View.Screen, door.View.Less(Setting.HudSize).worldBound.center, _mouse.leftButton);
+            yield return Click(door.View.Screen, door.View.Less(Setting.HudSize).worldBound.center, _mouse.leftButton);
+            yield return Tap(_keyboard.enterKey);
+            yield return Tap(_keyboard.escapeKey);
+            Assert.That((door.IsOpen, home.Match == runner, film.IsPaused), Is.EqualTo((false, true, false)), "the keys were the settings', and Escape led only out of them");
+            yield return Until(5, "drawn in other colours", () => runner.Hud is { Shown: true } && runner.Views!.TryGet(film.Session.Claimant, out _) && runner.Hud.Panel.worldBound.width is > 800f and < 950f);
+            yield return null;
+            Assert.That((SideColours.AreClear, runner.Size!.Fit.Scale), Is.EqualTo((true, 0.8f)), "smaller: the tests' window is too narrow for larger");
+
             yield return Tap(_keyboard.escapeKey);
             yield return Until(5, "back at the list", () => home.Match == null);
             yield return null;
@@ -386,7 +419,9 @@ namespace HollowCrown.Tests
             IEnumerator On(VisualElement box) => Click(view.Screen, box.worldBound.center, _mouse.leftButton);
             yield return On(view.More(Setting.Colours));
             yield return On(view.More(Setting.CameraLocked));
-            Assert.That(runner.View!.Rig.Locked, Is.True, "at once");
+            yield return On(view.Less(Setting.HudSize));
+            yield return On(view.Less(Setting.HudSize));
+            Assert.That((runner.View!.Rig.Locked, runner.Size!.Fit.Scale), Is.EqualTo((true, 0.8f)), "at once");
             yield return On(view.Keys);
             yield return null;
             int attack = KeyTable.IndexOf(ControlBindings.AttackMove);
@@ -418,6 +453,9 @@ namespace HollowCrown.Tests
             Assert.That((_runner!.Hud!.Ability(0).Key.text, _runner.View!.Rig.Locked, SideColours.AreClear), Is.EqualTo(("G", true, true)));
             Assert.That(_warnings, Is.Empty);
         }
+
+        /// <summary>Where the button with this word is.</summary>
+        private static Vector2 Bar(UIDocument document, string word) => document.rootVisualElement.Query<Label>().Where(l => l.text == word).First().worldBound.center;
 
         /// <summary>Where the match of the page stands, for a wait that has run out.</summary>
         private string Standing()

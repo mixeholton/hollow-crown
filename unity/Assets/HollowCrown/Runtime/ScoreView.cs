@@ -33,7 +33,9 @@ namespace HollowCrown.View
     /// </summary>
     public sealed class ScoreView
     {
-        private const float NameWidth = 170f, ScoreWidth = 110f, BackWidth = 56f, TallyWidth = 52f, FromClock = 62f, Gap = 24f;
+        private const float NameWidth = 170f, ScoreWidth = 110f, BackWidth = 56f, Gap = 24f;
+        /// <summary>A tally, and how far from the middle of the screen it begins.</summary>
+        public const float TallyWidth = 52f, FromClock = 62f;
 
         private static readonly string[] Helpers = { "", "+1", "+2", "+3", "+4", "+5", "+6", "+7", "+8", "+9" };
 

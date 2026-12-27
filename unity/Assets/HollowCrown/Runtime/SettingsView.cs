@@ -19,7 +19,7 @@ namespace HollowCrown.View
 
         private static readonly (string Head, Setting[] Settings)[] LeftSide =
         {
-            ("Sound", new[] { Setting.Loudness, Setting.Sounds, Setting.Music }), ("Picture", new[] { Setting.Colours, Setting.Frames, Setting.Sharpness, Setting.Window }),
+            ("Sound", new[] { Setting.Loudness, Setting.Sounds, Setting.Music }), ("Picture", new[] { Setting.Colours, Setting.Frames, Setting.Sharpness, Setting.Window, Setting.HudSize }),
         }, RightSide =
         {
             ("Camera", new[] { Setting.CameraLocked, Setting.EdgePan, Setting.PanSpeed, Setting.Shake }), ("Orders", new[] { Setting.QuickAttackMove }),
@@ -129,8 +129,8 @@ namespace HollowCrown.View
             for (int i = 0; i < _colours.Length; i++)
             {
                 float left = Left + i * 165f;
-                _choices.Add(_colours[i] = Sized(At(new VisualElement(), left, 746), 150, 18));
-                _choices.Add(At(Line(whose[i], 16, Quiet), left, 770));
+                _choices.Add(_colours[i] = Sized(At(new VisualElement(), left, 800), 150, 18));
+                _choices.Add(At(Line(whose[i], 16, Quiet), left, 824));
             }
         }
 

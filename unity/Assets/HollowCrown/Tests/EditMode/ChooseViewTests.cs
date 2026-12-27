@@ -219,6 +219,23 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void The_settings_have_their_button_beside_the_others()
+        {
+            VisualElement[] buttons = { _view.Surprise, _view.Settings, _view.Button };
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                Rect box = buttons[i].worldBound, words = buttons[i].Q<Label>().worldBound;
+                Assert.That(words.xMin > box.xMin + 3f && words.xMax < box.xMax - 3f, Is.True, buttons[i].Q<Label>().text);
+                if (i > 0) Assert.That(box.xMin, Is.GreaterThan(buttons[i - 1].worldBound.xMax + 3f));
+            }
+            Click(_view.Surprise);
+            Assert.That(_view.AsksSettings, Is.False);
+            int wishes = _ear.Choices.Count;
+            Click(_view.Settings);
+            Assert.That((_view.AsksSettings, _ear.Choices.Count), Is.EqualTo((true, wishes)));
+        }
+
+        [Test]
         public void A_surprise_looks_at_somebody_free()
         {
             Click(_view.Surprise);

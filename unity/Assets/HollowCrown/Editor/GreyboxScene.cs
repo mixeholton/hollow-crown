@@ -187,6 +187,8 @@ namespace HollowCrown.Editor
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             foreach (string id in new[] { "claimant.wilmot", "claimant.vesper" })
                 Shot(camera, 1920, 1080, $"choose-{id.Substring(id.IndexOf('.') + 1)}.png", target => ChooseShot.Draw(content, materials, target, id));
+            foreach ((int width, string name, float wanted) in new[] { (1920, "hud-120.png", 1.2f), (1920, "hud-80.png", 0.8f), (1440, "hud-4-3.png", 1f) })
+                HudShot.Hound(content, camera, materials, over => Shot(camera, width, 1080, name, over), wanted);
             Shot(camera, 1920, 1080, "home.png", HomeShot.Draw);
             Shot(camera, 1920, 1080, "matches.png", MatchesShot.Draw);
             Shot(camera, 1920, 1080, "credits.png", CreditsShot.Draw);

@@ -210,7 +210,8 @@ namespace HollowCrown.Editor
         }
 
         /// <summary>The King's Hound just awake, as the player who stands before its lair sees it: the strip, what is said, the map's mark.</summary>
-        public static void Hound(GameContent content, Camera camera, GreyboxMaterials materials, Action<Action<RenderTexture>> shoot)
+        /// <param name="wanted">The size of the HUD the player has set.</param>
+        public static void Hound(GameContent content, Camera camera, GreyboxMaterials materials, Action<Action<RenderTexture>> shoot, float wanted = 1f)
         {
             MatchSession session = MatchFactory.Create(content, MatchConfig.Standard(5, 3));
             var wire = new WireContent(content);
@@ -261,9 +262,14 @@ namespace HollowCrown.Editor
                     {
                         var bars = new UnitBarsView(view.Screen);
                         miniMap = new MiniMapView(view.Screen, content.Map, map, fog);
-                        new ScoreView(view.Screen).Apply(new ScoreHud(content, wire));
-                        new EventsView(view.Screen).Apply(events);
+                        var tally = new ScoreView(view.Screen);
+                        tally.Apply(new ScoreHud(content, wire));
+                        var strip = new EventsView(view.Screen);
+                        strip.Apply(events);
                         RuntimePanels.Layout();
+                        new HudSize(view, miniMap, tally, strip).Apply(wanted, false);
+                        RuntimePanels.Layout();
+                        if (wanted != 1f) view.Point(view.Stats.Root.worldBound.center, hud);
                         bars.Apply(scene, camera, id, TeamId.Team1);
                         miniMap.Apply(camera);
                     });

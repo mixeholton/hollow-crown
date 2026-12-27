@@ -59,6 +59,7 @@ namespace HollowCrown.View
         public GreyedWorld? Grey { get; private set; }
         public DarkWorld? Dark { get; private set; }
         public OwnHudView? Hud { get; private set; }
+        public HudSize? Size { get; private set; }
         public ShopView? Shop { get; private set; }
         public PracticeView? Practice { get; private set; }
         public LessonsView? Lessons { get; private set; }
@@ -104,7 +105,7 @@ namespace HollowCrown.View
 
         /// <summary>How the player has the game: set before the object starts, or else read from beside the seats.</summary>
         public GameSettings? Settings { get; set; }
-        /// <summary>The settings over the match, which Escape opens, and the page at its end; null over a film.</summary>
+        /// <summary>The settings over the match, which Escape opens, and the page at its end.</summary>
         public MatchMenu? Menu { get; private set; }
 
         /// <summary>The buttons under a film; null in a match.</summary>
@@ -127,7 +128,7 @@ namespace HollowCrown.View
             Settings ??= GameSettings.Load(seats);
             ScreenSettings.Apply(Settings);
             Build(Connection, _content);
-            if (_film == null) Menu = new MatchMenu(transform, Settings, home: _wish != null);
+            Menu = new MatchMenu(transform, Settings, home: _wish != null, film: _film != null);
             if (_film == null) return;
             Deck = new FilmDeck(_content, _film);
             UIDocument bar = OwnHudView.CreateDocument(transform);
@@ -167,6 +168,7 @@ namespace HollowCrown.View
             Danger = new DangerView(Hud.Screen);
             Score = new ScoreView(Hud.Screen);
             Events = new EventsView(Hud.Screen);
+            Size = new HudSize(Hud, Map, Score, Events);
             Recap = new RecapView(Hud.Screen);
             Lessons = new LessonsView(Hud.Screen, _map, Score.FeedList);
             Notice = new NoticeView(root);
@@ -204,11 +206,12 @@ namespace HollowCrown.View
         {
             if (Connection == null || Views == null || Controls == null || Marker == null || Crown == null || Hud == null || Shop == null || _hudInput == null) return;
             Costs?.Begin();
-            double real = Time.realtimeSinceStartupAsDouble, now = _film == null ? real : Wind(_film);
-            bool set = Menu != null && Menu.Frame(Connection, Controls.Driver, Shop.Shown || Controls.Controls is { IsAiming: true });
+            bool asked = Choose is { AsksSettings: true } || _filmView is { AsksSettings: true };
+            bool set = Menu != null && Menu.Frame(Connection, Controls.Driver, Shop.Shown || Controls.Controls is { IsAiming: true }, asked);
             if (Menu is { Renews: true }) Connection.Scene.TellAgain();
             if (Menu is { Renews: true }) Turn(Connection, _content!, repaint: Menu.Door.ColoursChanged);
             if (Menu is { Leaves: true } && _wish == null) Application.Quit();
+            double real = Time.realtimeSinceStartupAsDouble, now = _film == null ? real : Wind(_film, set);
             Vec2 ground = Vec2.Zero, lean = Vec2.Zero;
             bool onGround = _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
             bool clicks = !_hudInput!.Frame(Controls!.Driver, _film == null ? Controls.Controls : null, Connection!.Link.Hud, Screen.width, Screen.height) && !set;
@@ -246,6 +249,7 @@ namespace HollowCrown.View
             Aim?.Apply(Controls.Controls?.Aim(Connection.Scene, Connection.Link.Hud, aimed, ground, lean) ?? default);
             Costs?.Lap(FramePart.World);
             Hud.Apply(Connection.Link.Hud, now);
+            Size?.Apply(Settings!.HudScale, crowded: Shop.Shown || Recap is { Shown: true });
             Danger?.Apply(Connection.Link.Hud);
             if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team, Connection.Link.Hud);
             if (_camera != null) Marks?.Apply(Connection.Marks);
@@ -266,9 +270,10 @@ namespace HollowCrown.View
         }
 
         /// <summary>A frame of a film: its buttons, its time, and everything made anew when it has jumped. The seconds it has shown so far.</summary>
-        private double Wind(Film film)
+        private double Wind(Film film, bool set)
         {
-            _filmView!.Frame(Controls!.Driver, UnityEngine.InputSystem.Keyboard.current, Screen.width, Screen.height);
+            _filmView!.Frame(Controls!.Driver, set ? null : Keyboard.current, Screen.width, Screen.height);
+            if (Hud!.Shown) _filmView.StandOver(Hud.Panel.worldBound.yMin);
             film.Advance(Time.unscaledDeltaTime);
             Time.timeScale = film.IsPaused ? 0f : film.Rate; // smoke and flames go as it goes
             if (film.Session == Connection!.Session) return film.Now;
@@ -290,7 +295,7 @@ namespace HollowCrown.View
         {
             bool locked = View?.Rig.Locked ?? true;
             Vec2? stood = View != null && View.Rig.IsPlaced ? View.Rig.Focus : (Vec2?)null;
-            GameObject panel = _document!.gameObject;
+            (GameObject panel, ChoosePage? page) = (_document!.gameObject, Page);
             Clear();
             panel.SetActive(false);
             Destroy(panel);
@@ -298,6 +303,7 @@ namespace HollowCrown.View
             else Strike();
             _team = connection.Link.View.Team;
             Build(connection, content);
+            Page = page; // whom the player looked at
             if (View == null) return;
             View.Rig.Locked = locked;
             if (!locked && stood is Vec2 there) View.Rig.Look(there);
@@ -321,7 +327,7 @@ namespace HollowCrown.View
         {
             Material side = _materials!.ForTeam(_team)!;
             _portraits = new ClaimantPortraits(transform, Views!, side, _team);
-            Page = new ChoosePage(_content!, new WireContent(_content!));
+            Page ??= new ChoosePage(_content!, new WireContent(_content!));
             Choose = new ChooseView(_root!, Page, _portraits, Connection!.Scene.Looks, _map!, code => GUIUtility.systemCopyBuffer = code);
         }
 
@@ -368,24 +374,10 @@ namespace HollowCrown.View
             _heard = null;
             Map?.Dispose();
             Map = null;
-            (Hud, Shop, Bars, Marks, Numbers) = (null, null, null, null, null);
+            (Hud, Size, Shop, Bars, Marks, Numbers) = (null, null, null, null, null, null);
             (Score, Events, Danger, Notice, Recap, Practice, Lessons) = (null, null, null, null, null, null, null);
-            Marker?.Dispose();
-            Marker = null;
-            Aim?.Dispose();
-            Aim = null;
-            Meant?.Dispose();
-            Meant = null;
-            Towers?.Dispose();
-            Towers = null;
-            Arcs?.Dispose();
-            Arcs = null;
-            Grey?.Dispose();
-            Grey = null;
-            Dark?.Dispose();
-            Dark = null;
-            Crown?.Dispose();
-            Crown = null;
+            foreach (System.IDisposable? made in new System.IDisposable?[] { Marker, Aim, Meant, Towers, Arcs, Grey, Dark, Crown }) made?.Dispose();
+            (Marker, Aim, Meant, Towers, Arcs, Grey, Dark, Crown) = (null, null, null, null, null, null, null, null);
             _map?.Disable();
             _map?.Dispose();
             _map = null;
