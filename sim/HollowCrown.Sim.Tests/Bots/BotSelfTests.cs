@@ -34,6 +34,7 @@ public class BotSelfTests
         if (self.Order.Type != unit.Order.Type || self.Order.Target != unit.Order.Target || self.Order.Point != unit.Order.Point) return "Order";
         if (self.Casting != unit.Casting.IsActive) return "Casting";
         if (self.CanCast != unit.CanCast(tick)) return "CanCast";
+        if (self.CanMove != unit.CanMove(tick)) return "CanMove";
         for (int slot = 0; slot < AbilitySlots.Count; slot++)
         {
             BotAbility a = self.Abilities[slot];

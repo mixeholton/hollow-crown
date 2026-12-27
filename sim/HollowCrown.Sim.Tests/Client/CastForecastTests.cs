@@ -75,6 +75,15 @@ public class CastForecastTests
     }
 
     [Test]
+    public void Rooted_nobody_waits_for_a_dash()
+    {
+        Seat("claimant.kesh");
+        _me.ApplyStatus(StatusKind.Root, default, UnitId.None, _world.Tick, 60);
+        See();
+        Assert.That((Stands(1), Stands(3)), Is.EqualTo((0, 6)));
+    }
+
+    [Test]
     public void A_cast_that_cannot_go_off_changes_nothing()
     {
         Seat("claimant.quill", learn: false);

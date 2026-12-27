@@ -46,6 +46,8 @@ namespace HollowCrown.Sim.Bots
         public bool Casting;
         /// <summary>Free to start a cast: not stunned, silenced or knocked up.</summary>
         public bool CanCast;
+        /// <summary>Not rooted either, nor behind its ballista: free to walk and to dash.</summary>
+        public bool CanMove;
         /// <summary>How far it can attack now.</summary>
         public float Reach;
 
@@ -61,6 +63,13 @@ namespace HollowCrown.Sim.Bots
         public BotAbility[] Abilities => _abilities;
         /// <summary>Its Regalia by inventory slot; null for an empty slot.</summary>
         public RegaliaDefinition?[] Regalia => _regalia;
+
+        /// <summary>Whether the ability in this slot could start now, if there is somebody to cast it at.</summary>
+        public bool IsAble(int slot, long tick)
+        {
+            BotAbility a = _abilities[slot];
+            return CanCast && a.IsLearned && a.IsReady(tick) && a.Definition!.CanPay(a.Rank, Resource, Health) && (CanMove || !a.Definition.NeedsFeet);
+        }
 
         /// <summary>Becomes a copy of <paramref name="unit"/> at <paramref name="tick"/>.</summary>
         public void CopyFrom(Unit unit, long tick)
@@ -82,6 +91,7 @@ namespace HollowCrown.Sim.Bots
             Order = unit.Order;
             Casting = unit.Casting.IsActive;
             CanCast = unit.CanCast(tick);
+            CanMove = unit.CanMove(tick);
             Reach = unit.Stats.Get(StatId.AttackRange);
             DraughtTicks = unit.Regalia.DraughtTicks(tick);
             Cask = unit.Cask.Pool;

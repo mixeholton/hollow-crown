@@ -118,7 +118,7 @@ public class ClientSelfTests
         if (c.LastAttackedAtTick != s.LastAttackedAtTick) return "last hit";
         if (c.Order.Type != s.Order.Type || c.Order.Target != s.Order.Target || c.Order.Slot != s.Order.Slot ||
             c.Order.Point != Quantize.Point(s.Order.Point)) return $"order {c.Order} vs {s.Order}";
-        if (c.Casting != s.Casting || c.CanCast != s.CanCast) return "casting";
+        if (c.Casting != s.Casting || c.CanCast != s.CanCast || c.CanMove != s.CanMove) return "casting";
         for (int a = 0; a < AbilitySlots.Count; a++)
         {
             BotAbility x = c.Abilities[a], y = s.Abilities[a];

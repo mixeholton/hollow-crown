@@ -18,6 +18,12 @@ namespace HollowCrown.Sim.Abilities
         Area Area { get; }
     }
 
+    /// <summary>An effect that can take its caster somewhere on its own feet: not while it is rooted (<see cref="Unit.CanMove"/>).</summary>
+    public interface IFootEffect : IEffect
+    {
+        bool MovesCaster { get; }
+    }
+
     /// <summary>Everything an effect needs to know about one cast.</summary>
     public readonly struct EffectContext
     {

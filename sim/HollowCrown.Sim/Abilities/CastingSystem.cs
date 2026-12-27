@@ -5,8 +5,9 @@ namespace HollowCrown.Sim.Abilities
 {
     /// <summary>
     /// Carries out casts. A cast asked for waits as the unit's <see cref="HeldCast"/>, its order going on, until the unit
-    /// is alive and may cast (not stunned, silenced or knocked up, not being displaced), has the ability learned and
-    /// off cooldown, and has the resource; after <see cref="HeldCast.WaitTicks"/>, or the end of a wind-up and as long
+    /// is alive and may cast (not stunned, silenced or knocked up, not being displaced, and not rooted if the ability
+    /// moves it: <see cref="AbilityDefinition.NeedsFeet"/>), has the ability learned and off
+    /// cooldown, and has the resource; after <see cref="HeldCast.WaitTicks"/>, or the end of a wind-up and as long
     /// again, it is dropped. Then it is the unit's order, and starts once in range. It winds up for the ability's cast
     /// time (0 = this tick) and goes off: the cost is paid, the cooldown starts and the effects run in order. A wind-up
     /// is cancelled, costing nothing, by Stop, crowd control, displacement, or the target dying. Cast or not, the unit
@@ -51,7 +52,7 @@ namespace HollowCrown.Sim.Abilities
             UnitOrder order = held.Order;
             AbilitySlot slot = unit.Abilities[order.Slot];
             AbilityDefinition? ability = slot.Definition;
-            if (ability == null || !slot.IsLearned || !slot.IsReady(tick) || !CanAct(unit, tick) || !ability.CanPay(slot.Rank, unit.Resource, unit.Health))
+            if (ability == null || !slot.IsLearned || !slot.IsReady(tick) || !CanAct(unit, ability, tick) || !ability.CanPay(slot.Rank, unit.Resource, unit.Health))
             {
                 if (tick >= held.UntilTick) unit.HeldCast = default;
                 return;
@@ -74,7 +75,7 @@ namespace HollowCrown.Sim.Abilities
             UnitOrder order = unit.Order;
             AbilitySlot slot = unit.Abilities[order.Slot];
             AbilityDefinition? ability = slot.Definition;
-            if (ability == null || !slot.IsLearned || !slot.IsReady(tick) || !CanAct(unit, tick) ||
+            if (ability == null || !slot.IsLearned || !slot.IsReady(tick) || !CanAct(unit, ability, tick) ||
                 !ability.CanPay(slot.Rank, unit.Resource, unit.Health) ||
                 !CastRules.TryResolveAim(world, unit, ability, order.Point, order.Target, out Vec2 point, out Unit? target))
             {
@@ -108,7 +109,7 @@ namespace HollowCrown.Sim.Abilities
             Unit? target = null;
             bool targetLost = ability != null && ability.Targeting.Type == TargetingType.Unit &&
                               (!world.Units.TryGet(cast.Target, out target) || target.Health <= 0f);
-            if (ability == null || !CanAct(unit, tick) || targetLost)
+            if (ability == null || !CanAct(unit, ability, tick) || targetLost)
             {
                 unit.Act = default;
                 GoOn(unit);
@@ -143,7 +144,8 @@ namespace HollowCrown.Sim.Abilities
             for (int i = 0; i < effects.Count; i++) effects[i].Apply(ctx);
         }
 
-        private static bool CanAct(Unit unit, long tick) => !unit.IsDead && unit.CanCast(tick) && !unit.Displacement.IsActive;
+        private static bool CanAct(Unit unit, AbilityDefinition ability, long tick) =>
+            !unit.IsDead && unit.CanCast(tick) && !unit.Displacement.IsActive && (!ability.NeedsFeet || unit.CanMove(tick));
 
         /// <summary>The cast is over, gone off or not: on with what comes after it.</summary>
         private static void GoOn(Unit unit)

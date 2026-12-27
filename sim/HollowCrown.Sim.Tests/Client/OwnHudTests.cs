@@ -125,7 +125,7 @@ public class OwnHudTests
                         if (!slot.IsLearned) continue;
                         float cost = slot.Definition!.Cost.At(slot.Rank);
                         if (Math.Abs(u.Resource - cost) < 1f) continue; // the wire carries whole points
-                        bool starts = slot.IsReady(tick) && !u.IsDead && u.CanCast(tick) && !u.Displacement.IsActive && u.Resource >= cost;
+                        bool starts = slot.IsReady(tick) && !u.IsDead && u.CanCast(tick) && !u.Displacement.IsActive && (u.CanMove(tick) || !slot.Definition!.NeedsFeet) && u.Resource >= cost;
                         Assert.That(a.State == AbilityState.Ready, Is.EqualTo(starts), $"{at}, slot {s} is {a.State}");
                         Assert.That(a.CooldownShare, Is.InRange(0f, 1f), at);
                         Assert.That(a.CooldownShare > 0f, Is.EqualTo(a.State == AbilityState.Cooling), at);

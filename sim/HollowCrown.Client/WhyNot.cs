@@ -95,7 +95,7 @@ namespace HollowCrown.Client
                 case AbilityState.Cooling:
                     if (ability.CooldownSeconds * SimInfo.TicksPerSecond > HeldCast.WaitTicks + 0.5f) return "Still on cooldown";
                     break; // it will be ready while the server holds it
-                case AbilityState.Blocked: return asked.What == AskedFor.Aim && hud.Barred != HudBar.Dead ? "" : Of(hud.Barred); // over, maybe, before the click
+                case AbilityState.Blocked: return asked.What == AskedFor.Aim && hud.Barred != HudBar.Dead ? "" : Of(ability.Barred); // over, maybe, before the click
                 case AbilityState.NoResource: return ability.CostsHealth ? "Not enough health" : "Not enough mana";
             }
             return asked.What == AskedFor.CastAtNothing && ability.Definition != null ? At(ability.Definition.Targeting) : "";
@@ -124,6 +124,8 @@ namespace HollowCrown.Client
             HudBar.KnockUp => "You are knocked into the air",
             HudBar.Silence => "You are silenced: no abilities",
             HudBar.Moved => "Not in the middle of a dash or a push",
+            HudBar.Root => "You are rooted: nothing that moves you",
+            HudBar.Ballista => "Not until your ballista is packed up",
             _ => "",
         };
 

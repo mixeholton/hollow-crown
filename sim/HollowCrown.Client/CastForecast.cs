@@ -29,7 +29,7 @@ namespace HollowCrown.Client
         private readonly long[] _readyAt = new long[AbilitySlots.Count];
         private readonly AbilityDefinition?[] _kit = new AbilityDefinition?[AbilitySlots.Count];
         private int _resource, _health;
-        private bool _canCast;
+        private bool _canCast, _canMove;
 
         public CastForecast(GameContent content, WireContent wire)
         {
@@ -48,6 +48,7 @@ namespace HollowCrown.Client
                 _resource = v.Resource;
                 _health = v.Health;
                 _canCast = (v.Statuses & _blocking) == 0 && !p.Displaced;
+                _canMove = p.CanMove;
                 for (int s = 0; s < AbilitySlots.Count; s++)
                 {
                     _kit[s] = _kits.At(v.Archetype, s, p);
@@ -65,7 +66,7 @@ namespace HollowCrown.Client
         public int StandTicks(in Command command, long tick, Vec2 from)
         {
             AbilityDefinition? ability = AbilitySlots.IsValidSlot(command.Slot) ? _kit[command.Slot] : null;
-            if (ability == null || !_canCast) return 0;
+            if (ability == null || !_canCast || ability.NeedsFeet && !_canMove) return 0;
             int rank = _ranks[command.Slot];
             if (rank == 0 || !ability.CanPay(rank, _resource, _health) || _readyAt[command.Slot] > tick + HeldCast.WaitTicks) return 0;
 

@@ -176,6 +176,31 @@ public class WhyNotTests
     }
 
     [Test]
+    public void Rooted_or_behind_the_ballista_only_a_dash_is_barred()
+    {
+        var rig = new Rig("claimant.kesh");
+        rig.Me.ApplyStatus(StatusKind.Root, default, UnitId.None, rig.Session.World.Tick, 90);
+        rig.Pointed = rig.Foe;
+        rig.Show();
+        Assert.That((rig.Hud.Barred, rig.Hud.Ability(0).State, rig.Hud.Ability(1).State, rig.Hud.Ability(1).Barred), Is.EqualTo((HudBar.None, AbilityState.Ready, AbilityState.Blocked, HudBar.Root)));
+        Assert.That(rig.Press(1), Is.Empty, "it may be over in time");
+        rig.Show(10);
+        Assert.That((rig.Why.Text, rig.Why.Slot), Is.EqualTo(("You are rooted: nothing that moves you", 1)));
+        rig.Me.ApplyStatus(StatusKind.Stun, default, UnitId.None, rig.Session.World.Tick, 90);
+        rig.Show();
+        Assert.That(rig.Hud.Ability(1).Barred, Is.EqualTo(HudBar.Stun), "that is the greater trouble");
+
+        rig = new Rig("claimant.rook");
+        rig.Session.World.Commands.Enqueue(Command.Cast(rig.Me.Id, 3, rig.Me.Position, rig.Me.Id));
+        rig.Show(30);
+        Assert.That(rig.Me.BallistaDeployed, Is.True);
+        int recoil = Array.FindIndex(Enumerable.Range(0, 4).Select(s => rig.Me.Abilities[s].Definition!.Id).ToArray(), id => id == "rook.recoil");
+        rig.Press(recoil);
+        rig.Show(10);
+        Assert.That((rig.Why.Text, rig.Hud.Ability(3).State != AbilityState.Blocked), Is.EqualTo(("Not until your ballista is packed up", true)));
+    }
+
+    [Test]
     public void One_that_winds_up_is_on_its_way()
     {
         (string who, int slot) = Enumerable.Range(0, Content.Claimants.Count)
@@ -397,13 +422,15 @@ public class WhyNotTests
     }
 
     /// <summary>
-    /// Against the real server, over a line that takes its time, under stuns, silences and an empty purse of mana: a
+    /// Against the real server, over a line that takes its time, under stuns, silences, roots and an empty purse of mana: a
     /// press either brings the ability about, or the player is told why not. Never both, never neither.
     /// </summary>
     [TestCase("claimant.grael", 0)]
     [TestCase("claimant.quill", 30)]
     [TestCase("claimant.lenore", 60)]
     [TestCase("claimant.brakka", 60)]
+    [TestCase("claimant.kesh", 30)]
+    [TestCase("claimant.rook", 60)]
     public void Every_press_does_something_or_says_why_not(string who, int delayMs)
     {
         var loop = new Loopback { DelaySeconds = delayMs / 1000.0 };
@@ -430,7 +457,7 @@ public class WhyNotTests
         for (int n = 0; n < 100; n++)
         {
             for (int t = random.NextInt(20); t > 0; t--) Tick();
-            if (random.NextInt(5) == 0) me.ApplyStatus(random.NextInt(2) == 0 ? StatusKind.Stun : StatusKind.Silence, default, UnitId.None, server.World.Tick, 3 + random.NextInt(40));
+            if (random.NextInt(5) == 0) me.ApplyStatus(random.NextInt(3) switch { 0 => StatusKind.Stun, 1 => StatusKind.Silence, _ => StatusKind.Root }, default, UnitId.None, server.World.Tick, 3 + random.NextInt(40));
             if (random.NextInt(12) == 0) me.AddResource(-1e6f);
             if (random.NextInt(2) == 0) me.AddResource(1e6f);
             if (random.NextInt(8) == 0) me.Abilities.Learn(random.NextInt(4));

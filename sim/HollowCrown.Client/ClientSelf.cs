@@ -72,6 +72,7 @@ namespace HollowCrown.Client
             self.Order = Order(p);
             self.Casting = v.CastingSlot(tick) >= 0;
             self.CanCast = (v.Statuses & _blocking) == 0;
+            self.CanMove = p.CanMove;
             self.DraughtTicks = p.DraughtTicks;
             self.Reach = p.Stats[_reach] / (float)OwnStats.Scale;
             for (int s = 0; s < AbilitySlots.Count; s++)

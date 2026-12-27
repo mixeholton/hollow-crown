@@ -17,8 +17,9 @@ namespace HollowCrown.Sim.Abilities
     /// <c>{ "type": "Dash", "distance": 4, "speed": 20, "mode": "UpToPoint" }</c>. Moves the caster toward the aimed
     /// point or unit over time. Refused while the caster is knocked back, rooted, stunned or knocked up.
     /// </summary>
-    public sealed class DashEffect : IEffect
+    public sealed class DashEffect : IFootEffect
     {
+        public bool MovesCaster => true;
         public RankedValue Distance { get; private set; }
         public RankedValue Speed { get; private set; }
         public DashMode Mode { get; private set; }

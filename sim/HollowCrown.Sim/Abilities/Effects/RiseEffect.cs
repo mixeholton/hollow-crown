@@ -11,8 +11,9 @@ namespace HollowCrown.Sim.Abilities
     /// graves nearest to where he aimed, no further than <see cref="Range"/> from him; it is filled in, and these happen about him.
     /// Without such a grave nothing does.
     /// </summary>
-    public sealed class RiseEffect : IEffect
+    public sealed class RiseEffect : IFootEffect
     {
+        public bool MovesCaster => true;
         public RankedValue Range { get; private set; }
         public IEffect[] OnRise { get; private set; } = Array.Empty<IEffect>();
 

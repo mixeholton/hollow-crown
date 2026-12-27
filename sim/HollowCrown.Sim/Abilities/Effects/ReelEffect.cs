@@ -19,8 +19,9 @@ namespace HollowCrown.Sim.Abilities
     /// <see cref="Needs"/> of them she consumes all and the reel moves the target toward her (never past her) or
     /// her away from it; with fewer, the <see cref="Otherwise"/> effects land as a normal cast and the tethers stay.
     /// </summary>
-    public sealed class ReelEffect : IEffect
+    public sealed class ReelEffect : IFootEffect
     {
+        public bool MovesCaster => Pull == ReelPull.Self;
         public ReelPull Pull { get; private set; }
         public int Needs { get; private set; }
         public RankedValue Distance { get; private set; }

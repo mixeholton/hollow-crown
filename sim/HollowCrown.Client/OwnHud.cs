@@ -26,14 +26,14 @@ namespace HollowCrown.Client
         NoneCarried,
         /// <summary>On cooldown: <see cref="HudAbility.CooldownShare"/> of the sweep left.</summary>
         Cooling,
-        /// <summary>Dead, stunned, silenced, knocked up or being moved: nothing casts now.</summary>
+        /// <summary>Dead, stunned, silenced, knocked up or being moved, or rooted and it would move one (<see cref="HudAbility.Barred"/>).</summary>
         Blocked,
         NoResource,
         /// <summary>The server would let the cast start (the aim and the range are another matter).</summary>
         Ready,
     }
 
-    /// <summary>Why a Claimant can cast nothing now; the first that applies, top to bottom.</summary>
+    /// <summary>Why a Claimant can cast nothing now, or not this ability; the first that applies, top to bottom.</summary>
     public enum HudBar : byte
     {
         None,
@@ -43,6 +43,10 @@ namespace HollowCrown.Client
         Silence,
         /// <summary>In a dash of its own, or pushed or pulled.</summary>
         Moved,
+        /// <summary>Rooted: only what would move it (<see cref="AbilityDefinition.NeedsFeet"/>).</summary>
+        Root,
+        /// <summary>Behind its ballista, or packing it up: the same.</summary>
+        Ballista,
     }
 
     /// <summary>What a Claimant stands still for, with a bar to watch.</summary>
@@ -60,6 +64,8 @@ namespace HollowCrown.Client
     {
         public AbilityDefinition? Definition;
         public AbilityState State;
+        /// <summary>What keeps it from being cast now, whatever else does.</summary>
+        public HudBar Barred;
         public int Rank;
         /// <summary>At this rank, or at the first before it is learned; rounded up.</summary>
         public int Cost;
@@ -240,8 +246,9 @@ namespace HollowCrown.Client
             RespawnSeconds = p.RespawnTicks / (float)SimInfo.TicksPerSecond;
             Barred = Bar(in v, p.Displaced);
             Claimant = _kits.Claimant(v.Archetype);
+            HudBar feet = Barred != HudBar.None || p.CanMove ? Barred : (v.Statuses & Snapshot.StatusBit(StatusKind.Root)) != 0 ? HudBar.Root : HudBar.Ballista;
             TakeStats(p);
-            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, _kits.At(v.Archetype, s, p), p, afresh, Barred != HudBar.None, casting == s);
+            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, _kits.At(v.Archetype, s, p), p, afresh, feet, casting == s);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
             Array.Copy(p.Grown, _grown, _grown.Length);
             Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
@@ -303,7 +310,7 @@ namespace HollowCrown.Client
             return false;
         }
 
-        private HudAbility Slot(int s, AbilityDefinition? ability, ClaimantPrivate p, bool afresh, bool blocked, bool casting)
+        private HudAbility Slot(int s, AbilityDefinition? ability, ClaimantPrivate p, bool afresh, HudBar feet, bool casting)
         {
             if (ability == null) return default;
             int rank = p.Ranks[s], left = p.CooldownTicks[s];
@@ -313,6 +320,7 @@ namespace HollowCrown.Client
             var a = new HudAbility
             {
                 Definition = ability,
+                Barred = ability.NeedsFeet ? feet : Barred,
                 Rank = rank,
                 Cost = (int)MathF.Ceiling(ability.Cost.At(Math.Max(1, rank))),
                 CostsHealth = ability.CostsHealth,
@@ -323,7 +331,7 @@ namespace HollowCrown.Client
             };
             a.State = rank == 0 ? (ability.IsCarried ? AbilityState.NoneCarried : AbilityState.Unlearned)
                 : left > 0 ? AbilityState.Cooling
-                : blocked ? AbilityState.Blocked
+                : a.Barred != HudBar.None ? AbilityState.Blocked
                 : !ability.CanPay(Math.Max(1, rank), Resource, Health) ? AbilityState.NoResource
                 : AbilityState.Ready;
             return a;

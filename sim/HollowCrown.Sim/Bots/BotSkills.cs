@@ -105,7 +105,7 @@ namespace HollowCrown.Sim.Bots
             {
                 BotAbility ability = me.Abilities[slot];
                 AbilityDefinition? def = ability.Definition;
-                if (def == null || !ability.IsLearned || !ability.IsReady(tick) || !def.CanPay(ability.Rank, me.Resource, me.Health)) continue;
+                if (def == null || !me.IsAble(slot, tick)) continue;
                 if (def.CostsHealth && me.Health - def.Cost.At(ability.Rank) < BloodKept * me.MaxHealth) continue;
                 if (IsStance(def) || !IsRipe(me, def)) continue;
 
