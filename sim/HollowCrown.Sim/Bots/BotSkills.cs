@@ -112,7 +112,7 @@ namespace HollowCrown.Sim.Bots
                 switch (def.Targeting.Type)
                 {
                     case TargetingType.Self:
-                        if (distance > SelfReach(def, ability.Rank) || !OnTheLine(context, me, def, ability.Rank, target) || !HasTied(me, def, tick)) continue;
+                        if ((distance > SelfReach(def, ability.Rank) && !Baits(context, me, slot, target)) || !OnTheLine(context, me, def, ability.Rank, target) || !HasTied(me, def, tick)) continue;
                         commands.Enqueue(Command.Cast(me.Id, slot, me.Position, me.Id));
                         return true;
                     case TargetingType.Unit:
@@ -136,7 +136,7 @@ namespace HollowCrown.Sim.Bots
                         return true;
                     default: // Point and Direction: at the target
                         Vec2 aim = lead < 0 ? target.Position : Ahead(me.Position, in target, def, ability.Rank, lead);
-                        if (!ComesUp(context, me, def, ability.Rank, target) || !MayChange(context, me, def, target)) continue;
+                        if (!ComesUp(context, me, def, ability.Rank, target) || !MayChange(context, me, def, target) || HasBait(me, slot, tick)) continue;
                         if (BotBaking.IsLoaf(def) && !BotBaking.TryFind(context, me, def, out aim)) continue;
                         if (Vec2.Distance(me.Position, aim) > def.Targeting.Range) aim = AtItsDoll(context, me, def, target, aim);
                         if (IsCurtain(def)) aim = me.Position + (aim - me.Position) * 0.5f;

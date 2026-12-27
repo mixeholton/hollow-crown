@@ -434,6 +434,35 @@ public class BotSkillsTests
         Assert.That(WithOthers("pell.juggling_pin", (_, _) => { }), Is.Not.Null);
     }
 
+    private static bool Cast(MatchSession s, Unit u, int slot) => !u.Abilities[slot].IsReady(s.World.Tick);
+
+    [Test]
+    public void Pell_lays_his_box_first_and_brings_somebody_onto_it()
+    {
+        void Friend(MatchSession s, Unit me, Unit foe)
+        {
+            Spend(me, 0);
+            s.Team1[1].Position = me.Position + new Vec2(-3f, 0f);
+            s.Team2[1].Position = foe.Position + new Vec2(0f, 8f);
+        }
+        var (session, me, foe) = Fight("pell", 5, Friend);
+        Assert.That((Cast(session, me, 2), Cast(session, me, 1)), Is.EqualTo((true, false)), "the box, and then");
+        (session, me, foe) = Fight("pell", 40, Friend);
+        Assert.That((Cast(session, me, 1), foe.Statuses.Has(global::HollowCrown.Sim.Statuses.StatusKind.Stun, session.World.Tick)), Is.EqualTo((true, true)));
+        Assert.That(Vec2.Distance(foe.Position, new Vec2(103f, 64f)), Is.LessThan(1f));
+
+        (session, me, _) = Fight("pell", 40, (s, m, f) => { Spend(m, 0); s.Team2[1].Position = f.Position + new Vec2(0f, 8f); });
+        Assert.That((Cast(session, me, 1), Cast(session, me, 2)), Is.EqualTo((false, false)), "alone he keeps both");
+        (session, me, _) = Fight("pell", 40, Friend, away: 9f);
+        Assert.That((Cast(session, me, 1), Cast(session, me, 2)), Is.EqualTo((false, false)), "his trick does not reach so far");
+        (session, me, _) = Fight("pell", 40, (s, m, f) => { Friend(s, m, f); Spend(m, 1); });
+        Assert.That(Cast(session, me, 2), Is.False, "nor without the trick");
+        (session, me, _) = Fight("pell", 40, (s, m, f) => { Friend(s, m, f); Spend(m, 2); });
+        Assert.That(Cast(session, me, 1), Is.True, "without the box he does it all the same");
+        (session, me, _) = Fight("pell", 5, (s, m, f) => { Friend(s, m, f); m.AddResource(80f - m.Resource); });
+        Assert.That((Cast(session, me, 1) || me.Casting.IsActive, Cast(session, me, 2)), Is.EqualTo((true, false)), "nor with mana for one alone");
+    }
+
     [Test]
     public void Mabel_lights_her_taper_for_the_one_who_needs_it_most()
     {

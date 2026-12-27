@@ -27,15 +27,16 @@ public class BotStanceTests
     private Holder _bot = null!;
     private BotDriver _driver = null!;
 
-    /// <summary>Rook, or another, of level 6 in the middle of the map, with one enemy Claimant so far to the east who does nothing.</summary>
-    private void Stand(float away, string who = "claimant.rook")
+    /// <summary>Rook, or another, in the middle of the map, her ballista of the last rank, with one enemy Claimant so far to the east who does nothing.</summary>
+    private void Stand(float away, string who = "claimant.rook", int rank = 3)
     {
         MatchConfig config = MatchConfig.Standard(1, 3);
         config.Team1 = new[] { who };
         _session = MatchFactory.Create(MatchFactoryTests.Content(), config);
         (_me, _foe) = (_session.Team1[0], _session.Team2[0]);
         EconomySystem.GrantExperience(_me, Progression.TotalExperienceFor(6));
-        for (int slot = 0; slot <= AbilitySlots.Ultimate; slot++) _me.Abilities.Learn(slot);
+        for (int slot = 0; slot < AbilitySlots.Ultimate; slot++) _me.Abilities.Learn(slot);
+        for (int i = 0; i < rank; i++) _me.Abilities.Learn(AbilitySlots.Ultimate);
         _foe.Stats.SetBase(StatId.MaxHealth, 5000f);
         _foe.RestoreFullHealth();
         _me.Position = new Vec2(103f, 64f);
@@ -66,6 +67,16 @@ public class BotStanceTests
         if (health < 1f) _session.World.Combat.Deal(null, _me, DamageType.True, _me.Health * (1f - health));
         Run(12);
         Assert.That((_me.BallistaDeployed, _bot.Saw), Is.EqualTo((plants, plants)));
+    }
+
+    /// <summary>Of the first rank it reaches 8 m, no farther than a Bulwark.</summary>
+    [TestCase(9f, false)]
+    [TestCase(7.2f, true)]
+    public void At_first_its_reach_is_shorter_and_it_knows(float away, bool plants)
+    {
+        Stand(away, rank: 1);
+        Run(12);
+        Assert.That(_me.BallistaDeployed, Is.EqualTo(plants));
     }
 
     [Test]

@@ -171,6 +171,46 @@ namespace HollowCrown.Sim.Bots
             return true;
         }
 
+        /// <summary>
+        /// Pell's box opens a second after he has laid it, where he stood: laid while his trick is ready for
+        /// <paramref name="target"/>, it opens under whoever has come to stand there in his stead.
+        /// </summary>
+        private static bool Baits(BotContext context, BotSelf me, int box, in Sighting target)
+        {
+            if (!OpensLater(me.Abilities[box])) return false;
+            for (int slot = 0; slot < AbilitySlots.Ultimate; slot++)
+            {
+                AbilityDefinition? trick = me.Abilities[slot].Definition;
+                if (trick == null || !Changes(trick) || !HasBoth(me, box, slot, context.Tick)) continue;
+                return Vec2.Distance(me.Position, target.Position) <= trick.Targeting.Range && MayChange(context, me, trick, target);
+            }
+            return false;
+        }
+
+        /// <summary>Whether he can lay a box first: then the trick waits for it.</summary>
+        private static bool HasBait(BotSelf me, int trick, long tick)
+        {
+            if (!Changes(me.Abilities[trick].Definition!)) return false;
+            for (int slot = 0; slot < AbilitySlots.Ultimate; slot++)
+                if (OpensLater(me.Abilities[slot]) && HasBoth(me, slot, trick, tick)) return true;
+            return false;
+        }
+
+        private static bool HasBoth(BotSelf me, int box, int trick, long tick)
+        {
+            BotAbility a = me.Abilities[box], b = me.Abilities[trick];
+            return me.IsAble(box, tick) && me.IsAble(trick, tick) && me.Resource >= a.Definition!.Cost.At(a.Rank) + b.Definition!.Cost.At(b.Rank);
+        }
+
+        /// <summary>Whether it lies under its caster and does nothing for a while: time enough to be gone.</summary>
+        private static bool OpensLater(in BotAbility ability)
+        {
+            if (!ability.IsLearned) return false;
+            for (int i = 0; i < ability.Definition!.Effects.Count; i++)
+                if (ability.Definition.Effects[i] is SpawnAreaEffect { UnderCaster: true } area && area.Delay.At(ability.Rank) > 0.5f) return true;
+            return false;
+        }
+
         private static bool Changes(AbilityDefinition def)
         {
             for (int i = 0; i < def.Effects.Count; i++)

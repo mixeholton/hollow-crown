@@ -536,8 +536,14 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   at. Planted they cast only at what stands 2 m inside the reach, or the bolt throws it out. `BotSelf.Reach` is the attack range with
   everything in it, the same on the server and from a snapshot. **[Certain]** The same 200 matches: she won 58 % with it and 50 %
   without, 4.8 kills a match instead of 3.7. **[Likely]** that it helps: the wins alone could still be chance.
+  *A bait (`BotSkills.Baits`):* Pell's bots lay the box while the trick is ready, then change places, so that it opens under whoever
+  stands there now; with mana for one alone, or the box not ready, they change all the same.
   **Reading a balance run:** a Claimant's rate is against the others of its role, so a weak one lifts the rest: look at the
-  pairs. And 200 matches are few: the left side won 86, 89 and 84 of 200 in three runs, 210 of 400 in the next; and in
+  pairs. **[Certain]** Its bare rate also holds the luck of whom it was seated with: of the same 118 matches Hedda won 61 %,
+  and 56 % once everybody's strength is fitted together (a logistic model, all 50 at once, shrunk towards even). Tune by the
+  second number, and not before some 250 matches of each. **[Certain]** Between bots stone decides: over 240 matches, how often
+  a mid or a carry wins goes with its damage to structures (correlation 0.87 and 0.92). So a kit that reaches past a Bulwark's
+  8 m, or clears a wave well or not at all, weighs more than its damage. And 200 matches are few: the left side won 86, 89 and 84 of 200 in three runs, 210 of 400 in the next; and in
   900 matches cut at 8 minutes it was 0.04 +- 0.10 kills ahead.
   **Finding of M4, about whole teams going:** the crown, the Gaoler, the jungle and grouping are all built,
   tested and measured, and none makes Hard win more: every one takes bots out of lanes they then lose. Whatever
@@ -783,8 +789,8 @@ M1 to M5 are fully automatable in a cloud loop. M6+ need Unity on an attached ma
    kept in the note), `replay check FILE...` (verify.sh runs it on `replays/golden/*.hcr`; exit 1 on a difference),
    `replay rerecord FILE...` (records each again from its note; byte-identical when nothing changed, so an
    unintended rerecord shows no diff; that holds on one runtime: Linux with .NET 10 and Windows with .NET 11 record the
-   same content but gzip packs it differently, so compare unpacked). **[Certain]** Golden set: a 1v1 Medium mirror of roles (Vesper v Quill, 24:28,
-   14 KB) and a 5v5 Hard v Medium (37:17, 13,760 commands, 89 KB); checking both takes about 20 s. Every gameplay
+   same content but gzip packs it differently, so compare unpacked). **[Certain]** Golden set: a 1v1 Medium mirror of roles (Vesper v Quill, 23:36,
+   13 KB) and a 5v5 Hard v Medium (22:13, 7,145 commands, 46 KB); checking both takes about 20 s. Every gameplay
    or content change now needs `replay rerecord replays/golden/*.hcr` in the same commit.
 5. **Bot soak + invariants** (§6.3).
 6. **Network chaos tests** (§3).
@@ -1236,8 +1242,8 @@ starting points for playtests.
   otherwise light damage), R Grand Hunt (+30-50% attack speed and +1.5 m range for 6 s). A reel spends all the
   tethers; a fallback spends none. Rooted, Slip the Line is not cast (§5, free feet).
 - **Rook, the Siege Engineer** (`Deploy` effect; a stance on Rook herself, not a summoned unit): R Deploy toggles
-  a ballista. Setting up: rooted at once, +5 m attack range and +25/35/45% attack damage, but no shot may start
-  for 0.5 s. Deployed: rooted (move orders do nothing, and her own dash is not cast), firing at 10 m. Packing: the bonuses go
+  a ballista. Setting up: rooted at once, +3/4/5 m attack range and +25/35/45% attack damage, but no shot may start
+  for 0.5 s. Deployed: rooted (move orders do nothing, and her own dash is not cast), firing at 8 to 10 m (at first no farther than a Bulwark, which shoots back). Packing: the bonuses go
   at once and she can neither move nor shoot for 1.25 s; pressing again then does nothing. Death packs it.
   Two fields carry it all (`BallistaDeployed`, `BallistaReadyTick`, read by `CanMove`/`CanAttack`); no system.
   Q Bolt (skillshot with a 1.5 m knockback), W Caltrops (a 2.5 m slowing field), E Recoil (a fixed 4 m dash: her

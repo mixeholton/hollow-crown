@@ -53,7 +53,7 @@ public class ClaimantStrengthTests
 
     private static float Reach(ClaimantDefinition d)
     {
-        IEnumerable<float> deployed = d.Abilities.SelectMany(a => Inside(Kits[a.Id])).Where(e => Says(e, "type", "Deploy")).Select(e => e.GetProperty("range").GetSingle());
+        IEnumerable<float> deployed = d.Abilities.SelectMany(a => Inside(Kits[a.Id])).Where(e => Says(e, "type", "Deploy")).Select(e => e.GetProperty("range")).Select(r => r.ValueKind == JsonValueKind.Array ? r.EnumerateArray().Max(x => x.GetSingle()) : r.GetSingle());
         return Stat(d, StatId.AttackRange) + deployed.DefaultIfEmpty(0f).Max();
     }
 

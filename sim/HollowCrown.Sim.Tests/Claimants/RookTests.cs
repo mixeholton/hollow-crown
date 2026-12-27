@@ -83,11 +83,11 @@ public class RookTests
     }
 
     [Test]
-    public void Deployed_she_reaches_twice_as_far_and_hits_harder_but_cannot_shoot_while_setting_up()
+    public void Deployed_she_reaches_farther_and_hits_harder_but_cannot_shoot_while_setting_up()
     {
-        Unit far = Target(V(19, 10)); // 9 m: out of her normal 5 m reach
+        Unit far = Target(V(17.5f, 10)); // 7.5 m: out of her normal 5 m reach
         long deployed = Toggle();
-        Assert.That(_rook.Stats.Get(StatId.AttackRange), Is.EqualTo(_range + 5f));
+        Assert.That(_rook.Stats.Get(StatId.AttackRange), Is.EqualTo(_range + 3f), "a Bulwark's own 8 m, no more");
         Assert.That(_rook.Stats.Get(StatId.AttackDamage), Is.EqualTo(_damage * 1.25f).Within(0.01f), "+25% at rank 1");
 
         _world.Commands.Enqueue(Command.Attack(_rook.Id, far.Id));
@@ -95,7 +95,7 @@ public class RookTests
         Assert.That(QuietUntil(deployed + Ticks(0.5f) - 1), Is.True, "no shot even starts during the 0.5 s set-up");
 
         for (int i = 0; i < 90 && far.Health == health; i++) _match.Step();
-        Assert.That(far.Health, Is.LessThan(health), "then a 9 m shot lands");
+        Assert.That(far.Health, Is.LessThan(health), "then a 7.5 m shot lands");
         Assert.That((_rook.Position - V(10, 10)).Length, Is.LessThan(0.01f), "without taking a step toward it");
     }
 
