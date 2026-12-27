@@ -1,0 +1,19 @@
+Unity
+The engine the game runs on
+Unity's terms; its packages: Unity Companion License
+
+Made with Unity 6000.7.1f1.
+Packages: com.unity.inputsystem 6.7.0, com.unity.render-pipelines.universal 17.7.0, and those they
+need.
+
+com.unity.render-pipelines.universal copyright © 2020 Unity Technologies ApS
+
+Licensed under the Unity Companion License for Unity-dependent projects--see [Unity Companion
+License](http://www.unity3d.com/legal/licenses/Unity_Companion_License).
+
+Unless expressly provided otherwise, the Software under this license is made available strictly on
+an “AS IS” BASIS WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. Please review the license for
+details on these and other terms and conditions.
+
+The libraries of DirectX 12, DirectStorage and Visual C++ beside the game are Microsoft's, and put
+there by Unity.

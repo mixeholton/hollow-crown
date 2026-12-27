@@ -1,4 +1,5 @@
 using System.IO;
+using HollowCrown.Client;
 using HollowCrown.Sim.Setup;
 using UnityEngine;
 
@@ -14,6 +15,9 @@ namespace HollowCrown.View
         public static string Folder => Application.isEditor
             ? Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "content"))
             : Path.Combine(Application.streamingAssetsPath, "content");
+
+        /// <summary>The licences of what others made: in a player beside the game itself, where a person finds them too.</summary>
+        public static string Licences => Path.GetFullPath(Path.Combine(Application.dataPath, "..", Application.isEditor ? ".." : ".", CreditsPage.Folder));
 
         public static GameContent Load()
         {

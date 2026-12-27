@@ -59,6 +59,7 @@ namespace HollowCrown.Editor
             string streaming = Path.Combine(folder, "HollowCrown_Data", "StreamingAssets");
             Copy(Path.Combine(root, "content"), Path.Combine(streaming, "content"));
             Copy(Path.Combine(root, "replays", "golden"), Path.Combine(streaming, "replays"));
+            Copy(Path.Combine(root, Client.CreditsPage.Folder), Path.Combine(folder, Client.CreditsPage.Folder));
             Debug.Log($"Hollow Crown: built the {name} player ({backend}) in {summary.totalTime.TotalSeconds:0} s: {exe}");
             return exe;
         }

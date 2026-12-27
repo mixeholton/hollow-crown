@@ -67,9 +67,11 @@ namespace HollowCrown.View
             Matches.Add(Line("Your matches", 19, OwnHudView.Text));
             Screen.Add(Settings = At(PageParts.Button(220, 54), 280, 990));
             Settings.Add(Line("Settings", 19, OwnHudView.Text));
+            Screen.Add(Credits = At(PageParts.Button(220, 54), 516, 990));
+            Credits.Add(Line("Credits", 19, OwnHudView.Text));
             Screen.Add(Learn = At(PageParts.Button(400, 54), 760, 990));
             Learn.Add(_learnWords = Line("First time here? Play the tutorial", 21, OwnHudView.Gold, bold: true));
-            _pressed = new[] { Open, Practice, Learn, Join, Quit, Matches, Settings, _bots[0], _bots[1], _bots[2] };
+            _pressed = new[] { Open, Practice, Learn, Join, Quit, Matches, Settings, Credits, _bots[0], _bots[1], _bots[2] };
         }
 
         public VisualElement Screen { get; }
@@ -90,6 +92,8 @@ namespace HollowCrown.View
         public VisualElement Matches { get; }
         /// <summary>To how the game is set, which the page's owner opens too.</summary>
         public VisualElement Settings { get; }
+        /// <summary>To what others made (<see cref="CreditsView"/>), which the page's owner opens as well.</summary>
+        public VisualElement Credits { get; }
         public VisualElement Bots(BotTier tier) => _bots[(int)tier];
         public VisualElement LetterBox(int index) => _letters[index];
         public Label Letter(int index) => _letterWords[index];
@@ -144,6 +148,7 @@ namespace HollowCrown.View
             OwnHudView.Border(Quit, Quit == _over ? Glow : OwnHudView.Trim);
             OwnHudView.Border(Matches, Matches == _over ? Glow : OwnHudView.Trim);
             OwnHudView.Border(Settings, Settings == _over ? Glow : OwnHudView.Trim);
+            OwnHudView.Border(Credits, Credits == _over ? Glow : OwnHudView.Trim);
             Message.text = _page.Message;
             Stop.style.display = _page.Waits ? DisplayStyle.Flex : DisplayStyle.None;
         }

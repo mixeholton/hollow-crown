@@ -32,6 +32,8 @@ namespace HollowCrown.View
         /// <summary>The matches one has played, while one looks at them; null else.</summary>
         public MatchesPage? Played { get; private set; }
         public MatchesView? List { get; private set; }
+        /// <summary>What others made, while one looks at it; null else.</summary>
+        public CreditsView? Credits { get; private set; }
         /// <summary>The match the player is in, or asks to be; null on the page.</summary>
         public ClientRunner? Match { get; private set; }
 
@@ -77,6 +79,7 @@ namespace HollowCrown.View
                 if (Door.Frame(_keyboard, Mouse.current, Screen.width, Screen.height)) Page.Tell(Settings!.Unkept ? SettingsPage.Unkept : "");
             }
             else if (List != null) Look(List);
+            else if (Credits != null) Read(Credits);
             else if (Asked(Page, View) is MatchWish wish) Go(wish);
             View.Apply();
         }
@@ -92,7 +95,7 @@ namespace HollowCrown.View
 
         private void Typed(char letter)
         {
-            if (Match == null && List == null && Door is { IsOpen: false }) Page?.Type(letter);
+            if (Match == null && List == null && Credits == null && Door is { IsOpen: false }) Page?.Type(letter);
         }
 
         private MatchWish? Asked(HomePage page, HomeView view)
@@ -110,6 +113,7 @@ namespace HollowCrown.View
             if (quit) Application.Quit();
             if (view.Matches.worldBound.Contains(at.Value)) OpenList();
             if (view.Settings.worldBound.Contains(at.Value) && !page.Waits) Door!.Open();
+            if (view.Credits.worldBound.Contains(at.Value)) OpenCredits();
             return wish;
         }
 
@@ -154,6 +158,25 @@ namespace HollowCrown.View
         {
             List?.Screen.RemoveFromHierarchy();
             (List, Played) = (null, null);
+        }
+
+        // ---------------- What others made ----------------
+
+        public void OpenCredits()
+        {
+            if (Credits == null && !Page!.Waits) Credits = new CreditsView(View!.Screen, new CreditsPage(ContentSource.Licences));
+        }
+
+        private void Read(CreditsView credits)
+        {
+            Vector2? at = PageParts.Place(View!.Screen, _driver!.Pointer, Screen.width, Screen.height);
+            credits.Point(at);
+            credits.Roll(Mouse.current?.scroll.ReadValue().y ?? 0f);
+            bool back = at != null && _driver.ConfirmPressed && credits.Click(at.Value);
+            credits.Apply();
+            if (!back && !_driver.CancelPressed) return;
+            credits.Screen.RemoveFromHierarchy();
+            Credits = null;
         }
 
         /// <summary>A match that was played, over the page until Escape.</summary>

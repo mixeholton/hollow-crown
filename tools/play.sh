@@ -74,7 +74,7 @@ server="$root/sim/artifacts/bin/HollowCrown.Server/release/HollowCrown.Server.dl
 game=${HC_GAME:-"$root/unity/Builds/il2cpp/HollowCrown.exe"} # another program in its place tries out this script alone
 built="$root/unity/Builds/il2cpp/built"
 if [ -n "${HC_GAME:-}" ]; then :
-elif [ ! -x "$game" ] || [ ! -f "$built" ] || [ -n "$(find unity/Assets unity/Packages unity/ProjectSettings sim/HollowCrown.Sim sim/HollowCrown.Net sim/HollowCrown.Client content -type f -newer "$built" -print -quit)" ]; then
+elif [ ! -x "$game" ] || [ ! -f "$built" ] || [ -n "$(find unity/Assets unity/Packages unity/ProjectSettings sim/HollowCrown.Sim sim/HollowCrown.Net sim/HollowCrown.Client content licences -type f -newer "$built" -print -quit)" ]; then
   echo "building the game (about two minutes; close Unity first if this project is open in it)..."
   bash tools/unity.sh player
 fi

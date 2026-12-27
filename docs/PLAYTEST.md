@@ -37,6 +37,9 @@ healed. Nothing of it is kept.
 what to do, with your own keys in it, and how far you are. The next lesson comes when you have done this one; **Skip** goes on
 without. Best is to have somebody play it who does not know this kind of game, say nothing, and write down where they stop.
 
+**Credits** on the start page of `play.cmd --lobby` has what others made and its licences; the same files lie beside the game in
+`licences`. Whoever gives the game to somebody else gives that folder too, and never the one that ends in `DontShipItWithYourGame`.
+
 **When there is no connection** the screen says why and what you can do; Escape leaves the game, or goes back to the start
 page with `--lobby`. While a match runs, a lost connection comes back by itself.
 

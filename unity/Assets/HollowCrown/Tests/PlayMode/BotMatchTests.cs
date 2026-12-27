@@ -696,6 +696,28 @@ namespace HollowCrown.Tests
             Assert.That(_warnings, Is.Empty);
         }
 
+        /// <summary>M10: what others made and its licences, from the start page and back, with no match and no server.</summary>
+        [UnityTest, Timeout(60_000)]
+        public IEnumerator The_credits_are_read_from_the_start_page_and_left_again()
+        {
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            HomeRunner home = _home = PlayerLaunch.StartHome(LaunchOptions.Parse(new[] { "-hc-lobby", "127.0.0.1:" + Port }), _seats);
+            yield return null;
+            yield return null;
+            foreach (bool button in new[] { true, false })
+            {
+                yield return Click(home.View!.Screen, home.View.Credits.worldBound.center, _mouse.leftButton);
+                yield return Until(5, "the credits", () => home.Credits != null && home.Credits.Row(1).worldBound.width > 0f);
+                yield return Click(home.View.Screen, home.Credits!.Row(1).worldBound.center, _mouse.leftButton);
+                yield return null;
+                Assert.That((home.Credits.Name.text, home.Credits.Text.text.Contains("Ruslan Pyrch"), home.Match == null), Is.EqualTo(("LiteNetLib", true, true)));
+                yield return button ? Click(home.View.Screen, home.Credits.Back.worldBound.center, _mouse.leftButton) : Tap(_keyboard.escapeKey);
+                yield return Until(2, "the start page again", () => home.Credits == null);
+                Assert.That(home.View.Screen.childCount, Is.EqualTo(home.View.Screen.Children().Count(child => child.name != "credits")));
+            }
+            Assert.That(_warnings, Is.Empty);
+        }
+
         /// <summary>M10: the start page without a server: the player reads that nobody answers, stops trying and may ask again.</summary>
         [UnityTest, Timeout(60_000)]
         public IEnumerator Without_a_server_the_start_page_says_so_and_Escape_stops_the_trying()
