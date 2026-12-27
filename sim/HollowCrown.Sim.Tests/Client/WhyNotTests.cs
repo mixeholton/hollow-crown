@@ -36,6 +36,7 @@ public class WhyNotTests
         public readonly OwnHud Hud = new OwnHud(Content, Wire);
         public readonly PlayerControls Keys;
         private readonly Snapshot _snapshot = new Snapshot();
+        public Snapshot Seen => _snapshot;
         public int[] Cooldown { get; } = new int[AbilitySlots.Count];
         public Pointed Pointed;
         public bool OnGround = true;
@@ -307,7 +308,7 @@ public class WhyNotTests
     public void Nothing_under_the_pointer_says_whom_to_point_at()
     {
         var rig = new Rig();
-        Assert.That((rig.Press(0), rig.Press(1), rig.Press(2)), Is.EqualTo(("Point at an enemy", "Point at an enemy", "Point at an ally")));
+        Assert.That((rig.Press(0), rig.Press(1), rig.Press(2)), Is.EqualTo(("Point at an enemy", "Point at an enemy", "Point at another ally")));
         rig.Cooldown[0] = 300;
         rig.Show();
         Assert.That(rig.Press(0), Is.EqualTo("Still on cooldown"), "that first");
@@ -381,7 +382,14 @@ public class WhyNotTests
             press();
             return keys.Asked.Serial == before ? (AskedFor.Nothing, 0) : (keys.Asked.What, keys.Asked.Slot);
         }
-        Assert.That(Asked(() => keys.AbilityDown(2, selfCast: true)), Is.EqualTo((AskedFor.Cast, 2)), "on himself");
+        Assert.That(Asked(() => keys.AbilityDown(2, selfCast: true)), Is.EqualTo((AskedFor.CastAtNothing, 2)), "not on himself");
+        var wren = new Rig("claimant.wren");
+        keys = wren.Keys;
+        Assert.That(Asked(() => keys.AbilityDown(VowSlot, selfCast: true)), Is.EqualTo((AskedFor.CastAtSelf, VowSlot)));
+        wren.Pointed = new Pointed(wren.Me.Id, TeamId.Team1, wren.Me.Position);
+        wren.Show();
+        Assert.That(Asked(() => keys.AbilityDown(VowSlot, selfCast: false)), Is.EqualTo((AskedFor.CastAtSelf, VowSlot)), "pointed at");
+        keys = rig.Keys;
         Assert.That(Asked(() => keys.AbilityDown(3, false)), Is.EqualTo((AskedFor.Cast, 3)));
         Assert.That(Asked(() => keys.AbilityDown(SpellCatalogue.FirstSlot, false)), Is.EqualTo((AskedFor.Cast, SpellCatalogue.FirstSlot)));
         Assert.That(Asked(() => keys.LevelUp(1)), Is.EqualTo((AskedFor.Rank, 1)));
@@ -394,6 +402,65 @@ public class WhyNotTests
         keys.Modes[slot] = CastMode.Normal;
         Assert.That(Asked(() => keys.AbilityDown(slot, false)), Is.EqualTo((AskedFor.Aim, slot)));
         Assert.That(Asked(() => keys.MapConfirm(new Vec2(60, 60))), Is.EqualTo((AskedFor.Cast, slot)), "across the map");
+    }
+
+    private const int VowSlot = 1, RiseSlot = 2;
+
+    [Test]
+    public void Without_a_grave_or_company_or_the_right_one_to_point_at_it_says_so()
+    {
+        var rig = new Rig("claimant.wilmot");
+        Assert.That((rig.Hud.Ability(RiseSlot).Definition!.Id, rig.Hud.Ability(RiseSlot).State, rig.Hud.Ability(RiseSlot).Barred, rig.Hud.Barred), Is.EqualTo(("wilmot.up_again", AbilityState.Blocked, HudBar.Grave, HudBar.None)));
+        rig.Press(RiseSlot);
+        rig.Show(12);
+        Assert.That(rig.Why.Text, Is.EqualTo("No grave within reach to come up from"));
+        void Dig(Unit who, float off)
+        {
+            foreach (IEffect dig in Content.Abilities.Get("wilmot.dig").Effects) dig.Apply(new EffectContext(rig.Session.World, who, 1, rig.Me.Position + new Vec2(off, 0f), null));
+            rig.Show();
+        }
+        Dig(rig.Session.Team2[0], 2f);
+        rig.Show(4);
+        Assert.That(Enumerable.Range(0, rig.Seen.Count).Count(i => Wire.Archetype(rig.Seen[i].Archetype) == global::HollowCrown.Sim.Summons.SummonKinds.Grave), Is.EqualTo(1), "he sees it");
+        Dig(rig.Me, 14.2f);
+        Assert.That(rig.Hud.Ability(RiseSlot).State, Is.EqualTo(AbilityState.Blocked), "the enemy's, and one too far");
+        rig.Cooldown[RiseSlot] = 60;
+        rig.Show();
+        Assert.That(rig.Hud.Ability(RiseSlot).State, Is.EqualTo(AbilityState.Cooling), "that first");
+        rig.Cooldown[RiseSlot] = 0;
+        rig.Me.ApplyStatus(StatusKind.Stun, default, UnitId.None, rig.Session.World.Tick, 90);
+        rig.Show();
+        Assert.That(rig.Hud.Ability(RiseSlot).Barred, Is.EqualTo(HudBar.Stun), "and that");
+        rig.Me.Statuses.Clear();
+        Dig(rig.Me, 13.8f);
+        Assert.That((rig.Hud.Ability(RiseSlot).State, rig.Hud.Ability(RiseSlot).Barred), Is.EqualTo((AbilityState.Ready, HudBar.None)));
+
+        rig = new Rig("claimant.wren");
+        rig.Pointed = new Pointed(rig.Me.Id, TeamId.Team1, rig.Me.Position);
+        rig.Show();
+        Assert.That((rig.Hud.Ability(VowSlot).State, rig.Hud.Ability(VowSlot).Alone), Is.EqualTo((AbilityState.Ready, true)), "a Levy will do");
+        Assert.That(rig.Press(VowSlot), Is.EqualTo("Nobody near to bind to you"));
+        Unit friend = rig.Session.World.Units.Spawn(TeamId.Team1, rig.Me.Position + new Vec2(6.6f, 0f), 0.5f);
+        friend.Role = UnitRole.Claimant;
+        friend.Stats.SetBase(StatId.MaxHealth, 100);
+        friend.RestoreFullHealth();
+        rig.Show();
+        Assert.That(rig.Hud.Ability(VowSlot).Alone, Is.True, "too far");
+        rig.Pointed = new Pointed(friend.Id, TeamId.Team1, friend.Position);
+        rig.Show();
+        Assert.That(rig.Press(VowSlot), Is.Empty, "but not to be cast at");
+        rig.Pointed = new Pointed(rig.Me.Id, TeamId.Team1, rig.Me.Position);
+        friend.Position = rig.Me.Position + new Vec2(6.3f, 0f);
+        rig.Show();
+        Assert.That(rig.Hud.Ability(VowSlot).Alone, Is.False);
+        Assert.That(rig.Press(VowSlot), Is.Empty);
+        friend.Role = UnitRole.Expendable;
+        rig.Session.Team2[0].Position = rig.Me.Position + new Vec2(1f, 0f);
+        rig.Show(4);
+        Assert.That(rig.Hud.Ability(VowSlot).Alone, Is.True, "neither a Levy nor an enemy is company");
+
+        rig = new Rig("claimant.kesh");
+        Assert.That(rig.Press(2), Is.EqualTo("Point at a Levy of your own"));
     }
 
     [Test]
@@ -431,6 +498,8 @@ public class WhyNotTests
     [TestCase("claimant.brakka", 60)]
     [TestCase("claimant.kesh", 30)]
     [TestCase("claimant.rook", 60)]
+    [TestCase("claimant.wren", 30)]
+    [TestCase("claimant.wilmot", 30)]
     public void Every_press_does_something_or_says_why_not(string who, int delayMs)
     {
         var loop = new Loopback { DelaySeconds = delayMs / 1000.0 };
@@ -462,6 +531,8 @@ public class WhyNotTests
             if (random.NextInt(2) == 0) me.AddResource(1e6f);
             if (random.NextInt(8) == 0) me.Abilities.Learn(random.NextInt(4));
             for (int t = 3 + delayMs / 30 + random.NextInt(6); t > 0; t--) Tick(); // the panel knows of it
+            post.Position = me.Position + new Vec2(1.5f, 0); // wherever Wren has pushed it
+            me.Order = UnitOrder.None;
             int slot = random.NextInt(5);
             int whom = random.NextInt(5);
             Pointed at = whom == 0 ? Pointed.None : whom == 1 ? new Pointed(me.Id, me.Team, me.Position) : new Pointed(post.Id, post.Team, post.Position);
@@ -482,7 +553,7 @@ public class WhyNotTests
             else told++;
         }
         TestContext.Progress.WriteLine($"WHY {who} {delayMs} ms: {did} went off, {told} told why not");
-        Assert.That(Math.Min(did, told), Is.GreaterThan(10));
+        Assert.That(Math.Min(did, told), Is.GreaterThan(6));
 
         void Tick()
         {

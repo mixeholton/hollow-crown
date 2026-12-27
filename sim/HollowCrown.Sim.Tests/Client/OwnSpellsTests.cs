@@ -224,6 +224,13 @@ public class OwnSpellsTests
     [TestCase(TargetFilter.Beast, true, UnitKind.Levy, false)]
     [TestCase(TargetFilter.Beast, false, UnitKind.Claimant, false)]
     [TestCase(TargetFilter.Beast, false, UnitKind.Structure, false)]
+    [TestCase(TargetFilter.OwnLevy, true, UnitKind.Levy, true)]
+    [TestCase(TargetFilter.OwnLevy, false, UnitKind.Levy, false)]
+    [TestCase(TargetFilter.OwnLevy, true, UnitKind.Claimant, false)]
+    [TestCase(TargetFilter.OwnLevy, true, UnitKind.Structure, false)]
+    [TestCase(TargetFilter.Companion, true, UnitKind.Claimant, true)]
+    [TestCase(TargetFilter.Companion, true, UnitKind.Levy, true)]
+    [TestCase(TargetFilter.Companion, false, UnitKind.Claimant, false)]
     public void The_pointer_is_only_on_whom_the_spell_may_strike(TargetFilter filter, bool own, UnitKind kind, bool fits) =>
         Assert.That(Pointing.Fits(filter, own, kind), Is.EqualTo(fits));
 

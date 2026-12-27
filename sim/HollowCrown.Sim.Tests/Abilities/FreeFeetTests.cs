@@ -49,6 +49,7 @@ public class FreeFeetTests
         _foe = _world.Units.Spawn(TeamId.Team2, _me.Position + new Vec2(2f, 0f), 0.4f);
         _foe.Stats.SetBase(StatId.MaxHealth, 1e6f);
         _foe.RestoreFullHealth();
+        if (ability == "wilmot.up_again") foreach (IEffect dig in Content.Abilities.Get("wilmot.dig").Effects) dig.Apply(new EffectContext(_world, _me, 1, _me.Position, null)); // a grave
         _match.Step();
         return who.Abilities.ToList().FindIndex(a => a.Id == ability);
     }

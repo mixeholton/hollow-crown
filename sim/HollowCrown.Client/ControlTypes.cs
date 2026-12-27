@@ -49,6 +49,8 @@ namespace HollowCrown.Client
         Aim,
         /// <summary>To cast an ability.</summary>
         Cast,
+        /// <summary>To cast an ability for allies at oneself.</summary>
+        CastAtSelf,
         /// <summary>To cast an ability with nothing under the pointer that it can be cast at: no command was sent.</summary>
         CastAtNothing,
         /// <summary>A skill point into an ability.</summary>

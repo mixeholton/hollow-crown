@@ -104,6 +104,12 @@ public class CastForecastTests
         See();
         Assert.That(Stands(3), Is.Zero, "it costs 100");
 
+        Seat("claimant.wilmot");
+        Assert.That(Stands(2), Is.Zero, "no grave to come up out of: it walks on");
+        foreach (IEffect dig in Content.Abilities.Get("wilmot.dig").Effects) dig.Apply(new EffectContext(_world, _me, 1, _me.Position + new Vec2(3f, 0f), null));
+        See();
+        Assert.That(Stands(2), Is.EqualTo(9), "0.3 s");
+
         foreach (StatusKind kind in new[] { StatusKind.Stun, StatusKind.Silence, StatusKind.KnockUp })
         {
             Seat("claimant.quill");

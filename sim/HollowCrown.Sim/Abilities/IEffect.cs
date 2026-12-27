@@ -24,6 +24,12 @@ namespace HollowCrown.Sim.Abilities
         bool MovesCaster { get; }
     }
 
+    /// <summary>An effect that comes to nothing unless something is there for it: a cast without that costs nothing.</summary>
+    public interface INeedEffect : IEffect
+    {
+        bool IsMet(in EffectContext context);
+    }
+
     /// <summary>Everything an effect needs to know about one cast.</summary>
     public readonly struct EffectContext
     {

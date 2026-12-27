@@ -77,6 +77,8 @@ namespace HollowCrown.Sim.Abilities
                 case TargetFilter.Ally: return target.Team == caster.Team;
                 case TargetFilter.Rival: return target.Team != caster.Team && target.Role == UnitRole.Claimant;
                 case TargetFilter.Beast: return target.Team != caster.Team && target.Role == UnitRole.Expendable;
+                case TargetFilter.OwnLevy: return target.Team == caster.Team && target.Brain.Kind == BrainKind.Levy;
+                case TargetFilter.Companion: return target.Team == caster.Team && target != caster;
                 default: return true;
             }
         }

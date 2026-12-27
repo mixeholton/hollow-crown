@@ -175,7 +175,7 @@ namespace HollowCrown.Tests
         [Test]
         public void Alt_held_casts_an_ally_spell_on_oneself()
         {
-            PlayerControls controls = Controls("claimant.grael");
+            PlayerControls controls = Controls("claimant.wren");
             Press(_keyboard.leftAltKey);
             Press(_keyboard.eKey);
             _driver.Apply(controls);

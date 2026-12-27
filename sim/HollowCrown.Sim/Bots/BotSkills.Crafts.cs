@@ -46,6 +46,34 @@ namespace HollowCrown.Sim.Bots
             return false;
         }
 
+        /// <summary>
+        /// Kesh climbs into a Levy only to burst out of it over the one he is after: the Levy in his reach nearest to that one,
+        /// so near that the burst takes it in; −1 for none.
+        /// </summary>
+        private static int LevyBeside(TeamPerception seen, BotSelf me, AbilityDefinition def, in Sighting target)
+        {
+            if (def.Effects.Count == 0 || !(def.Effects[0] is HideInLevyEffect hide)) return -1;
+            int best = -1;
+            float least = BurstReach(hide.OnBurst);
+            for (int i = 0; i < seen.Count; i++)
+            {
+                Sighting u = seen[i];
+                if (u.Team != me.Team || u.Brain != BrainKind.Levy || Vec2.Distance(u.Position, me.Position) > def.Targeting.Range) continue;
+                float off = Vec2.Distance(u.Position, target.Position);
+                if (off > least) continue;
+                least = off;
+                best = i;
+            }
+            return best;
+        }
+
+        private static float BurstReach(IEffect[] effects)
+        {
+            float reach = 0f;
+            for (int i = 0; i < effects.Length; i++) if (effects[i] is DamageEffect e) reach = Math.Max(reach, e.Area.Radius);
+            return reach;
+        }
+
         /// <summary>Lightning between rods is let loose only when it would meet the target; true of whatever is not lightning.</summary>
         private static bool OnTheLine(BotContext context, BotSelf me, AbilityDefinition def, int rank, in Sighting target)
         {

@@ -51,6 +51,16 @@ public class PlayerControlsTests
         return c;
     }
 
+    private const int VowSlot = 1;
+
+    private static PlayerControls Wren(Pointed pointed)
+    {
+        PlayerControls c = Controls("claimant.wren", out int a);
+        Assert.That(Kits[a]![VowSlot]!.Id, Is.EqualTo("wren.vow"));
+        c.Frame(a, Here, true, Ground, pointed);
+        return c;
+    }
+
     private static Command[] Sent(PlayerControls c) => Enumerable.Range(0, c.CommandCount).Select(i => c.Command(i)).ToArray();
 
     private static Command Only(PlayerControls c)
@@ -327,10 +337,14 @@ public class PlayerControlsTests
     [Test]
     public void The_self_cast_modifier_puts_an_ally_spell_on_oneself_and_leaves_others_alone()
     {
-        PlayerControls c = Grael(AtFoe);
-        c.AbilityDown(2, selfCast: true);
+        PlayerControls c = Wren(AtFoe);
+        c.AbilityDown(VowSlot, selfCast: true);
         Command cast = Only(c);
-        Assert.That((cast.Slot, cast.Target, cast.Point, c.Aiming), Is.EqualTo((2, Me, Here, -1)));
+        Assert.That((cast.Slot, cast.Target, cast.Point, c.Aiming), Is.EqualTo((VowSlot, Me, Here, -1)));
+
+        c = Grael(AtFoe);
+        c.AbilityDown(2, selfCast: true); // for another than himself
+        Assert.That((c.CommandCount, c.Aiming), Is.EqualTo((0, 2)));
 
         c = Grael(AtFoe);
         c.AbilityDown(0, selfCast: true); // an enemy spell: the modifier means nothing

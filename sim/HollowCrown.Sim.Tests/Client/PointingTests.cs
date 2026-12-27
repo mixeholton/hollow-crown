@@ -125,6 +125,7 @@ public class PointingTests
         Assert.That(rig.At(rig.Foe.Position, TargetFilter.Ally), Is.EqualTo(rig.Ally.Id), "and a kindness goes to the friend, not to oneself");
         rig.Ally.Position += new Vec2(9f, 0f);
         Assert.That(rig.At(rig.Foe.Position, TargetFilter.Ally), Is.EqualTo(rig.Me.Id), "oneself when nobody else is there");
+        Assert.That(rig.At(rig.Me.Position, TargetFilter.Companion), Is.EqualTo(UnitId.None), "never oneself, for that one");
         rig.Foe.Position += new Vec2(0f, -9f);
         Assert.That(rig.Click(rig.Me.Position).Type, Is.EqualTo(CommandType.Move), "on friends one walks");
         Assert.That(rig.At(rig.Me.Position, TargetFilter.Any), Is.EqualTo(rig.Me.Id));
@@ -184,18 +185,22 @@ public class PointingTests
     public void While_an_ability_is_aimed_it_marks_whom_that_would_hit()
     {
         var rig = new Rig();
+        Unit levy = rig.Levy(TeamId.Team1, Field + new Vec2(-3f, 4f)), rat = rig.Levy(TeamId.Team1, Field + new Vec2(-3f, -4f));
+        rat.Archetype = global::HollowCrown.Sim.Summons.SummonKinds.Rat;
         Assert.That(Meant(rig.Foe), Is.EqualTo(rig.Foe.Id));
         Assert.That(Meant(rig.Ally), Is.EqualTo(UnitId.None), "a click on a friend is a walk");
         AbilityDefinition?[] kit = new ClaimantKits(Content, Wire)[rig.Scene[rig.Scene.Find(rig.Me.Id)].Archetype]!;
-        int kind = Enumerable.Range(0, 4).First(s => kit[s]!.Targeting.Type == TargetingType.Unit && kit[s]!.Targeting.Filter == TargetFilter.Ally);
+        int kind = Enumerable.Range(0, 4).First(s => kit[s]!.Targeting.Type == TargetingType.Unit && kit[s]!.Targeting.Filter == TargetFilter.OwnLevy);
         int spot = Enumerable.Range(0, 4).First(s => kit[s]!.Targeting.Type is TargetingType.Point or TargetingType.Direction);
         rig.Controls.AbilityDown(kind, false);
-        Assert.That((Meant(rig.Ally), Meant(rig.Foe)), Is.EqualTo((rig.Ally.Id, UnitId.None)));
-        AimPicture aim = rig.Controls.Aim(rig.Scene, new OwnHud(Content, Wire), true, Head(rig.Ally), Lean);
-        Assert.That((aim.Centre, aim.Radius), Is.EqualTo((rig.Scene[rig.Scene.Find(rig.Ally.Id)].Position, rig.Ally.Radius)), "the aim is drawn on it too");
-        rig.Controls.Frame(rig.Scene, true, Head(rig.Ally), null, Lean);
+        Assert.That((Meant(levy), Meant(rig.Foe), Meant(rig.Ally)), Is.EqualTo((levy.Id, UnitId.None, UnitId.None)));
+        Assert.That(rig.At(rat.Position, TargetFilter.Ally), Is.EqualTo(rat.Id));
+        Assert.That(rig.At(rat.Position, TargetFilter.OwnLevy), Is.EqualTo(UnitId.None), "a rat hides nobody");
+        AimPicture aim = rig.Controls.Aim(rig.Scene, new OwnHud(Content, Wire), true, Head(levy), Lean);
+        Assert.That((aim.Centre, aim.Radius), Is.EqualTo((rig.Scene[rig.Scene.Find(levy.Id)].Position, levy.Radius)), "the aim is drawn on it too");
+        rig.Controls.Frame(rig.Scene, true, Head(levy), null, Lean);
         rig.Controls.Primary();
-        Assert.That((rig.Controls.Command(0).Type, rig.Controls.Command(0).Target), Is.EqualTo((CommandType.Cast, rig.Ally.Id)), "cast on its head");
+        Assert.That((rig.Controls.Command(0).Type, rig.Controls.Command(0).Target), Is.EqualTo((CommandType.Cast, levy.Id)), "cast on its head");
         rig.Controls.AbilityDown(spot, false);
         Assert.That((Meant(rig.Ally), Meant(rig.Foe)), Is.EqualTo((UnitId.None, UnitId.None)), "that one goes at the ground");
         rig.Controls.Cancel();

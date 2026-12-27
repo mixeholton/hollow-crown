@@ -136,6 +136,47 @@ public class BotSkillsTests
         Assert.That(cast, Is.EqualTo(own));
     }
 
+    /// <summary>Kesh climbs into a Levy of his own side to burst out over his foe: one near enough to that, and in his reach.</summary>
+    [TestCase(true, 2.4f, 0f, true)]
+    [TestCase(true, 1f, 1.5f, true)]
+    [TestCase(true, 0f, 0f, false)] // 3 m from the foe, and the burst reaches 2.5
+    [TestCase(true, 5f, 0f, false)] // out of his own reach
+    [TestCase(false, 2f, 0f, false)] // the enemy's
+    public void It_hides_only_in_a_Levy_beside_its_foe(bool own, float east, float north, bool cast)
+    {
+        GameContent content = MatchFactoryTests.Content();
+        MatchConfig config = MatchConfig.Standard(1, 3);
+        config.Team1 = new[] { "claimant.kesh" };
+        MatchSession session = MatchFactory.Create(content, config);
+        Unit me = session.Team1[0], foe = session.Team2[0];
+        EconomySystem.GrantExperience(me, Progression.TotalExperienceFor(6));
+        me.Abilities.Learn(2);
+        (me.Position, foe.Position) = (new Vec2(103f, 64f), new Vec2(106f, 64f));
+        Unit far = Host(TeamId.Team1, new Vec2(100.5f, 64f)), levy = Host(own ? TeamId.Team1 : TeamId.Team2, me.Position + new Vec2(east, north));
+        var bot = new Once(me.Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        for (int i = 0; i < 3; i++) session.Match.Step(); // vision catches up
+        bool did = false;
+        bot.Run = c =>
+        {
+            for (int i = 0; i < c.Perception.Count; i++) if (c.Perception[i].Id == foe.Id) did = BotSkills.TryCast(c, c.Me, c.Perception[i]);
+        };
+        driver.Think();
+        session.Match.Step();
+        Assert.That((did, me.Hidden.IsActive), Is.EqualTo((cast, cast)));
+        if (cast) Assert.That(me.Hidden.Host, Is.EqualTo(levy.Id), "not in the one behind him");
+
+        Unit Host(TeamId team, Vec2 at)
+        {
+            Unit u = session.World.Units.Spawn(team, at, 0.4f);
+            u.Role = UnitRole.Expendable;
+            u.Stats.SetBase(StatId.MaxHealth, 400);
+            u.RestoreFullHealth();
+            u.Brain.AssignLevy(new global::HollowCrown.Sim.Maps.Lane("road", new[] { at, at + new Vec2(0f, 1f) }), team);
+            return u;
+        }
+    }
+
     [Test]
     public void It_sets_a_rod_and_then_strikes_along_it()
     {

@@ -84,6 +84,11 @@ namespace HollowCrown.Sim.Abilities
             }
 
             if (!CastRules.InRange(unit, ability, point, target)) return; // walking into range
+            if (!IsMet(world, unit, slot.Rank, ability, point, target))
+            {
+                GoOn(unit);
+                return;
+            }
 
             point = Drink.Aim(unit, ability, point, tick);
             Vec2 toAim = point - unit.Position;
@@ -128,7 +133,8 @@ namespace HollowCrown.Sim.Abilities
         {
             int rank = slot.Rank;
             GoOn(unit);
-            if (!ability.CanPay(rank, unit.Resource, unit.Health)) // drained during the wind-up: fizzles, costs nothing
+            // Drained during the wind-up, or what it needs is gone: fizzles, costs nothing.
+            if (!ability.CanPay(rank, unit.Resource, unit.Health) || !IsMet(world, unit, rank, ability, point, target))
             {
                 unit.Act = default;
                 return;
@@ -146,6 +152,9 @@ namespace HollowCrown.Sim.Abilities
 
         private static bool CanAct(Unit unit, AbilityDefinition ability, long tick) =>
             !unit.IsDead && unit.CanCast(tick) && !unit.Displacement.IsActive && (!ability.NeedsFeet || unit.CanMove(tick));
+
+        private static bool IsMet(World world, Unit unit, int rank, AbilityDefinition ability, Vec2 point, Unit? target) =>
+            ability.Need == null || ability.Need.IsMet(new EffectContext(world, unit, rank, point, target));
 
         /// <summary>The cast is over, gone off or not: on with what comes after it.</summary>
         private static void GoOn(Unit unit)

@@ -93,11 +93,12 @@ namespace HollowCrown.Client
                 TargetingType.Self => new Place("you", true, ""),
                 TargetingType.Unit => new Place(aim.Filter switch
                     {
-                        TargetFilter.Ally => "the ally",
+                        TargetFilter.Ally or TargetFilter.Companion => "the ally",
+                        TargetFilter.OwnLevy => "the Levy",
                         TargetFilter.Rival => "the enemy Claimant",
                         TargetFilter.Beast => "the monster or Levy",
                         _ => "the target",
-                    }, false, aim.Filter == TargetFilter.Ally ? " of the ally" : " of the target"),
+                    }, false, aim.Filter == TargetFilter.Ally || aim.Filter == TargetFilter.Companion ? " of the ally" : " of the target"),
                 _ => new Place("you", true, " of the spot"),
             };
             return Sentence(All(_ability.Effects, place));
@@ -273,7 +274,7 @@ namespace HollowCrown.Client
                 case TightenEffect e:
                     return $"everyone you have tied is thrown together with the one at the other end of the thread, which is gone, and {Tail(e.OnMeet)}";
                 case RiseEffect e:
-                    return $"you go down and come up out of the one of your graves nearest to the spot, up to {Plain(e.Range, "reach", " m")} from you, and it is filled in. There, {All(e.OnRise, new Place("you", true, " of you"))}. Without a grave in reach, or while you cannot move, nothing happens";
+                    return $"you go down and come up out of the one of your graves nearest to the spot, up to {Plain(e.Range, "reach", " m")} from you, and it is filled in. There, {All(e.OnRise, new Place("you", true, " of you"))}. Without a grave in reach, or while you cannot move, it is not cast";
                 case BrimEffect e: return $"for {Plain(e.Duration, "lasts", " s")} {Share(e.Share, "into the cask")} of every enemy blow runs into your cask";
                 case PloughEffect e: return Furrows(e);
                 case BogEffect e: return $"whoever of them stands in a furrow of yours also {Tail(e.On)}";
@@ -309,7 +310,7 @@ namespace HollowCrown.Client
                 case UnseenEffect e:
                     return $"if the enemy does not see you, or has for less than {Plain(e.Seconds, "lasts", " s")}, {All(e.OnUnseen, at)}. Otherwise {All(e.OnSeen, at)}";
                 case VowEffect e:
-                    return $"binds {at.Who} to the nearest allied Claimant within {Plain(e.BindRange, "reach", " m")}, you included, for {Plain(e.Duration, "lasts", " s")}: " +
+                    return $"binds {at.Who} to the nearest allied Claimant within {Plain(e.BindRange, "reach", " m")}, or to you, for {Plain(e.Duration, "lasts", " s")}: " +
                            $"each takes {Share(e.Share, "share")} of the damage dealt to the other. It breaks if they are over {Plain(e.Range, "distance", " m")} apart. " +
                            $"If it holds, {All(e.OnKept, new Place("both", true, ""))}";
                 case DeployEffect e:

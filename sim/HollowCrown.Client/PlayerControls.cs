@@ -39,7 +39,7 @@ namespace HollowCrown.Client
         private bool _onGround;
         private Vec2 _ground;
         /// <summary>Whom an attack would hit, whom a kindness, and whom a spell for Claimants or for beasts alone.</summary>
-        private Pointed _foe, _friend, _rival, _beast;
+        private Pointed _foe, _friend, _rival, _beast, _levy, _companion;
         private Vec2? _crown;
         private Pointed _deny; // an own Levy that may be denied
         private bool _dies; // and the next blow kills it
@@ -97,6 +97,8 @@ namespace HollowCrown.Client
             _foe = pointed.Team != Team ? pointed : Pointed.None;
             _friend = pointed.Team == Team ? pointed : Pointed.None;
             _rival = _beast = _foe;
+            _levy = _friend;
+            _companion = pointed.Id == Me ? Pointed.None : _friend;
             _deny = Pointed.None;
             _dies = false;
             _archetype = archetype;
@@ -125,6 +127,8 @@ namespace HollowCrown.Client
             _friend = Under(TargetFilter.Ally);
             _rival = Under(TargetFilter.Rival);
             _beast = Under(TargetFilter.Beast);
+            _levy = Under(TargetFilter.OwnLevy);
+            _companion = Under(TargetFilter.Companion);
             int denied = _foe.IsUnit ? -1 : Deniable(scene, ground, lean);
             if (denied >= 0)
             {
@@ -290,6 +294,7 @@ namespace HollowCrown.Client
             if (selfCast && targeting.Type == TargetingType.Unit && (targeting.Filter == TargetFilter.Ally || targeting.Filter == TargetFilter.Any))
             {
                 Aiming = -1;
+                Ask(AskedFor.CastAtSelf, slot);
                 Send(Sim.Commands.Command.Cast(Me, slot, _self, Me));
                 return;
             }
@@ -327,9 +332,12 @@ namespace HollowCrown.Client
                 {
                     TargetFilter.Rival => _rival,
                     TargetFilter.Beast => _beast,
+                    TargetFilter.OwnLevy => _levy,
+                    TargetFilter.Companion => _companion,
                     TargetFilter.Enemy => _foe,
                     _ => targeting.Filter == TargetFilter.Any && _foe.IsUnit ? _foe : _friend,
                 };
+                if (at.IsUnit && at.Id == Me) Ask(AskedFor.CastAtSelf, slot);
                 if (at.IsUnit) return Send(Sim.Commands.Command.Cast(Me, slot, at.Position, at.Id));
             }
             else if (_onGround) return Send(Sim.Commands.Command.Cast(Me, slot, _ground));

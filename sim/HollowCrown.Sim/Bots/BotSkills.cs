@@ -116,7 +116,14 @@ namespace HollowCrown.Sim.Bots
                         commands.Enqueue(Command.Cast(me.Id, slot, me.Position, me.Id));
                         return true;
                     case TargetingType.Unit:
-                        if (def.Targeting.Filter == TargetFilter.Ally)
+                        if (def.Targeting.Filter == TargetFilter.OwnLevy)
+                        {
+                            int host = LevyBeside(context.Perception, me, def, target);
+                            if (host < 0) continue;
+                            commands.Enqueue(Command.Cast(me.Id, slot, context.Perception[host].Position, context.Perception[host].Id));
+                            return true;
+                        }
+                        if (def.Targeting.Filter == TargetFilter.Ally || def.Targeting.Filter == TargetFilter.Companion)
                         {
                             int friend = Mends(def) ? NeediestAlly(context.Perception, me, def.Targeting.Range) : NearestAlliedClaimant(context.Perception, me, def.Targeting.Range);
                             if (friend < 0) continue;

@@ -236,8 +236,9 @@ public class CastSceneTests
         int slot = who.Abilities.ToList().FindIndex(x => x.Id == ability);
         AbilityDefinition a = who.Abilities[slot];
         var rig = new Rig(who.Id);
+        if (ability == "wilmot.up_again") foreach (IEffect dig in Content.Abilities.Get("wilmot.dig").Effects) dig.Apply(new EffectContext(rig.World, rig.Me, 1, Rig.Home + new Vec2(3f, 1f), null));
         if (a.Targeting.Type == TargetingType.Unit)
-            rig.Cast(slot, ability == "kesh.turncloak" ? rig.Levy : a.Targeting.Filter == TargetFilter.Ally ? rig.Mate : rig.Foe);
+            rig.Cast(slot, ability == "kesh.turncloak" ? rig.Levy : a.Targeting.Filter == TargetFilter.Ally || a.Targeting.Filter == TargetFilter.Companion ? rig.Mate : rig.Foe);
         else rig.Cast(slot, ground: Rig.Home + new Vec2(3f, 1f));
         rig.Tick();
         long began = rig.World.Tick, windup = SimInfo.SecondsToTicks(a.CastTime);
@@ -250,7 +251,7 @@ public class CastSceneTests
             Assert.That(Vec2.Distance(v.At, a.Targeting.Type switch
             {
                 TargetingType.Point => Rig.Home + new Vec2(3f, 1f),
-                TargetingType.Unit => ability == "kesh.turncloak" ? rig.Levy.Position : a.Targeting.Filter == TargetFilter.Ally ? rig.Mate.Position : Rig.Home + new Vec2(1.6f, 0f),
+                TargetingType.Unit => ability == "kesh.turncloak" ? rig.Levy.Position : a.Targeting.Filter == TargetFilter.Ally || a.Targeting.Filter == TargetFilter.Companion ? rig.Mate.Position : Rig.Home + new Vec2(1.6f, 0f),
                 _ => Rig.Home,
             }), Is.LessThan(0.02f), "told where it lands");
             rig.Draw(began + windup + 1.5, mine);

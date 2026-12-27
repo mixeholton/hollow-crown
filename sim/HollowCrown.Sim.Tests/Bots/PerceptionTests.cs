@@ -71,6 +71,23 @@ public class PerceptionTests
         Assert.That(t.Visible, Is.False);
     }
 
+    /// <summary>Kesh climbs into a Levy, and out of it where nobody sees: no bot hears of either from what it remembers.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Whether_one_out_of_sight_could_be_hurt_is_as_it_was_last_seen(bool seenGoing)
+    {
+        Add(TeamId.Team1, V(5, 10), sight: 8);
+        Unit kesh = Add(TeamId.Team2, V(9, 10)), host = Add(TeamId.Team2, V(10, 10), UnitRole.Expendable);
+        host.Brain.AssignLevy(new global::HollowCrown.Sim.Maps.Lane("road", new[] { V(5, 10), V(30, 10) }), TeamId.Team2);
+        Look();
+        Assert.That(Find(kesh)!.Value.IsInvulnerable, Is.False);
+        foreach (var hide in Setup.MatchFactoryTests.Content().Abilities.Get("kesh.turncloak").Effects)
+            hide.Apply(new global::HollowCrown.Sim.Abilities.EffectContext(_world, kesh, 1, host.Position, host));
+        if (seenGoing) _seen.Update(_world); // before the vision is made anew
+        Look();
+        Assert.That((kesh.IsInvulnerable, Find(kesh)!.Value.Visible, Find(kesh)!.Value.IsInvulnerable), Is.EqualTo((true, false, seenGoing)));
+    }
+
     [Test]
     public void An_enemy_Claimant_that_slips_into_the_fog_is_remembered_where_it_was_last_seen()
     {

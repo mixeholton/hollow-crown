@@ -47,6 +47,8 @@ namespace HollowCrown.Client
         Root,
         /// <summary>Behind its ballista, or packing it up: the same.</summary>
         Ballista,
+        /// <summary>No grave in reach to come up out of (<see cref="CastNeeds"/>).</summary>
+        Grave,
     }
 
     /// <summary>What a Claimant stands still for, with a bar to watch.</summary>
@@ -66,6 +68,8 @@ namespace HollowCrown.Client
         public AbilityState State;
         /// <summary>What keeps it from being cast now, whatever else does.</summary>
         public HudBar Barred;
+        /// <summary>It binds two together, and nobody is near: at itself it cannot be cast.</summary>
+        public bool Alone;
         public int Rank;
         /// <summary>At this rank, or at the first before it is learned; rounded up.</summary>
         public int Cost;
@@ -89,6 +93,7 @@ namespace HollowCrown.Client
     public sealed class OwnHud
     {
         private readonly ClaimantKits _kits;
+        private readonly CastNeeds _needs;
         private readonly RegaliaCatalogue _catalogue;
         private readonly int _recallTicks, _claimTicks, _passageTicks;
         private readonly Sim.Maps.MapDefinition _map;
@@ -105,6 +110,7 @@ namespace HollowCrown.Client
         public OwnHud(GameContent content, WireContent wire)
         {
             _kits = new ClaimantKits(content, wire);
+            _needs = new CastNeeds(wire);
             _catalogue = content.Regalia;
             Shop = new OwnShop(content);
             Spells = new OwnSpells(content.Spells);
@@ -203,7 +209,7 @@ namespace HollowCrown.Client
                 Id = claimant;
                 MatchSeconds = snapshot.Tick / (double)SimInfo.TicksPerSecond;
                 Shop.SellsEverywhere = snapshot.News.IsPractice;
-                Show(in v, p, afresh, v.CastingSlot(snapshot.Tick));
+                Show(snapshot, in v, p, afresh);
                 Heat(snapshot.Tick);
                 Advice.Update(snapshot, Claimant, p.Calling, claimant, Level, _regalia, Gold, p.DraughtTicks);
                 int seat = Advice.Muster.SeatOf(claimant);
@@ -229,8 +235,9 @@ namespace HollowCrown.Client
             return false;
         }
 
-        private void Show(in UnitView v, ClaimantPrivate p, bool afresh, int casting)
+        private void Show(Snapshot snapshot, in UnitView v, ClaimantPrivate p, bool afresh)
         {
+            int casting = v.CastingSlot(snapshot.Tick);
             Health = v.Health;
             MaxHealth = v.MaxHealth;
             Shield = v.Shield;
@@ -249,6 +256,7 @@ namespace HollowCrown.Client
             HudBar feet = Barred != HudBar.None || p.CanMove ? Barred : (v.Statuses & Snapshot.StatusBit(StatusKind.Root)) != 0 ? HudBar.Root : HudBar.Ballista;
             TakeStats(p);
             for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, _kits.At(v.Archetype, s, p), p, afresh, feet, casting == s);
+            for (int s = 0; s < _abilities.Length; s++) if (_abilities[s].Definition?.Need != null) Lack(ref _abilities[s], snapshot, in v);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
             Array.Copy(p.Grown, _grown, _grown.Length);
             Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
@@ -335,6 +343,15 @@ namespace HollowCrown.Client
                 : !ability.CanPay(Math.Max(1, rank), Resource, Health) ? AbilityState.NoResource
                 : AbilityState.Ready;
             return a;
+        }
+
+        /// <summary>What it needs may not be there: then the server drops it.</summary>
+        private void Lack(ref HudAbility a, Snapshot snapshot, in UnitView v)
+        {
+            a.Alone = CastNeeds.LacksCompany(snapshot, in v, a.Definition!, a.Rank);
+            if (a.Barred != HudBar.None || !_needs.LacksGrave(snapshot, in v, a.Definition!, a.Rank)) return;
+            a.Barred = HudBar.Grave;
+            if (a.State == AbilityState.Ready || a.State == AbilityState.NoResource) a.State = AbilityState.Blocked;
         }
 
         private static float Share(int part, int whole) => whole > 0 ? Math.Clamp(part / (float)whole, 0f, 1f) : 0f;

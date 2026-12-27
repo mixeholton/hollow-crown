@@ -24,9 +24,11 @@ namespace HollowCrown.Client
         private const float LeastTargetRadius = 0.35f;
 
         private readonly ClaimantKits _kits;
+        private readonly CastNeeds _needs;
         private readonly int _blocking;
         private readonly int[] _ranks = new int[AbilitySlots.Count];
         private readonly long[] _readyAt = new long[AbilitySlots.Count];
+        private readonly bool[] _lacking = new bool[AbilitySlots.Count];
         private readonly AbilityDefinition?[] _kit = new AbilityDefinition?[AbilitySlots.Count];
         private int _resource, _health;
         private bool _canCast, _canMove;
@@ -34,6 +36,7 @@ namespace HollowCrown.Client
         public CastForecast(GameContent content, WireContent wire)
         {
             _kits = new ClaimantKits(content, wire);
+            _needs = new CastNeeds(wire);
             _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
         }
 
@@ -53,6 +56,7 @@ namespace HollowCrown.Client
                 {
                     _kit[s] = _kits.At(v.Archetype, s, p);
                     _ranks[s] = p.Ranks[s];
+                    _lacking[s] = _kit[s] is AbilityDefinition a && _needs.LacksGrave(snapshot, in v, a, _ranks[s]);
                     _readyAt[s] = snapshot.Tick + p.CooldownTicks[s];
                 }
                 return;
@@ -66,7 +70,7 @@ namespace HollowCrown.Client
         public int StandTicks(in Command command, long tick, Vec2 from)
         {
             AbilityDefinition? ability = AbilitySlots.IsValidSlot(command.Slot) ? _kit[command.Slot] : null;
-            if (ability == null || !_canCast || ability.NeedsFeet && !_canMove) return 0;
+            if (ability == null || !_canCast || ability.NeedsFeet && !_canMove || _lacking[command.Slot]) return 0;
             int rank = _ranks[command.Slot];
             if (rank == 0 || !ability.CanPay(rank, _resource, _health) || _readyAt[command.Slot] > tick + HeldCast.WaitTicks) return 0;
 

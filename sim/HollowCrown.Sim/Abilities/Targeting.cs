@@ -23,6 +23,10 @@ namespace HollowCrown.Sim.Abilities
         Rival,
         /// <summary>A monster or an enemy Levy.</summary>
         Beast,
+        /// <summary>A Levy of the own side.</summary>
+        OwnLevy,
+        /// <summary>Another of the own side: whoever is on it but the caster.</summary>
+        Companion,
     }
 
     /// <summary>Aiming rules of an ability.</summary>

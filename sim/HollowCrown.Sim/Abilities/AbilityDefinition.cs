@@ -18,7 +18,11 @@ namespace HollowCrown.Sim.Abilities
             Cooldown = cooldown;
             Cost = cost;
             Effects = effects;
-            for (int i = 0; i < effects.Count; i++) NeedsFeet |= effects[i] is IFootEffect { MovesCaster: true };
+            for (int i = 0; i < effects.Count; i++)
+            {
+                NeedsFeet |= effects[i] is IFootEffect { MovesCaster: true };
+                Need ??= effects[i] as INeedEffect;
+            }
         }
 
         /// <summary>Lowercase dotted name, e.g. "mason.raise_wall". Also the localisation key.</summary>
@@ -35,6 +39,9 @@ namespace HollowCrown.Sim.Abilities
 
         /// <summary>It moves its caster, so it cannot be cast rooted: that would cost what it costs for nothing.</summary>
         public bool NeedsFeet { get; }
+
+        /// <summary>What has to be there for a cast to do anything, or null: without it the cast is dropped before it costs anything.</summary>
+        public INeedEffect? Need { get; }
 
         /// <summary>What it casts is carried and bought, not learned: its rank is how many are left (<see cref="Devices.DeviceDefinition"/>).</summary>
         public bool IsCarried { get; internal set; }

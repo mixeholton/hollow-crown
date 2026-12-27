@@ -69,12 +69,12 @@ namespace HollowCrown.Sim.Bots
         }
 
         internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health)
-            : this(u, visible, seenAtTick, position, health, u.Stats.Get(StatId.MaxHealth), u.Stats.Level)
+            : this(u, visible, seenAtTick, position, health, u.Stats.Get(StatId.MaxHealth), u.Stats.Level, u.IsInvulnerable)
         {
         }
 
-        /// <summary>As last seen: the place, health, maximum health and level of then.</summary>
-        internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health, float maxHealth, int level)
+        /// <summary>As last seen: the place, health, maximum health and level of then, and whether it could be hurt.</summary>
+        internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health, float maxHealth, int level, bool isInvulnerable)
         {
             Summon = u.Summon.Kind;
             Id = u.Id;
@@ -88,7 +88,7 @@ namespace HollowCrown.Sim.Bots
             Health = health;
             MaxHealth = maxHealth;
             AttackRange = u.Stats.Get(StatId.AttackRange);
-            IsInvulnerable = u.IsInvulnerable;
+            IsInvulnerable = isInvulnerable;
             Level = level;
             Visible = visible;
             SeenAtTick = seenAtTick;
@@ -111,7 +111,7 @@ namespace HollowCrown.Sim.Bots
         private readonly float[] _memoryHealth;
         private readonly float[] _memoryMaxHealth;
         private readonly int[] _memoryLevel;
-        private readonly bool[] _memoryFallen;
+        private readonly bool[] _memoryFallen, _memoryInvulnerable;
         private UnitId[] _lastId; // per unit slot: who was last in sight there, where and when; grows for a client, whose slots are the server's
         private Vec2[] _lastPosition;
         private long[] _lastTick;
@@ -138,6 +138,7 @@ namespace HollowCrown.Sim.Bots
             _memoryMaxHealth = new float[m];
             _memoryLevel = new int[m];
             _memoryFallen = new bool[m];
+            _memoryInvulnerable = new bool[m];
             _lastId = new UnitId[m];
             _lastPosition = new Vec2[m];
             _lastTick = new long[m];
@@ -189,6 +190,7 @@ namespace HollowCrown.Sim.Bots
                         _memoryHealth[slot] = u.Health;
                         _memoryMaxHealth[slot] = u.Stats.Get(StatId.MaxHealth);
                         _memoryLevel[slot] = u.Stats.Level;
+                        _memoryInvulnerable[slot] = u.IsInvulnerable;
                     }
                     continue;
                 }
@@ -202,7 +204,7 @@ namespace HollowCrown.Sim.Bots
                 }
                 else if (u.Role == UnitRole.Claimant && remembered)
                 {
-                    Add(new Sighting(u, false, _memoryTick[slot], _memoryPosition[slot], _memoryHealth[slot], _memoryMaxHealth[slot], _memoryLevel[slot]));
+                    Add(new Sighting(u, false, _memoryTick[slot], _memoryPosition[slot], _memoryHealth[slot], _memoryMaxHealth[slot], _memoryLevel[slot], _memoryInvulnerable[slot]));
                 }
             }
         }

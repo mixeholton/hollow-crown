@@ -57,13 +57,13 @@ namespace HollowCrown.Client
         private void Say(OwnHud hud)
         {
             _waits = false;
-            if (_answer.Length == 0 && _press.What == AskedFor.Cast) _answer = OfCast(in hud.Ability(_press.Slot), _press, hud);
+            if (_answer.Length == 0 && (_press.What == AskedFor.Cast || _press.What == AskedFor.CastAtSelf)) _answer = OfCast(in hud.Ability(_press.Slot), _press, hud);
             if (_answer.Length == 0) return;
             (Text, Slot) = (_answer, _press.Slot);
             Count++;
         }
 
-        private static bool IsCast(Asked press) => press.What == AskedFor.Aim || press.What == AskedFor.Cast || press.What == AskedFor.CastAtNothing;
+        private static bool IsCast(Asked press) => press.What == AskedFor.Aim || press.What == AskedFor.Cast || press.What == AskedFor.CastAtSelf || press.What == AskedFor.CastAtNothing;
 
         public void Clear() => (Text, Slot, _waits) = ("", -1, false);
 
@@ -78,7 +78,7 @@ namespace HollowCrown.Client
             };
             _waits = true;
             _left = asked.Slot < 0 ? 0f : hud.Ability(asked.Slot).CooldownSeconds;
-            bool held = asked.What == AskedFor.Cast && (_answer.Length == 0 || hud.Ability(asked.Slot).State == AbilityState.Blocked && hud.Barred != HudBar.Dead);
+            bool held = (asked.What == AskedFor.Cast || asked.What == AskedFor.CastAtSelf) && (_answer.Length == 0 || hud.Ability(asked.Slot).State == AbilityState.Blocked && hud.Barred != HudBar.Dead);
             _saysAt = held ? now + HeldSeconds : now;
         }
 
@@ -98,6 +98,7 @@ namespace HollowCrown.Client
                 case AbilityState.Blocked: return asked.What == AskedFor.Aim && hud.Barred != HudBar.Dead ? "" : Of(ability.Barred); // over, maybe, before the click
                 case AbilityState.NoResource: return ability.CostsHealth ? "Not enough health" : "Not enough mana";
             }
+            if (asked.What == AskedFor.CastAtSelf && ability.Alone) return "Nobody near to bind to you";
             return asked.What == AskedFor.CastAtNothing && ability.Definition != null ? At(ability.Definition.Targeting) : "";
         }
 
@@ -126,6 +127,7 @@ namespace HollowCrown.Client
             HudBar.Moved => "Not in the middle of a dash or a push",
             HudBar.Root => "You are rooted: nothing that moves you",
             HudBar.Ballista => "Not until your ballista is packed up",
+            HudBar.Grave => "No grave within reach to come up from",
             _ => "",
         };
 
@@ -135,6 +137,8 @@ namespace HollowCrown.Client
             TargetFilter.Ally => "Point at an ally",
             TargetFilter.Rival => "Point at an enemy Claimant",
             TargetFilter.Beast => "Point at a monster or an enemy Levy",
+            TargetFilter.OwnLevy => "Point at a Levy of your own",
+            TargetFilter.Companion => "Point at another ally",
             _ => "Point at somebody",
         };
     }

@@ -7,12 +7,12 @@ namespace HollowCrown.Sim.Abilities
     /// <summary>
     /// <c>{ "type": "Vow", "bindRange": 6, "range": 8, "duration": 4, "share": 0.5, "onKept": [ … ] }</c> (Unit
     /// targeting, ally filter). Binds the aimed ally to the nearest other allied Claimant within
-    /// <see cref="BindRange"/> of it (the caster herself counts). While bound, <see cref="Share"/> of the damage
+    /// <see cref="BindRange"/> of it, or to the caster herself without one: only alone she has nobody to bind to. While bound, <see cref="Share"/> of the damage
     /// either takes is dealt to the other instead. Broken (nothing happens) if either dies or they stray more than
     /// <see cref="Range"/> apart; kept after <see cref="Duration"/>, when <see cref="OnKept"/> lands on each of them
     /// as the caster's cast. Settled by <see cref="VowSystem"/>.
     /// </summary>
-    public sealed class VowEffect : IEffect
+    public sealed class VowEffect : INeedEffect
     {
         public RankedValue BindRange { get; private set; }
         public RankedValue Range { get; private set; }
@@ -20,11 +20,17 @@ namespace HollowCrown.Sim.Abilities
         public RankedValue Share { get; private set; }
         public IEffect[] OnKept { get; private set; } = System.Array.Empty<IEffect>();
 
+        public bool IsMet(in EffectContext ctx) => ctx.Target != null && Other(ctx, ctx.Target) != null;
+
+        /// <summary>Whom <paramref name="first"/> would be bound to; null for nobody.</summary>
+        private Unit? Other(in EffectContext ctx, Unit first) =>
+            Nearest(ctx.World, first, BindRange.At(ctx.Rank)) ?? (first == ctx.Caster ? null : ctx.Caster);
+
         public void Apply(in EffectContext ctx)
         {
             Unit? first = ctx.Target;
             if (first == null || first.Team != ctx.Caster.Team || !EffectTargets.Matches(ctx.Caster.Team, first, Affects.Allies)) return;
-            Unit? second = Nearest(ctx.World, first, BindRange.At(ctx.Rank));
+            Unit? second = Other(ctx, first);
             if (second == null) return;
 
             Break(first);

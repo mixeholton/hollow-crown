@@ -1,6 +1,7 @@
 using System;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Summons;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
@@ -33,6 +34,7 @@ namespace HollowCrown.Client
             {
                 ref readonly SceneUnit u = ref scene[i];
                 if (u.Dead || !Fits(filter, u.Team == team, u.Kind)) continue;
+                if (filter == TargetFilter.Companion && u.Id == me || filter == TargetFilter.OwnLevy && SummonKinds.Of(scene.Looks[u.Archetype].Id) != SummonKind.None) continue;
                 bool claimant = u.Kind == UnitKind.Claimant;
                 float off = Off(in u, ground, lean);
                 if (off > (claimant ? ClaimantMargin : Margin)) continue;
@@ -48,8 +50,9 @@ namespace HollowCrown.Client
         public static bool Fits(TargetFilter filter, bool own, UnitKind kind) => filter switch
         {
             TargetFilter.Enemy => !own,
-            TargetFilter.Ally => own,
             TargetFilter.Rival => !own && kind == UnitKind.Claimant,
+            TargetFilter.Ally or TargetFilter.Companion => own,
+            TargetFilter.OwnLevy => own && kind == UnitKind.Levy,
             TargetFilter.Beast => !own && (kind == UnitKind.Levy || kind == UnitKind.Monster),
             _ => true,
         };
