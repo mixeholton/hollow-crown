@@ -13,26 +13,37 @@ namespace HollowCrown.Client
     {
         /// <summary>
         /// A name to show from a content id until there are texts to translate: the last part, its words with capitals
-        /// ("brakka.chisel_strike" is "Chisel Strike").
+        /// ("brakka.chisel_strike" is "Chisel Strike"), but for the small ones between them ("Gaoler of Rams"), and the
+        /// apostrophe an id cannot have ("spell.kings_brand" is "King's Brand").
         /// </summary>
         public static string Name(string id)
         {
+            if (Named.TryGetValue(id, out string? own)) return own;
             var name = new StringBuilder();
-            bool start = true;
-            for (int i = id.LastIndexOf('.') + 1; i < id.Length; i++)
+            string[] words = id.Substring(id.LastIndexOf('.') + 1).Split('_');
+            for (int i = 0; i < words.Length; i++)
             {
-                if (id[i] == '_')
-                {
-                    start = true;
-                    continue;
-                }
-                if (start && name.Length > 0) name.Append(' ');
-                bool small = start && name.Length > 0 && string.CompareOrdinal(id, i, "of_", 0, 3) == 0; // "Gaoler of Rams"
-                name.Append(start && !small ? char.ToUpperInvariant(id[i]) : id[i]);
-                start = false;
+                string word = words[i];
+                if (word.Length == 0) continue;
+                bool between = i > 0 && i < words.Length - 1;
+                if (name.Length > 0) name.Append(' ');
+                name.Append(between && System.Array.IndexOf(Small, word) >= 0 ? word[0] : char.ToUpperInvariant(word[0]));
+                if (i < words.Length - 1 && System.Array.IndexOf(Owners, word) >= 0) name.Append(word, 1, word.Length - 2).Append("'s");
+                else name.Append(word, 1, word.Length - 1);
             }
             return name.ToString();
         }
+
+        /// <summary>Those whose ids would give two abilities one name. The ids stay: replays and sounds go by them.</summary>
+        private static readonly System.Collections.Generic.Dictionary<string, string> Named = new System.Collections.Generic.Dictionary<string, string>
+        {
+            ["rafe.the_great_wheel"] = "Keen Edge", // Hugh has the other
+            ["godwin.shackle"] = "Ball and Chain", // and Mordaunt
+            ["hedda.skinning_knife"] = "Flaying Knife", // and the shop
+        };
+        private static readonly string[] Small = { "of", "the", "and", "a", "to", "in", "on" };
+        /// <summary>Whoever something in a name belongs to, as the ids write it.</summary>
+        private static readonly string[] Owners = { "kings", "queens", "gaolers", "headsmans", "riders", "servants", "potters" };
 
         /// <summary>A Claimant's name without the title: "Brakka, the Royal Mason" is "Brakka".</summary>
         public static string ShortName(string name)

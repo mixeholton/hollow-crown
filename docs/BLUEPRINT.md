@@ -1361,7 +1361,7 @@ comes from `MatchConfig.WithPicks` (the server's `--pick`), or from what the pla
   R Thunderhead (three rods in a ring, and a stun within it after 0.7 s). The lines are drawn for both sides (`Client.ArcScene`). Bots let it loose only
   at somebody on a line.
 - **Rafe** (passive `Edge`, `Units/EdgeState`): 30 % more on attacks when sharp, an eighth of that less with each, whole again 4 s after the last. Q Thrown
-  Blade (through four), W Whetstone (sharp at once, and speed), E Sparks (blinds and slows close by), R The Great Wheel (nothing dulls it for 5 to 7 s).
+  Blade (through four), W Whetstone (sharp at once, and speed), E Sparks (blinds and slows close by), R Keen Edge (`rafe.the_great_wheel`: nothing dulls it for 5 to 7 s).
 - **Joan** (`Wash`, `Slops`, `Units/TubState`): takes off slows, stuns, silence, blindness, poison, acid, wounds and what an enemy took from the stats, not
   a throw into the air; what is a status goes into the tub, four at most, for 12 s. Q Slops gives all of it to every enemy in 2.3 m for as long as was
   left, 1.5 s at most. W Wash (and a heal), E Starch (a shield and resist), R Great Wash Day (all friends in 6 m).
