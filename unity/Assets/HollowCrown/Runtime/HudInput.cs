@@ -25,11 +25,12 @@ namespace HollowCrown.View
         private readonly CameraRig? _rig;
         private readonly ScoreView? _score;
         private readonly PracticeView? _practice;
+        private readonly LessonsView? _lessons;
         /// <summary>The left button went down on the minimap to look, and has not come up.</summary>
         private bool _looking;
 
         /// <param name="rig">The camera a click on the minimap moves; call <see cref="Frame"/> before its own frame.</param>
-        public HudInput(OwnHudView hud, ShopView shop, MiniMapView? map = null, CameraRig? rig = null, ScoreView? score = null, PracticeView? practice = null)
+        public HudInput(OwnHudView hud, ShopView shop, MiniMapView? map = null, CameraRig? rig = null, ScoreView? score = null, PracticeView? practice = null, LessonsView? lessons = null)
         {
             _hud = hud ?? throw new ArgumentNullException(nameof(hud));
             _shop = shop ?? throw new ArgumentNullException(nameof(shop));
@@ -37,6 +38,7 @@ namespace HollowCrown.View
             _rig = rig;
             _score = score;
             _practice = practice;
+            _lessons = lessons;
         }
 
         /// <summary>
@@ -53,15 +55,17 @@ namespace HollowCrown.View
             {
                 _hud.Point(null, model);
                 _practice?.Point(null);
+                _lessons?.Point(null);
                 return false;
             }
             bool onMap = _map != null && _map.Window.worldBound.Contains(at);
             if (_map != null) OnMap(_map, driver, controls, at);
-            bool on = _hud.Panel.worldBound.Contains(at) || _hud.LevelAt(at) >= 0 || _shop.Covers(at) || _practice != null && _practice.Covers(at);
+            bool on = _hud.Panel.worldBound.Contains(at) || _hud.LevelAt(at) >= 0 || _shop.Covers(at) || _practice != null && _practice.Covers(at) || _lessons != null && _lessons.Covers(at);
             bool covered = _score != null && _score.Shown && _score.Board.worldBound.Contains(at);
             _hud.Point(covered ? (Vector2?)null : at, model);
             _shop.Point(covered ? (Vector2?)null : at, model);
             _practice?.Point(covered ? (Vector2?)null : at);
+            _lessons?.Point(covered ? (Vector2?)null : at);
             if (on && !covered && controls != null && driver.ClickPressed) Click(controls, model, at);
             if (driver.ShopPressed) _shop.Show(!_shop.Shown);
             else if (driver.CancelPressed) _shop.Show(false);
@@ -81,6 +85,7 @@ namespace HollowCrown.View
 
         private void Click(PlayerControls controls, OwnHud model, Vector2 at)
         {
+            if (_lessons != null && _lessons.Click(at)) return;
             if (_practice?.AskAt(at) is PracticeAsk ask)
             {
                 controls.Practise(ask);

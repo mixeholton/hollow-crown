@@ -123,6 +123,15 @@ public class HomePageTests
     }
 
     [Test]
+    public void The_tutorial_is_a_match_for_practice_with_lessons()
+    {
+        HomePage page = Page();
+        MatchWish wish = page.Learn()!.Value;
+        Assert.That((wish.Practice, wish.Lessons, wish.Room, page.Message, page.Learn()), Is.EqualTo((true, true, 0u, "Opening the tutorial", (MatchWish?)null)));
+        Assert.That(Page().Practise()!.Value.Lessons, Is.False);
+    }
+
+    [Test]
     public void One_opens_a_match_to_practise_in()
     {
         HomePage page = Page();

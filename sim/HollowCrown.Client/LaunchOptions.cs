@@ -16,7 +16,7 @@ namespace HollowCrown.Client
     {
         public const int DefaultPort = 7770;
         public const string Usage =
-            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|CODE  -hc-film FILE  -hc-measure FILE  -hc-settings FOLDER";
+            "-hc-join HOST[:PORT]  -hc-seat CLAIMANT|TEAM-PLACE (vesper, 2-3)  -hc-window WIDTHxHEIGHT  -hc-picture FILE  -hc-picture-after SECONDS  -hc-choose CLAIMANT  -hc-lobby HOST[:PORT]  -hc-code NEW|LEARN|CODE  -hc-film FILE  -hc-measure FILE  -hc-settings FOLDER";
 
         private const string Own = "-hc-";
 
@@ -47,6 +47,9 @@ namespace HollowCrown.Client
 
         /// <summary>The match to be in without that page being pressed (a check of a build): its number, 0 for one of its own; null to let the player.</summary>
         public uint? Room { get; private set; }
+
+        /// <summary>That match is the tutorial.</summary>
+        public bool Learns { get; private set; }
 
         /// <summary>The folder with the settings to go by (<see cref="GameSettings"/>) in place of the player's own; null for those.</summary>
         public string? Settings { get; private set; }
@@ -88,8 +91,9 @@ namespace HollowCrown.Client
 
         private void Code(string value)
         {
-            if (string.Equals(value, "new", StringComparison.OrdinalIgnoreCase)) Room = 0;
-            else Room = RoomCode.TryParse(value, out uint room) ? room : throw new ArgumentException($"-hc-code is 'new' or a match's five letters, not '{value}'");
+            Learns = string.Equals(value, "learn", StringComparison.OrdinalIgnoreCase);
+            if (Learns || string.Equals(value, "new", StringComparison.OrdinalIgnoreCase)) Room = 0;
+            else Room = RoomCode.TryParse(value, out uint room) ? room : throw new ArgumentException($"-hc-code is 'new', 'learn' or a match's five letters, not '{value}'");
         }
 
         private bool Join(string flag, string value)

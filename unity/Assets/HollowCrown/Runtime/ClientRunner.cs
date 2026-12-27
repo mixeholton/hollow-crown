@@ -61,6 +61,7 @@ namespace HollowCrown.View
         public OwnHudView? Hud { get; private set; }
         public ShopView? Shop { get; private set; }
         public PracticeView? Practice { get; private set; }
+        public LessonsView? Lessons { get; private set; }
         public UnitBarsView? Bars { get; private set; }
         public MarksView? Marks { get; private set; }
         public MiniMapView? Map { get; private set; }
@@ -167,10 +168,11 @@ namespace HollowCrown.View
             Score = new ScoreView(Hud.Screen);
             Events = new EventsView(Hud.Screen);
             Recap = new RecapView(Hud.Screen);
+            Lessons = new LessonsView(Hud.Screen, _map, Score.FeedList);
             Notice = new NoticeView(root);
             if (_camera == null) _camera = Camera.main;
             if (_camera != null) View = new PlayerCamera(_camera, content.Map);
-            _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score, Practice);
+            _hudInput = new HudInput(Hud, Shop, Map, View?.Rig, Score, Practice, Lessons);
             _heard = new MatchSound(transform, content, connection.Looks, _music, _map, Settings!);
             Cursor.lockState = CursorLockMode.Confined;
         }
@@ -250,6 +252,7 @@ namespace HollowCrown.View
             if (_camera != null) Numbers?.Apply(Connection.Hits, _camera);
             Shop.Apply(Connection.Link.Hud);
             Practice?.Apply(Connection.Link.Practice, Shop.Shown || Connection.Link.Hud.IsDead);
+            Lessons?.Apply(Connection.Link.Hud.IsShown ? Connection.Link.Lessons : null);
             Map?.Apply(_camera);
             Score?.Apply(Connection.Link.Score);
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
@@ -325,8 +328,7 @@ namespace HollowCrown.View
         private void ClosePage()
         {
             Choose?.Screen.RemoveFromHierarchy();
-            Choose = null;
-            Page = null;
+            (Choose, Page) = (null, null);
             _portraits?.Dispose();
             _portraits = null;
         }
@@ -360,15 +362,14 @@ namespace HollowCrown.View
         /// <summary>Frees the rest of what <see cref="Build"/> made; the panel's document is a child of this object and goes with it.</summary>
         private void Clear()
         {
-            View = null;
-            _hudInput = null;
+            (View, _hudInput) = (null, null);
             ClosePage();
             _heard?.Dispose();
             _heard = null;
             Map?.Dispose();
             Map = null;
             (Hud, Shop, Bars, Marks, Numbers) = (null, null, null, null, null);
-            (Score, Events, Danger, Notice, Recap, Practice) = (null, null, null, null, null, null);
+            (Score, Events, Danger, Notice, Recap, Practice, Lessons) = (null, null, null, null, null, null, null);
             Marker?.Dispose();
             Marker = null;
             Aim?.Dispose();
@@ -389,8 +390,7 @@ namespace HollowCrown.View
             _map?.Dispose();
             _map = null;
             Motes?.Dispose();
-            Motes = null;
-            _motes = null;
+            (Motes, _motes) = (null, null);
             Casts?.Dispose();
             Casts = null;
             Field?.Dispose();

@@ -20,7 +20,7 @@ namespace HollowCrown.View
         private readonly HomePage _page;
         private readonly VisualElement[] _bots = new VisualElement[3], _letters = new VisualElement[RoomCode.Length], _pressed;
         private readonly Label[] _botWords = new Label[3], _letterWords = new Label[RoomCode.Length];
-        private readonly Label _openWords, _practiceWords, _joinWords;
+        private readonly Label _openWords, _practiceWords, _learnWords, _joinWords;
         private int _version = -1;
         private VisualElement? _over, _drawnOver;
 
@@ -67,7 +67,9 @@ namespace HollowCrown.View
             Matches.Add(Line("Your matches", 19, OwnHudView.Text));
             Screen.Add(Settings = At(PageParts.Button(220, 54), 280, 990));
             Settings.Add(Line("Settings", 19, OwnHudView.Text));
-            _pressed = new[] { Open, Practice, Join, Quit, Matches, Settings, _bots[0], _bots[1], _bots[2] };
+            Screen.Add(Learn = At(PageParts.Button(400, 54), 760, 990));
+            Learn.Add(_learnWords = Line("First time here? Play the tutorial", 21, OwnHudView.Gold, bold: true));
+            _pressed = new[] { Open, Practice, Learn, Join, Quit, Matches, Settings, _bots[0], _bots[1], _bots[2] };
         }
 
         public VisualElement Screen { get; }
@@ -75,6 +77,8 @@ namespace HollowCrown.View
         public Label Said { get; }
         public VisualElement Open { get; }
         public VisualElement Practice { get; }
+        /// <summary>To the tutorial.</summary>
+        public VisualElement Learn { get; }
         public VisualElement Join { get; }
         public VisualElement Return { get; }
         public Label ReturnWords { get; }
@@ -100,6 +104,7 @@ namespace HollowCrown.View
             quit = on == Quit;
             if (on == Open) return _page.Open();
             if (on == Practice) return _page.Practise();
+            if (on == Learn) return _page.Learn();
             if (on == Join) return _page.Join();
             if (on == Return) return _page.Return();
             int tier = on == null ? -1 : Array.IndexOf(_bots, on);
@@ -131,6 +136,7 @@ namespace HollowCrown.View
             }
             Show(Open, _openWords, !_page.Waits);
             Show(Practice, _practiceWords, !_page.Waits);
+            Show(Learn, _learnWords, !_page.Waits);
             Show(Join, _joinWords, _page.MayJoin);
             Show(Return, ReturnWords, _page.MayReturn);
             Return.style.display = _page.Left.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;

@@ -89,7 +89,8 @@ public class LaunchOptionsTests
     {
         LaunchOptions o = Parse("-hc-lobby match.example:9000");
         Assert.That((o.Lobby, o.Host, o.Port, o.Room), Is.EqualTo((true, "match.example", 9000, (uint?)null)));
-        Assert.That(Parse("-hc-code New -hc-lobby here").Room, Is.EqualTo(0u));
+        Assert.That((Parse("-hc-code New -hc-lobby here").Room, Parse("-hc-code New -hc-lobby here").Learns), Is.EqualTo((0u, false)));
+        Assert.That((Parse("-hc-code Learn -hc-lobby here").Room, Parse("-hc-code Learn -hc-lobby here").Learns), Is.EqualTo((0u, true)));
         Assert.That(Parse("-hc-lobby here -hc-code bcdfg").Room, Is.EqualTo(RoomCode.TryParse("BCDFG", out uint room) ? room : 0));
         Assert.That((Parse("-hc-join here").Lobby, Parse("").Room), Is.EqualTo((false, (uint?)null)));
     }

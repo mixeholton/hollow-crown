@@ -14,7 +14,8 @@ namespace HollowCrown.Editor
 {
     /// <summary>
     /// A practice match as its player sees it (tools/unity.sh shot practice): the dummies brought to them, three seconds
-    /// after the first blow and with no cooldowns (practice.png).
+    /// after the first blow and with no cooldowns (practice.png); and the same with the tutorial's longest lesson, the shop
+    /// open beside it (tutorial.png).
     /// </summary>
     public static class PracticeShot
     {
@@ -49,16 +50,26 @@ namespace HollowCrown.Editor
                     Frame();
                 }
                 PlayerCamera.Look(camera, me.Position);
-                shoot("practice.png", target =>
+                Shoot("practice.png", null);
+                var lessons = new Lessons(content);
+                while (lessons.Now != Lesson.Bulwark) lessons.Skip();
+                Shoot("tutorial.png", lessons);
+
+                void Shoot(string file, Lessons? taught) => shoot(file, target =>
                 {
                     camera.aspect = target.width / (float)target.height;
                     HudShot.Overlay(target, hud, (view, keys) =>
                     {
                         var bars = new UnitBarsView(view.Screen);
                         var panel = new PracticeView(view.Screen, keys);
+                        var shop = new ShopView(view.Screen, hud, keys);
+                        var lesson = new LessonsView(view.Screen, keys);
                         RuntimePanels.Layout();
                         bars.Apply(scene, camera, me.Id, TeamId.Team1, hud);
-                        panel.Apply(practice, away: false);
+                        shop.Show(taught != null);
+                        shop.Apply(hud);
+                        panel.Apply(practice, away: shop.Shown);
+                        lesson.Apply(taught);
                     });
                     camera.ResetAspect();
                 });

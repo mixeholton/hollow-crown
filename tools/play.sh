@@ -9,6 +9,7 @@
 #                           bots or for friends, or join one by its code; two windows to try both. Bots are chosen there
 #   tools/play.sh --practice [CLAIMANT] [--check]   alone against dummies, to try somebody: levels, gold and no cooldowns
 #                           for the asking. Nothing of it is kept
+#   tools/play.sh --learn [--check]   the tutorial, which is also a button on the start page
 #   tools/play.sh --film [FILE] [--check]   no match but one that was played, to look at again: the newest in playtests/, or
 #                           this file. Those the game keeps itself are in the game: --lobby, Your matches
 #   tools/play.sh ... --bad   the same over a bad connection: 60 to 110 ms each way, and 5 of 100 messages lost
@@ -21,8 +22,8 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=() practice=0
-usage() { sed -n '4,20p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=() practice=0 learn=0
+usage() { sed -n '4,21p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
@@ -30,6 +31,7 @@ while [ $# -gt 0 ]; do
     --two) two=1; shift ;;
     --lobby) lobby=1; shift ;;
     --practice) practice=1; shift ;;
+    --learn) learn=1 lobby=1; shift ;;
     --film) film=newest; shift
       case "${1:-}" in *.hcr) film=$1; shift ;; esac ;;
     --set) [ $# -ge 2 ] || usage; sets+=("$2"); shift 2 ;;
@@ -44,6 +46,7 @@ case "$bots" in easy|medium|hard) ;; *) usage ;; esac
 [ ${#seats[@]} -le 2 ] || usage
 [ "$two" -eq 0 ] || [ ${#seats[@]} -eq 0 ] || usage # with names there are as many windows as names
 [ "$lobby" -eq 0 ] || { [ ${#seats[@]} -eq 0 ] && [ -z "$measure" ]; } || usage # who they are is chosen in the game
+[ "$learn" -eq 0 ] || [ "$two$practice" = 00 ] || usage # one learns alone
 [ "$practice" -eq 0 ] || { [ "$lobby" -eq 0 ] && [ -z "$measure$film" ]; } || usage # the start page has a button for it
 [ -z "$measure" ] || [ ${#seats[@]} -gt 0 ] || seats=(vesper)
 if [ ${#seats[@]} -eq 0 ]; then
@@ -143,7 +146,7 @@ play() {
   for i in "${!seats[@]}"; do
     options=(-logFile "$(windows "$root/$name.${seats[$i]}-$round.log")" "${set_to[@]}")
     if [ "$lobby" -eq 0 ]; then options+=(-hc-join "127.0.0.1:$port" -hc-seat "${places[$i]}"); else options+=(-hc-lobby "127.0.0.1:$port"); fi
-    [ "$check$lobby" != 11 ] || options+=(-hc-code "$(code_for "$i")")
+    if [ "$learn" -eq 1 ]; then options+=(-hc-code learn); elif [ "$check$lobby" = 11 ]; then options+=(-hc-code "$(code_for "$i")"); fi
     [ ${#seats[@]} -eq 1 ] || options+=(-hc-window 1280x720)
     [ -z "$measure" ] || options+=(-hc-window "$measure" -hc-measure "$(windows "$root/$name.costs.txt")")
     [ "$check$choose" != 11 ] || options+=(-hc-choose "${seats[$i]}")
@@ -153,7 +156,8 @@ play() {
   done
   for i in "${pids[@]}"; do wait "$i" || code=$?; done
 }
-if [ "$lobby" -eq 1 ]; then echo "private matches: open one in the game, or join one by its code. Alt+F4 leaves the game."
+if [ "$learn" -eq 1 ]; then echo "the tutorial. Alt+F4 leaves the game."
+elif [ "$lobby" -eq 1 ]; then echo "private matches: open one in the game, or join one by its code. Alt+F4 leaves the game."
 elif [ "$practice" -eq 1 ]; then echo "practice, alone against dummies. Alt+F4 leaves the game."
 elif [ "$choose" -eq 1 ]; then echo "a 5v5 with $bots bots: choose your Claimant in the game. Alt+F4 leaves it."
 else echo "a 5v5 with $bots bots, you as ${seats[*]}. Alt+F4 leaves the game."; fi

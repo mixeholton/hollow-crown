@@ -32,6 +32,7 @@ namespace HollowCrown.View
             : this(content, Seat(content, host, port, team, pick, seats, wish, out LiteNetClientTransport transport, out SeatMemory? memory), watches: false)
         {
             (_transport, _memory, _home) = (transport, memory, wish != null);
+            if (wish is { Lessons: true }) Link.Lessons = new Lessons(content);
             if (shelf != null) _shelf = new MatchShelf(shelf);
             transport.Connect(Session, host, port);
         }

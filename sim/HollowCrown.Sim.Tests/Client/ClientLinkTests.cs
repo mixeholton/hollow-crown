@@ -27,9 +27,9 @@ public class ClientLinkTests
         public double Time;
         public int Frames, Drawn;
 
-        public Rig(int wait = 0)
+        public Rig(int wait = 0, bool practice = false)
         {
-            Server = new MatchServer(Content, MatchConfig.Standard(1, 3), Loop, new ServerOptions { WaitForPlayers = wait });
+            Server = new MatchServer(Content, MatchConfig.Standard(practice ? 3 : 1, 3), Loop, new ServerOptions { WaitForPlayers = wait, Practice = practice });
             Loop.Server = Server;
             Session = Loop.Join(TeamId.Team1, 0);
             Link = new ClientLink(Content, Session);
@@ -58,6 +58,21 @@ public class ClientLinkTests
                 if (i[k].Id == id) return i[k].Position;
             return null;
         }
+    }
+
+    [Test]
+    public void The_tutorial_asks_the_match_for_levies_when_it_comes_to_them()
+    {
+        var rig = new Rig(practice: true);
+        Lessons lessons = rig.Link.Lessons = new Lessons(Content);
+        for (int t = 0; t < 30; t++) rig.Tick();
+        Assert.That((rig.Link.Practice.IsShown, rig.Link.Practice.HasLevies), Is.EqualTo((true, false)));
+        while (lessons.Now != Lesson.Buy) lessons.Skip();
+        for (int t = 0; t < 30; t++) rig.Tick();
+        Assert.That((rig.Link.Practice.HasLevies, rig.Server.World.Commands.Rejected), Is.EqualTo((true, 0L)));
+        rig.Session.Queue(Command.Practise(rig.Session.Claimant, PracticeAsk.LeviesOff));
+        for (int t = 0; t < 30; t++) rig.Tick();
+        Assert.That(rig.Link.Practice.HasLevies, Is.False, "it asks once: what the player sets stays");
     }
 
     [Test]

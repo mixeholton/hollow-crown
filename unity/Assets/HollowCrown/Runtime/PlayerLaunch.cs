@@ -162,7 +162,7 @@ namespace HollowCrown.View
             if (options.Room is uint room)
             {
                 if (room != 0) home.Page!.Paste(Net.RoomCode.ToText(room));
-                if ((room == 0 ? home.Page!.Open() : home.Page!.Join()) is MatchWish wish) home.Go(wish);
+                if ((options.Learns ? home.Page!.Learn() : room == 0 ? home.Page!.Open() : home.Page!.Join()) is MatchWish wish) home.Go(wish);
             }
             while (home.Match == null) yield return null;
             Alone(home.Match, options);

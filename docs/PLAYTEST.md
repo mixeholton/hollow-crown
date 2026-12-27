@@ -17,6 +17,7 @@ starts the match with them, and easy bots, drawn from the whole fifty, take the 
 | `play.cmd --bots medium` | better bots: `easy`, `medium`, `hard` |
 | `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
 | `play.cmd --practice` | alone against dummies, to try somebody: any level, gold and no cooldowns for the asking. `play.cmd --practice vesper` goes straight in |
+| `play.cmd --learn` | the tutorial, for somebody who has never played: eight lessons, one after the other |
 | `play.cmd --lobby` | the start page: open a match of your own (it gets a five-letter code), or join one by its code. The server is on this computer, so only windows here can join until there is one on the internet |
 | `play.cmd --lobby --two` | the same with two windows: open a match in one, click its code to copy it, paste it in the other with Ctrl+V |
 | `play.cmd --film` | look at the newest match again that was played here with `play.cmd` |
@@ -31,6 +32,10 @@ still in the middle of the map and do nothing. The panel at the left gives level
 the Levies come, and brings the dummies to you wherever you are; under it stands how much damage you did, in how long. The shop
 is open everywhere. A dummy you leave alone for three seconds is whole again; those of your own side stay at half health, to be
 healed. Nothing of it is kept.
+
+**The tutorial** (`play.cmd --learn`, or the button at the foot of the start page) is a practice match with a panel at the top right:
+what to do, with your own keys in it, and how far you are. The next lesson comes when you have done this one; **Skip** goes on
+without. Best is to have somebody play it who does not know this kind of game, say nothing, and write down where they stop.
 
 **When there is no connection** the screen says why and what you can do; Escape leaves the game, or goes back to the start
 page with `--lobby`. While a match runs, a lost connection comes back by itself.
