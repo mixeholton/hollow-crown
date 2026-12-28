@@ -39,7 +39,7 @@ Tone: dark court fantasy with a gothic edge and dry wit. Masks, banners, wax, so
 
 - **Style:** stylised low poly with flat, painted-looking colour. Big hands, big tools, small faces. About five heads
   tall. It must read from above at the game's camera, so shoulders, headgear and tool carry the character.
-- **Silhouette test:** filled black at the default zoom, all ten can be told apart.
+- **Silhouette test:** filled black at the default zoom, those with a model can be told apart.
 - **Team colours are taken.** Blue (`#336BD9`) and red (`#D14038`) mean side, and only side. Every model has one
   `Team` material (cape lining, sash or banner, seen from above) that the game colours. No character's own colour
   may be blue or red, and gold (`#EDC75C`) belongs to the crown.
@@ -71,13 +71,23 @@ panel without a font of the game's own (docs/PROGRESS.md, 2026-12-22).
 | Sorrel, the Dead Queen's Gardener | Long hoe and seed satchel | Broad straw hat, a perfect circle | Dead rose `#C98A94`, leaf `#7FA05A` | Kneels, pats, straightens a sore back |
 | Mother Wren, the Abbess | Bell on a crook; candles on her shoulders | Bell-shaped habit, ring of candles | Wax `#F2EAD6`, plum `#6A4058` | Barely moves; the bell swings |
 
+The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
+
+| Claimant | Tool and mark of office | Silhouette from above | Own colours | Moves like |
+|---|---|---|---|---|
+| Tobias, the Bellringer | A bell's clapper bound in rags; the cracked bell itself on his back | Yoke across the shoulders, a dome behind the head | Sackcloth `#7D6A55`, bronze `#A07A42` | Bent under it; the bell answers late |
+| Linnet, the Whisperer | Hatpin and candle snuffer; ear trumpet at the hip | Small, a hood that runs out behind, a cloak like a drop | Dusk `#57506A`, silver `#C6CAD0` | On her toes, listening; all her length in a stab |
+| Ysolt, the Stargazer | Spyglass; a brass ring round her with five caged stars | A ring with somebody in it | Night violet `#4A3F66`, brass `#C3AC78`, star `#F1E9C6` | Upright; the ring never stands still |
+| Gawen, the Longbowman | Yew bow taller than he is; a sheaf of goose feathers | Broad hat with a feather, bow along one side | Russet `#8A5A3A`, yew `#B8A06A`, goose `#E4DFD0` | Side on; draws to the ear and lets the hand fall back |
+| Blaise, the Herald | Long trumpet; the standard of his side; an office's chain | Rolled hat, a banner streaming behind | Cream `#E7D9B0`, rust `#A85F38`, brass `#B59A5E` | Chest out; every gesture is meant to be seen |
+
 ## 5. Models and animation
 
 - **Made in Blender, by script** (`art/blender/`), so that a model can be made again and changed by a number. The
   scripts are the source; the `.fbx` files are what Unity reads. What people share is in `people.py` (legs, arms, face,
   cape, mantle, coat), `moves.py` (idle, run, stunned, claim, recall, death) and `reach.py` (hands that find what they
-  hold); a Claimant's own file adds the tool, the hat and the attack and four abilities. The first ten: `docs/art/the_nine.jpg`
-  and `vesper.jpg`.
+  hold); a Claimant's own file adds the tool, the hat and the attack and four abilities. Pictures: `docs/art/the_nine.jpg`,
+  `vesper.jpg` and `group_1.jpg`.
 - **Whose side** is seen from wherever the camera stands: the mantle, the back of the cape, and something in front. A test
   measures it standing and running, turned four ways: never less than 12 % of what shows. The two hoods (Mordaunt, Kesh) are
   sewn flat or close to the head, never a tall point.
@@ -89,7 +99,7 @@ panel without a font of the game's own (docs/PROGRESS.md, 2026-12-22).
   Origin on the ground, facing Unity's +Z, one unit is one metre.
 - **Budget:** Claimant up to 8,000 triangles, Levy 1,000, Bulwark 5,000, Gaoler 10,000. At most four materials: body
   (vertex colours), `Team`, glow and one spare.
-- **One skeleton for all ten** (up to 30 bones), so that clips can be shared and only what is special is made new.
+- **One skeleton for all** (up to 30 bones), so that clips can be shared and only what is special is made new.
 - **Clips:** idle, run, attack, Q, W, E, R, stunned, claim, recall, death. The sim decides *when*; the animation
   follows: the blow of `attack` lands exactly at the wind-up's end, whatever the attack speed.
 - **Nothing the sim does not know:** a model never suggests a reach or width that the hit does not have.

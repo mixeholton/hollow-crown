@@ -367,13 +367,23 @@ namespace HollowCrown.Harness
                     if (away[i] && !stayingAway[i]) report.EndedReturning++;
                     if (sessions[i].State == ClientState.Disconnected) links[i].Reconnect();
                 }
-                bool Settled(int i) => away[i] ? sessions[i].State == ClientState.Refused : sessions[i].State == ClientState.Joined;
+                // The server may have let one back in just before the end, its answer still under way: that one has its seat.
+                // After the end nobody is let in, so a seat given at the last tick is a mistake of the server's.
+                bool JustBack(int i) => away[i] && !stayingAway[i] && sessions[i].State == ClientState.Joined && sessions[i].JoinedAtTick < (uint)server.World.Tick;
+                bool Settled(int i) => away[i] ? sessions[i].State == ClientState.Refused || JustBack(i) : sessions[i].State == ClientState.Joined;
                 if (!Until(() => Enumerable.Range(0, sessions.Count).All(Settled), 5000))
                     for (int i = 0; i < sessions.Count; i++)
                         if (!Settled(i))
                             report.Failures.Add(away[i]
                                 ? $"{sessions[i].Team} pick {sessions[i].Pick}, away at the end, was not turned away ({sessions[i].State})"
                                 : $"{sessions[i].Team} pick {sessions[i].Pick} did not come back ({sessions[i].State})");
+                for (int i = 0; i < sessions.Count; i++)
+                {
+                    if (!JustBack(i)) continue;
+                    away[i] = false;
+                    report.EndedAway--;
+                    report.EndedReturning--;
+                }
                 for (int i = 0; i < sessions.Count; i++)
                     if (away[i] && sessions[i].State == ClientState.Refused && sessions[i].Refusal != RefusalReason.MatchOver)
                         report.Failures.Add($"{sessions[i].Team} pick {sessions[i].Pick} was turned away as {sessions[i].Refusal}, not MatchOver");

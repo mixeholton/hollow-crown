@@ -77,12 +77,17 @@ namespace HollowCrown.Client
             ["claimant.rook"] = Made(1.95f, idle: 2.4f, run: 19f / 30f, q: 26, w: 21, e: 18, r: 45),
             ["claimant.sorrel"] = Made(1.9f, idle: 2.8f, run: 0.6f, q: 21, w: 22, e: 24, r: 38),
             ["claimant.wren"] = Made(1.7f, idle: 3.2f, run: 0.6f, q: 22, w: 28, e: 27, r: 40),
+            ["claimant.tobias"] = Made(1.85f, idle: 3f, run: 20f / 30f, q: 24, w: 30, e: 30, eBlow: 6, r: 48, rBlow: 12),
+            ["claimant.linnet"] = Made(2.2f, idle: 2.6f, run: 16f / 30f, q: 21, w: 18, e: 22, r: 33, rBlow: 5),
+            ["claimant.ysolt"] = Made(1.8f, idle: 3.2f, run: 0.6f, q: 22, w: 28, e: 28, r: 54, rBlow: 15),
+            ["claimant.gawen"] = Made(2f, idle: 3f, run: 0.6f, q: 30, qBlow: 8, w: 22, e: 30, r: 42, rBlow: 12),
+            ["claimant.blaise"] = Made(2f, idle: 2.8f, run: 0.6f, q: 22, w: 26, e: 28, r: 42, rBlow: 9),
         };
 
-        /// <summary>A set of those that share art/blender/moves.py; the abilities' lengths and blow in frames, 30 a second.</summary>
-        private static ClipSet Made(float stride, float idle, float run, int q, int w, int e, int r, int rBlow = 0, float death = 1.3f) => new ClipSet(stride,
+        /// <summary>A set of those that share art/blender/moves.py; the abilities' lengths and blows in frames, 30 a second.</summary>
+        private static ClipSet Made(float stride, float idle, float run, int q, int w, int e, int r, int qBlow = 0, int eBlow = 0, int rBlow = 0, float death = 1.3f) => new ClipSet(stride,
             new ClipTiming(idle), new ClipTiming(run), new ClipTiming(Swing, Struck),
-            new ClipTiming(q / 30f), new ClipTiming(w / 30f), new ClipTiming(e / 30f), new ClipTiming(r / 30f, rBlow / 30f),
+            new ClipTiming(q / 30f, qBlow / 30f), new ClipTiming(w / 30f), new ClipTiming(e / 30f, eBlow / 30f), new ClipTiming(r / 30f, rBlow / 30f),
             new ClipTiming(1.2f), new ClipTiming(2f), new ClipTiming(2f), new ClipTiming(death));
     }
 

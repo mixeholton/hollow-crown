@@ -318,11 +318,11 @@ public class UnitClipsTests
         Assert.That(ClipSet.ByUnit.Keys, Is.SubsetOf(Enumerable.Range(0, Setup.MatchFactoryTests.Content().Claimants.Count).Select(i => Setup.MatchFactoryTests.Content().Claimants[i].Id)));
     }
 
-    /// <summary>Those the game began with, who are who the player meets first.</summary>
+    /// <summary>Those the game began with, who are who the player meets first, and the groups made since.</summary>
     [Test]
-    public void The_first_ten_all_have_a_model()
+    public void The_first_ten_and_the_first_group_all_have_a_model()
     {
-        var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren" };
+        var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren", "tobias", "linnet", "ysolt", "gawen", "blaise" };
         Assert.That(first.Where(n => !ClipSet.ByUnit.ContainsKey("claimant." + n)), Is.Empty);
     }
 

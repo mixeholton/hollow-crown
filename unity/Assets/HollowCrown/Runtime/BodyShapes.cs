@@ -44,11 +44,6 @@ namespace HollowCrown.View
                 case "monster.gaoler_of_keys": Gaoler(mesh, GaolerKind.Keys); break;
                 case "device.watch_candle": WatchCandle(mesh, side); break;
                 case "device.rusty_shackle": RustyShackle(mesh, side); break;
-                case "claimant.tobias": Tobias(mesh, side); break;
-                case "claimant.linnet": Linnet(mesh, side); break;
-                case "claimant.ysolt": Ysolt(mesh, side); break;
-                case "claimant.gawen": Gawen(mesh, side); break;
-                case "claimant.blaise": Blaise(mesh, side); break;
                 case "claimant.bram": Bram(mesh, side); break;
                 case "claimant.maud": Maud(mesh, side); break;
                 case "claimant.aldous": Aldous(mesh, side); break;
