@@ -32,15 +32,15 @@ def legs(m, cloth, shoe, calf=None, thick=1.0, heel=True):
             m.box((x, .055, .02), (.088 * thick, .075, .04), LEATHER_DARK, 'foot' + s)
 
 
-def arm(m, side, sleeve, cuff, hand, wide=1.0, bell=1.0, fingers=None):
-    """`wide` is the sleeve's thickness, `bell` how much wider it is at the wrist."""
+def arm(m, side, sleeve, cuff, hand, wide=1.0, bell=1.0, fingers=None, bare=None):
+    """`wide` is the sleeve's thickness, `bell` how much wider it is at the wrist; `bare` what shows from the elbow down, where it is turned back."""
     s = '_L' if side > 0 else '_R'
     up, fore, palm = 'upper_arm' + s, 'forearm' + s, 'hand' + s
     at = lambda x, y, z: (x * side, y, z)
     w = wide
     m.tube([at(.13, 0, 1.29), at(.20, 0, 1.25), at(.27, .015, 1.12), at(.31, .02, 1.05), at(.332, -.025, .99), at(.355, -.07, .91), at(.362, -.082, .895), at(.358, -.075, .908)],
            [.055, .073 * w, .064 * w, .061 * w, .062 * w, .066 * w * bell, .066 * w * bell, .035], 9,
-           lambda band, a: cuff if band >= 5 else sleeve,
+           lambda band, a: cuff if band >= 5 else bare if bare and band > 2 else sleeve,
            [{'chest': 1}, {'chest': .3, up: .7}, up, {up: .5, fore: .5}, fore, fore, fore, fore])
     m.tube([at(.355, -.07, .92), at(.385, -.12, .84)], [.036, .034], 7, hand, fore)
     m.box(at(.40, -.15, .80), (.076, .094, .095), hand, palm, turn=(-22, -8 * side, 0), taper=.9)
@@ -74,14 +74,15 @@ def mantle(m, lining, reach=.345, drop=1.075, segs=24, points=.055, colour=SIDE)
               segs, lambda band, a: lining if band >= 4 else colour, arms_too, shape=cut)
 
 
-def cape(m, edge, hem=.17, width=.42, flare=.50, folds=16, rise=None):
+def cape(m, edge, hem=.17, width=.42, flare=.50, folds=16, rise=None, around=1.0):
     """Down the back, on the cape's own bone, in their side's colour with an `edge` of their own: a cape flies out behind
-    who runs, and is what shows best from above. `rise` f(angle) lifts the hem there: points, tails, an arch."""
+    who runs, and is what shows best from above. `rise` f(angle) lifts the hem there: points, tails, an arch.
+    `around` widens it at the shoulders, for a broad back."""
     fall = [.0, .02, .05, .07, .07, .05, .02, .0]
     top, mid = 1.29, (1.29 + hem) / 2
-    f, half = flare, (.25 + flare) / 2
-    m.upright([(top, .20, .15), (mid + (top - mid) * .4, .25, .235, 0, .02), ((mid + hem) / 2, half + .03, half + .03, 0, .05), (hem, f, f + .02, 0, .07),
-               (hem, f - .02, f, 0, .07), ((mid + hem) / 2, half + .01, half + .01, 0, .05), (mid + (top - mid) * .4, .23, .215, 0, .02), (top - .02, .18, .13)],
+    f, half, w = flare, (.25 * around + flare) / 2, around
+    m.upright([(top, .20 * w, .15 * w), (mid + (top - mid) * .4, .25 * w, .235 * w, 0, .02), ((mid + hem) / 2, half + .03, half + .03, 0, .05), (hem, f, f + .02, 0, .07),
+               (hem, f - .02, f, 0, .07), ((mid + hem) / 2, half + .01, half + .01, 0, .05), (mid + (top - mid) * .4, .25 * w - .02, .235 * w - .02, 0, .02), (top - .02, .20 * w - .02, .15 * w - .02)],
               14, lambda band, a: edge if band == 3 or not width + .15 < a < math.pi - width - .15 else SIDE,
               lambda p: {'chest': max(0, (p.z - .95) / .35), 'cape': min(1, (1.30 - p.z) / .35)},
               shape=lambda i, a: (1 + fall[i] * math.cos(folds * a), rise(a) if rise and i in (3, 4) else 0), arc=(width, math.pi - width))

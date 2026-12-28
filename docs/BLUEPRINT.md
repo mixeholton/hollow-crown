@@ -1475,6 +1475,31 @@ darkness, arrows, bludgeoning, invisibility, stuns (group 3); then mixtures of t
 
 Later idea: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control).
 
+### The ninety after the fifty: 140 in all (asked for by the owner 2026-12-28)
+
+Begun when the fifty all have their models and clips. What the owner asked for:
+
+- **Races and sizes.** Different races, some Claimants of more than one, and bodies of different sizes. D&D 5e may be looked
+  at for inspiration; what goes in is common folklore (dwarves, giants, goblins, beastfolk) or our own, made to fit the
+  palace (docs/THEME.md), never a creature that belongs to that game. Every group of new Claimants has at least three races
+  and three sizes in it. The size of the fifty may be changed too.
+- **Harder ones to play.** Two or three bodies under one player; illusions; pets; twins; more abilities by pressing two keys
+  in turn (Q and Q, Q and W); and ideas of our own. Some of the fifty may be made harder as well. Every role keeps easy ones.
+- **A page to choose from that can be scrolled and sorted**, by role, race, difficulty and name, and searched.
+
+In this order, because each step carries the next:
+
+1. *Size as a rule.* A Claimant's size in the content sets the model's height, the radius it is hit and clicked at, how high
+   its bar stands and how it passes others. Today the radius lies between 0.45 and 0.6 and every model is about 1.9 m tall.
+2. *The page*: race, size and difficulty in the content, then sorting, filters, search and scrolling. Useful with fifty already.
+3. *Two keys in turn*: more than four abilities for one Claimant, in the content, the snapshot, the HUD and the bots.
+4. *Several bodies under one player.* All sixteen values of the command's four bits are in use, so an order to one body needs
+   a wider command and a new protocol number. Bots have to be able to play them too.
+5. *Illusions.* The server must not tell the enemy's game which body is the true one: whatever is sent can be read.
+6. *One Claimant of each harder kind*, played by the owner before more are made of that kind.
+7. *The rest, in groups of five*, one of each role, as with the forty: kit, tests, bot matches until none wins far more than
+   half, model, clips, sounds.
+
 ### Earlier name candidates (kept for the record)
 
 Spireborn (dropped: "Spire" is strongly tied to *Slay the Spire*; *Spirebound* exists), Lanternfall, Sundergrove,

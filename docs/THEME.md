@@ -80,6 +80,11 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
 | Ysolt, the Stargazer | Spyglass; a brass ring round her with five caged stars | A ring with somebody in it | Night violet `#4A3F66`, brass `#C3AC78`, star `#F1E9C6` | Upright; the ring never stands still |
 | Gawen, the Longbowman | Yew bow taller than he is; a sheaf of goose feathers | Broad hat with a feather, bow along one side | Russet `#8A5A3A`, yew `#B8A06A`, goose `#E4DFD0` | Side on; draws to the ear and lets the hand fall back |
 | Blaise, the Herald | Long trumpet; the standard of his side; an office's chain | Rolled hat, a banner streaming behind | Cream `#E7D9B0`, rust `#A85F38`, brass `#B59A5E` | Chest out; every gesture is meant to be seen |
+| Bram, the Tanner | Two-handled fleshing knife; a raw hide with the beast's head on | Horns, a bar held across before him | Tan `#A67B4E`, bark `#5F452E`, bone `#D9CFB4` | Both fists always; pushes with all his weight |
+| Lenore, the Bloodletter | Crossbow that throws lancets; cupping glasses, a barber's bowl | Broad hat with a beak ahead, swallow's tails behind | Wine `#5E2C3E`, linen `#D9CFC4` | Upright and exact; takes aim, waits for it to run |
+| Aldous, the Alchemist | Pot of fire in tongs, flask of acid; his workshop on his back | Two lights held out, a copper still behind the head | Plum `#5C4358`, copper `#B0683C`, acid `#A9BC3C` | Belly first; holds everything well away from himself |
+| Maud, the Ratcatcher | Curved knife; a cage with a candle for bait; the sack | Lopsided flat hat with a rat on it, a round sack | Moss `#5E6242`, sacking `#9A8672` | Bent, looking about; the sack moves by itself |
+| Perrin, the Glazier | Lens on a staff; leaded panes | A pair of wings that open when he works | Smock `#8FA59A`, lead `#4E5254`, dead rose `#C98A94` | Light on his feet; opens himself to the sun |
 
 ## 5. Models and animation
 
@@ -87,7 +92,7 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
   scripts are the source; the `.fbx` files are what Unity reads. What people share is in `people.py` (legs, arms, face,
   cape, mantle, coat), `moves.py` (idle, run, stunned, claim, recall, death) and `reach.py` (hands that find what they
   hold); a Claimant's own file adds the tool, the hat and the attack and four abilities. Pictures: `docs/art/the_nine.jpg`,
-  `vesper.jpg` and `group_1.jpg`.
+  `vesper.jpg`, `group_1.jpg` and `group_2.jpg`.
 - **Whose side** is seen from wherever the camera stands: the mantle, the back of the cape, and something in front. A test
   measures it standing and running, turned four ways: never less than 12 % of what shows. The two hoods (Mordaunt, Kesh) are
   sewn flat or close to the head, never a tall point.

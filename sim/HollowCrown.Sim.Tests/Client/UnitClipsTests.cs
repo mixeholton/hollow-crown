@@ -320,9 +320,10 @@ public class UnitClipsTests
 
     /// <summary>Those the game began with, who are who the player meets first, and the groups made since.</summary>
     [Test]
-    public void The_first_ten_and_the_first_group_all_have_a_model()
+    public void The_first_ten_and_the_groups_made_since_all_have_a_model()
     {
-        var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren", "tobias", "linnet", "ysolt", "gawen", "blaise" };
+        var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren", "tobias", "linnet", "ysolt", "gawen", "blaise",
+            "bram", "lenore", "aldous", "maud", "perrin" };
         Assert.That(first.Where(n => !ClipSet.ByUnit.ContainsKey("claimant." + n)), Is.Empty);
     }
 
