@@ -105,6 +105,11 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
 | Cecily, the Organist | Three pipes on a foot, played out of her hand | Nine organ pipes in a fan behind her head, light in their mouths; a keyboard down her gown | Gown `#4A4458`, tin `#C8BE9C`, ivory `#F0E8D4` | Upright; the pipes open like a tail as she plays |
 | Tamsin, the Tinker | A nail gun with a spring and a box of nails | Small under her pack, a pan for a hat, goggles alight, striped hose, pans and a kettle hanging | Coat `#7E6478`, copper `#C27C4A`, brass `#C8A854` | Quick; everything that hangs on her clatters |
 | Beatrice, the Baker | A peel with a loaf on it | Round, an oven alight in her middle with an iron door, a tall soft cap, long loaves on her back | Dress `#A07A5E`, flour `#ECE4D0`, brick `#A86248` | Broad and busy; the door opens when she works, the cap flops |
+| Godwin, the Turnkey | A brass key as long as a staff | A cage with a candle in it for a head, a cell door for a breastplate, light behind its bars; an open shackle on a chain from his wrist | Coat `#62626E`, iron `#8E8880`, brass `#BCA468` | Slow and wide; the keys and the shackle swing |
+| Hedda, the Furrier | A flensing knife | A wolf's head over her own, pulled down when she puts a skin on; tails at both hips, a torn cape | Hide `#8A6446`, wolf `#96928E`, fox `#B8622E` | Low, ready to go on all fours; the tails fly |
+| Griselda, the Dollmaker | A marionette on its cross | A china doll herself, cracked, a button for one eye; pins in her hair, a bow as wide as her back | Dress `#7A5C7C`, china `#F0E6DC`, lace `#EDE4DA` | Quite still, then all at once elsewhere; the doll dances |
+| Ambrose, the Moneylender | A hand cannon with a mouth like a purse, fed by a pillar of coins | Thin under a hat like a chimney, a balance across his shoulders, a strongbox on his back that does not quite shut | Coat `#5E5C48`, waistcoat `#9A7E54`, brass `#C8A864` | Stooped; the pans swing and tip as he is paid |
+| Gisela, the Alewife | A tankard as big as her head | Broad and red-cheeked, a jug running over with froth for a bonnet, a cask at her side with light at its tap | Dress `#8E6440`, froth `#FBF5E4`, oak `#A67C4C` | Bouncing; the lid claps, the cask swings |
 
 ## 5. Models and animation
 

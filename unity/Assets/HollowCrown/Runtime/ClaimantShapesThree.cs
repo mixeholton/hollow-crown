@@ -160,5 +160,47 @@ namespace HollowCrown.View
             mesh.Colour = side; // a band baked round it
             mesh.Bar(V(0f, 0.13f, 0f), V(0f, 0.18f, 0f), 0.275f, 0.25f, 12);
         }
+
+        /// <summary>One face of a thin blade, seen from both sides.</summary>
+        private static void Blade(PaintedMesh mesh, Vector3 a, Vector3 b, Vector3 c)
+        {
+            mesh.Triangle(a, b, c);
+            mesh.Triangle(c, b, a);
+        }
+
+        /// <summary>A small doll of cloth: a round head with two stitched eyes, a body, arms out and legs down.</summary>
+        private static void Mannikin(PaintedMesh mesh, Vector3 at, float height, Color cloth)
+        {
+            float h = height;
+            mesh.Colour = cloth;
+            mesh.Bar(at + V(0f, h * 0.28f, 0f), at + V(0f, h * 0.64f, 0f), h * 0.17f, h * 0.11f, 8);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                mesh.Bar(at + V(h * 0.08f * s, h * 0.3f, 0f), at + V(h * 0.13f * s, 0f, h * 0.02f), h * 0.075f, h * 0.06f, 6);
+                mesh.Bar(at + V(h * 0.08f * s, h * 0.58f, 0f), at + V(h * 0.36f * s, h * 0.46f, h * 0.05f), h * 0.06f, h * 0.05f, 6);
+            }
+            mesh.Bar(at + V(0f, h * 0.62f, 0f), at + V(0f, h * 0.8f, 0f), h * 0.13f, h * 0.19f, 9);
+            mesh.Bar(at + V(0f, h * 0.8f, 0f), at + V(0f, h * 0.98f, 0f), h * 0.19f, h * 0.08f, 9);
+            mesh.Colour = PalaceProps.Hex(0x14101A);
+            for (int s = -1; s <= 1; s += 2) mesh.Box(at + V(h * 0.075f * s, h * 0.78f, h * 0.17f), h * 0.06f, h * 0.06f, h * 0.05f);
+            mesh.Box(at + V(0f, h * 0.32f, h * 0.135f), h * 0.03f, h * 0.28f, h * 0.04f);
+        }
+
+        /// <summary>What Griselda makes after somebody: a doll on a cushion of her side's colour, a needle through it, a light where its heart is.</summary>
+        private static void Doll(PaintedMesh mesh, Color side)
+        {
+            Shine(mesh, side, () => mesh.Bar(V(0f, 0.02f, 0f), V(0f, 0.05f, 0f), 0.36f, 0.34f, 14));
+            mesh.Colour = PalaceProps.Hex(0x5E4A5E);
+            mesh.Bar(V(0f, 0.05f, 0f), V(0f, 0.11f, 0f), 0.31f, 0.27f, 14);
+            Mannikin(mesh, V(0f, 0.1f, 0f), 0.68f, PalaceProps.Hex(0xC8AE92));
+            mesh.Colour = side; // a cap and a little cape: whose it is has to be read from above
+            mesh.Bar(V(0f, 0.63f, 0f), V(0f, 0.76f, -0.02f), 0.15f, 0.05f, 9);
+            mesh.Bar(V(0f, 0.41f, -0.01f), V(0f, 0.53f, 0f), 0.19f, 0.09f, 9);
+            Shine(mesh, Ember, () => mesh.Box(V(0.05f, 0.34f, 0.1f), 0.06f, 0.06f, 0.02f));
+            mesh.Colour = Steel;
+            mesh.Bar(V(0.3f, 0.66f, 0.26f), V(-0.2f, 0.3f, -0.18f), 0.013f, 0.006f, 5);
+            mesh.Colour = side;
+            mesh.Bar(V(0.29f, 0.652f, 0.252f), V(0.34f, 0.69f, 0.296f), 0.035f, 0.03f, 7);
+        }
     }
 }

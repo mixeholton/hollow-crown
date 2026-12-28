@@ -50,11 +50,6 @@ namespace HollowCrown.View
                 case "summon.grave": Grave(mesh, side); break;
                 case "summon.hawk": Hawk(mesh, side); break;
                 case "summon.loaf": Loaf(mesh, side); break;
-                case "claimant.godwin": Godwin(mesh, side); break;
-                case "claimant.hedda": Hedda(mesh, side); break;
-                case "claimant.griselda": Griselda(mesh, side); break;
-                case "claimant.ambrose": Ambrose(mesh, side); break;
-                case "claimant.gisela": Gisela(mesh, side); break;
                 case "summon.doll": Doll(mesh, side); break;
                 case "claimant.hugh": Hugh(mesh, side); break;
                 case "claimant.nell": Nell(mesh, side); break;

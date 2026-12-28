@@ -331,7 +331,7 @@ public class UnitClipsTests
             "bram", "lenore", "aldous", "maud", "perrin", "wat", "piers", "lambert", "corvin", "edith",
             "hob", "rolf", "emeric", "rafe", "joan",
             "osric", "wilmot", "isolde", "fulk", "agnes",
-            "cuthbert", "dunstan", "cecily", "tamsin", "beatrice" };
+            "cuthbert", "dunstan", "cecily", "tamsin", "beatrice", "godwin", "hedda", "griselda", "ambrose", "gisela" };
         Assert.That(first.Where(n => !ClipSet.ByUnit.ContainsKey("claimant." + n)), Is.Empty);
     }
 
