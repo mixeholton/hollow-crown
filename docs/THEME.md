@@ -71,7 +71,7 @@ panel without a font of the game's own (docs/PROGRESS.md, 2026-12-22).
 | Sorrel, the Dead Queen's Gardener | Long hoe and seed satchel | Broad straw hat, a perfect circle | Dead rose `#C98A94`, leaf `#7FA05A` | Kneels, pats, straightens a sore back |
 | Mother Wren, the Abbess | Bell on a crook; candles on her shoulders | Bell-shaped habit, ring of candles | Wax `#F2EAD6`, plum `#6A4058` | Barely moves; the bell swings |
 
-The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
+The forty who came after (`docs/BLUEPRINT.md` §13):
 
 | Claimant | Tool and mark of office | Silhouette from above | Own colours | Moves like |
 |---|---|---|---|---|
@@ -110,6 +110,11 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
 | Griselda, the Dollmaker | A marionette on its cross | A china doll herself, cracked, a button for one eye; pins in her hair, a bow as wide as her back | Dress `#7A5C7C`, china `#F0E6DC`, lace `#EDE4DA` | Quite still, then all at once elsewhere; the doll dances |
 | Ambrose, the Moneylender | A hand cannon with a mouth like a purse, fed by a pillar of coins | Thin under a hat like a chimney, a balance across his shoulders, a strongbox on his back that does not quite shut | Coat `#5E5C48`, waistcoat `#9A7E54`, brass `#C8A864` | Stooped; the pans swing and tip as he is paid |
 | Gisela, the Alewife | A tankard as big as her head | Broad and red-cheeked, a jug running over with froth for a bonnet, a cask at her side with light at its tap | Dress `#8E6440`, froth `#FBF5E4`, oak `#A67C4C` | Bouncing; the lid claps, the cask swings |
+| Hugh, the Wheelwright | A long mallet with a head like a keg | A cart wheel upright behind him, a wheel's nave with light in its mortises for a helmet; half a rim over each shoulder | Shirt `#5C5A4E`, ash `#B0885A`, leather `#8A5C38` | Planted; the wheel goes round as he goes, and runs away with him when it is greased |
+| Nell, the Poacher | A billhook; in the other hand a loop of wire | A slouched hat with a hare's ears through it, one of them bent; a kerchief to the eyes, a hare at her back | Coat `#5A5E3E`, hare `#A8845C`, wire `#C8B078` | Low and quick; the ears turn before she does |
+| Pell, the Jester | Himself on a stick, with a worse temper | Three horns with a light in every bell, a ruff of points, three pins going round before him | Plum `#6E3F66`, straw `#D8A848`, white `#F2EAE0` | Never still; he juggles through everything |
+| Osmund, the Drover | A whip as long as he is tall, a light at its end | An ox's horns through a broad hat, a piebald hide, a great bell at his breast | Coat `#6A4A32`, hide `#E0CDB0`, brass `#B8924E` | Broad and easy; the end of the lash comes last |
+| Mabel, the Chandler | A snuffer on a long pole; a rod of tapers in the other hand | A burning candle for a hat, its wax run down for hair and a collar | Dress `#6A5A74`, wax `#EFDDAC`, honey `#DDA83E` | Soft and upright; the flame leans where she goes |
 
 ## 5. Models and animation
 

@@ -6,8 +6,8 @@ using UnityEngine;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// Bodies painted by hand of code (docs/THEME.md): Levies, monsters, and a stand-in for each Claimant whose model from
-    /// Blender is not made yet. Feet on the ground, looking along +Z, in metres. What bears the side's colour is seen from
+    /// Bodies painted by hand of code (docs/THEME.md): Levies, monsters, what is set down, and somebody in a coat for a
+    /// Claimant whose model from Blender is not made yet. Feet on the ground, looking along +Z, in metres. What bears the side's colour is seen from
     /// above. Legs and arms swing with the ground covered, in the shader (<see cref="PaintedMotion.Step"/>).
     /// </summary>
     public static partial class BodyShapes
@@ -51,11 +51,6 @@ namespace HollowCrown.View
                 case "summon.hawk": Hawk(mesh, side); break;
                 case "summon.loaf": Loaf(mesh, side); break;
                 case "summon.doll": Doll(mesh, side); break;
-                case "claimant.hugh": Hugh(mesh, side); break;
-                case "claimant.nell": Nell(mesh, side); break;
-                case "claimant.pell": Pell(mesh, side); break;
-                case "claimant.osmund": Osmund(mesh, side); break;
-                case "claimant.mabel": Mabel(mesh, side); break;
                 case "summon.snare": Snare(mesh, side); break;
                 default: Person(mesh, Wool, Wool * 0.8f, 0.32f, 0.27f, side); break;
             }

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace HollowCrown.View
 {
-    /// <summary>What the painted Claimants share: those whose models are still to come (docs/THEME.md §4: tool, silhouette from above, own colours).</summary>
+    /// <summary>Whoever joins before there is a model of them (docs/THEME.md §4).</summary>
     public static partial class BodyShapes
     {
         /// <summary>Somebody about 1.8 m tall in a coat, with a collar in the side's colour; the head is bare.</summary>
@@ -33,14 +33,6 @@ namespace HollowCrown.View
             mesh.Bar(V((shoulders + 0.08f) * s, 0.98f, 0.22f), V((shoulders + 0.08f) * s, 0.94f, 0.31f), 0.06f, 0.05f, 5);
             mesh.Still();
             mesh.Phase = 0f;
-        }
-
-        /// <summary>A long thing in the right hand, going with the arm.</summary>
-        private static void Held(PaintedMesh mesh, System.Action paint)
-        {
-            mesh.Moving(PaintedMotion.Step, 0.06f, 1.38f);
-            paint();
-            mesh.Still();
         }
     }
 }

@@ -323,16 +323,11 @@ public class UnitClipsTests
         Assert.That(ClipSet.ByUnit.Keys, Is.SubsetOf(Enumerable.Range(0, Setup.MatchFactoryTests.Content().Claimants.Count).Select(i => Setup.MatchFactoryTests.Content().Claimants[i].Id)));
     }
 
-    /// <summary>Those the game began with, who are who the player meets first, and the groups made since.</summary>
     [Test]
-    public void The_first_ten_and_the_groups_made_since_all_have_a_model()
+    public void Every_Claimant_has_a_model()
     {
-        var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren", "tobias", "linnet", "ysolt", "gawen", "blaise",
-            "bram", "lenore", "aldous", "maud", "perrin", "wat", "piers", "lambert", "corvin", "edith",
-            "hob", "rolf", "emeric", "rafe", "joan",
-            "osric", "wilmot", "isolde", "fulk", "agnes",
-            "cuthbert", "dunstan", "cecily", "tamsin", "beatrice", "godwin", "hedda", "griselda", "ambrose", "gisela" };
-        Assert.That(first.Where(n => !ClipSet.ByUnit.ContainsKey("claimant." + n)), Is.Empty);
+        var all = Setup.MatchFactoryTests.Content().Claimants;
+        Assert.That(Enumerable.Range(0, all.Count).Select(i => all[i].Id), Is.SubsetOf(ClipSet.ByUnit.Keys));
     }
 
     /// <summary>An ability's clip shows its blow when the server lets it fall: at the end of its wind-up, or at once.</summary>

@@ -1264,7 +1264,7 @@ starting points for playtests.
 ### The bigger roster: fifty Claimants in all
 
 The owner wants forty more. They come in groups of five, one of every role, each with one mechanic nobody has yet.
-Rules, data, tests and bot matches first; bodies are painted stand-ins until the first ten have their models. The
+Rules, data, tests and bot matches first; all fifty have their models from Blender since 2026-12-28. The
 standard line-ups and every tuned number stay with the first ten; `soak`/`balance --roster all` plays everybody
 (`Soak.Pairing`: every pair of a role meets once before any meets again), and a match with somebody in particular
 comes from `MatchConfig.WithPicks` (the server's `--pick`), or from what the players choose in the game (`Lineup.Fill`, `--choose`).

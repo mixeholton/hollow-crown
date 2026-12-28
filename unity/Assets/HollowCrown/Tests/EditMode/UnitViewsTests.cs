@@ -86,7 +86,7 @@ namespace HollowCrown.Tests
             var sights = new FirstSights(match.Scene.Looks);
             while (sights.Next(first, out string id, out TeamId team)) _views.Prepare(id, team);
             int bodies = _views.Bodies, models = _views.Models, made = _views.Created;
-            Assert.That((bodies > 30, models), Is.EqualTo((true, 1)), "Vesper has a model, everybody else is painted");
+            Assert.That((bodies > 30, models), Is.EqualTo((true, 2)), "Claimants have models, everybody else is painted");
             foreach (Transform child in _root.transform)
                 Assert.That(child.gameObject.activeSelf && child.name != "Unit", Is.False, "a model made ready is not seen");
             int most = 0;
@@ -143,7 +143,7 @@ namespace HollowCrown.Tests
                     if (view.Model != null)
                     {
                         models++;
-                        Assert.That(scene.Looks[u.Archetype].Id, Is.EqualTo("claimant.vesper"));
+                        Assert.That(scene.Looks[u.Archetype].Id, Is.EqualTo("claimant.vesper").Or.EqualTo("claimant.mabel"));
                         Assert.That(view.Body.enabled, Is.False, "the model instead of the body");
                         Assert.That(view.Model.Root.transform.parent, Is.SameAs(view.Root.transform));
                         Assert.That(view.Model.Team, Is.SameAs(_views.Material(u)));
@@ -152,7 +152,7 @@ namespace HollowCrown.Tests
                         if (u.Dead) deadClaimants++;
                         continue;
                     }
-                    Assert.That(scene.Looks[u.Archetype].Id, Is.Not.EqualTo("claimant.vesper"));
+                    Assert.That(u.Kind, Is.Not.EqualTo(UnitKind.Claimant));
                     if (structure || !u.Dead) Assert.That(view.Body.enabled, Is.EqualTo(!structure), $"{u.Id} {u.Kind}: structures are StructuresView's");
                     float turned = Quaternion.Angle(view.Body.transform.localRotation, Quaternion.identity);
                     if (!u.Dead) Assert.That((turned, view.Body.transform.localPosition), Is.EqualTo((0f, Vector3.zero)), "who lives stands");
@@ -167,7 +167,6 @@ namespace HollowCrown.Tests
                         if (u.Kind == UnitKind.Levy && (said >> 16 & 255) == 127) striking++;
                     }
                     kinds[u.Kind] = kinds.TryGetValue(u.Kind, out int n) ? n + 1 : 1;
-                    if (u.Dead && u.Kind == UnitKind.Claimant) deadClaimants++;
                     if (u.Dead && structure) rubble++;
                 }
             }
@@ -181,10 +180,10 @@ namespace HollowCrown.Tests
 
             Debug.Log($"unit views: {frames} frames, {_views.Created} objects made for at most {peak} drawn at once; " +
                       $"Claimant {Get(UnitKind.Claimant)}, Levy {Get(UnitKind.Levy)}, Structure {Get(UnitKind.Structure)}, " +
-                      $"Monster {Get(UnitKind.Monster)}; Vesper {models}, dead Claimants {deadClaimants}, lying {lying}, rubble {rubble}; Levies walking {walking}, at the blow {striking}; facing off {nonFacing}");
+                      $"Monster {Get(UnitKind.Monster)}; models {models}, dead Claimants {deadClaimants}, lying {lying}, rubble {rubble}; Levies walking {walking}, at the blow {striking}; facing off {nonFacing}");
             int Get(UnitKind k) => kinds.TryGetValue(k, out int n) ? n : 0;
             Assert.That(nonFacing, Is.EqualTo(0), "every object faces as its unit does");
-            Assert.That(Get(UnitKind.Claimant), Is.GreaterThan(0));
+            Assert.That(Get(UnitKind.Claimant), Is.Zero, "models, all of them");
             Assert.That(models, Is.GreaterThan(1000));
             Assert.That(deadClaimants, Is.GreaterThan(0));
             Assert.That(Get(UnitKind.Levy), Is.GreaterThan(0));
@@ -266,7 +265,7 @@ namespace HollowCrown.Tests
 
         /// <summary>One of each kind, killed in sight: on the ground, no more than its thickness high, and gone after a while.</summary>
         [Test]
-        public void Whoever_is_killed_falls_lies_there_and_sinks([Values("levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.gaoler_of_rams", "monster.barrow_hound", "claimant.mabel", "claimant.osmund")] string id)
+        public void Whoever_is_killed_falls_lies_there_and_sinks([Values("levy.footman", "levy.bowman", "levy.mangonel", "monster.wolf", "monster.stone_golem", "monster.gaoler_of_rams", "monster.barrow_hound")] string id)
         {
             var world = new HollowCrown.Sim.World(8, 1);
             Unit unit = world.Units.Spawn(TeamId.Team2, new Vec2(20f, 30f), 0.45f), other = world.Units.Spawn(TeamId.Team2, new Vec2(24f, 30f), 0.45f);

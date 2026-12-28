@@ -97,7 +97,7 @@ No time for fifty? These six use most of the words you asked for:
 | `play.cmd nell` | wires the enemy does not see; whoever is caught is hit harder |
 | `play.cmd hedda` | kill a beast, put its skin on (W): wolf, golem, raven and boar each do something else |
 
-The rest of the match is bots of the first ten. Those ten have their finished models; the other forty are stand-ins made of simple shapes.
+The rest of the match is bots of the first ten. All fifty have their finished models and moves of their own.
 
 ## Keys
 
@@ -211,6 +211,5 @@ again exactly.
 
 ## Known, no need to write down
 
-The first ten have their finished models; the other forty are simple stand-ins that walk and strike but have no clips of their own for
-their abilities. A bush or a tower can hide the
+A bush or a tower can hide the
 ground behind it. A wrong click in the shop can be undone by the button above your slots, until you cast, fight or walk out.

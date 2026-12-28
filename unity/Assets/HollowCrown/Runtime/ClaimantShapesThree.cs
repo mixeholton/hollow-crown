@@ -2,17 +2,9 @@ using UnityEngine;
 
 namespace HollowCrown.View
 {
-    /// <summary>What Maud, Perrin and Emeric bring with them (docs/BLUEPRINT.md §13), who have models of their own; and an apron for those who have not.</summary>
+    /// <summary>What Claimants bring with them and set down (docs/BLUEPRINT.md §13): painted, as they themselves are no more.</summary>
     public static partial class BodyShapes
     {
-        /// <summary>An apron from the breast down to <paramref name="foot"/>, lying on a coat with that hem.</summary>
-        private static void Apron(PaintedMesh mesh, float half, float hem, float foot)
-        {
-            float low = Mathf.Lerp(hem, 0.2f, (foot - 0.42f) / 0.58f) + 0.05f;
-            mesh.Quad(V(-half * 1.15f, foot, low), V(-half, 1f, 0.26f), V(half, 1f, 0.26f), V(half * 1.15f, foot, low));
-            mesh.Quad(V(-half, 1f, 0.26f), V(-half * 0.8f, 1.25f, 0.3f), V(half * 0.8f, 1.25f, 0.3f), V(half, 1f, 0.26f));
-        }
-
         /// <summary>One of Maud's: a long low back, a longer tail, eyes that catch the light, a rag of her side's colour round its neck.</summary>
         private static void Rat(PaintedMesh mesh, Color side)
         {
@@ -161,13 +153,6 @@ namespace HollowCrown.View
             mesh.Bar(V(0f, 0.13f, 0f), V(0f, 0.18f, 0f), 0.275f, 0.25f, 12);
         }
 
-        /// <summary>One face of a thin blade, seen from both sides.</summary>
-        private static void Blade(PaintedMesh mesh, Vector3 a, Vector3 b, Vector3 c)
-        {
-            mesh.Triangle(a, b, c);
-            mesh.Triangle(c, b, a);
-        }
-
         /// <summary>A small doll of cloth: a round head with two stitched eyes, a body, arms out and legs down.</summary>
         private static void Mannikin(PaintedMesh mesh, Vector3 at, float height, Color cloth)
         {
@@ -201,6 +186,36 @@ namespace HollowCrown.View
             mesh.Bar(V(0.3f, 0.66f, 0.26f), V(-0.2f, 0.3f, -0.18f), 0.013f, 0.006f, 5);
             mesh.Colour = side;
             mesh.Bar(V(0.29f, 0.652f, 0.252f), V(0.34f, 0.69f, 0.296f), 0.035f, 0.03f, 7);
+        }
+
+        /// <summary>A hoop of bars about <paramref name="centre"/>, in the plane of the two ways given, each as long as it is wide there.</summary>
+        private static void Hoop(PaintedMesh mesh, Vector3 centre, Vector3 along, Vector3 up, float thick, int parts, float from = 0f, float to = 1f)
+        {
+            Vector3 last = At(from);
+            for (int i = 1; i <= parts; i++)
+            {
+                Vector3 next = At(from + (to - from) * i / parts);
+                mesh.Bar(last, next, thick, thick, 5);
+                last = next;
+            }
+
+            Vector3 At(float turn) => centre + along * Mathf.Cos(turn * 2f * Mathf.PI) + up * Mathf.Sin(turn * 2f * Mathf.PI);
+        }
+
+        /// <summary>What Nell sets: a peg in the ground, a loop of wire held up on two twigs, a rag of her side's colour on the peg.</summary>
+        private static void Snare(PaintedMesh mesh, Color side)
+        {
+            mesh.Colour = Wood;
+            mesh.Bar(V(-0.24f, 0f, -0.06f), V(-0.28f, 0.3f, -0.08f), 0.035f, 0.04f, 7);
+            for (int s = -1; s <= 1; s += 2) mesh.Bar(V(0.06f + 0.14f * s, 0f, 0.05f), V(0.06f + 0.13f * s, 0.14f, 0.05f), 0.014f, 0.011f, 5);
+            mesh.Colour = Steel;
+            Hoop(mesh, V(0.06f, 0.17f, 0.05f), V(0.17f, 0f, 0f), V(0f, 0.13f, 0.03f), 0.012f, 14);
+            mesh.Bar(V(-0.1f, 0.14f, 0.04f), V(-0.27f, 0.2f, -0.07f), 0.01f, 0.01f, 5);
+            Shine(mesh, side, () =>
+            {
+                mesh.Bar(V(-0.27f, 0.2f, -0.072f), V(-0.275f, 0.25f, -0.076f), 0.048f, 0.048f, 7);
+                mesh.Bar(V(0.06f, 0.012f, 0.05f), V(0.06f, 0.022f, 0.05f), 0.2f, 0.19f, 12);
+            });
         }
     }
 }

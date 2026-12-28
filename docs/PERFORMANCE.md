@@ -83,4 +83,4 @@ starts with the scene.
 
 - **Integrated graphics**, the 60 frames a second at 1080p on low. There is no such machine here, and no low setting yet.
 - A real window: waiting for the screen, other programs, and the steadiness of frames as seen.
-- Which of the forty painted Claimants cost more than the ten standard ones in this fight.
+- Which of the fifty Claimants cost the most in this fight; it was staged with the first ten.
