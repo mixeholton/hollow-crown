@@ -98,7 +98,7 @@ public class UtilityBotTests
         Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(foe.Id));
     }
 
-    /// <summary>Odo and Fen have one health between them: as many as one, not as many as two.</summary>
+    /// <summary>Odo and Fen weigh as the mean of their two healths: whichever falls, both do.</summary>
     [Test]
     public void Two_bodies_of_one_are_one_to_fight()
     {
@@ -120,7 +120,7 @@ public class UtilityBotTests
             driver.Think();
             _s.Match.Step();
         }
-        Assert.That(share, Is.EqualTo(1f / 3f).Within(0.02f));
+        Assert.That(share, Is.EqualTo(1f / (2f + (odo.HealthShare + odo.BodyAt(1)!.HealthShare) / 2f)).Within(0.02f));
     }
 
     private sealed class Asks : IBot

@@ -50,7 +50,7 @@ namespace HollowCrown.Sim.Items
             Wear(unit, piece, source, grown + 1);
             if (unit.IsDead) return;
             // What it gains is full, as at a level-up.
-            unit.Health += System.Math.Max(0f, unit.Stats.Get(StatId.MaxHealth) - health);
+            unit.Fill(unit.Stats.Get(StatId.MaxHealth) - health);
             unit.AddResource(System.Math.Max(0f, unit.Stats.Get(StatId.MaxResource) - resource));
         }
     }

@@ -91,8 +91,8 @@ No time for all? These eight use most of the words you asked for:
 
 | | What to try |
 |---|---|
-| `play.cmd odo` | **two bodies, one health**: a giant and a dwarf at the two ends of a saw. Clicks move both at first. **C** gives them to the other alone, C again to the first, **X** to both: a pale ring lies round the one you lead, and his name is lit under your keys. Walk one to the far side of an enemy, then Q: the saw cuts whoever stands between them. W is the dwarf's, thrown from where he stands; E changes their places; R lets the tree fall along the line. They are never more than 9 m apart: who strays comes back |
-| `play.cmd ursel` | two keys in turn: Q is fire, W fat, E salt. Q and Q, or Q and W, or W and E: six dishes from three keys. The first press only begins; the keys then show what each would finish. Escape drops it |
+| `play.cmd odo` | **two bodies**: a giant and a dwarf at the two ends of a saw. Clicks move both at first. **C** gives them to the other alone, C again to the first, **X** to both: a pale ring lies round the one you lead, and his name is lit under your keys. Walk one to the far side of an enemy, then Q: the saw cuts whoever stands between them. W is the dwarf's, thrown from where he stands; E changes their places; R lets the tree fall along the line. They are never more than 13 m apart: who strays comes back, and while you lead both the camera looks at the middle between them. Each has a health of his own, Fen less than Odo; the mana is one, and **if one falls, both do** |
+| `play.cmd ursel` | two keys in turn: Q is fire, W fat, E salt. Q and Q, or Q and W, or W and E: six dishes from three keys. The first press only begins: the picture of what you took stands in a gold frame beside the bar over her head until the second, and the keys show what each would finish. Escape drops it |
 | `play.cmd aldous` | acid (Q) and fire (W): the longer somebody stands in the acid, the harder the fire burns them |
 | `play.cmd emeric` | lightning: set two or three rods (Q), then let it run (W) along the lines between them |
 | `play.cmd maud` | rats and poison: she lets them out and they run at whom she strikes |
@@ -157,6 +157,13 @@ The strip under the clock counts down to all three, and a message says when one 
 
 Bots go for them with three or four and leave the rest in the lanes. Two **guards** stand before each Throne: they and the
 Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne not until both guards are down.
+
+## The next round: what to look at
+
+1. **The lanes' creatures:** two and two now, not three and three, with less health, and they hurt you less than half as much. Can you
+   last hit without thinking of it? Or are the lanes empty and dull now?
+2. **Ursel:** do you see what you have in hand without looking down?
+3. **Odo and Fen:** can you still see both when they are 13 m apart? How often did you fall because of Fen, and did it feel fair?
 
 ## The second round: what to look at
 

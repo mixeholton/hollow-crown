@@ -91,6 +91,7 @@ namespace HollowCrown.Client
                 int at = OtherBodies.Find(snapshot, _wire, in first, b);
                 if (at < 0) return;
                 ref readonly UnitView v = ref snapshot[at];
+                self.Feel(v.Health, v.MaxHealth);
                 self.Others[b - 1].Id = v.Id;
                 self.Others[b - 1].Position = v.Position;
                 self.Others[b - 1].HasHands = v.CastingSlot(snapshot.Tick) < 0 && (v.Statuses & _blocking) == 0;

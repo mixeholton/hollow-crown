@@ -97,6 +97,22 @@ public class PracticeGroundTests
     }
 
     [Test]
+    public void A_dummy_of_two_bodies_is_whole_again_in_both()
+    {
+        MatchConfig config = MatchConfig.Standard(3, 1);
+        config.Team2 = new[] { "claimant.odo", config.Team2[1], config.Team2[2] };
+        MatchSession session = PracticeGround.Create(Content, config);
+        Unit odo = session.Team2[0], fen = odo.BodyAt(1)!;
+        void Wait(int ticks) { for (int i = 0; i < ticks; i++) session.Match.Step(); }
+        Wait(5);
+        session.World.Combat.Deal(null, fen, DamageType.True, 200f);
+        Wait(PracticeGround.CalmTicks - 2);
+        Assert.That(fen.Health, Is.LessThan(fen.MaxHealth - 150f));
+        Wait(4);
+        Assert.That((odo.Health, fen.Health), Is.EqualTo((odo.MaxHealth, fen.MaxHealth)));
+    }
+
+    [Test]
     public void One_that_falls_stands_up_where_it_stood()
     {
         Vec2 spot = Foe.Position;

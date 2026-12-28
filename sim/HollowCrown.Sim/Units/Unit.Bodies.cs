@@ -6,8 +6,9 @@ namespace HollowCrown.Sim.Units
     /// <summary>
     /// Several bodies under one player (<see cref="Claimants.Bodies"/>). Each body is a unit: it stands somewhere, walks, strikes,
     /// is seen, slowed and stunned by itself. What makes the person is there once, in the first body, and the others look it up
-    /// there: health, shields, resource, level and stats, abilities, gold, Regalia, the seat in the score, and whether they live.
-    /// So nothing has to be kept in step, and what strikes two of them has struck the one twice.
+    /// there: resource, level and stats, abilities, gold, Regalia, the seat in the score, and whether they live. So nothing has to
+    /// be kept in step. Health and shields are there once too, and what strikes two of them has struck the one twice, unless the
+    /// content gives each its own (<see cref="Claimants.Bodies.Apart"/>).
     /// </summary>
     public sealed partial class Unit
     {
@@ -52,6 +53,50 @@ namespace HollowCrown.Sim.Units
         /// <summary>What a blow of one body does, as a share of the attack damage.</summary>
         public float BlowShare { get; private set; } = 1f;
 
+        /// <summary>Whether this body has a health and shields of its own; for whoever has one body only it makes no difference.</summary>
+        public bool HasOwnHealth { get; private set; }
+
+        /// <summary>This body's own health, as a share of the max health stat; 1 for nearly everybody.</summary>
+        public float HealthShare { get; private set; } = 1f;
+
+        /// <summary>The most health this body can have.</summary>
+        public float MaxHealth => HealthShare * Stats.Get(StatId.MaxHealth);
+
+        private Unit Flesh => HasOwnHealth ? this : _whole;
+
+        internal void OwnHealth(float share) => (HasOwnHealth, HealthShare) = (true, share);
+
+        /// <summary>The body from <paramref name="b"/> on with a health to be changed: the first, and each other with its own; null after the last.</summary>
+        private Unit? NextFlesh(ref int b)
+        {
+            for (; b < MaxBodies; b++)
+                if (BodyAt(b) is Unit body && (b == 0 || body.HasOwnHealth)) { b++; return body; }
+            return null;
+        }
+
+        /// <summary>The max health stat rose by this much: what is gained is full, for each body its share.</summary>
+        internal void Fill(float gained)
+        {
+            if (!(gained > 0f)) return;
+            for (int b = 0; NextFlesh(ref b) is Unit body;) body.Health += gained * body.HealthShare;
+        }
+
+        /// <summary>Mends itself for a tick, each body with its share.</summary>
+        internal void Mend(float amount)
+        {
+            if (!(amount > 0f)) return;
+            for (int b = 0; NextFlesh(ref b) is Unit body;)
+                if (body.Health > 0f) body.Health = System.Math.Min(body.MaxHealth, body.Health + amount * body.HealthShare);
+        }
+
+        /// <summary>One of its bodies has lost all its health: they fall together.</summary>
+        internal void Fall(UnitId killer)
+        {
+            IsDead = true;
+            Killer = killer;
+            for (int b = 0; NextFlesh(ref b) is Unit body;) body.Health = 0f;
+        }
+
         /// <summary>Whether any of its bodies is so near.</summary>
         public bool IsNear(Vec2 at, float range)
         {
@@ -92,6 +137,8 @@ namespace HollowCrown.Sim.Units
             Body = 0;
             BodyReach = 0f;
             BlowShare = 1f;
+            HasOwnHealth = false;
+            HealthShare = 1f;
         }
     }
 }

@@ -21,8 +21,7 @@ namespace HollowCrown.Sim.Abilities
             long expiresAt = ctx.World.Tick + SimInfo.SecondsToTicks(Duration.At(ctx.Rank));
             var source = ctx.World.NewModifierSource();
             var targets = ctx.World.TargetBuffer;
-            EffectTargets.Collect(ctx, Area, Affects, targets);
-            EffectTargets.Once(targets);
+            EffectTargets.CollectKind(ctx, Area, Affects, targets);
             foreach (Unit target in targets)
             {
                 target.Shields.Add(source, amount, expiresAt);

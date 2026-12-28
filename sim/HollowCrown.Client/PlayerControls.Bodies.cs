@@ -1,5 +1,7 @@
+using System;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
+using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
@@ -29,11 +31,24 @@ namespace HollowCrown.Client
 
         public void LeadAll() => Led = 0;
 
-        /// <summary>Whom the camera keeps to: the body led, the first when it is all or that one is not to be seen.</summary>
-        public UnitId Followed(UnitScene scene)
+        /// <summary>
+        /// What the camera keeps to: the body led; when it is all, the middle between those furthest apart, so that all are to be
+        /// seen. Null while the first is not drawn.
+        /// </summary>
+        public Vec2? Followed(UnitScene scene)
         {
-            int at = Led > 1 ? OtherBodies.Find(scene, Me, Led - 1) : -1;
-            return at >= 0 ? scene[at].Id : Me;
+            int first = scene.Find(Me);
+            if (first < 0) return null;
+            Vec2 low = scene[first].Position, high = low;
+            for (int b = 1; b < BodyCount; b++)
+            {
+                int at = OtherBodies.Find(scene, Me, b);
+                if (at < 0) continue;
+                Vec2 place = scene[at].Position;
+                if (Led == b + 1) return place;
+                if (Led == 0) (low, high) = (new Vec2(Math.Min(low.X, place.X), Math.Min(low.Y, place.Y)), new Vec2(Math.Max(high.X, place.X), Math.Max(high.Y, place.Y)));
+            }
+            return (low + high) * 0.5f;
         }
 
         private void Count(ClaimantDefinition? who)

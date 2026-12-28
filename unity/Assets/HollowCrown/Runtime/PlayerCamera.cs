@@ -36,11 +36,12 @@ namespace HollowCrown.View
         public float Shake { get; set; }
 
         /// <summary>One frame: the own Claimant as the scene draws it. Unfocused, the pointer pans nothing.</summary>
-        public void Frame(double now, ControlsDriver driver, bool focused, UnitScene scene, UnitId me)
+        /// <param name="between">Where to look instead of at the Claimant itself, for one with several bodies.</param>
+        public void Frame(double now, ControlsDriver driver, bool focused, UnitScene scene, UnitId me, Vec2? between = null)
         {
             int index = me.IsNone ? -1 : scene.Find(me);
             if (index < 0) Frame(now, driver, focused, null, false);
-            else Frame(now, driver, focused, scene[index].Position, !scene[index].Dead);
+            else Frame(now, driver, focused, between ?? scene[index].Position, !scene[index].Dead);
         }
 
         public void Frame(double now, ControlsDriver driver, bool focused, Vec2? own, bool alive)

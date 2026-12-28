@@ -23,7 +23,7 @@ namespace HollowCrown.Sim.Abilities
         {
             PealState peal = ctx.Caster.Peal;
             if (!(peal.Stored > 0f)) return;
-            bool full = peal.IsFull(ctx.Caster.Stats.Get(Stats.StatId.MaxHealth));
+            bool full = peal.IsFull(ctx.Caster.MaxHealth);
             float amount = peal.Stored * Share.At(ctx.Rank);
             peal.Silence();
             var targets = ctx.World.TargetBuffer;

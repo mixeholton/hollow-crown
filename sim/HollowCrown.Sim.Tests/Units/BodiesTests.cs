@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
@@ -23,7 +24,8 @@ public class BodiesTests
     { "schema": 1, "abilities": [
       { "id": "t.first", "targeting": { "type": "Self" }, "cooldown": 1, "effects": [ { "type": "Shield", "amount": 10, "duration": 9 } ] },
       { "id": "t.second", "targeting": { "type": "Point", "range": 3 }, "body": 1, "castTime": 0.5, "cooldown": 1, "effects": [ { "type": "Damage", "damageType": "True", "amount": 50, "area": { "shape": "Circle", "radius": 1 } } ] },
-      { "id": "t.third", "targeting": { "type": "Self" }, "body": 2, "castTime": 0.5, "together": true, "cooldown": 1, "effects": [ { "type": "Heal", "amount": 100, "affects": "Allies", "area": { "shape": "Circle", "radius": 9 } } ] }
+      { "id": "t.third", "targeting": { "type": "Self" }, "body": 2, "castTime": 0.5, "together": true, "cooldown": 1, "effects": [ { "type": "Heal", "amount": 100, "affects": "Allies", "area": { "shape": "Circle", "radius": 9 } } ] },
+      { "id": "t.friend", "targeting": { "type": "Unit", "range": 5, "filter": "Ally" }, "cooldown": 1, "effects": [ { "type": "Heal", "amount": 100, "affects": "Allies" } ] }
     ] }
     """;
 
@@ -268,7 +270,7 @@ public class BodiesTests
 
     [TestCase("""{ "first": "A", "share": 0, "reach": 5, "others": [ { "id": "body.b", "name": "B", "radius": 0.5 } ] }""", "share must be")]
     [TestCase("""{ "first": "A", "share": 1.1, "reach": 5, "others": [ { "id": "body.b", "name": "B", "radius": 0.5 } ] }""", "share must be")]
-    [TestCase("""{ "first": "A", "share": 1, "reach": 13, "others": [ { "id": "body.b", "name": "B", "radius": 0.5 } ] }""", "reach must be")]
+    [TestCase("""{ "first": "A", "share": 1, "reach": 15, "others": [ { "id": "body.b", "name": "B", "radius": 0.5 } ] }""", "reach must be")]
     [TestCase("""{ "first": "A", "share": 1, "reach": 0, "others": [ { "id": "body.b", "name": "B", "radius": 0.5 } ] }""", "reach must be")]
     [TestCase("""{ "first": "A", "share": 1, "reach": 5, "others": [] }""", "others must be 1 to 2")]
     [TestCase("""{ "first": "A", "share": 1, "reach": 5, "others": [ { "id": "b", "name": "B", "radius": 0 } ] }""", "id must begin with")]
@@ -282,4 +284,134 @@ public class BodiesTests
     [Test]
     public void Whoever_has_several_has_no_passive() =>
         Assert.That(string.Join("\n", Assert.Throws<ContentException>(() => Load(Json(rest: ", \"passive\": {\"type\": \"Roll\", \"most\": 10, \"perMetre\": 0.05, \"speed\": 0.01}")))!.Errors), Does.Contain("no passive"));
+
+    // ---------------- A health of its own each ----------------
+
+    private const string Apart = """{ "first": "One", "share": 0.5, "reach": 8, "health": 0.8, "others": [ { "id": "body.two", "name": "Two", "radius": 0.4, "health": 0.6 }, { "id": "body.three", "name": "Three", "radius": 0.3, "health": 0.5 } ] }""";
+
+    private void SetApart(Func<string, string>? change = null)
+    {
+        string json = Json(Apart);
+        _rig = new ClaimantRig(Load(change == null ? json : change(json)).Get("claimant.three"));
+        (_one, _two, _three) = (_rig.Me, _rig.Me.BodyAt(1)!, _rig.Me.BodyAt(2)!);
+    }
+
+    private float[] Healths => new[] { _one.Health, _two.Health, _three.Health };
+
+    [Test]
+    public void With_a_health_each_a_blow_is_the_struck_ones_alone_and_mana_stays_shared()
+    {
+        SetApart();
+        Assert.That(Healths, Is.EqualTo(new[] { 800f, 600f, 500f }));
+        Assert.That((_two.MaxHealth, _two.HasOwnHealth, _two.Stats), Is.EqualTo((600f, true, _one.Stats)));
+        Hurt(_two, 100);
+        _two.Shields.Add(default, 50f, 9999);
+        Hurt(_two, 60);
+        Hurt(_three, 20);
+        Assert.That(Healths, Is.EqualTo(new[] { 800f, 490f, 480f }));
+        Assert.That((_one.Shields.Total, _three.Shields.Total), Is.EqualTo((0f, 0f)));
+        _two.AddResource(-30f);
+        Assert.That(_one.Resource, Is.EqualTo(70f));
+    }
+
+    [Test]
+    public void With_a_health_each_whichever_falls_all_fall_once_and_rise_whole()
+    {
+        SetApart();
+        Unit foe = _rig.Foe(2);
+        _rig.World.Combat.Deal(foe, _three, DamageType.True, 600f);
+        Assert.That(new[] { _one, _two, _three }.Select(u => (u.IsDead, u.Health, u.Killer)), Is.All.EqualTo((true, 0f, foe.Id)));
+        Assert.That(_rig.World.Combat.Deal(foe, _one, DamageType.True, 600f).Killed, Is.False, "it has fallen already");
+        _rig.Run(2);
+        Assert.That(_one.RespawnAtTick, Is.GreaterThan(_rig.World.Tick));
+        for (long at = _one.RespawnAtTick; _rig.World.Tick < at + 1;) _rig.Run(1);
+        Assert.That(new[] { _one, _two, _three }.Select(u => u.IsDead), Is.All.False);
+        Assert.That(Healths, Is.EqualTo(new[] { 800f, 600f, 500f }));
+    }
+
+    [Test]
+    public void With_a_health_each_a_healing_of_all_heals_each_and_none_beyond_its_own_most()
+    {
+        SetApart();
+        foreach (Unit u in new[] { _one, _two }) Hurt(u, 300);
+        Hurt(_three, 40);
+        _rig.Cast(2, _one.Position);
+        _rig.Run(30);
+        Assert.That(Healths, Is.EqualTo(new[] { 600f, 400f, 500f }));
+    }
+
+    [Test]
+    public void With_a_health_each_growth_and_mending_fill_each_by_its_share()
+    {
+        SetApart(json => json.Replace("\"maxHealth\": [1000, 0]", "\"maxHealth\": [1000, 100], \"healthRegen\": [30, 0]"));
+        Hurt(_two, 200);
+        float before = _one.Stats.Get(StatId.MaxHealth), low = _two.MaxHealth - 200f;
+        EconomySystem.GrantExperience(_one, Progression.ExperienceForNextLevel(_one.Stats.Level));
+        float gained = _one.Stats.Get(StatId.MaxHealth) - before;
+        Assert.That(gained, Is.GreaterThan(50f));
+        Assert.That(Healths, Is.EqualTo(new[] { _one.MaxHealth, low + 0.6f * gained, _three.MaxHealth }).Within(0.01f));
+        var economy = new EconomySystem();
+        for (int i = 0; i < SimInfo.TicksPerSecond; i++) economy.Tick(_rig.World);
+        Assert.That(Healths, Is.EqualTo(new[] { _one.MaxHealth, low + 0.6f * (gained + 30f), _three.MaxHealth }).Within(0.05f));
+    }
+
+    [Test]
+    public void With_a_health_each_a_lost_buff_cuts_each_to_its_own_most()
+    {
+        SetApart();
+        Hurt(_two, 200);
+        _one.AddTimedModifier(new StatModifier(StatId.MaxHealth, ModifierKind.Flat, -100f, _rig.World.NewModifierSource()), _one.Id, _rig.World.Tick, 30);
+        Assert.That(Healths, Is.EqualTo(new[] { 720f, 400f, 450f }).Within(0.01f));
+    }
+
+    [Test]
+    public void What_mends_only_whom_it_reaches_leaves_the_others_as_they_are()
+    {
+        SetApart();
+        foreach (Unit u in new[] { _one, _two, _three }) Hurt(u, 300);
+        (_one.Position, _two.Position, _three.Position) = (V(12f), V(13f), V(0f));
+        _rig.Cast(2, _one.Position);
+        _rig.Run(17);
+        Assert.That(Healths, Is.EqualTo(new[] { 500f, 300f, 300f }), "a circle round Three, the others too far off");
+        SetApart(json => json.Replace("\"t.first\"", "\"t.friend\""));
+        Unit friend = _rig.Friend(2f);
+        foreach (Unit u in new[] { _one, _two, _three, friend }) Hurt(u, 300);
+        float before = friend.Health;
+        _rig.Cast(0, friend);
+        _rig.Run(5);
+        Assert.That((friend.Health - before, _one.Health, _two.Health, _three.Health), Is.EqualTo((100f, 500f, 300f, 200f)), "a gift to a friend is none to oneself");
+    }
+
+    [Test]
+    public void One_health_together_grows_and_mends_once()
+    {
+        _rig = new ClaimantRig(Load(Json().Replace("\"maxHealth\": [1000, 0]", "\"maxHealth\": [1000, 100], \"healthRegen\": [30, 0]")).Get("claimant.three"));
+        Unit one = _rig.Me;
+        Hurt(one, 500);
+        float before = one.Stats.Get(StatId.MaxHealth), low = one.Health;
+        EconomySystem.GrantExperience(one, Progression.ExperienceForNextLevel(one.Stats.Level));
+        float gained = one.Stats.Get(StatId.MaxHealth) - before;
+        var economy = new EconomySystem();
+        for (int i = 0; i < SimInfo.TicksPerSecond; i++) economy.Tick(_rig.World);
+        Assert.That(one.Health, Is.EqualTo(low + gained + 30f).Within(0.05f));
+        Assert.That(one.BodyAt(2)!.HasOwnHealth, Is.False);
+    }
+
+    [Test]
+    public void Whoever_gets_the_place_of_a_body_has_nothing_of_it()
+    {
+        SetApart();
+        _rig.World.Units.Despawn(_three.Id);
+        Unit next = _rig.Foe(2f);
+        Assert.That(next, Is.SameAs(_three), "the same place in the pool");
+        Assert.That((next.HasOwnHealth, next.HealthShare, next.MaxHealth), Is.EqualTo((false, 1f, next.Stats.Get(StatId.MaxHealth))));
+    }
+
+    [TestCase("\"health\": 0.8,", "")]
+    [TestCase("\"health\": 0.6", "\"size\": 1")]
+    [TestCase("\"health\": 0.6", "\"health\": 1.2")]
+    [TestCase("\"health\": 0.8", "\"health\": -0.8")]
+    [TestCase("\"health\": 0.8", "\"health\": 1.8")]
+    public void A_health_is_said_for_every_body_or_for_none(string was, string now) =>
+        Assert.That(() => Load(Json(Apart.Replace(was, now))), Throws.TypeOf<ContentException>().With.Message.Contains("health"));
 }

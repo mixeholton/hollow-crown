@@ -25,7 +25,7 @@ namespace HollowCrown.Sim.Abilities
             foreach (Unit unit in world.Units)
             {
                 if (unit.Sentence <= 0f || tick - unit.SentencedAtTick < FadeDelayTicks) continue;
-                unit.Sentence -= perTick * unit.Stats.Get(StatId.MaxHealth);
+                unit.Sentence -= perTick * unit.MaxHealth;
                 if (unit.Sentence <= 0f) unit.ClearSentence();
             }
         }

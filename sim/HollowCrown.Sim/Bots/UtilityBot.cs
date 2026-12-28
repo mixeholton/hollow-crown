@@ -106,7 +106,7 @@ namespace HollowCrown.Sim.Bots
                 if ((u.Role != UnitRole.Claimant && !levy) || !u.Visible || c.Me.Is(u.Id)) continue;
                 float reach = levy ? LevySystem.AcquireRange : SkirmishRadius;
                 if (Vec2.DistanceSquared(u.Position, at) > reach * reach) continue;
-                float weight = levy ? LevyWeight * c.Me.MaxHealth : u.Health / u.Bodies; // each body its share of the one health
+                float weight = levy ? LevyWeight * c.Me.MaxHealth : u.Health / u.Bodies; // two bodies are no two Claimants
                 if (u.Team == c.Me.Team) ours += weight;
                 else if (u.Team != TeamId.Neutral) theirs += weight;
             }

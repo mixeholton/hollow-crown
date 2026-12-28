@@ -35,6 +35,20 @@ public class BeatriceTests
         return u;
     }
 
+    /// <summary>Fen is whole at less than what all of their health is: he takes no bread for that.</summary>
+    [TestCase(0f, 1)]
+    [TestCase(100f, 0)]
+    public void Of_two_bodies_only_a_hurt_one_eats(float hurt, int left)
+    {
+        Unit odo = global::HollowCrown.Sim.Claimants.ClaimantSetup.Spawn(_rig.World, ClaimantCatalogueTests.Roster().Get("claimant.odo"), TeamId.Team1, V(9f, 9f));
+        Unit fen = odo.BodyAt(1)!;
+        fen.Position = V(4f);
+        if (hurt > 0f) _rig.World.Combat.Deal(null, fen, DamageType.True, hurt);
+        Set(V(4f));
+        _rig.Run((int)LoafSystem.CoolTicks + 3);
+        Assert.That(Loaves(), Has.Count.EqualTo(left));
+    }
+
     private void Set(Vec2 at)
     {
         foreach (IEffect effect in ClaimantCatalogueTests.Abilities().Get("beatrice.loaf").Effects) effect.Apply(new EffectContext(_rig.World, _rig.Me, 1, at, null));

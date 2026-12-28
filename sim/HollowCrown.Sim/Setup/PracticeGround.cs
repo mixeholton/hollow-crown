@@ -70,7 +70,7 @@ namespace HollowCrown.Sim.Setup
                 float side = unit.Team == TeamId.Team1 ? -1f : 1f;
                 ref Place place = ref _places[unit.Seat];
                 place.Home = unit.RespawnPoint;
-                place.Health = unit.Health;
+                place.Health = Flesh(unit);
                 place.ChangedAt = -CalmTicks;
                 unit.Facing = new Vec2(-side, 0f);
                 Put(unit, ref place, middle + new Vec2(side * Apart / 2f, InLine(unit)));
@@ -121,15 +121,25 @@ namespace HollowCrown.Sim.Setup
         private static void Rest(Unit unit, ref Place place, long tick, bool wounded)
         {
             if (unit.Order.Type != OrderType.None) unit.StopOrders(); // it does nothing, whoever would have it
-            float slack = 2f * unit.Stats.Get(StatId.HealthRegen) * (float)SimInfo.SecondsPerTick + 0.01f;
-            if (Math.Abs(unit.Health - place.Health) > slack || Vec2.Distance(unit.Position, place.At) > Moved || unit.Displacement.IsActive)
+            float health = Flesh(unit), slack = 2f * unit.BodyCount * unit.Stats.Get(StatId.HealthRegen) * (float)SimInfo.SecondsPerTick + 0.01f;
+            if (Math.Abs(health - place.Health) > slack || Vec2.Distance(unit.Position, place.At) > Moved || unit.Displacement.IsActive)
                 (place.ChangedAt, place.At) = (tick, unit.Position);
             if (tick - place.ChangedAt >= CalmTicks)
             {
-                unit.Health = unit.Stats.Get(StatId.MaxHealth) * (wounded ? Wounded : 1f);
+                for (int b = 0; b < unit.BodyCount; b++)
+                    if (unit.BodyAt(b) is Unit body) body.Health = body.MaxHealth * (wounded ? Wounded : 1f);
                 if (unit.Position != place.Spot) Put(unit, ref place, place.Spot);
             }
-            place.Health = unit.Health;
+            place.Health = Flesh(unit);
+        }
+
+        /// <summary>The health of all its bodies that have one each.</summary>
+        private static float Flesh(Unit unit)
+        {
+            float all = unit.Health;
+            for (int b = 1; b < unit.BodyCount; b++)
+                if (unit.BodyAt(b) is Unit body && body.HasOwnHealth) all += body.Health;
+            return all;
         }
 
         private static void MakeReady(Unit unit, long tick)

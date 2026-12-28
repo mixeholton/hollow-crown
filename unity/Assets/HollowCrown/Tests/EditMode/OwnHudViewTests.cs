@@ -542,6 +542,7 @@ namespace HollowCrown.Tests
             foreach ((int key, int slot) in new[] { (0, 8), (1, 1), (2, 10), (3, 3) })
                 Assert.That(_view.Ability(key).Picture.Picture, Is.SameAs(Picture.Of(_me.Abilities[slot].Definition!.Id)), $"key {key}");
             Assert.That((Edge(_view.Ability(1).Root), Edge(_view.Ability(0).Root)), Is.EqualTo((AbilityButton.Lit, OwnHudView.Gold)));
+            Assert.That((Wide(_view.Ability(1)), Wide(_view.Ability(0))), Is.EqualTo(((AbilityButton.LitWidth, AbilityButton.LitScale), (2f, 1f))), "it stands out");
             Assert.That((Plus(_view.Ability(0)), Plus(_view.Ability(1))), Is.EqualTo((true, true)), "the + stays the key's own");
             Assert.That(_view.LevelAt(_view.Ability(0).Level.worldBound.center), Is.Zero);
             _view.Point(_view.Ability(0).Root.worldBound.center, _hud);
@@ -552,6 +553,37 @@ namespace HollowCrown.Tests
             Show();
             Assert.That(_view.Ability(0).Picture.Picture, Is.SameAs(Picture.Of(_me.Abilities[0].Definition!.Id)));
             Assert.That(Edge(_view.Ability(1).Root), Is.EqualTo(OwnHudView.Gold));
+            Assert.That(Wide(_view.Ability(1)), Is.EqualTo((2f, 1f)));
+        }
+
+        private static (float, float) Wide(AbilityButton button) => (button.Root.style.borderLeftWidth.value, button.Root.style.scale.value.value.x);
+
+        /// <summary>Two bodies with a health each: two bars side by side with the names on them, as long as their shares; nobody else has a second.</summary>
+        [TestCase(1920, 1080)]
+        [TestCase(1024, 768)]
+        public void Bodies_with_a_health_each_have_a_bar_each(int width, int height)
+        {
+            Size(width, height);
+            Show();
+            BodyBars bars = _view.Healths;
+            Assert.That((Displayed(bars[0].Root), Displayed(bars[1].Root), bars[0].Text.text), Is.EqualTo((true, false, $"{_hud.Health} / {_hud.MaxHealth}")));
+            As("claimant.odo");
+            Unit fen = _me.BodyAt(1)!;
+            _session.World.Combat.Deal(null, fen, HollowCrown.Sim.Combat.DamageType.True, 100f);
+            fen.Shields.Add(default, 50f, _session.World.Tick + 900);
+            Show();
+            RuntimePanels.Layout();
+            Assert.That((Displayed(bars[0].Root), Displayed(bars[1].Root), Displayed(bars[2].Root)), Is.EqualTo((true, true, false)));
+            Assert.That(bars[0].Text.text, Is.EqualTo($"Odo  {_hud.Body(0).Health} / {_hud.Body(0).MaxHealth}"));
+            Assert.That(bars[1].Text.text, Is.EqualTo($"Fen  {_hud.Body(1).Health} / {_hud.Body(1).MaxHealth}"));
+            Assert.That(_hud.Body(1).Health, Is.LessThan(_hud.Body(1).MaxHealth - 90));
+            Assert.That(bars[1].Fill.style.scale.value.value.x, Is.EqualTo(_hud.Body(1).HealthShare).Within(0.001f));
+            Assert.That((bars[0].Shield.style.scale.value.value.x, bars[1].Shield.style.scale.value.value.x > 0.05f), Is.EqualTo((0f, true)));
+            Rect one = bars[0].Root.worldBound, two = bars[1].Root.worldBound;
+            Assert.That(one.xMax, Is.LessThan(two.xMin));
+            Assert.That(one.width / two.width, Is.EqualTo(_me.HealthShare / fen.HealthShare).Within(0.05f));
+            Assert.That(_hud.Stat(StatId.MaxHealth), Is.EqualTo(_me.Stats.Get(StatId.MaxHealth)).Within(1.5f), "the texts reckon with the whole stat");
+            Assert.That(() => _view.Apply(_hud), Is.Not.AllocatingGCMemory());
         }
 
         /// <summary>Which of the Sawyers the clicks are for stands under the keys, with the two that change it.</summary>

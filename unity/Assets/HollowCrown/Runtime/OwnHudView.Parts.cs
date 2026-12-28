@@ -18,7 +18,7 @@ namespace HollowCrown.View
         internal static void Border(VisualElement element, Color colour) =>
             element.style.borderLeftColor = element.style.borderRightColor = element.style.borderTopColor = element.style.borderBottomColor = colour;
 
-        private static VisualElement Bar(float height, float below)
+        internal static VisualElement Bar(float height, float below)
         {
             VisualElement bar = Box(new VisualElement(), Slot, Trim);
             bar.style.height = height;
@@ -27,7 +27,7 @@ namespace HollowCrown.View
         }
 
         /// <summary>A bar's filling, scaled from its left end: no new layout as it changes.</summary>
-        private static VisualElement Fill(VisualElement bar, Color colour)
+        internal static VisualElement Fill(VisualElement bar, Color colour)
         {
             var fill = new VisualElement { usageHints = UsageHints.DynamicTransform };
             fill.style.position = Position.Absolute;
@@ -38,7 +38,7 @@ namespace HollowCrown.View
             return fill;
         }
 
-        private static Label Over(VisualElement bar)
+        internal static Label Over(VisualElement bar)
         {
             var label = new Label();
             Cover(label);
@@ -60,10 +60,10 @@ namespace HollowCrown.View
         internal static void Shadowed(Label label) =>
             label.style.textShadow = new TextShadow { offset = new Vector2(0f, 2f), blurRadius = 3f, color = Color.black };
 
-        private static void Scale(VisualElement fill, float share) => fill.style.scale = new Scale(new Vector3(share, 1f, 1f));
+        internal static void Scale(VisualElement fill, float share) => fill.style.scale = new Scale(new Vector3(share, 1f, 1f));
 
-        private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+        internal static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-        private static string Of(int part, int whole) => string.Format(CultureInfo.InvariantCulture, "{0} / {1}", part, whole);
+        internal static string Of(int part, int whole) => string.Format(CultureInfo.InvariantCulture, "{0} / {1}", part, whole);
     }
 }

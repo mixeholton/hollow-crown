@@ -926,6 +926,15 @@ that may be denied. Hard bots deny what one blow finishes, when an enemy Claiman
 never in reach of an enemy Bulwark, whose blows that Levy may be taking for them. **[Guessing]** Half and half are first
 guesses for the playtest.
 
+**Fewer and lighter (the owner's fourth playtest, 2026-12-28: "too strong, especially mages; reduce the numbers and their
+health; easier to last hit").** A wave is two footmen and two bowmen, with a mangonel in every third; it was three and three.
+A footman begins with 340 health, not 450, a bowman with 200, not 290, a mangonel with 700, not 900, and a wave hits a
+Claimant with 36 damage a second where it was 89. A wave is worth the same gold and experience as before, shared by fewer. Between the
+blow that would kill it and its death by others a footman now leaves 1.7 s (the middle of 486), it was 1.0, and a bowman
+4.2 s, it was 2.2. **[Certain]** the counts, over 48 matches between bots. Lighter waves took too long over the Bulwarks (33
+minutes a match for 27.7), so each strikes structures harder; with 2.4× for footmen and bowmen a Bulwark fell to a wave nobody led before
+8:00, so the mangonel does most of it: 29.3 minutes.
+
 ### Bulwark and Throne rules (sim: `Ai/BulwarkSystem`, `Structures/StructureRulesSystem`)
 
 A Bulwark shoots enemies within 8 m (body to body), a Levy before a Claimant, and keeps its target while it stays
@@ -935,7 +944,7 @@ second without a pause, up to ×3.25 (the owner's second and third playtests); w
 invulnerable while an outer one stands on its lane). Two more, the guards, stand before each Throne on no lane (tier
 4: 1800 health, 150 damage, 100 gold; the map loader wants them within 12 m of it). They are invulnerable until one of
 their team's lanes has lost every Bulwark, and the Throne is until then and while a guard stands. Brains never pick invulnerable targets. Structures shut their footprint in the walking
-grid until they fall. Footmen and Bowmen deal half damage to structures; the Mangonel deals 1.5×, so siege
+grid until they fall. Footmen and Bowmen deal 1.2× damage to structures, the Mangonel 5×, so siege
 waves are what take Bulwarks. Acceptance (tested): with no Claimants, Levy-only lanes stay contained for 15
 minutes (no structure falls before 8:00, both Thrones stand, each team keeps ≥ 6 of 10 structures, Levy counts
 never differ by more than 30).
@@ -1473,7 +1482,7 @@ What the seven groups after the first are to cover between them, so that nothing
 twice over: thick hides, spikes, small creatures, poison, acid, burning, blood, piercing, light and flashes (group 2);
 darkness, arrows, bludgeoning, invisibility, stuns (group 3); then mixtures of these. One Claimant in ten at most hides from sight.
 
-Later idea: **Odo & Fen, the Twin Heirs** (two bodies, one health bar, swap control).
+Later idea: **Odo & Fen, the Twin Heirs** (two bodies, swap control); they became the Sawyers.
 
 ### The ninety after the fifty: 140 in all (asked for by the owner 2026-12-28)
 
@@ -1518,15 +1527,18 @@ In this order, because each step carries the next:
    unit of its own: it stands, walks, strikes, casts, is seen, slowed and stunned by itself. What makes the person is there
    once, in the first body, and the others look it up there (`Unit.Whole`): health, shields, mana, level and stats, abilities,
    gold, Regalia, the seat, and whether they live. So nothing has to be kept in step; what strikes both strikes the one twice,
-   and what helps in a circle helps once. Whoever counts Claimants counts `IsPerson`. An order says for which body it is, 0 for
+   and what helps in a circle helps once. With `"health"` said for every body each has a health and shields of its own instead,
+   that share of the whole (`Bodies.Apart`; the owner's wish for the Sawyers after he had played them, not for every pair to
+   come): growth and mending reach each by its share, what one heals or shields oneself with goes to each, a circle helps
+   whoever stands in it, and whichever falls, all fall. Bodies that fall one by one are not built yet. Whoever counts Claimants counts `IsPerson`. An order says for which body it is, 0 for
    all; which body casts is written in the ability. One too far off comes back whatever it was told (`BodySystem`), and one
    left behind by a recall or a passage is beside the first at once. The player leads both at first; C goes from one to the
-   other and X back to both, a pale ring lies round the feet of those led, and a locked camera keeps to them. Bots lead them
+   other and X back to both, a pale ring lies round the feet of those led, and a locked camera keeps to them, to the middle between them while all are led. Bots lead them
    apart only to stand the second behind whom they fight. The first who has them:
 
    | Claimant | Role | Signature mechanic |
    |---|---|---|
-   | **Odo and Fen, the Sawyers** | Solo fighter, a giant and a dwarf, hard | One long saw with a man at each end, and one health between them. Drawn, it cuts whoever stands on the line from the one to the other (`Arc` between bodies). The dwarf splits a wedge into the ground, they change ends in a blink, and at last the tree comes down along the line and lies there as a wall. Counter-play is not to stand between them, and that both can be struck. |
+   | **Odo and Fen, the Sawyers** | Solo fighter, a giant and a dwarf, hard | One long saw with a man at each end, up to 13 m apart, a health of his own each and one mana. Drawn, it cuts whoever stands on the line from the one to the other (`Arc` between bodies). The dwarf splits a wedge into the ground, they change ends in a blink, and at last the tree comes down along the line and lies there as a wall. Counter-play is not to stand between them, and to strike Fen: he has less health, and if one falls both do. |
 
    Bots light her stove once half of what she has learned is still to wait for, more than 1.5 s each (`Bots/BotSkills.Crafts`).
 4. *Several bodies under one player.* All sixteen values of the command's four bits are in use, so an order to one body needs

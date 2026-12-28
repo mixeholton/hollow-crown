@@ -170,6 +170,7 @@ namespace HollowCrown.View
             for (int i = 0; i < scene.AppearedCount; i++)
             {
                 UnitId id = scene.Appeared(i);
+                if (_live.ContainsKey(id)) continue; // the same moment drawn once more
                 UnitObject view = _free.Count > 0 ? _free.Pop() : Make();
                 view.Id = id;
                 view.Kind = UnitKind.Unknown; // just come

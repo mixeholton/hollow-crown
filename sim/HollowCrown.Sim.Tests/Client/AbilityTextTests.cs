@@ -312,5 +312,6 @@ public class AbilityTextTests
     [TestCase("claimant.osmund", "Strengths: Marksman, Pursuit, Control\n\nFrom behind: your attacks deal 30% more to whoever has their back to you.")]
     [TestCase("claimant.beatrice", "Strengths: Healer, Builder\n\nFresh bread: a hurt friend, or you, who steps on a loaf of yours eats it: it is healed for 60 (60 + 35% ability power) and has +12% move speed for 1.5 s. It grows at levels 6, 11 and 16.")]
     [TestCase("claimant.gawen", "Strengths: Marksman\n\nLong shot: attacks hit 6% harder for each metre beyond 3, up to 24%.")]
+    [TestCase("claimant.odo", "Strengths: Fighter, Band, Control\n\nTwo bodies: Odo and Fen each go where you send them, strike by themselves with 52% of your attack damage. They never part by more than 13 m. Each has a health of its own, Odo 75% of yours and Fen 62%; if one falls, you fall. What you heal or shield yourself with goes to each.")]
     public void What_a_Claimant_can_by_nature(string id, string text) => Assert.That(StatsText.Nature(Content.Claimants.Get(id)), Is.EqualTo(text));
 }

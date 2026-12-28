@@ -144,7 +144,7 @@ namespace HollowCrown.Net
             if (u.Tethers > 0 && world.Units.TryGet(u.TetheredBy, out Unit? huntress)) Mark(u, MarkKind.Threads, u.Tethers, Math.Max(u.Tethers, huntress.TetherLimit), u.TetheredUntilTick);
             if (u.Sentence > 0f) Mark(u, MarkKind.Sentence, Percent(u.Sentence, u.Health), 100, 0);
             if (u.Vow.IsActive) Mark(u, MarkKind.Vow, 0, SimInfo.SecondsToTicks(u.Vow.Effect!.Duration.At(u.Vow.Rank)), u.Vow.ExpiresAt);
-            if (u.Peal.Stored > 0f) Mark(u, MarkKind.Bell, Percent(u.Peal.Stored, u.Peal.Cap * u.Stats.Get(StatId.MaxHealth)), 100, 0);
+            if (u.Peal.Stored > 0f) Mark(u, MarkKind.Bell, Percent(u.Peal.Stored, u.Peal.Cap * u.MaxHealth), 100, 0);
             if (u.Plates.Most > 0) Mark(u, MarkKind.Plates, u.Plates.Count, u.Plates.Most, 0);
             if (u.Wound.IsOpen) Mark(u, MarkKind.Wound, 0, u.Wound.Lasts, u.Wound.ClosesAt);
             if (u.Blade.Edge.Bonus > 0f && u.Blade.Share < 1f) Mark(u, MarkKind.Edge, Math.Min(9, (int)(u.Blade.Share * 10f)), 10, 0);
@@ -159,7 +159,7 @@ namespace HollowCrown.Net
             if (sober > 0) Mark(u, u.LeansRight ? MarkKind.LeansRight : MarkKind.LeansLeft, 0, 0, sober);
             if (u.Roll.Metres >= 1f) Mark(u, MarkKind.Roll, (int)u.Roll.Metres, (long)u.Roll.Rule.Most, 0);
             if (u.Taper.IsLit) Mark(u, u.Taper.Effect!.Windproof ? MarkKind.WindproofTaper : MarkKind.Taper, 0, u.Taper.Until - u.Taper.LitAt, u.Taper.Until);
-            if (u.Cask.Pool > 0f) Mark(u, MarkKind.Cask, Percent(u.Cask.Pool, CaskFull * u.Stats.Get(StatId.MaxHealth)), 100, 0);
+            if (u.Cask.Pool > 0f) Mark(u, MarkKind.Cask, Percent(u.Cask.Pool, CaskFull * u.MaxHealth), 100, 0);
             for (OrganNote note = OrganNote.Low; note <= OrganNote.High; note++)
                 if (u.Chord.Of(note) > 0) Mark(u, MarkKind.LowNotes + (note - OrganNote.Low), u.Chord.Of(note), ChordState.Room, 0);
             if (u.Swarm.IsActive) Mark(u, MarkKind.Bees, 0, u.Swarm.Lasts, u.Swarm.Until);

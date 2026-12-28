@@ -24,7 +24,7 @@ namespace HollowCrown.Sim.Abilities
             {
                 PealState peal = unit.Peal;
                 if (!(peal.Stored > 0f) || world.Tick - peal.RungAtTick < FadeDelayTicks) continue;
-                peal.Stored -= perTick * peal.Cap * unit.Stats.Get(StatId.MaxHealth);
+                peal.Stored -= perTick * peal.Cap * unit.MaxHealth;
                 if (!(peal.Stored > 0f)) peal.Silence();
             }
         }

@@ -76,7 +76,7 @@ namespace HollowCrown.Sim.Bots
         }
 
         internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health)
-            : this(u, visible, seenAtTick, position, health, u.Stats.Get(StatId.MaxHealth), u.Stats.Level, u.IsInvulnerable)
+            : this(u, visible, seenAtTick, position, health, u.MaxHealth, u.Stats.Level, u.IsInvulnerable)
         {
         }
 
@@ -197,7 +197,7 @@ namespace HollowCrown.Sim.Bots
                         _memoryPosition[slot] = u.Position;
                         _memoryTick[slot] = tick;
                         _memoryHealth[slot] = u.Health;
-                        _memoryMaxHealth[slot] = u.Stats.Get(StatId.MaxHealth);
+                        _memoryMaxHealth[slot] = u.MaxHealth;
                         _memoryLevel[slot] = u.Stats.Level;
                         _memoryInvulnerable[slot] = u.IsInvulnerable;
                     }
@@ -209,7 +209,7 @@ namespace HollowCrown.Sim.Bots
                     // On the map, so always there until seen to fall; its health only as last seen (full if never).
                     if (remembered && _memoryFallen[slot]) continue;
                     Add(new Sighting(u, false, remembered ? _memoryTick[slot] : 0, u.Position,
-                        remembered ? _memoryHealth[slot] : u.Stats.Get(StatId.MaxHealth)));
+                        remembered ? _memoryHealth[slot] : u.MaxHealth));
                 }
                 else if (u.Role == UnitRole.Claimant && remembered)
                 {

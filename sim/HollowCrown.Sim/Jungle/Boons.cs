@@ -121,8 +121,9 @@ namespace HollowCrown.Sim.Jungle
                 if (_percent[s] != 0f) u.Stats.AddModifier(new StatModifier((StatId)s, ModifierKind.PercentAdd, _percent[s], Source));
             }
             // What it gains is full, as at a level-up; what it loses is cut off.
-            float now = u.Stats.Get(StatId.MaxHealth);
-            if (!u.IsDead) u.Health = Math.Min(now, u.Health + Math.Max(0f, now - old));
+            if (u.IsDead) return;
+            u.Fill(u.Stats.Get(StatId.MaxHealth) - old);
+            u.ClampHealth();
         }
     }
 }

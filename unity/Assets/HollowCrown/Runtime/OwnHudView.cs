@@ -36,10 +36,10 @@ namespace HollowCrown.View
         private readonly RegaliaDefinition?[] _shownRegalia = new RegaliaDefinition?[Inventory.Slots];
         private readonly Label[] _grown = new Label[Inventory.Slots];
         private readonly int[] _shownGrown = { -1, -1, -1, -1, -1, -1 };
-        private int _health = -1, _maxHealth = -1, _resource = -1, _maxResource = -1, _level = -1, _gold = -1, _clock = -1, _respawn = -1, _points = -1, _whys;
-        private float _shieldShare = -1f, _channelShare = -1f;
+        private int _resource = -1, _maxResource = -1, _level = -1, _gold = -1, _clock = -1, _points = -1, _whys;
+        private float _channelShare = -1f;
         private HudChannel _channel;
-        private bool _dead, _hasPairs;
+        private bool _hasPairs;
 
         /// <param name="root">The panel's root element.</param>
         /// <param name="keys">The player's actions, for each ability's key as the player has it.</param>
@@ -118,13 +118,7 @@ namespace HollowCrown.View
             _pairs = PairButtons.Add(middle, _abilities, keys);
             Bodies = new BodiesRow(middle, keys);
 
-            VisualElement health = Bar(24, 5);
-            HealthFill = Fill(health, HealthColour);
-            ShieldFill = Fill(health, ShieldColour);
-            ShieldFill.style.top = new StyleLength(StyleKeyword.Auto);
-            ShieldFill.style.height = 5;
-            HealthText = Over(health);
-            middle.Add(health);
+            Healths = new BodyBars(middle);
             VisualElement resource = Bar(18, 0);
             ResourceFill = Fill(resource, ResourceColour);
             ResourceText = Over(resource);
@@ -174,9 +168,11 @@ namespace HollowCrown.View
         public Label Points { get; } = new Label();
         /// <summary>On the ring: what the Claimant can by nature.</summary>
         public TraitView Trait { get; }
-        public VisualElement HealthFill { get; }
-        public VisualElement ShieldFill { get; }
-        public Label HealthText { get; }
+        /// <summary>The health, and that of each further body with its own.</summary>
+        public BodyBars Healths { get; }
+        public VisualElement HealthFill => Healths[0].Fill;
+        public VisualElement ShieldFill => Healths[0].Shield;
+        public Label HealthText => Healths[0].Text;
         public VisualElement ResourceFill { get; }
         public Label ResourceText { get; }
         public Label GoldText { get; }
@@ -323,19 +319,7 @@ namespace HollowCrown.View
 
         private void Bars(OwnHud hud)
         {
-            int respawn = hud.IsDead ? HudText.CooldownTenths(hud.RespawnSeconds) : 0;
-            if (hud.Health != _health || hud.MaxHealth != _maxHealth || hud.IsDead != _dead || respawn != _respawn)
-            {
-                _health = hud.Health;
-                _maxHealth = hud.MaxHealth;
-                _dead = hud.IsDead;
-                _respawn = respawn;
-                Scale(HealthFill, hud.HealthShare);
-                HealthText.text = _dead ? "Fallen: back in " + HudText.Cooldown(hud.RespawnSeconds) : Of(_health, _maxHealth);
-            }
-            // A thin line along the bar's foot, against the most health one can have.
-            float shield = hud.MaxHealth > 0 ? Mathf.Min(1f, hud.Shield / (float)hud.MaxHealth) : 0f;
-            if (shield != _shieldShare) Scale(ShieldFill, _shieldShare = shield);
+            Healths.Apply(hud);
             if (hud.Resource != _resource || hud.MaxResource != _maxResource)
             {
                 _resource = hud.Resource;

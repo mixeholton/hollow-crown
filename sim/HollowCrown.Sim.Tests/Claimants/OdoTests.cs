@@ -52,8 +52,25 @@ public class OdoTests
         Assert.That((foe.Health < 5000f, _rig.Has(foe, StatusKind.Slow), _rig.Me.Position), Is.EqualTo((true, true, V(0))));
     }
 
+    /// <summary>What others lay on them goes by the body it lies on: a taper for each, a prophecy by what that one has.</summary>
     [Test]
-    public void They_change_ends_and_are_shielded_once()
+    public void What_mends_or_threatens_a_health_goes_to_the_body_that_has_it()
+    {
+        Unit fen = _rig.Me.BodyAt(1)!, friend = _rig.Friend(3f), foe = _rig.Foe(4f);
+        var both = new System.Collections.Generic.List<Unit> { _rig.Me, fen, friend };
+        global::HollowCrown.Sim.Abilities.EffectTargets.Once(both, health: true);
+        Assert.That(both, Is.EqualTo(new[] { _rig.Me, fen, friend }));
+        global::HollowCrown.Sim.Abilities.EffectTargets.Once(both);
+        Assert.That(both, Is.EqualTo(new[] { _rig.Me, friend }));
+        _rig.Land("ysolt.foretell", foe, _rig.Me);
+        _rig.Land("ysolt.foretell", foe, fen);
+        Assert.That(fen.Prophecy.Owed / _rig.Me.Prophecy.Owed, Is.EqualTo(fen.HealthShare / _rig.Me.HealthShare).Within(0.001f));
+        _rig.Land("mabel.every_candle", friend, friend);
+        Assert.That((_rig.Me.Taper.IsLit, fen.Taper.IsLit), Is.EqualTo((true, true)));
+    }
+
+    [Test]
+    public void They_change_ends_and_each_is_shielded_once()
     {
         _rig.Cast(ChangeEnds, V(0));
         _rig.Run(1);

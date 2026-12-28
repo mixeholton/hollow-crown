@@ -372,7 +372,7 @@ namespace HollowCrown.Net
                 v.Facing = Quantize.ToAngle(u.Facing);
                 v.IsDead = u.IsDead;
                 v.Health = u.IsDead ? 0 : Quantize.ToWhole(u.Health);
-                v.MaxHealth = Quantize.ToWhole(u.Stats.Get(StatId.MaxHealth));
+                v.MaxHealth = Quantize.ToWhole(u.MaxHealth);
                 v.Shield = Quantize.ToWhole(u.Shields.Total);
                 bool claimant = u.Role == UnitRole.Claimant;
                 v.Resource = claimant ? Quantize.ToWhole(u.Resource) : 0;

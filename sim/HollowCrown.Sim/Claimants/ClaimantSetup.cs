@@ -58,6 +58,7 @@ namespace HollowCrown.Sim.Claimants
         private static void AddBodies(World world, ClaimantDefinition definition, Bodies bodies, Unit first)
         {
             first.ShareBlows(bodies.Share, bodies.Reach);
+            if (bodies.Apart) first.OwnHealth(bodies.Health);
             for (int b = 0; b < bodies.Others.Length; b++)
             {
                 Unit other = world.Units.Spawn(first.Team, first.Position, bodies.Others[b].Radius);
@@ -67,8 +68,10 @@ namespace HollowCrown.Sim.Claimants
                 other.AutoAttack.ProjectileSpeed = definition.ProjectileSpeed;
                 other.SightRange = definition.Sight;
                 other.ShareBlows(bodies.Share, 0f);
+                if (bodies.Apart) other.OwnHealth(bodies.Others[b].Health);
                 BodySystem.Bring(other);
             }
+            first.RestoreFullHealth();
         }
     }
 }

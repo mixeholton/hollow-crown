@@ -34,12 +34,12 @@ namespace HollowCrown.Sim.Economy
         {
             foreach (Unit unit in world.Units)
             {
-                if (!unit.IsPerson) continue; // the dead cannot be healed, and respawn refills them anyway
+                if (!unit.IsPerson && !(unit.IsOther && unit.HasOwnHealth)) continue; // the dead cannot be healed, and respawn refills them anyway
                 int team = (int)unit.Team;
                 if (team >= _radius.Length || !(_radius[team] > 0f)) continue;
                 if (Vec2.DistanceSquared(unit.Position, _centre[team]) > _radius[team] * _radius[team]) continue;
-                world.Combat.Heal(null, unit, unit.Stats.Get(StatId.MaxHealth) * _perTick);
-                unit.AddResource(unit.Stats.Get(StatId.MaxResource) * _perTick);
+                world.Combat.Heal(null, unit, unit.MaxHealth * _perTick);
+                if (unit.IsPerson) unit.AddResource(unit.Stats.Get(StatId.MaxResource) * _perTick);
             }
         }
     }

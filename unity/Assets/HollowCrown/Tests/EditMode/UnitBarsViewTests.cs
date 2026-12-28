@@ -207,7 +207,7 @@ namespace HollowCrown.Tests
             Assert.That(seen, Is.EqualTo(3));
         }
 
-        /// <summary>The Sawyers have one health and two heads: a bar over each, and level and mana over the first alone.</summary>
+        /// <summary>The Sawyers have two heads: a bar over each, and level and mana over the first alone.</summary>
         [Test]
         public void Another_body_of_the_player_has_a_smaller_bar_of_its_own()
         {
@@ -227,6 +227,43 @@ namespace HollowCrown.Tests
             Assert.That((_bars.FrameAt(first).width, _bars.FrameAt(other).width), Is.EqualTo((UnitBarsView.FrameSize(UnitKind.Claimant).x, UnitBarsView.OtherSize.x)));
             Assert.That(_bars.FrameAt(other).height, Is.EqualTo(UnitBarsView.OtherSize.y).Within(0.01f));
             Assert.That(_bars.LevelCount, Is.EqualTo(1));
+        }
+
+        /// <summary>The first of two keys shows by the player's own bar what it took in hand, until the second.</summary>
+        [Test]
+        public void What_the_Cook_has_in_hand_stands_by_her_bar()
+        {
+            MatchConfig config = MatchConfig.Standard(1, 5);
+            (config.Team1, config.Team2) = (new[] { "claimant.ursel" }, new[] { "claimant.grael" });
+            _session = MatchFactory.Create(Content, config);
+            _driver = new BotDriver(_session.World, new IBot[0]);
+            _history = new SnapshotHistory();
+            _me = _session.Team1[0];
+            Play(1);
+            PlayerCamera.Look(_camera, _me.Position);
+            var snapshot = new Snapshot();
+            snapshot.Capture(_session.World, TeamId.Team1, Wire);
+            var hud = new OwnHud(Content, Wire);
+            hud.Update(snapshot, _me.Id);
+            Draw();
+            void Apply(int begun)
+            {
+                hud.Begun = begun;
+                _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1, hud);
+            }
+            Apply(-1);
+            Assert.That(_bars.Held.Shown, Is.False);
+            for (int key = 0; key < 3; key++)
+            {
+                Apply(key);
+                Assert.That((_bars.Held.Shown, _bars.Held.Root.Picture), Is.EqualTo((true, Picture.Of(_me.Abilities[key].Definition!.Id))));
+            }
+            Rect bar = _bars.FrameAt(BarOf(_me.Id));
+            Vector3 at = _bars.Held.Root.style.translate.value.x.value * Vector3.right;
+            Assert.That(at.x + HeldBadge.Side, Is.LessThan(bar.x).And.GreaterThan(bar.x - 20f), "beside it, and over nothing of it");
+            Assert.That(() => Apply(2), Is.Not.AllocatingGCMemory());
+            Apply(-1);
+            Assert.That(_bars.Held.Shown, Is.False);
         }
 
         [Test]

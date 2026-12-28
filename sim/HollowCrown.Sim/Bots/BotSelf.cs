@@ -98,6 +98,12 @@ namespace HollowCrown.Sim.Bots
             return CanCast && a.IsLearned && a.IsReady(tick) && a.Definition!.CanPay(a.Rank, Resource, Health) && (CanMove || !a.Definition.NeedsFeet);
         }
 
+        /// <summary>One more body's health: whichever falls, all fall, so it is only as whole as the worst of them.</summary>
+        public void Feel(float health, float most)
+        {
+            if (health * MaxHealth < Health * most) Health = health / most * MaxHealth;
+        }
+
         /// <summary>Becomes a copy of <paramref name="unit"/> at <paramref name="tick"/>.</summary>
         public void CopyFrom(Unit unit, long tick)
         {
@@ -108,7 +114,7 @@ namespace HollowCrown.Sim.Bots
             Calling = unit.Calling;
             Position = unit.Position;
             Health = unit.Health;
-            MaxHealth = unit.Stats.Get(StatId.MaxHealth);
+            MaxHealth = unit.MaxHealth;
             Resource = unit.Resource;
             IsDead = unit.IsDead;
             Level = unit.Stats.Level;
@@ -134,6 +140,7 @@ namespace HollowCrown.Sim.Bots
             for (int b = 1; b <= OtherCount; b++)
             {
                 Unit other = unit.BodyAt(b)!;
+                Feel(other.Health, other.MaxHealth);
                 Others[b - 1].Id = other.Id;
                 Others[b - 1].Position = other.Position;
                 Others[b - 1].HasHands = other.CanCast(tick) && !other.Casting.IsActive && !(other.Act.Kind == UnitActKind.Cast && tick < other.Act.BeganAtTick + other.Act.WindupTicks); // drawing the saw with the other is work too

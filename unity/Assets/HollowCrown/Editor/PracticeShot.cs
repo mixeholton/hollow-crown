@@ -15,13 +15,23 @@ namespace HollowCrown.Editor
     /// <summary>
     /// A practice match as its player sees it (tools/unity.sh shot practice): the dummies brought to them, three seconds
     /// after the first blow and with no cooldowns (practice.png); and the same with the tutorial's longest lesson, the shop
-    /// open beside it (tutorial.png).
+    /// open beside it (tutorial.png). Then the Cook with the first of two keys pressed (in-hand.png), and the Sawyers, Fen hurt and
+    /// shielded (two-healths.png).
     /// </summary>
     public static class PracticeShot
     {
         public static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<string, Action<RenderTexture>> shoot)
         {
-            MatchSession session = PracticeGround.Create(content, MatchConfig.Standard(3, 3));
+            Draw(content, camera, materials, shoot, null);
+            Draw(content, camera, materials, shoot, "claimant.ursel");
+            Draw(content, camera, materials, shoot, "claimant.odo");
+        }
+
+        private static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<string, Action<RenderTexture>> shoot, string? who)
+        {
+            MatchConfig config = MatchConfig.Standard(3, 3);
+            if (who != null) config.Team1 = new[] { who, config.Team1[1], config.Team1[2] };
+            MatchSession session = PracticeGround.Create(content, config);
             World world = session.World;
             Unit me = session.Team1[0];
             var wire = new WireContent(content);
@@ -50,6 +60,20 @@ namespace HollowCrown.Editor
                     Frame();
                 }
                 PlayerCamera.Look(camera, me.Position);
+                if (me.BodyAt(1) is Unit other)
+                {
+                    other.Position = me.Position + new Vec2(-6f, 2f);
+                    world.Combat.Deal(null, other, DamageType.True, 0.45f * other.MaxHealth);
+                    other.Shields.Add(default, 0.2f * other.MaxHealth, world.Tick + 900);
+                    Frame();
+                }
+                if (who != null)
+                {
+                    if (hud.Claimant!.HasPairs) hud.Begun = 1;
+                    Shoot(hud.Claimant.HasPairs ? "in-hand.png" : "two-healths.png", null);
+                    Object.DestroyImmediate(root);
+                    return;
+                }
                 Shoot("practice.png", null);
                 var lessons = new Lessons(content);
                 while (lessons.Now != Lesson.Bulwark) lessons.Skip();

@@ -296,11 +296,11 @@ namespace HollowCrown.Sim.Units
         /// <summary>Health, damage, speed and every other number; see <see cref="UnitStats"/>.</summary>
         public UnitStats Stats => _whole._stats;
 
-        /// <summary>Current health; between 0 and the MaxHealth stat. Changed only by the combat service and healing.</summary>
-        public float Health { get => _whole._health; internal set => _whole._health = value; }
+        /// <summary>Current health; between 0 and <see cref="MaxHealth"/>. Changed only by the combat service and healing.</summary>
+        public float Health { get => Flesh._health; internal set => Flesh._health = value; }
 
         /// <summary>Temporary extra health that damage uses up first.</summary>
-        public ShieldList Shields => _whole._shields;
+        public ShieldList Shields => Flesh._shields;
 
         /// <summary>Auto-attack wind-up and cooldown.</summary>
         public AutoAttack AutoAttack { get; } = new AutoAttack();
@@ -563,8 +563,7 @@ namespace HollowCrown.Sim.Units
         /// </summary>
         internal void ClampHealth()
         {
-            float max = Stats.Get(StatId.MaxHealth);
-            if (Health > max) Health = max;
+            for (int b = 0; NextFlesh(ref b) is Unit body;) if (body.Health > body.MaxHealth) body.Health = body.MaxHealth;
             float maxResource = Stats.Get(StatId.MaxResource);
             if (Resource > maxResource) Resource = maxResource;
         }
@@ -581,8 +580,11 @@ namespace HollowCrown.Sim.Units
         /// <summary>Sets the resource to the MaxResource stat (spawn, respawn, fountain).</summary>
         public void RestoreFullResource() => Resource = Stats.Get(StatId.MaxResource);
 
-        /// <summary>Sets health to the MaxHealth stat (spawn, respawn, fountain).</summary>
-        public void RestoreFullHealth() => Health = Stats.Get(StatId.MaxHealth);
+        /// <summary>Gives it, all its bodies, full health (spawn, respawn, fountain).</summary>
+        public void RestoreFullHealth()
+        {
+            for (int b = 0; NextFlesh(ref b) is Unit body;) body.Health = body.MaxHealth;
+        }
 
         /// <summary>
         /// Not stunned, rooted or knocked up on <paramref name="tick"/>, nor set up as or packing a ballista: may walk

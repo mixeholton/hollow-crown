@@ -218,11 +218,40 @@ public class PlayerBodiesTests
         var m = new Match();
         var keys = new PlayerControls(Kits, m.Me.Id, TeamId.Team1);
         keys.Frame(m.Units, true, Ground);
-        Assert.That(keys.Followed(m.Units), Is.EqualTo(m.Me.Id));
+        Vec2 At(Unit body) => m.Units[m.Units.Find(body.Id)].Position;
+        Assert.That(Vec2.Distance(At(m.Me), At(m.Fen)), Is.GreaterThan(0.5f));
+        Assert.That(Vec2.Distance(keys.Followed(m.Units)!.Value, (At(m.Me) + At(m.Fen)) * 0.5f), Is.LessThan(0.001f), "both: the middle, so that both are seen");
         keys.LeadOther();
-        Assert.That(keys.Followed(m.Units), Is.EqualTo(m.Fen.Id));
+        Assert.That(keys.Followed(m.Units), Is.EqualTo(At(m.Fen)));
         keys.LeadOther();
-        Assert.That(keys.Followed(m.Units), Is.EqualTo(m.Me.Id));
+        Assert.That(keys.Followed(m.Units), Is.EqualTo(At(m.Me)));
+    }
+
+    [Test]
+    public void The_camera_has_nobody_to_follow_who_is_not_there()
+    {
+        var keys = new PlayerControls(Kits, new UnitId(999, 1), TeamId.Team1);
+        Assert.That(keys.Followed(new Match().Units), Is.Null);
+    }
+
+    /// <summary>The panel shows a health each and reckons with the whole stat; a bot, here or on the server, feels the worse of the two.</summary>
+    [TestCase(300f, 0f)]
+    [TestCase(300f, 280f)]
+    [TestCase(100f, 20f)]
+    [TestCase(0f, 100f)]
+    public void Each_health_is_told_and_a_bot_feels_the_worse(float odo, float fen)
+    {
+        var m = new Match();
+        m.World.Combat.Deal(null, m.Me, DamageType.True, odo);
+        m.World.Combat.Deal(null, m.Fen, DamageType.True, fen);
+        m.Step();
+        Assert.That((m.Hud.Healths, m.Hud.Body(0).Health, m.Hud.Body(1).Health), Is.EqualTo((2, m.Hud.Health, (int)Math.Ceiling(m.Fen.Health))));
+        Assert.That(m.Hud.Stat(Sim.Stats.StatId.MaxHealth), Is.EqualTo(m.Me.Stats.Get(Sim.Stats.StatId.MaxHealth)).Within(1.5f));
+        global::HollowCrown.Sim.Bots.BotSelf server = new global::HollowCrown.Sim.Bots.BotSelf(), here = new global::HollowCrown.Sim.Bots.BotSelf();
+        server.CopyFrom(m.Me, m.World.Tick);
+        Assert.That(new ClientSelf(Content, Wire).Fill(here, m.Seen, m.Me.Id), Is.True);
+        float worst = Math.Min(m.Me.Health / m.Me.MaxHealth, m.Fen.Health / m.Fen.MaxHealth);
+        Assert.That(new[] { server.Health / server.MaxHealth, here.Health / here.MaxHealth }, Is.All.EqualTo(worst).Within(0.002f));
     }
 
     [Test]

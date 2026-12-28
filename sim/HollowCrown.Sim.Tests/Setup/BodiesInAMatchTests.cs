@@ -68,16 +68,22 @@ public class BodiesInAMatchTests
     }
 
     [Test]
-    public void At_the_fountain_they_mend_as_one()
+    public void At_the_fountain_each_mends_who_stands_in_it()
     {
         MatchSession one = Session(foe: "claimant.odo");
         Unit both = one.Team1[0], alone = one.Team2[0];
         Step(one, 5);
         alone.BodyAt(1)!.Position = alone.Position + (new Vec2(115f, 64f) - alone.Position).Normalized * 8.5f; // Fen outside
-        foreach (Unit u in new[] { both, alone }) one.World.Combat.Deal(null, u, DamageType.True, 400f);
+        foreach (Unit u in new[] { both, both.BodyAt(1)!, alone, alone.BodyAt(1)! }) one.World.Combat.Deal(null, u, DamageType.True, 300f);
+        both.AddResource(-200f);
+        alone.AddResource(-200f);
         Step(one, 40);
-        Assert.That(both.Health, Is.GreaterThan(both.Stats.Get(Sim.Stats.StatId.MaxHealth) - 400f));
+        Unit within = both.BodyAt(1)!, without = alone.BodyAt(1)!;
+        Assert.That(both.Health, Is.GreaterThan(both.MaxHealth - 300f + 10f));
         Assert.That(both.Health, Is.EqualTo(alone.Health).Within(0.01f));
+        Assert.That(within.Health, Is.GreaterThan(within.MaxHealth - 300f + 10f));
+        Assert.That(without.Health, Is.LessThan(without.MaxHealth - 300f + 5f), "it mends by itself, and no more");
+        Assert.That(both.Resource, Is.EqualTo(alone.Resource).Within(0.01f), "one mana, filled once");
     }
 
     [Test]
@@ -132,7 +138,7 @@ public class BodiesInAMatchTests
             driver.Think();
             s.Match.Step();
             Assert.That(fen.IsDead, Is.EqualTo(me.IsDead));
-            left = !me.IsDead && Vec2.Distance(me.Position, fen.Position) > 14.5f ? left + 1 : 0;
+            left = !me.IsDead && Vec2.Distance(me.Position, fen.Position) > BodySystem.LeftBehind * me.BodyReach + 0.2f ? left + 1 : 0;
             if (left > 1) Assert.Fail( // for one tick Odo is home, and Fen not yet
                 $"tick {s.World.Tick}: {Vec2.Distance(me.Position, fen.Position)} m apart");
             if (me.Abilities[0].ReadyAtTick > ready && ready > 0) sawn++;

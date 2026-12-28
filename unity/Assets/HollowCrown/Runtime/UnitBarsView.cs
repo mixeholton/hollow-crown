@@ -49,6 +49,7 @@ namespace HollowCrown.View
         private readonly int[] _shownLevels = new int[MostClaimants];
         private int _levelCount, _shownCount;
         private OwnHud? _mine;
+        private Rect? _own;
 
         /// <param name="screen">The HUD's screen (<see cref="OwnHudView.Screen"/>); the bars go under what it holds.</param>
         public UnitBarsView(VisualElement screen)
@@ -74,9 +75,12 @@ namespace HollowCrown.View
                 label.style.display = DisplayStyle.None;
                 Layer.Add(_levels[i] = label);
             }
+            Held = new HeldBadge(Layer);
         }
 
         public VisualElement Layer { get; }
+        /// <summary>Beside the player's own bar: what the first of two keys took in hand.</summary>
+        public HeldBadge Held { get; }
 
         /// <summary>The bars drawn, in drawing order: whose, and where on the layer.</summary>
         public int Count { get; private set; }
@@ -128,6 +132,7 @@ namespace HollowCrown.View
             _mine = mine != null && mine.IsShown && !mine.IsDead ? mine : null;
             _rectCount = 0;
             _levelCount = 0;
+            _own = null;
             Rect whole = Layer.contentRect;
             if (whole.width > 0f && whole.height > 0f) // not before the first layout
             {
@@ -139,6 +144,7 @@ namespace HollowCrown.View
             for (int i = _levelCount; i < _shownCount; i++) _levels[i].style.display = DisplayStyle.None;
             for (int i = _shownCount; i < _levelCount; i++) _levels[i].style.display = DisplayStyle.Flex;
             _shownCount = _levelCount;
+            Held.Apply(_mine, _own);
             Layer.MarkDirtyRepaint();
         }
 
@@ -164,6 +170,7 @@ namespace HollowCrown.View
             _ids[Count] = u.Id;
             bool marked = _marked[Count] = _mine != null && LastHit.Marks(in u, in looks[u.Archetype], team, _mine.Stats, _mine.Claimant?.Bodies?.Share ?? 1f);
             _frames[Count++] = frame;
+            if (u.Id == me) _own = frame;
             if (marked) Put(new Rect(frame.x - Rim, frame.y - Rim, frame.width + 2 * Rim, frame.height + 2 * Rim), MarkColour);
             Put(frame, Frame);
             float left = frame.x + Line, width = frame.width - 2 * Line, height = frame.height - 2 * Line;

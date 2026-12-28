@@ -52,7 +52,7 @@ namespace HollowCrown.Sim.Setup
                     continue;
                 }
                 if (begins || Vec2.Distance(unit.Position, Middle) > Farthest) PutBack(unit);
-                if (unit.Health < Whole * unit.Stats.Get(Stats.StatId.MaxHealth)) unit.RestoreFullHealth();
+                if (unit.Health < Whole * unit.MaxHealth) unit.RestoreFullHealth();
                 if (ready) MakeReady(unit, world.Tick);
             }
             if ((world.Tick - StartsAt) % WaveEvery == 0) SendLevies(world);

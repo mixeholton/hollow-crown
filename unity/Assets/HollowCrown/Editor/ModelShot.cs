@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Client;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Units;
@@ -34,7 +35,7 @@ namespace HollowCrown.Editor
                         float across = (i % 6 - 2.5f) * 2.6f + (i >= 6 ? 1.3f : 0f), away = i >= 6 ? 3f : 0f;
                         model.Root.transform.localPosition = MapSpace.ToWorld(new Vec2(Middle.X + across, Middle.Y + away));
                         model.Root.transform.localRotation = Quaternion.Euler(0f, i >= 6 ? 180f : 160f, 0f); // towards the camera
-                        model.Root.transform.localScale = Vector3.one * content.Claimants.Get(id).Size;
+                        model.Root.transform.localScale = Vector3.one * Size(content, id);
                         var clip = (Clip)i;
                         float blow = set[clip].Blow;
                         model.Apply(new ClipPose { Clip = clip, From = clip, Weight = 1f, Shown = true, Time = blow > 0f ? blow : set[clip].Length * (clip == Clip.Death ? 1f : 0.3f) },
@@ -53,6 +54,20 @@ namespace HollowCrown.Editor
             }
         }
 
+        /// <summary>As big as the content says, a Claimant or one more body of somebody.</summary>
+        private static float Size(GameContent content, string id)
+        {
+            for (int i = 0; i < content.Claimants.Count; i++)
+            {
+                ClaimantDefinition who = content.Claimants[i];
+                if (who.Id == id) return who.Size;
+                if (who.Bodies == null) continue;
+                foreach (BodyDefinition body in who.Bodies.Others)
+                    if (body.Id == id) return body.Size;
+            }
+            throw new ArgumentException($"nobody is {id}", nameof(id));
+        }
+
         private static void Together(GameContent content, Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
         {
             const int row = 10;
@@ -65,7 +80,7 @@ namespace HollowCrown.Editor
                     UnitModel model = models.Take(id, root.transform);
                     model.Root.transform.localPosition = MapSpace.ToWorld(new Vec2(Middle.X + (i % row - (row - 1) * 0.5f) * 1.6f, Middle.Y + i / row * 2.1f - 1.5f));
                     model.Root.transform.localRotation = Quaternion.Euler(0f, 165f, 0f);
-                    model.Root.transform.localScale = Vector3.one * content.Claimants.Get(id).Size;
+                    model.Root.transform.localScale = Vector3.one * Size(content, id);
                     model.Apply(new ClipPose { Clip = Clip.Idle, From = Clip.Idle, Weight = 1f, Shown = true }, materials.ForTeam(i++ % 2 == 0 ? TeamId.Team1 : TeamId.Team2)!);
                 }
                 float field = camera.fieldOfView;

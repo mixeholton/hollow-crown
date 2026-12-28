@@ -49,7 +49,7 @@ namespace HollowCrown.Sim.Summons
                 Unit unit = _near[i];
                 float distance = Vec2.Distance(unit.Position, loaf.Position);
                 if (unit.Role != UnitRole.Claimant || distance > bestDistance || !EffectTargets.Matches(loaf.Team, unit, Affects.All)) continue;
-                if (unit.Team == loaf.Team && unit.Health >= unit.Stats.Get(Stats.StatId.MaxHealth) - 1f) continue;
+                if (unit.Team == loaf.Team && unit.Health >= unit.MaxHealth - 1f) continue;
                 if (best != null && distance == bestDistance) continue;
                 best = unit;
                 bestDistance = distance;

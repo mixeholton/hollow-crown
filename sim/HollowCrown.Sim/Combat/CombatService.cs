@@ -108,7 +108,7 @@ namespace HollowCrown.Sim.Combat
                 if (target.Brain.Kind == BrainKind.Monster) target.Brain.Struck.Note(source.Id, Tick);
                 _score.Acted(source, target, Tick);
                 source.Debt.PayBack(target.Id, mitigated);
-                if (target.Peal.Ratio > 0f) target.Peal.Ring(mitigated, target.Stats.Get(StatId.MaxHealth), Tick);
+                if (target.Peal.Ratio > 0f) target.Peal.Ring(mitigated, target.MaxHealth, Tick);
             }
             float absorbed = target.Shields.Absorb(mitigated);
             float healthLost = Math.Min(target.Health, mitigated - absorbed);
@@ -130,8 +130,7 @@ namespace HollowCrown.Sim.Combat
             bool killed = healthLost > 0f && target.Health <= 0f;
             if (killed)
             {
-                target.IsDead = true;
-                target.Killer = source?.Whole.Id ?? UnitId.None;
+                target.Fall(source?.Whole.Id ?? UnitId.None);
             }
             if (source != null && source.Role == UnitRole.Claimant && source.Team != target.Team && absorbed + healthLost > 0f &&
                 (Sees == null || Sees(source.Team, target)))
@@ -148,11 +147,11 @@ namespace HollowCrown.Sim.Combat
             return t < _siegeUntilTick.Length && _siegeUntilTick[t] > 0 && Tick <= _siegeUntilTick[t];
         }
 
-        /// <summary>Restores health up to the MaxHealth stat. Dead units cannot be healed. Returns the amount restored.</summary>
+        /// <summary>Restores health up to the most it can have. Dead units cannot be healed. Returns the amount restored.</summary>
         public float Heal(Unit? source, Unit target, float amount)
         {
             if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount)) return 0f;
-            float healed = Math.Min(amount, Math.Max(0f, target.Stats.Get(StatId.MaxHealth) - target.Health));
+            float healed = Math.Min(amount, Math.Max(0f, target.MaxHealth - target.Health));
             target.Health += healed;
             if (healed > 0f) _score.Acted(source, target, Tick);
             _tally.Healed(source, healed);

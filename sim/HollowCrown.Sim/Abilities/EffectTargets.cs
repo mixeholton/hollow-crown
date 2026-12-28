@@ -60,16 +60,27 @@ namespace HollowCrown.Sim.Abilities
     public static class EffectTargets
     {
         /// <summary>Whoever is there with two bodies is there once: a kindness, or a change of the stats they share, is not doubled.</summary>
-        public static void Once(List<Unit> targets)
+        /// <param name="health">It goes to health or shields: a body with its own takes it for itself.</param>
+        public static void Once(List<Unit> targets, bool health = false)
         {
             int kept = 0;
             for (int i = 0; i < targets.Count; i++)
             {
                 bool told = false;
-                for (int j = 0; j < kept && !told; j++) told = targets[j].Whole == targets[i].Whole;
+                for (int j = 0; j < kept && !told; j++) told = targets[j].Whole == targets[i].Whole && !(health && targets[i].HasOwnHealth);
                 if (!told) targets[kept++] = targets[i];
             }
             targets.RemoveRange(kept, targets.Count - kept);
+        }
+
+        /// <summary>Whoever a kindness to health or shields goes to: each once (<see cref="Once"/>), but what somebody does for itself alone is for each of its bodies with its own health.</summary>
+        public static void CollectKind(in EffectContext ctx, in Area area, Affects affects, List<Unit> results)
+        {
+            Collect(ctx, area, affects, results);
+            Once(results, health: true);
+            if (area.Shape != AreaShape.None || !ctx.Caster.HasOwnHealth || results.Count != 1 || results[0] != ctx.Caster) return;
+            for (int b = 0; b < Unit.MaxBodies; b++)
+                if (ctx.Caster.BodyAt(b) is Unit body && body != ctx.Caster) results.Add(body);
         }
 
         public static void Collect(in EffectContext ctx, in Area area, Affects affects, List<Unit> results)

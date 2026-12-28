@@ -72,8 +72,9 @@ namespace HollowCrown.View
 
         internal void Shake(double now) => _shookAt = now;
 
-        /// <summary>The edge of the key that was pressed first of two.</summary>
+        /// <summary>The edge of the key that was pressed first of two: thick, and the button stands out from the others.</summary>
         public static readonly Color Lit = new Color(1f, 0.95f, 0.8f);
+        public const float LitWidth = 5f, LitScale = 1.14f;
         private bool _begun;
 
         /// <param name="begun">It is the first of two keys, and waits for the second.</param>
@@ -99,6 +100,11 @@ namespace HollowCrown.View
                 for (int i = 0; i < Pips.Length; i++) Pips[i].style.backgroundColor = i < a.Rank ? OwnHudView.Gold : OwnHudView.NoRank;
             if (a.CanLevel != was.CanLevel) Level.style.visibility = a.CanLevel ? Visibility.Visible : Visibility.Hidden;
             if (a.State != was.State || !ReferenceEquals(a.Definition, was.Definition)) Veil.style.backgroundColor = Over(a.State);
+            if (begun != _begun)
+            {
+                Root.style.borderLeftWidth = Root.style.borderRightWidth = Root.style.borderTopWidth = Root.style.borderBottomWidth = begun ? LitWidth : 2f;
+                Root.style.scale = new Scale(begun ? new Vector3(LitScale, LitScale, 1f) : Vector3.one);
+            }
             if (a.State != was.State || a.Casting != was.Casting || begun != _begun)
                 OwnHudView.Border(Root, (_begun = begun) ? Lit : a.Casting ? Color.white : a.State == AbilityState.Ready ? OwnHudView.Gold : OwnHudView.Trim);
             Sweep.Share = a.CooldownShare;

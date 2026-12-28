@@ -259,7 +259,7 @@ namespace HollowCrown.Tests
 
             match.Scene.Update(new SnapshotInterpolator());
             _views.Apply(match.Scene, 1000, hits);
-            Assert.That(_views.Down, Is.Zero);
+            Assert.That((_views.Down, _views.Pooled), Is.EqualTo((0, _views.Created)), "a moment drawn twice leaves nobody standing");
             foreach (MeshRenderer r in _root.GetComponentsInChildren<MeshRenderer>(true)) Assert.That(r.GetShaderUserValue(), Is.Zero, "put away as it was made");
         }
 

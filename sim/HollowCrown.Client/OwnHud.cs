@@ -90,7 +90,7 @@ namespace HollowCrown.Client
     /// carries only what is left of a cooldown, so its whole length is remembered from when it began; joined midway, it
     /// is taken from the ability (haste not counted). No Unity, no allocation per update.
     /// </summary>
-    public sealed class OwnHud
+    public sealed partial class OwnHud
     {
         private readonly ClaimantKits _kits;
         private readonly CastNeeds _needs;
@@ -264,6 +264,7 @@ namespace HollowCrown.Client
             Barred = Bar(in v, p.Displaced);
             Claimant = _kits.Claimant(v.Archetype);
             HudBar feet = Barred != HudBar.None || p.CanMove ? Barred : (v.Statuses & Snapshot.StatusBit(StatusKind.Root)) != 0 ? HudBar.Root : HudBar.Ballista;
+            TakeBodies(snapshot, in v);
             TakeStats(p);
             for (int s = 0; s < _abilities.Length; s++)
             {
@@ -290,7 +291,7 @@ namespace HollowCrown.Client
 
         private void TakeStats(ClaimantPrivate p)
         {
-            bool changed = Take(StatId.MaxHealth, MaxHealth) | Take(StatId.MaxResource, MaxResource) | Take(StatId.MoveSpeed, p.MoveSpeed);
+            bool changed = Take(StatId.MaxHealth, Healths > 1 ? MathF.Round(MaxHealth / Claimant!.Bodies!.Health) : MaxHealth) | Take(StatId.MaxResource, MaxResource) | Take(StatId.MoveSpeed, p.MoveSpeed);
             for (int i = 0; i < OwnStats.Count; i++) changed |= Take(OwnStats.Id(i), p.Stats[i] / (float)OwnStats.Scale);
             if (changed) StatsVersion++;
         }
@@ -370,6 +371,6 @@ namespace HollowCrown.Client
             if (a.State == AbilityState.Ready || a.State == AbilityState.NoResource) a.State = AbilityState.Blocked;
         }
 
-        private static float Share(int part, int whole) => whole > 0 ? Math.Clamp(part / (float)whole, 0f, 1f) : 0f;
+        internal static float Share(int part, int whole) => whole > 0 ? Math.Clamp(part / (float)whole, 0f, 1f) : 0f;
     }
 }
