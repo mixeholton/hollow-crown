@@ -14,7 +14,9 @@ namespace HollowCrown.View
     public sealed class SeatsStrip
     {
         private const float Width = 34f, Height = 40f, Step = 38f;
-        private const string Ask = "For friends (click: copy)";
+        private const string Ask = "For friends (click: copy)", End = "Click a free seat to sit there.  Escape: leave the match";
+        private const string Friends = "It begins once everyone here has chosen. Friends can still join then, in place of a bot. " + End;
+        private const string Alone = "It begins once you have chosen. " + End;
 
         private readonly VisualElement[] _seats = new VisualElement[2 * Sim.Setup.MatchFactory.MaxTeamSize];
         private readonly Image[] _pictures = new Image[2 * Sim.Setup.MatchFactory.MaxTeamSize];
@@ -47,7 +49,7 @@ namespace HollowCrown.View
                 seat.Add(_words[i] = Line("", 13, Quiet));
                 Root.Add(seat);
             }
-            Root.Add(Hint = At(Line("It begins once everyone here has chosen. Friends can still join then, in place of a bot. Click a free seat to sit there.  Escape: leave the match", 15, Quiet), 44, 1030));
+            Root.Add(Hint = At(Line("", 15, Quiet), 44, 1030));
         }
 
         public VisualElement Root { get; }
@@ -85,6 +87,7 @@ namespace HollowCrown.View
             Root.style.display = page.Code.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Code.style.display = page.Invites ? DisplayStyle.Flex : DisplayStyle.None;
             if (page.Code.Length == 0) return;
+            Hint.text = page.Invites ? Friends : Alone;
             if (CodeText.text != page.Code) (CodeText.text, Over.text) = (page.Code, Ask);
             int size = page.Seats / 2;
             for (int i = 0; i < _seats.Length; i++)

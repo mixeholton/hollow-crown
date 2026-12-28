@@ -134,7 +134,7 @@ public class ClaimantCatalogueTests
     public void A_bad_passive_is_refused(string passive, string error)
     {
         string json = $$"""
-        { "schema": 1, "claimants": [ { "id": "x", "name": "X", "role": "Mid", "strengths": ["Tank"], "radius": 0.5, "sight": 10, "passive": {{passive}},
+        { "schema": 1, "claimants": [ { "id": "x", "name": "X", "role": "Mid", "strengths": ["Tank"], "races": ["Human"], "difficulty": "Easy", "radius": 0.5, "sight": 10, "passive": {{passive}},
           "stats": { "maxHealth": [500, 1], "attackDamage": [50, 1], "attackSpeed": [0.6, 0], "attackRange": [5, 0], "moveSpeed": [3, 0] }, "abilities": [] } ] }
         """;
         var errors = Assert.Throws<ContentException>(() => ClaimantCatalogue.Load(json, Abilities()))!.Errors;

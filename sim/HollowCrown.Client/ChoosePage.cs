@@ -21,7 +21,12 @@ namespace HollowCrown.Client
             var text = new StringBuilder();
             foreach (ClaimantStrength strength in definition.Strengths) text.Append(text.Length > 0 ? ", " : "").Append(strength);
             Strengths = text.ToString();
+            Size = definition.Size <= SmallUpTo ? ChooseSize.Small : definition.Size >= LargeFrom ? ChooseSize.Large : ChooseSize.Average;
+            About = ChooseText.About(definition, Size);
+            Words = ChooseText.Searchable(Name, Title, Strengths, string.Join(" ", definition.Races), Size.ToString(), definition.Difficulty.ToString(), HudText.Role(definition.Role), definition.Role.ToString());
         }
+
+        private const float SmallUpTo = 0.9f, LargeFrom = 1.1f;
 
         public ClaimantDefinition Definition { get; }
         /// <summary>Its number on the wire.</summary>
@@ -31,6 +36,11 @@ namespace HollowCrown.Client
         public string Title { get; }
         /// <summary>What they are good at, the main thing first: "Assassin, Trapper".</summary>
         public string Strengths { get; }
+        public ChooseSize Size { get; }
+        /// <summary>Race, size and how hard they are to play: "Half giant, half human. Large. Easy to play."</summary>
+        public string About { get; }
+        /// <summary>What a search looks in.</summary>
+        internal string Words { get; }
     }
 
     /// <summary>Who has chosen a Claimant.</summary>
@@ -55,7 +65,6 @@ namespace HollowCrown.Client
     {
         private readonly ChooseEntry[] _entries;
         private readonly Chooser[] _by;
-        private readonly int[] _first = new int[ClaimantCatalogue.Roles + 1];
         private readonly ChooseSeat[] _seats = new ChooseSeat[2 * MatchFactory.MaxTeamSize];
         private int _seen = -1, _size;
 
@@ -68,15 +77,13 @@ namespace HollowCrown.Client
             entries.Sort((a, b) => a.Definition.Role != b.Definition.Role ? a.Definition.Role.CompareTo(b.Definition.Role) : string.CompareOrdinal(a.Name, b.Name));
             _entries = entries.ToArray();
             _by = new Chooser[_entries.Length];
-            for (int role = 0; role <= ClaimantCatalogue.Roles; role++)
-                while (_first[role] < _entries.Length && (int)_entries[_first[role]].Definition.Role < role) _first[role]++;
+            List = new ChooseList(_entries);
         }
 
         public int Count => _entries.Length;
         public ChooseEntry this[int index] => _entries[index];
-        /// <summary>The first of a role; those of it stand together, up to the first of the next.</summary>
-        public int First(ClaimantRole role) => _first[(int)role];
-        public int CountOf(ClaimantRole role) => _first[(int)role + 1] - _first[(int)role];
+        /// <summary>Who of them is shown, and in what order.</summary>
+        public ChooseList List { get; }
         /// <summary>Whom the player looks at.</summary>
         public int Looked { get; private set; }
         public Chooser By(int index) => _by[index];
@@ -155,17 +162,23 @@ namespace HollowCrown.Client
             Say();
         }
 
-        /// <summary>Looks at somebody free, by a number the caller draws.</summary>
+        /// <summary>Looks at the first of those shown: whoever the player has just typed the name of.</summary>
+        public void LookFirst(ClientSession session)
+        {
+            if (List.Count > 0) Look(List[0], session);
+        }
+
+        /// <summary>Looks at somebody free, by a number the caller draws: one of those shown, so that one can be surprised with an easy healer.</summary>
         public void Surprise(uint random, ClientSession session)
         {
             int free = 0;
-            for (int i = 0; i < _by.Length; i++) if (_by[i] == Chooser.Nobody) free++;
+            for (int i = 0; i < List.Count; i++) if (_by[List[i]] == Chooser.Nobody) free++;
             if (free == 0 || Ready) return;
             int nth = (int)(random % (uint)free);
-            for (int i = 0; i < _by.Length; i++)
-                if (_by[i] == Chooser.Nobody && nth-- == 0)
+            for (int i = 0; i < List.Count; i++)
+                if (_by[List[i]] == Chooser.Nobody && nth-- == 0)
                 {
-                    Look(i, session);
+                    Look(List[i], session);
                     return;
                 }
         }

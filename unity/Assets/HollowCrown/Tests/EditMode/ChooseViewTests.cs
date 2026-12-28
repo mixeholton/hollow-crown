@@ -81,6 +81,7 @@ namespace HollowCrown.Tests
         [TearDown]
         public void TearDown()
         {
+            _view.Dispose();
             _portraits.Dispose();
             _views.Dispose();
             _keys.Dispose();
@@ -114,18 +115,51 @@ namespace HollowCrown.Tests
             Assert.That((_view.IsWhole, _portraits.Taken, RenderTexture.active == null), Is.EqualTo((true, _page.Count, true)), "whole, and no picture left as the one drawn into");
             for (int i = 0; i < _page.Count; i++)
             {
-                VisualElement tile = _view.Tile(i);
+                VisualElement tile = _view.Tiles[i];
                 Label name = tile.Q<Label>();
                 Assert.That(name.text, Is.EqualTo(_page[i].Name));
                 Assert.That(name.MeasureTextSize(name.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, Is.LessThan(tile.contentRect.width), name.text);
                 Assert.That(name.worldBound.yMax, Is.LessThanOrEqualTo(tile.worldBound.yMax), name.text);
                 Assert.That(tile.Q<Image>().image, Is.SameAs(_portraits.Small(_page[i].Definition.Id)).And.Not.Null);
                 Assert.That(whole.Contains(tile.worldBound.min) && whole.Contains(tile.worldBound.max), Is.True, name.text);
-                Assert.That(_view.TileAt(tile.worldBound.center), Is.EqualTo(i));
+                Assert.That(tile.Query("hard").ToList(), Has.Count.EqualTo((int)_page[i].Definition.Difficulty + 1), name.text);
+                Assert.That(tile.worldBound.Overlaps(_view.Asks.Clear.parent.worldBound), Is.False, name.text);
+                Assert.That(_view.Tiles.TileAt(tile.worldBound.center), Is.EqualTo(i));
                 Assert.That(tile.worldBound.Overlaps(_view.Portrait.worldBound), Is.False);
-                for (int j = 0; j < i; j++) Assert.That(tile.worldBound.Overlaps(_view.Tile(j).worldBound), Is.False, $"{name.text} and {_page[j].Name}");
+                for (int j = 0; j < i; j++) Assert.That(tile.worldBound.Overlaps(_view.Tiles[j].worldBound), Is.False, $"{name.text} and {_page[j].Name}");
             }
-            Assert.That(_view.TileAt(_view.Button.worldBound.center), Is.EqualTo(-1));
+            Assert.That(_view.Tiles.TileAt(_view.Button.worldBound.center), Is.EqualTo(-1));
+        }
+
+        /// <summary>Of an old screen or a very wide one: nobody's picture lies under the words about them, and what is clicked is what is seen.</summary>
+        [TestCase(1440)]
+        [TestCase(1728)]
+        [TestCase(2560)]
+        public void On_a_screen_of_another_shape_all_of_it_is_there(int width)
+        {
+            var target = new RenderTexture(width, 1080, 0);
+            _settings.targetTexture = target;
+            RuntimePanels.Layout();
+            Draw();
+            Draw();
+            Rect whole = _view.Screen.worldBound;
+            Assert.That(whole.width, Is.EqualTo((float)width).Within(1f));
+            var right = new[] { _view.Portrait, _view.Button, _view.Surprise, _view.Settings };
+            foreach (VisualElement part in right.Append(_view.Asks.Search.parent).Append(_view.Strip.Seat(9)))
+                Assert.That(part.worldBound.xMin >= whole.xMin && part.worldBound.xMax <= whole.xMax && part.worldBound.yMin >= 0f && part.worldBound.yMax <= whole.yMax, Is.True, part.worldBound.ToString());
+            for (int i = 0; i < _page.Count; i++)
+            {
+                Rect tile = _view.Tiles[i].worldBound;
+                foreach (VisualElement part in right) Assert.That(tile.Overlaps(part.worldBound), Is.False, _page[i].Name);
+                Assert.That(_view.Tiles.TileAt(tile.center), Is.EqualTo(i));
+            }
+            Click(_view.Settings);
+            Assert.That((_view.AsksSettings, _ear.Choices.Count), Is.EqualTo((true, 0)));
+            Click(_view.Tiles[At("sorrel")]);
+            Assert.That(_view.Name.text, Is.EqualTo("Sorrel"));
+            _settings.targetTexture = _target;
+            target.Release();
+            Object.DestroyImmediate(target);
         }
 
         [Test]
@@ -136,7 +170,8 @@ namespace HollowCrown.Tests
                 _page.Look(i, _session);
                 Draw();
                 string who = _page[i].Name;
-                Assert.That((_view.Name.text, _view.Title.text, _view.Strengths.text), Is.EqualTo((who, _page[i].Title, _page[i].Strengths)));
+                Assert.That((_view.Name.text, _view.Title.text, _view.Strengths.text, _view.About.text), Is.EqualTo((who, _page[i].Title, _page[i].Strengths, _page[i].About)));
+                Assert.That(_view.About.worldBound.xMax, Is.LessThanOrEqualTo(_view.Screen.worldBound.xMax - 44f), who);
                 Assert.That(_view.Against.worldBound.yMax, Is.LessThanOrEqualTo(_view.Portrait.worldBound.yMax), who);
                 Assert.That(_view.Craft.text, Is.Not.Empty, who);
                 for (int s = 0; s < 4; s++)
@@ -153,7 +188,7 @@ namespace HollowCrown.Tests
         [Test]
         public void A_click_on_a_tile_leans_to_them_and_the_button_is_the_last_word()
         {
-            Click(_view.Tile(At("nell")));
+            Click(_view.Tiles[At("nell")]);
             Assert.That((_view.Name.text, _view.ButtonText.text), Is.EqualTo(("Nell", "Play as Nell")));
             Click(_view.Button);
             Assert.That(_ear.Choices, Is.EqualTo(new[] { ("claimant.nell", false), ("claimant.nell", true) }));
@@ -163,10 +198,10 @@ namespace HollowCrown.Tests
         public void Who_is_taken_can_be_read_about_and_not_chosen()
         {
             int rook = At("rook"), wren = At("wren");
-            Assert.That((_view.Tile(rook).resolvedStyle.opacity, _view.Tile(wren).resolvedStyle.opacity, _view.Tile(At("nell")).resolvedStyle.opacity), Is.EqualTo((0.45f, 0.45f, 1f)));
-            Color foe = _view.Tile(rook).resolvedStyle.borderTopColor, friend = _view.Tile(wren).resolvedStyle.borderTopColor;
+            Assert.That((_view.Tiles[rook].resolvedStyle.opacity, _view.Tiles[wren].resolvedStyle.opacity, _view.Tiles[At("nell")].resolvedStyle.opacity), Is.EqualTo((0.45f, 0.45f, 1f)));
+            Color foe = _view.Tiles[rook].resolvedStyle.borderTopColor, friend = _view.Tiles[wren].resolvedStyle.borderTopColor;
             Assert.That((foe.r > foe.b, friend.b > friend.r), Is.EqualTo((true, true)));
-            Click(_view.Tile(rook));
+            Click(_view.Tiles[rook]);
             Assert.That((_view.Name.text, _view.ButtonText.text), Is.EqualTo(("Rook", "The enemy has chosen Rook")));
             Click(_view.Button);
             Assert.That(_ear.Choices, Is.Empty);
@@ -189,7 +224,7 @@ namespace HollowCrown.Tests
                 said[TeamId.Team2, 1] = new ChoosingSeat { Held = true };
             }, _ear);
             _page = new ChoosePage(Content, Wire);
-            _view.Screen.RemoveFromHierarchy();
+            _view.Dispose();
             _view = new ChooseView(_document.rootVisualElement, _page, _portraits, new UnitLooks(Content, Wire), _keys, _copied.Add);
             _page.Update(_session);
             for (int n = 0; n < 30 && !_view.IsWhole; n++) Draw();
@@ -198,13 +233,13 @@ namespace HollowCrown.Tests
             Assert.That((strip.CodeText.text, strip.Words(0).text, strip.Words(1).text, strip.Words(3).text, strip.Words(6).text), Is.EqualTo((RoomCode.ToText(1234567), "you", "bot", "", "...")));
             Assert.That(strip.Picture(3).image, Is.SameAs(_portraits.Small("claimant.wren")).And.Not.Null);
             Rect whole = _view.Screen.worldBound;
-            var parts = new List<VisualElement> { _view.Head, strip.Code, strip.Hint, _view.Portrait };
+            var parts = new List<VisualElement> { _view.Head, strip.Code, strip.Hint, _view.Portrait, _view.Asks.Search.parent };
             for (int i = 0; i < 10; i++) parts.Add(strip.Seat(i));
-            for (int i = 0; i < _page.Count; i++) parts.Add(_view.Tile(i));
+            for (int i = 0; i < _page.Count; i++) parts.Add(_view.Tiles[i]);
             for (int i = 0; i < parts.Count; i++)
             {
                 Assert.That(whole.Contains(parts[i].worldBound.min) && whole.Contains(parts[i].worldBound.max), Is.True, i.ToString());
-                for (int j = 0; j < i && i < 14 + _page.Count; j++) Assert.That(parts[i].worldBound.Overlaps(parts[j].worldBound), Is.False, $"{i} and {j}");
+                for (int j = 0; j < i && i < 15 + _page.Count; j++) Assert.That(parts[i].worldBound.Overlaps(parts[j].worldBound), Is.False, $"{i} and {j}");
             }
             foreach (Label label in new[] { strip.Over, strip.CodeText }) Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(strip.Seat(0).worldBound.xMin), label.text);
 
@@ -214,8 +249,12 @@ namespace HollowCrown.Tests
             Click(strip.Seat(7));
             Click(strip.Seat(4));
             Assert.That(_ear.Wishes, Is.EqualTo(new[] { (TeamId.Team2, 2), (TeamId.Team1, 4) }));
+            Assert.That(strip.Hint.text, Does.Contain("Friends can still join"));
             Click(strip.Code);
             Assert.That((_copied.Single(), strip.Over.text), Is.EqualTo((RoomCode.ToText(1234567), "Copied")));
+            _page.Invites = false;
+            Click(_view.Tiles[At("nell")]);
+            Assert.That(strip.Hint.text, Does.Not.Contain("Friends").And.Contain("Click a free seat"), "nobody else can come, and it does not say so");
         }
 
         [Test]
@@ -233,6 +272,125 @@ namespace HollowCrown.Tests
             int wishes = _ear.Choices.Count;
             Click(_view.Settings);
             Assert.That((_view.AsksSettings, _ear.Choices.Count), Is.EqualTo((true, wishes)));
+        }
+
+        private void Type(string text)
+        {
+            foreach (char c in text) _page.List.Type(c);
+            Draw();
+        }
+
+        private VisualElement Filter(string name) => _view.Asks.Filter(Enumerable.Range(0, _page.List.Filters.Count).Single(i => _page.List.Filters[i].Name == name));
+        private bool Shown(string name) => _view.Tiles[At(name)].resolvedStyle.display != DisplayStyle.None;
+
+        /// <summary>Runs until the window stands still.</summary>
+        private void Settle()
+        {
+            for (int n = 1; n <= 60; n++) _view.Apply(_clock += 1 / 60.0);
+            RuntimePanels.Layout();
+        }
+
+        private double _clock;
+
+        [Test]
+        public void All_that_can_be_asked_for_stands_over_the_tiles_and_a_click_asks()
+        {
+            ChooseAsk asks = _view.Asks;
+            _page.List.Toggle(0); // so that the way back is there too
+            Draw();
+            var chips = new List<VisualElement> { asks.Search, asks.Clear };
+            for (int s = 0; s < ChooseList.Sorts; s++) chips.Add(asks.SortBy((ChooseSort)s));
+            for (int f = 0; f < _page.List.Filters.Count; f++) chips.Add(asks.Filter(f));
+            for (int i = 0; i < chips.Count; i++)
+            {
+                Rect box = chips[i].worldBound, words = chips[i].Q<Label>().worldBound;
+                string what = chips[i].Q<Label>().text;
+                Assert.That(words.xMin > box.xMin + 3f && words.xMax < box.xMax - 3f && words.height <= box.height, Is.True, what);
+                Assert.That(box.xMax <= _view.Tiles.Window.worldBound.xMax && box.yMax < _view.Tiles.Window.worldBound.yMin, Is.True, what);
+                for (int j = 0; j < i; j++) Assert.That(box.Overlaps(chips[j].worldBound), Is.False, what);
+                Assert.That(box.Overlaps(asks.Says.worldBound), Is.False, what);
+            }
+            Click(asks.Clear);
+            Assert.That(asks.Clear.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
+            Click(Filter("Support"));
+            Click(Filter("Easy"));
+            Assert.That((Shown("sorrel"), Shown("wren"), Shown("bram"), asks.Says.text), Is.EqualTo((true, false, false, $"4 of {_page.Count}")));
+            Assert.That(Filter("Easy").resolvedStyle.borderTopColor, Is.EqualTo(OwnHudView.Gold));
+            Click(asks.Clear);
+            Assert.That((Shown("wren"), _page.List.IsNarrowed), Is.EqualTo((true, false)));
+            Assert.That(_ear.Choices, Is.Empty, "to look for somebody is to choose nobody");
+        }
+
+        [Test]
+        public void What_is_typed_finds_them_and_the_surprise_is_one_of_those()
+        {
+            Assert.That(_view.Asks.SearchText.text, Does.StartWith("Type a name"));
+            Type("giant");
+            Assert.That((_view.Asks.SearchText.text, Shown("tobias"), Shown("nell")), Is.EqualTo(("giant_", true, false)));
+            Assert.That(_view.Tiles[At("brakka")].worldBound.y, Is.LessThan(_view.Tiles.Window.worldBound.y + 30f), "from the top on");
+            Click(_view.Surprise);
+            Assert.That(_page[_page.Looked].Definition.Races, Does.Contain(HollowCrown.Sim.Claimants.ClaimantRace.Giant));
+            string looked = _view.Name.text;
+            Type(" xx");
+            Assert.That((_page.List.Count, _view.Name.text, _view.Asks.Says.text), Is.EqualTo((0, looked, "Nobody is like that")), "whoever is looked at stays");
+            for (int i = 0; i < _page.Count; i++) Assert.That(_view.Tiles.TileAt(_view.Tiles[i].worldBound.center), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void With_more_than_the_window_shows_the_wheel_and_the_bar_move_them()
+        {
+            ChooseTiles tiles = _view.Tiles;
+            Assert.That((tiles.Most, tiles.Bar.resolvedStyle.display), Is.EqualTo((0f, DisplayStyle.None)), "fifty by role have room");
+            Click(_view.Asks.SortBy(ChooseSort.Race));
+            Assert.That((tiles.Most > 100f, tiles.Offset, tiles.Bar.resolvedStyle.display), Is.EqualTo((true, 0f, DisplayStyle.Flex)));
+            Assert.That((tiles.Head(0).text, tiles.Head(3).text), Is.EqualTo(("Human", "Made")));
+            Rect window = tiles.Window.worldBound;
+            int last = _page.List[_page.List.Count - 1];
+            Assert.That(tiles[last].worldBound.yMin, Is.GreaterThan(window.yMax));
+            Assert.That(tiles.TileAt(tiles[last].worldBound.center), Is.EqualTo(-1), "out of the window it is not clicked on");
+
+            tiles.Roll(-1f);
+            Settle();
+            Assert.That(tiles.Offset, Is.InRange(100f, 200f));
+            tiles.Roll(-50f);
+            Settle();
+            Assert.That((tiles.Offset, tiles.TileAt(tiles[last].worldBound.center)), Is.EqualTo((tiles.Most, last)));
+            Assert.That(tiles[last].worldBound.yMax, Is.EqualTo(window.yMax).Within(2f));
+            Assert.That(tiles.Thumb.worldBound.yMax, Is.EqualTo(tiles.Bar.worldBound.yMax).Within(3f));
+
+            Vector2 grip = tiles.Thumb.worldBound.center;
+            tiles.Drag(grip, pressed: true, held: true);
+            tiles.Drag(grip + new Vector2(300f, -2000f), pressed: false, held: true);
+            Settle();
+            Assert.That(tiles.Offset, Is.Zero, "held, it follows beside the bar too");
+            tiles.Drag(grip, pressed: false, held: false);
+            tiles.Drag(grip, pressed: false, held: true);
+            Settle();
+            Assert.That(tiles.Offset, Is.Zero, "let go");
+            tiles.Drag(new Vector2(tiles.Bar.worldBound.center.x, tiles.Bar.worldBound.yMax - 3f), pressed: true, held: true);
+            Settle();
+            Assert.That(tiles.Offset, Is.EqualTo(tiles.Most));
+            Click(_view.Asks.SortBy(ChooseSort.Name));
+            Settle();
+            Assert.That((tiles.Offset, tiles.Head(0).parent.resolvedStyle.display), Is.EqualTo((0f, DisplayStyle.None)), "another order begins at its top, and names have no heads");
+        }
+
+        [Test]
+        public void A_surprise_out_of_sight_is_moved_to()
+        {
+            Click(_view.Asks.SortBy(ChooseSort.Race));
+            Rect window = _view.Tiles.Window.worldBound;
+            int hidden = 0;
+            for (uint n = 0; n < 30; n++)
+            {
+                _view.Click(_view.Surprise.worldBound.center, _session, n * 2654435761u);
+                Rect before = _view.Tiles[_page.Looked].worldBound;
+                if (before.yMin < window.yMin || before.yMax > window.yMax) hidden++;
+                Settle();
+                Rect tile = _view.Tiles[_page.Looked].worldBound;
+                Assert.That(tile.yMin >= window.yMin && tile.yMax <= window.yMax + 1f, Is.True, _view.Name.text);
+            }
+            Assert.That(hidden, Is.GreaterThan(0));
         }
 
         [Test]

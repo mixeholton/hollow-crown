@@ -28,6 +28,7 @@ namespace HollowCrown.View
         private InputActionMap? _map;
         private ControlsDriver? _driver;
         private Keyboard? _keyboard;
+        private LetterEar? _ear;
         /// <summary>The server has let the player into the match.</summary>
         private bool _inside;
         private int _frames;
@@ -103,7 +104,7 @@ namespace HollowCrown.View
         private void Update()
         {
             if (Page == null || View == null || _driver == null) return;
-            Hear(Keyboard.current);
+            _keyboard = (_ear ??= new LetterEar(Typed)).Follow(Keyboard.current);
             if (Match != null) Follow(Match, Page, View);
             else if (Door!.IsOpen)
             {
@@ -113,15 +114,6 @@ namespace HollowCrown.View
             else if (Credits != null) Read(Credits);
             else if (Asked(Page, View) is MatchWish wish) Go(wish);
             View.Apply();
-        }
-
-        /// <summary>Letters come as the keyboard's layout has them, not as keys.</summary>
-        private void Hear(Keyboard? keyboard)
-        {
-            if (keyboard == _keyboard) return;
-            if (_keyboard != null) _keyboard.onTextInput -= Typed;
-            _keyboard = keyboard;
-            if (_keyboard != null) _keyboard.onTextInput += Typed;
         }
 
         private void Typed(char letter)
@@ -285,7 +277,7 @@ namespace HollowCrown.View
 
         private void OnDestroy()
         {
-            Hear(null);
+            _ear?.Dispose();
             _map?.Disable();
             _map?.Dispose();
             _map = null;

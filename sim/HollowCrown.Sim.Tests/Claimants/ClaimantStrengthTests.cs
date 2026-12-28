@@ -119,10 +119,10 @@ public class ClaimantStrengthTests
         Assert.That(Roster.Get("claimant.brakka").Strengths, Is.EqualTo(new[] { ClaimantStrength.Tank, ClaimantStrength.Control }), "in the file's order: the first is the main one");
     }
 
-    private static string[] Errors(string strengths)
+    private static string[] Errors(string strengths, string rest = "\"races\": [\"Human\"], \"difficulty\": \"Easy\",")
     {
         string json = $$"""
-        { "schema": 1, "claimants": [ { "id": "x", "name": "X", "role": "Mid", {{strengths}} "radius": 0.5, "sight": 10,
+        { "schema": 1, "claimants": [ { "id": "x", "name": "X", "role": "Mid", {{strengths}} {{rest}} "radius": 0.5, "sight": 10,
           "stats": { "maxHealth": [500, 1], "attackDamage": [50, 1], "attackSpeed": [0.6, 0], "attackRange": [5, 0], "moveSpeed": [3, 0] }, "abilities": [] } ] }
         """;
         try
@@ -151,5 +151,42 @@ public class ClaimantStrengthTests
         string[] errors = Errors(strengths);
         Assert.That(errors, Has.Length.EqualTo(error == null ? 0 : 1), string.Join("\n", errors));
         if (error != null) Assert.That(errors[0], Does.Contain(error));
+    }
+
+    [TestCase("\"races\": [\"Giant\", \"Human\"], \"difficulty\": \"Hard\",", null)]
+    [TestCase("\"difficulty\": \"Hard\",", "races")]
+    [TestCase("\"races\": [], \"difficulty\": \"Hard\",", "from 1 to 2 races")]
+    [TestCase("\"races\": [\"Giant\", \"Human\", \"Made\"], \"difficulty\": \"Hard\",", "from 1 to 2 races")]
+    [TestCase("\"races\": [\"Giant\", \"Giant\"], \"difficulty\": \"Hard\",", "race 'Giant' is named twice")]
+    [TestCase("\"races\": [\"Beholder\"], \"difficulty\": \"Hard\",", "unknown race 'Beholder' (known: Human,")]
+    [TestCase("\"races\": [\"Human\"],", "difficulty")]
+    [TestCase("\"races\": [\"Human\"], \"difficulty\": \"Cruel\",", "Cruel")]
+    public void Races_are_one_or_two_and_the_difficulty_is_said(string rest, string? error)
+    {
+        string[] errors = Errors("\"strengths\": [\"Tank\"],", rest);
+        Assert.That(errors, Has.Length.EqualTo(error == null ? 0 : 1), string.Join("\n", errors));
+        if (error != null) Assert.That(errors[0], Does.Contain(error));
+    }
+
+    /// <summary>Whatever may be asked for on the page to choose on, somebody is; and nobody has to begin with a hard one, whatever they play.</summary>
+    [Test]
+    public void Every_race_is_there_and_every_role_has_easy_ones_and_a_hard_one()
+    {
+        foreach (ClaimantRace race in Enum.GetValues<ClaimantRace>()) Assert.That(All.Count(d => d.Races[0] == race), Is.GreaterThanOrEqualTo(3), race.ToString());
+        foreach (ClaimantRole role in Enum.GetValues<ClaimantRole>())
+        {
+            Assert.That(All.Count(d => d.Role == role && d.Difficulty == ClaimantDifficulty.Easy), Is.GreaterThanOrEqualTo(2), role.ToString());
+            Assert.That(All.Count(d => d.Role == role && d.Difficulty == ClaimantDifficulty.Hard), Is.GreaterThanOrEqualTo(1), role.ToString());
+        }
+    }
+
+    [Test]
+    public void Giants_are_big_and_dwarves_are_small()
+    {
+        foreach (ClaimantDefinition d in All)
+        {
+            if (d.Races.Contains(ClaimantRace.Giant)) Assert.That(d.Size, Is.GreaterThanOrEqualTo(1.15f), d.Name);
+            if (d.Races.Contains(ClaimantRace.Dwarf)) Assert.That(d.Size, Is.LessThanOrEqualTo(0.9f), d.Name);
+        }
     }
 }

@@ -188,6 +188,14 @@ namespace HollowCrown.Editor
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             foreach (string id in new[] { "claimant.wilmot", "claimant.vesper" })
                 Shot(camera, 1920, 1080, $"choose-{id.Substring(id.IndexOf('.') + 1)}.png", target => ChooseShot.Draw(content, materials, target, id));
+            Shot(camera, 1920, 1080, "choose-races.png", target => ChooseShot.Draw(content, materials, target, "claimant.griselda", list => list.Order(ChooseSort.Race)));
+            Shot(camera, 1440, 1080, "choose-4-3.png", target => ChooseShot.Draw(content, materials, target, "claimant.wilmot"));
+            Shot(camera, 1920, 1080, "choose-asked.png", target => ChooseShot.Draw(content, materials, target, "claimant.mabel", list =>
+            {
+                list.Order(ChooseSort.Difficulty);
+                list.Toggle((int)HollowCrown.Sim.Claimants.ClaimantRole.Support);
+                foreach (char c in "healer") list.Type(c);
+            }));
             foreach ((int width, string name, float wanted) in new[] { (1920, "hud-120.png", 1.2f), (1920, "hud-80.png", 0.8f), (1440, "hud-4-3.png", 1f) })
                 HudShot.Hound(content, camera, materials, over => Shot(camera, width, 1080, name, over), wanted);
             Shot(camera, 1920, 1080, "home.png", HomeShot.Draw);

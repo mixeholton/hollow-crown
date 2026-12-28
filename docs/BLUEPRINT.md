@@ -1493,7 +1493,13 @@ In this order, because each step carries the next:
    are, how high its bar and the Crown stand, where it can be clicked on and how long its strides are. What the rules go by
    stays the `"radius"`, a number of its own: being larger must never cost a Claimant matches unseen. Tests keep the two in
    step. The fifty lie between 0.83 and 1.2, their radii between 0.45 and 0.6 as before.
-2. *The page*: race, size and difficulty in the content, then sorting, filters, search and scrolling. Useful with fifty already.
+2. *The page* (done 2026-12-28). `"races"` in the content, one or two with the one that shows first, and `"difficulty"`, Easy,
+   Medium or Hard; both say nothing to the rules nor to the bots. The page is sorted by role, name, race, size or difficulty,
+   asked by role, difficulty, size and race (of one kind any will do, every kind has to be met) and searched by typing; it
+   scrolls when there are more than its window shows, and "Surprise me" falls on one of those shown. Of the fifty, 41 are
+   human and five more half human: they were modelled so before races were asked for. A race is in the list once three show it first, so
+   the ninety bring the rest. The difficulty is a judgement by hand, for the playtest to correct: every role has at least two
+   easy ones and one hard one, and a test keeps it so.
 3. *Two keys in turn*: more than four abilities for one Claimant, in the content, the snapshot, the HUD and the bots.
 4. *Several bodies under one player.* All sixteen values of the command's four bits are in use, so an order to one body needs
    a wider command and a new protocol number. Bots have to be able to play them too.

@@ -10,24 +10,29 @@ using static HollowCrown.View.PageParts;
 namespace HollowCrown.View
 {
     /// <summary>
-    /// The page a Claimant is chosen on, over the whole screen, drawn from <see cref="ChoosePage"/>: everybody by role on
-    /// the left, each with a picture; on the right whoever is looked at, large and turning, with what is theirs alone, what
+    /// The page a Claimant is chosen on, over the whole screen, drawn from <see cref="ChoosePage"/>: everybody on the left,
+    /// each with a picture (<see cref="ChooseTiles"/>), under what they are sorted, asked for and searched by
+    /// (<see cref="ChooseAsk"/>; typing searches wherever the pointer is); on the right whoever is looked at, large and turning, with what is theirs alone, what
     /// an enemy does about it and what their four abilities do; and at its foot the great button. Gold edges one's own
     /// choice, blue a friend's and red an enemy's, and those are pale. A private match's code and seats stand at its head
     /// (<see cref="SeatsStrip"/>). Clicks go by the layout last drawn, as the HUD's.
     /// </summary>
-    public sealed class ChooseView
+    public sealed class ChooseView : IDisposable
     {
-        public const int Columns = 10;
         /// <summary>A Claimant's own abilities, in the first slots.</summary>
         private const int Kit = 4;
-        private const float TileWidth = 92f, TileHeight = 138f, Gap = 7f, Left = 44f, RightWidth = 800f;
+        private const float RightWidth = 800f;
+        /// <summary>What the page is laid out for; on a narrower screen all of it is drawn smaller.</summary>
+        private const float Wide = 1920f, High = 1080f;
 
         private readonly ChoosePage _page;
         private readonly ClaimantPortraits _portraits;
         private readonly UnitLooks _looks;
-        private readonly VisualElement[] _tiles;
-        private readonly Image[] _pictures;
+        private readonly VisualElement _sheet;
+        private readonly LetterEar _ear;
+        private Vector2 _fits;
+        /// <summary>What is typed is meant for this page: nothing lies over it.</summary>
+        private bool _hears;
         private readonly PictureElement[] _abilities = new PictureElement[Kit];
         private readonly Label[] _abilityNames = new Label[Kit], _abilityWords = new Label[Kit];
         private readonly string[] _keys = new string[Kit];
@@ -46,25 +51,17 @@ namespace HollowCrown.View
             _looks = looks ?? throw new ArgumentNullException(nameof(looks));
             for (int s = 0; s < _keys.Length; s++) _keys[s] = KeyPress.NameOf(keys.FindAction(ControlBindings.Ability(s), true));
             Screen = PageParts.Page(root, "choose");
-            Screen.Add(Head = At(Line("Choose your Claimant", 34, OwnHudView.Gold, bold: true), Left, 22));
-            Strip = new SeatsStrip(Screen, copy);
-            _tiles = new VisualElement[page.Count];
-            _pictures = new Image[page.Count];
-            float top = 74f;
-            for (int r = 0; r < ClaimantCatalogue.Roles; r++)
+            Screen.Add(_sheet = At(new VisualElement { name = "sheet" }, 0, 0));
+            _sheet.style.transformOrigin = new TransformOrigin(0, 0);
+            Fit(Wide, High);
+            _sheet.Add(Head = At(Line("Choose your Claimant", 34, OwnHudView.Gold, bold: true), ChooseAsk.Left, 22));
+            Strip = new SeatsStrip(_sheet, copy);
+            Asks = new ChooseAsk(_sheet, page.List);
+            Tiles = new ChooseTiles(_sheet, page);
+            _ear = new LetterEar(letter =>
             {
-                var role = (ClaimantRole)r;
-                Screen.Add(At(Line(HudText.Role(role), 20, OwnHudView.Gold, bold: true), Left, top));
-                Screen.Add(At(Line(HudText.Duty(role), 14, Quiet), Left + 104f, top + 5f));
-                top += 28f;
-                for (int i = 0; i < page.CountOf(role); i++)
-                {
-                    int index = page.First(role) + i;
-                    VisualElement tile = At(Tile(page[index], out _pictures[index]), Left + i % Columns * (TileWidth + Gap), top + i / Columns * (TileHeight + Gap));
-                    Screen.Add(_tiles[index] = tile);
-                }
-                top += ((page.CountOf(role) - 1) / Columns + 1) * (TileHeight + Gap) + 17f;
-            }
+                if (_hears) page.List.Type(letter);
+            });
 
             VisualElement right = new VisualElement { name = "looked" };
             right.style.position = Position.Absolute;
@@ -72,7 +69,7 @@ namespace HollowCrown.View
             right.style.top = 40;
             right.style.bottom = 36;
             right.style.width = RightWidth;
-            Screen.Add(right);
+            _sheet.Add(right);
             Portrait = new Image { image = portraits.Large, scaleMode = ScaleMode.ScaleAndCrop };
             Portrait.style.position = Position.Absolute;
             Portrait.style.left = Portrait.style.top = 0;
@@ -90,7 +87,8 @@ namespace HollowCrown.View
             says.Add(Name = Line("", 44, OwnHudView.Gold, bold: true));
             says.Add(Title = Line("", 21, OwnHudView.Text));
             says.Add(Strengths = Below(Line("", 17, Glow), 10));
-            says.Add(Craft = Below(Words("", 18, OwnHudView.Text), 18));
+            says.Add(About = Below(Line("", 15, Quiet), 4));
+            says.Add(Craft = Below(Words("", 18, OwnHudView.Text), 14));
             says.Add(Below(Line("Against them", 15, Quiet, bold: true), 18));
             says.Add(Against = Below(Words("", 16, Quiet), 3));
             for (int s = 0; s < _abilities.Length; s++) right.Add(Ability(s));
@@ -119,10 +117,16 @@ namespace HollowCrown.View
         public Label Head { get; }
         /// <summary>A private match's code and seats.</summary>
         public SeatsStrip Strip { get; }
+        /// <summary>What everybody is sorted, asked for and searched by.</summary>
+        public ChooseAsk Asks { get; }
+        /// <summary>Everybody.</summary>
+        public ChooseTiles Tiles { get; }
         public Image Portrait { get; }
         public Label Name { get; }
         public Label Title { get; }
         public Label Strengths { get; }
+        /// <summary>Race, size and how hard they are to play.</summary>
+        public Label About { get; }
         public Label Craft { get; }
         public Label Against { get; }
         public VisualElement Button { get; }
@@ -133,8 +137,7 @@ namespace HollowCrown.View
         public bool AsksSettings { get; private set; }
         public Label Note { get; }
         /// <summary>Everybody's portrait stands there.</summary>
-        public bool IsWhole => _taken == _pictures.Length;
-        public VisualElement Tile(int index) => _tiles[index];
+        public bool IsWhole => _taken == _page.Count;
         public Label AbilityName(int slot) => _abilityNames[slot];
         public Label AbilityWords(int slot) => _abilityWords[slot];
 
@@ -144,50 +147,83 @@ namespace HollowCrown.View
             if (driver == null) throw new ArgumentNullException(nameof(driver));
             _page.Update(session);
             AsksSettings = false;
+            _ear.Follow(Keyboard.current);
+            _hears = driver.Map.enabled; // it is not under the settings
+            if (_hears) Press(Keyboard.current, session);
             int over = -1, seat = -1;
-            if (Place(Screen, driver.Pointer, screenWidth, screenHeight) is Vector2 at)
+            Vector2? pointer = Place(Screen, driver.Pointer, screenWidth, screenHeight);
+            Asks.Point(pointer);
+            if (pointer is Vector2 at)
             {
-                over = TileAt(at);
+                over = Tiles.TileAt(at);
                 seat = Strip.SeatAt(at, _page);
+                if (_hears && at.x < Tiles.Bar.worldBound.xMax) Tiles.Roll(Mouse.current?.scroll.ReadValue().y ?? 0f);
+                Tiles.Drag(at, driver.ConfirmPressed, driver.ConfirmHeld);
                 if (driver.ConfirmPressed) Click(at, session, unchecked((uint)(now * 1000.0) * 2654435761u));
             }
             Apply(now, over, seat);
         }
 
+        /// <summary>Everything into a panel of this size: as wide as that is, and where it is narrower than the page, smaller and in the middle.</summary>
+        private void Fit(float width, float height)
+        {
+            if (!(width > 0f) || !(height > 0f) || _fits == new Vector2(width, height)) return; // no size before the first layout
+            _fits = new Vector2(width, height);
+            float scale = Mathf.Min(1f, width / Wide);
+            Sized(_sheet, width / scale, High);
+            _sheet.style.top = (height - High * scale) / 2f;
+            _sheet.style.scale = new Scale(new Vector2(scale, scale));
+        }
+
+        /// <summary>Backspace takes a letter back, and Enter looks at the first who is shown.</summary>
+        private void Press(Keyboard? keyboard, ClientSession session)
+        {
+            if (keyboard == null) return;
+            if (keyboard.backspaceKey.wasPressedThisFrame) _page.List.Erase();
+            if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame) _page.LookFirst(session);
+        }
+
+        public void Dispose()
+        {
+            _ear.Dispose();
+            Screen.RemoveFromHierarchy();
+        }
+
         /// <summary>What a click here does; <paramref name="random"/> is whom a surprise falls on.</summary>
         public void Click(Vector2 at, ClientSession session, uint random)
         {
-            int tile = TileAt(at);
+            int tile = Tiles.TileAt(at);
             if (tile >= 0) _page.Look(tile, session);
+            else if (Asks.Click(at)) return;
             else if (Button.worldBound.Contains(at)) _page.Press(session);
-            else if (Surprise.worldBound.Contains(at)) _page.Surprise(random >> 8, session);
+            else if (Surprise.worldBound.Contains(at))
+            {
+                _page.Surprise(random >> 8, session);
+                Tiles.Reveal(_page.Looked);
+            }
             else if (Settings.worldBound.Contains(at)) AsksSettings = true;
             else Strip.Click(at, _page, session);
-        }
-
-        /// <summary>The one whose picture is at this place of the panel, or −1.</summary>
-        public int TileAt(Vector2 at)
-        {
-            for (int i = 0; i < _tiles.Length; i++) if (_tiles[i].worldBound.Contains(at)) return i;
-            return -1;
         }
 
         /// <summary>Draws the page as it stands, and its pictures: some of the small ones that are not taken yet, and the large one.</summary>
         public void Apply(double now, int hovered = -1, int seat = -1)
         {
-            for (int n = 0; n < ClaimantPortraits.EachFrame && _taken < _pictures.Length; n++, _taken++)
+            Fit(Screen.layout.width, Screen.layout.height);
+            for (int n = 0; n < ClaimantPortraits.EachFrame && _taken < _page.Count; n++, _taken++)
             {
                 ChooseEntry entry = _page[_taken];
                 _portraits.Take(entry.Definition.Id, _looks[entry.Archetype].Height);
-                _pictures[_taken].image = _portraits.Small(entry.Definition.Id);
+                Tiles.Picture(_taken, _portraits.Small(entry.Definition.Id));
             }
             ChooseEntry looked = _page[_page.Looked];
             _portraits.Draw(looked.Definition.Id, _looks[looked.Archetype].Height, now);
             Portrait.MarkDirtyRepaint();
+            Asks.Apply();
+            Tiles.Apply(now);
             if (_version == _page.Version && _hovered == hovered && _hoveredSeat == seat && _drawn == _taken) return;
             (_version, _hovered, _hoveredSeat, _drawn) = (_page.Version, hovered, seat, _taken);
             Strip.Apply(_page, _portraits, seat);
-            for (int i = 0; i < _tiles.Length; i++) Edge(i);
+            for (int i = 0; i < _page.Count; i++) Edge(i);
             if (_told != _page.Looked) Tell(_told = _page.Looked);
             ButtonText.text = _page.Button;
             bool may = _page.MayPress;
@@ -207,14 +243,14 @@ namespace HollowCrown.View
                 Chooser.Enemy => SideColours.Foe,
                 _ => i == _page.Looked || i == _hovered && !_page.Ready ? Glow : OwnHudView.Trim,
             };
-            OwnHudView.Border(_tiles[i], colour);
-            _tiles[i].style.opacity = by == Chooser.Ally || by == Chooser.Enemy || _page.Ready && by != Chooser.Own ? 0.45f : 1f;
+            OwnHudView.Border(Tiles[i], colour);
+            Tiles[i].style.opacity = by == Chooser.Ally || by == Chooser.Enemy || _page.Ready && by != Chooser.Own ? 0.45f : 1f;
         }
 
         private void Tell(int index)
         {
             ChooseEntry entry = _page[index];
-            Name.text = entry.Name;
+            (Name.text, About.text) = (entry.Name, entry.About);
             Title.text = entry.Title;
             Title.style.display = entry.Title.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Strengths.text = entry.Strengths;
@@ -252,23 +288,6 @@ namespace HollowCrown.View
             words.style.top = 24;
             box.Add(words);
             return box;
-        }
-
-        private static VisualElement Tile(ChooseEntry entry, out Image picture)
-        {
-            VisualElement tile = OwnHudView.Box(new VisualElement { name = entry.Definition.Id }, OwnHudView.Slot, OwnHudView.Trim);
-            tile.style.width = TileWidth;
-            tile.style.height = TileHeight;
-            tile.style.alignItems = Align.Center;
-            tile.style.overflow = Overflow.Hidden;
-            picture = new Image { scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
-            picture.style.width = TileWidth - 4f;
-            picture.style.height = (TileWidth - 4f) * ClaimantPortraits.SmallHeight / ClaimantPortraits.SmallWidth;
-            tile.Add(picture);
-            Label name = Line(entry.Name, 14, OwnHudView.Text);
-            name.style.marginTop = 1;
-            tile.Add(name);
-            return tile;
         }
 
         private static Label Below(Label label, float gap)

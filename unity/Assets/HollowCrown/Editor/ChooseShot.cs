@@ -38,7 +38,8 @@ namespace HollowCrown.Editor
         }
 
         /// <param name="looked">Whom the player looks at, a Claimant's id.</param>
-        public static void Draw(GameContent content, GreyboxMaterials materials, RenderTexture target, string looked)
+        /// <param name="ask">What the player has sorted, asked for and typed.</param>
+        public static void Draw(GameContent content, GreyboxMaterials materials, RenderTexture target, string looked, Action<ChooseList>? ask = null)
         {
             ClientSession session = Session(content, (said, wire) =>
             {
@@ -61,10 +62,12 @@ namespace HollowCrown.Editor
                 var page = new ChoosePage(content, wire);
                 var view = new ChooseView(document.rootVisualElement, page, portraits, new UnitLooks(content, wire), keys);
                 page.Update(session);
+                ask?.Invoke(page.List);
                 do view.Apply(0.4); while (!view.IsWhole);
                 RuntimePanels.Draw();
                 view.Apply(0.4);
                 RuntimePanels.Draw();
+                view.Dispose();
             }
             keys.Dispose();
             Object.DestroyImmediate(document.gameObject);

@@ -3,7 +3,8 @@
 ## Start
 
 Double-click **`play.cmd`** in this folder's root. The first time, and after every change, it builds the game first (two to
-four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all fifty stand there by role.
+four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all fifty stand there by role. Type to search
+(a name, "healer", "giant"), or click what to sort and ask by over the pictures; one to three squares on a picture say how hard they are.
 Click one to read what only they do, what an enemy does about it, and what their four abilities are; the large button
 starts the match with them, and easy bots, drawn from the whole fifty, take the other nine seats.
 

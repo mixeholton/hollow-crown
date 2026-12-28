@@ -66,6 +66,19 @@ namespace HollowCrown.Sim.Claimants
         Kindling,
     }
 
+    /// <summary>What a Claimant is by birth, or by whoever made them (docs/BLUEPRINT.md §13). For a player choosing one; says nothing to the sim.</summary>
+    public enum ClaimantRace : byte
+    {
+        Human,
+        Dwarf,
+        Giant,
+        /// <summary>Put together by somebody's hands: a doll, a door with a candle behind it.</summary>
+        Made,
+    }
+
+    /// <summary>How much a player has to keep in mind. A judgement by hand; says nothing to the sim, nor to the bots.</summary>
+    public enum ClaimantDifficulty : byte { Easy, Medium, Hard }
+
     /// <summary>One playable character, from content/claimants/claimants.json (docs/BLUEPRINT.md §13).</summary>
     public sealed class ClaimantDefinition
     {
@@ -74,6 +87,9 @@ namespace HollowCrown.Sim.Claimants
         public ClaimantRole Role;
         /// <summary>One to three, the main one first.</summary>
         public ClaimantStrength[] Strengths = System.Array.Empty<ClaimantStrength>();
+        /// <summary>One or two, the one that shows first.</summary>
+        public ClaimantRace[] Races = System.Array.Empty<ClaimantRace>();
+        public ClaimantDifficulty Difficulty;
         public float Radius;
         /// <summary>How big they are drawn, 1 for most people. The rules go by <see cref="Radius"/>.</summary>
         public float Size = 1f;
@@ -140,14 +156,13 @@ namespace HollowCrown.Sim.Claimants
         public const float SmallestSize = 0.6f, LargestSize = 1.6f;
         public const int MaxAbilities = 4;
         public const int MaxStrengths = 3;
+        public const int MaxRaces = 2;
 
         /// <summary>Stats every Claimant must give, so none is left at 0 by accident.</summary>
         private static readonly StatId[] Required =
         {
             StatId.MaxHealth, StatId.AttackDamage, StatId.AttackSpeed, StatId.AttackRange, StatId.MoveSpeed,
         };
-
-        private static readonly string[] StrengthNames = System.Enum.GetNames(typeof(ClaimantStrength));
 
         private readonly ClaimantDefinition[] _all;
 
@@ -190,6 +205,7 @@ namespace HollowCrown.Sim.Claimants
                     Id = c.RequireString("id"),
                     Name = c.RequireString("name"),
                     Role = c.RequireEnum<ClaimantRole>("role"),
+                    Difficulty = c.RequireEnum<ClaimantDifficulty>("difficulty"),
                     Radius = c.RequireFloat("radius"),
                     Size = c.OptionalFloat("size", 1f),
                     Sight = c.RequireFloat("sight"),
@@ -198,7 +214,8 @@ namespace HollowCrown.Sim.Claimants
                 if (!(d.Radius > 0f) || !(d.Sight > 0f)) c.Error("radius and sight must be positive");
                 if (!(d.Size >= SmallestSize && d.Size <= LargestSize)) c.Error($"size must be from {SmallestSize} to {LargestSize}");
                 if (d.ProjectileSpeed < 0f) c.Error("projectileSpeed must not be negative");
-                d.Strengths = ReadStrengths(c);
+                d.Strengths = ReadNames<ClaimantStrength>(c, "strengths", "strength", MaxStrengths);
+                d.Races = ReadNames<ClaimantRace>(c, "races", "race", MaxRaces);
                 ReadStats(c, d);
                 ReadAbilities(c, d, abilities);
                 ObjectReader? passive = c.OptionalObject("passive");
@@ -213,23 +230,26 @@ namespace HollowCrown.Sim.Claimants
             return new ClaimantCatalogue(all.ToArray());
         }
 
-        private static ClaimantStrength[] ReadStrengths(ObjectReader c)
+        /// <summary>From one to <paramref name="most"/> different names of <typeparamref name="T"/>.</summary>
+        private static T[] ReadNames<T>(ObjectReader c, string key, string one, int most) where T : struct, System.Enum
         {
-            IReadOnlyList<JsonValue> list = c.RequireArray("strengths");
-            if (c.Has("strengths") && (list.Count < 1 || list.Count > MaxStrengths)) c.Error($"needs from 1 to {MaxStrengths} strengths");
-            var found = new List<ClaimantStrength>();
+            string[] names = System.Enum.GetNames(typeof(T));
+            var values = (T[])System.Enum.GetValues(typeof(T)); // in the same order
+            IReadOnlyList<JsonValue> list = c.RequireArray(key);
+            if (c.Has(key) && (list.Count < 1 || list.Count > most)) c.Error($"needs from 1 to {most} {key}");
+            var found = new List<T>();
             for (int i = 0; i < list.Count; i++)
             {
                 if (list[i].Kind != JsonKind.String)
                 {
-                    c.Error("a strength must be a name");
+                    c.Error($"a {one} must be a name");
                     continue;
                 }
                 string name = list[i].AsString();
-                int at = System.Array.IndexOf(StrengthNames, name);
-                if (at < 0) c.Error($"unknown strength '{name}' (known: {string.Join(", ", StrengthNames)})");
-                else if (found.Contains((ClaimantStrength)at)) c.Error($"strength '{name}' is named twice");
-                else found.Add((ClaimantStrength)at);
+                int at = System.Array.IndexOf(names, name);
+                if (at < 0) c.Error($"unknown {one} '{name}' (known: {string.Join(", ", names)})");
+                else if (found.Contains(values[at])) c.Error($"{one} '{name}' is named twice");
+                else found.Add(values[at]);
             }
             return found.ToArray();
         }

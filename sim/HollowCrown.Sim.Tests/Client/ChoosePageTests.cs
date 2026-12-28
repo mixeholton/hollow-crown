@@ -57,21 +57,22 @@ public class ChoosePageTests
     public void Everybody_stands_there_once_by_role_and_name()
     {
         var page = new ChoosePage(Content, Wire);
-        Assert.That(page.Count, Is.EqualTo(Content.Claimants.Count));
+        Assert.That((page.Count, page.List.Count), Is.EqualTo((Content.Claimants.Count, Content.Claimants.Count)));
         int seen = 0;
         foreach (ClaimantRole role in Enum.GetValues<ClaimantRole>())
         {
-            Assert.That(page.First(role), Is.EqualTo(seen));
-            Assert.That(page.CountOf(role), Is.EqualTo(10));
-            for (int i = 0; i < page.CountOf(role); i++, seen++)
+            ChooseGroup group = page.List.Groups[(int)role];
+            Assert.That((group.Head, group.Words, group.Start, group.Count), Is.EqualTo((HudText.Role(role), HudText.Duty(role), seen, 10)));
+            for (int i = 0; i < group.Count; i++, seen++)
             {
+                Assert.That(page.List[seen], Is.EqualTo(seen), "the page counts them as it first shows them");
                 Assert.That(page[seen].Definition.Role, Is.EqualTo(role));
                 Assert.That(Wire.Archetype(page[seen].Archetype), Is.EqualTo(page[seen].Definition.Id));
                 if (i > 0) Assert.That(page[seen].Name, Is.GreaterThan(page[seen - 1].Name).Using<string>(string.CompareOrdinal));
             }
         }
         ChooseEntry nell = Enumerable.Range(0, page.Count).Select(i => page[i]).Single(e => e.Definition.Id == "claimant.nell");
-        Assert.That((nell.Name, nell.Title, nell.Strengths), Is.EqualTo(("Nell", "the Poacher", "Assassin, Trapper")));
+        Assert.That((nell.Name, nell.Title, nell.Strengths, nell.About), Is.EqualTo(("Nell", "the Poacher", "Assassin, Trapper", "Human. Small. Takes some practice.")));
     }
 
     [Test]
@@ -164,6 +165,28 @@ public class ChoosePageTests
         }
         Assert.That(seen, Has.Count.EqualTo(Content.Claimants.Count - 1));
         Assert.That(seen, Has.None.EqualTo(r.At("nell")));
+    }
+
+    [Test]
+    public void A_surprise_is_one_of_those_shown_and_enter_looks_at_the_first()
+    {
+        var r = new Rig(wait: 2);
+        r.Other(TeamId.Team2, 1, "mabel", ready: true);
+        foreach (char c in "easy healer") r.Page.List.Type(c);
+        var seen = new HashSet<string>();
+        for (uint n = 0; n < 100; n++)
+        {
+            r.Page.Surprise(n * 2654435761u >> 8, r.Me);
+            r.Settle();
+            seen.Add(r.Page[r.Page.Looked].Name);
+        }
+        Assert.That(seen, Is.EquivalentTo(new[] { "Agnes", "Beatrice", "Sorrel" }), "all but Mabel, who is taken");
+        r.Page.LookFirst(r.Me);
+        Assert.That(r.Page.Looked, Is.EqualTo(r.At("agnes")));
+        foreach (char c in " giant") r.Page.List.Type(c);
+        r.Page.LookFirst(r.Me);
+        r.Page.Surprise(1, r.Me);
+        Assert.That((r.Page.List.Count, r.Page.Looked), Is.EqualTo((0, r.At("agnes"))), "nobody is like that: nothing moves");
     }
 
     [Test]
