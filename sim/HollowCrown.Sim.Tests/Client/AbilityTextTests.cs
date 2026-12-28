@@ -218,6 +218,10 @@ public class AbilityTextTests
     [TestCase("ursel.spitting_pan", "Enemies within 3 m take 50 (50 + 40% ability power) magic damage and are pushed 2.5 m away.")]
     [TestCase("ursel.broth", "You and allies within 4 m are healed for 40 (40 + 25% ability power).")]
     [TestCase("ursel.everything_on_the_stove", "Enemies within 3.4 m of the spot take 150 (150 + 65% ability power) magic damage. All your other abilities are ready again.")]
+    [TestCase("odo.crosscut", "Every enemy between your bodies, within 0.7 m of the line from the one to the other, is struck once: it takes 70 (70 + 70% attack damage) physical damage.")]
+    [TestCase("odo.wedge", "From where Fen stands: enemies within 1.5 m of the spot take 50 (50 + 40% attack damage) physical damage and are slowed by 35% for 1.5 s.")]
+    [TestCase("odo.change_ends", "Your bodies change places, each at once to where the other stood. You gain a shield of 60 (60 + 4% max health) for 2.5 s.")]
+    [TestCase("odo.timber", "Every enemy between your bodies, within 1.1 m of the line from the one to the other, is struck once: it takes 150 (150 + 80% attack damage) physical damage and is thrown into the air for 1 s. A felled trunk lies in the way from the one of your bodies to the other for 3 s.")]
     public void What_the_last_five_and_the_cook_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
 
     [Test]

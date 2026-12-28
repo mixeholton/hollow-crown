@@ -80,6 +80,8 @@ namespace HollowCrown.Client
                 _attacks[wire.ArchetypeIndex(content.Claimants[i].Id)] = names.Count;
                 names.Add("attack." + Short(content.Claimants[i]));
             }
+            for (int i = 1; i < wire.ArchetypeCount; i++) // another body strikes and winds up as the first does
+                if (wire.Body(i) > 0) (_windups[i], _attacks[i]) = (_windups[wire.FirstBody(i)], _attacks[wire.FirstBody(i)]);
             _names = names.ToArray();
         }
 

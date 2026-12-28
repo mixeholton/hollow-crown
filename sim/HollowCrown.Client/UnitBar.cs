@@ -29,9 +29,9 @@ namespace HollowCrown.Client
         /// shield always shows; the shield follows the health.
         /// </summary>
         public readonly float Health, Shield;
-        /// <summary>0 to 1; −1 without one (every unit but a Claimant).</summary>
+        /// <summary>0 to 1; −1 without one (every unit but a Claimant, and its other bodies: the first shows it for all).</summary>
         public readonly float Resource;
-        /// <summary>0 for every unit but a Claimant.</summary>
+        /// <summary>0 for every unit but a Claimant, and for its other bodies.</summary>
         public readonly int Level;
 
         private UnitBar(BarSide side, float health, float shield, float resource, int level)
@@ -54,12 +54,12 @@ namespace HollowCrown.Client
                 return false;
             }
             float whole = Math.Max(1f, u.Health + u.Shield);
-            BarSide side = u.Id == me ? BarSide.Own
+            BarSide side = u.IsOf(me) ? BarSide.Own
                 : u.Team == team ? BarSide.Ally
                 : u.Invulnerable ? BarSide.Protected
                 : u.Team == TeamId.Neutral ? BarSide.Neutral
                 : BarSide.Enemy;
-            bar = new UnitBar(side, u.Health / whole, u.Shield / whole, u.Kind == UnitKind.Claimant ? u.Resource : -1f, u.Level);
+            bar = new UnitBar(side, u.Health / whole, u.Shield / whole, u.Kind == UnitKind.Claimant && u.Body == 0 ? u.Resource : -1f, u.Body == 0 ? u.Level : 0);
             return true;
         }
     }

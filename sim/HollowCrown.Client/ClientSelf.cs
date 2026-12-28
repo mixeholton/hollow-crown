@@ -20,6 +20,7 @@ namespace HollowCrown.Client
     {
         private readonly ClaimantKits _kits;
         private readonly RegaliaCatalogue _regalia;
+        private readonly WireContent _wire;
         private readonly int _blocking;
         private readonly int _reach;
 
@@ -28,6 +29,7 @@ namespace HollowCrown.Client
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             _regalia = content.Regalia;
+            _wire = wire;
             _kits = new ClaimantKits(content, wire);
             // The statuses that stop a cast, as Unit.CanCast reads them, by their bit in the snapshot.
             _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
@@ -49,6 +51,7 @@ namespace HollowCrown.Client
                 if (v.Id != claimant) continue;
                 Fill(self, in v, p, snapshot.Tick);
                 Marks(self, snapshot);
+                Others(self, snapshot, in v);
                 return true;
             }
             return false;
@@ -78,6 +81,21 @@ namespace HollowCrown.Client
             for (int s = 0; s < AbilitySlots.Count; s++)
                 self.Abilities[s] = new BotAbility { Definition = _kits.At(v.Archetype, s, p), Rank = p.Ranks[s], ReadyAtTick = tick + p.CooldownTicks[s] };
             for (int s = 0; s < Inventory.Slots; s++) self.Regalia[s] = p.Regalia[s] == 0 ? null : _regalia[p.Regalia[s] - 1];
+        }
+
+        private void Others(BotSelf self, Snapshot snapshot, in UnitView first)
+        {
+            self.OtherCount = 0;
+            for (int b = 1; b < _wire.BodyCount(first.Archetype); b++)
+            {
+                int at = OtherBodies.Find(snapshot, _wire, in first, b);
+                if (at < 0) return;
+                ref readonly UnitView v = ref snapshot[at];
+                self.Others[b - 1].Id = v.Id;
+                self.Others[b - 1].Position = v.Position;
+                self.Others[b - 1].HasHands = v.CastingSlot(snapshot.Tick) < 0 && (v.Statuses & _blocking) == 0;
+                self.OtherCount = b;
+            }
         }
 
         /// <summary>What it has in its cask and its organ is told as marks, to everyone who sees it.</summary>

@@ -22,7 +22,7 @@ public class TraitTextTests
     private static bool HasPassive(string id)
     {
         using JsonDocument json = JsonDocument.Parse(File.ReadAllText(Claimants.ClaimantCatalogueTests.ContentPath("content/claimants/claimants.json")));
-        return json.RootElement.GetProperty("claimants").EnumerateArray().Single(c => c.GetProperty("id").GetString() == id).EnumerateObject().Any(p => p.Name is "passive" or "pairs");
+        return json.RootElement.GetProperty("claimants").EnumerateArray().Single(c => c.GetProperty("id").GetString() == id).EnumerateObject().Any(p => p.Name is "passive" or "pairs" or "bodies");
     }
 
     [TestCaseSource(nameof(Everybody))]
@@ -46,7 +46,7 @@ public class TraitTextTests
     public void No_two_have_the_same()
     {
         var with = Everybody().Select(Content.Claimants.Get).Where(c => TraitText.PictureOf(c).Length > 0).ToList();
-        Assert.That(with, Has.Count.EqualTo(22));
+        Assert.That(with, Has.Count.EqualTo(23));
         Assert.That(with.Select(TraitText.PictureOf), Is.Unique);
         Assert.That(with.Select(TraitText.Name), Is.Unique);
     }

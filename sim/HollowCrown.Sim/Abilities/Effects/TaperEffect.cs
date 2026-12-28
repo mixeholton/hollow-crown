@@ -33,6 +33,7 @@ namespace HollowCrown.Sim.Abilities
             long tick = ctx.World.Tick, until = tick + SimInfo.SecondsToTicks(Duration.At(ctx.Rank));
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects.Allies, targets);
+            EffectTargets.Once(targets);
             foreach (Unit target in targets)
             {
                 if (target.Role != UnitRole.Claimant) continue;

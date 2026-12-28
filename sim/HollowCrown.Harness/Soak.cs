@@ -299,7 +299,7 @@ namespace HollowCrown.Harness
                     failures.Add($"tick {tick}: {u.Id} has position {u.Position.X},{u.Position.Y} and health {u.Health}");
                     _reportedFinite = true;
                 }
-                if (u.Role != UnitRole.Claimant) continue;
+                if (!u.IsPerson) continue;
                 bool held = u.IsDead || u.Order.Type != OrderType.Move || u.Casting.IsActive ||
                             u.Statuses.Has(StatusKind.Stun, tick) || u.Statuses.Has(StatusKind.Root, tick) || u.Statuses.Has(StatusKind.KnockUp, tick);
                 if (held || !_anchors.TryGetValue(u.Id, out var anchor) || Vec2.DistanceSquared(u.Position, anchor.At) > ProgressMetres * ProgressMetres)

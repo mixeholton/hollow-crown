@@ -34,6 +34,8 @@ namespace HollowCrown.View
         public const float RaisedHeight = 1.25f, StripWidth = 0.24f, FootMargin = 0.09f, FootHeight = 0.06f;
         /// <summary>A wall thinner than this is a heap of stones thrown down, not masonry.</summary>
         public const float LooseBelow = 0.9f;
+        /// <summary>And thinner than this a felled trunk, so high.</summary>
+        public const float TrunkBelow = 0.75f, TrunkHeight = 0.85f;
         public const float CurtainHeight = 1.6f, RodHeight = 0.14f, RodMargin = 0.08f;
         /// <summary>A raised wall comes up at once and goes down over its last moments, but is never wholly gone: it stops everybody from the first moment to the last.</summary>
         public const float RiseSeconds = 0.22f, SinkSeconds = 0.25f, SunkShare = 0.25f;
@@ -67,7 +69,7 @@ namespace HollowCrown.View
             public bool Shown => Object.activeSelf;
         }
 
-        /// <summary>A raised wall's object: its stones, or a curtain's folds, the band along its top, and the edge round its foot.</summary>
+        /// <summary>A raised wall's object: its stones, a trunk, or a curtain's folds, the band along its top, and the edge round its foot.</summary>
         public sealed class Block
         {
             public readonly GameObject Object;
@@ -80,7 +82,7 @@ namespace HollowCrown.View
 
         private readonly GreyboxMaterials _materials;
         private readonly Material _missile, _area, _mark, _cloth, _stones;
-        private readonly Mesh _drop, _square, _box, _folds, _heap;
+        private readonly Mesh _drop, _square, _box, _folds, _heap, _trunk;
         private readonly Mesh?[] _masonry = new Mesh?[RaisedWallShapes.Most + 1]; // by how many stones long
         private readonly List<Missile> _missiles = new List<Missile>();
         private readonly List<Circle> _circles = new List<Circle>();
@@ -105,6 +107,7 @@ namespace HollowCrown.View
             _folds = Folds();
             _stones = PalaceGrounds.Load(PalaceGrounds.Things);
             _heap = RaisedWallShapes.Heap();
+            _trunk = RaisedWallShapes.Trunk();
             for (int n = RaisedWallShapes.Fewest; n <= RaisedWallShapes.Most; n += 2) _masonry[n] = RaisedWallShapes.Masonry(n);
             Material wall = materials.Wall ?? throw new ArgumentException("no material for walls", nameof(materials));
             _cloth = new Material(wall) { name = "Curtain", color = Rgb(CurtainColour) };
@@ -167,7 +170,7 @@ namespace HollowCrown.View
             float length = along.Length, rest = 1f - Mathf.Clamp01(wall.Age / RiseSeconds), there = Mathf.Min(1f - rest * rest, wall.Left / SinkSeconds);
             float share = Mathf.Lerp(SunkShare, 1f, there);
             bool loose = wall.Thickness < LooseBelow;
-            Mesh shape = wall.Cloth ? _folds : loose ? _heap : _masonry[RaisedWallShapes.StonesFor(length)]!;
+            Mesh shape = wall.Cloth ? _folds : wall.Thickness < TrunkBelow ? _trunk : loose ? _heap : _masonry[RaisedWallShapes.StonesFor(length)]!;
             if (b.Shape.sharedMesh != shape) b.Shape.sharedMesh = shape;
             Material stuff = wall.Cloth ? _cloth : _stones;
             if (b.Stone.sharedMaterial != stuff) b.Stone.sharedMaterial = stuff;
@@ -182,9 +185,9 @@ namespace HollowCrown.View
             }
             else // out of the ground
             {
-                float below = (share - 1f) * RaisedHeight;
+                float high = wall.Thickness < TrunkBelow ? TrunkHeight : RaisedHeight, below = (share - 1f) * high;
                 stone.localPosition = new Vector3(0f, below, 0f);
-                stone.localScale = new Vector3(wall.Thickness, RaisedHeight, length);
+                stone.localScale = new Vector3(wall.Thickness, high, length);
                 cap.localPosition = new Vector3(0f, below + RaisedWallShapes.WalkAt * RaisedHeight - 0.035f, 0f);
                 cap.localScale = new Vector3(StripWidth, 0.05f, length - 0.1f);
                 b.Foot.transform.localScale = new Vector3(wall.Thickness + 2f * FootMargin, FootHeight, length + 2f * FootMargin);
@@ -360,6 +363,7 @@ namespace HollowCrown.View
             Object.DestroyImmediate(_box);
             Object.DestroyImmediate(_folds);
             Object.DestroyImmediate(_heap);
+            Object.DestroyImmediate(_trunk);
             foreach (Mesh? wall in _masonry) if (wall != null) Object.DestroyImmediate(wall);
             Object.DestroyImmediate(_cloth);
         }

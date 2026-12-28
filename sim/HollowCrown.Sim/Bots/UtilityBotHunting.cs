@@ -71,7 +71,7 @@ namespace HollowCrown.Sim.Bots
             {
                 TeamPerception seen = context.Perception;
                 for (int i = 0; i < seen.Count; i++)
-                    if (seen[i].Team == context.Me.Team && seen[i].Role == UnitRole.Claimant && seen[i].Id != context.Me.Id &&
+                    if (seen[i].Team == context.Me.Team && seen[i].IsPerson && seen[i].Id != context.Me.Id &&
                         Vec2.DistanceSquared(seen[i].Position, at) <= SkirmishRadius * SkirmishRadius) return true;
                 return false;
             }

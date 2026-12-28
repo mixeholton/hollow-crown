@@ -47,7 +47,7 @@ namespace HollowCrown.Sim.Objectives
                     unit.ClaimStartTick = 0;
                     continue;
                 }
-                if (crown.Status != CrownStatus.OnGround || unit.IsDead || unit.Role != UnitRole.Claimant)
+                if (crown.Status != CrownStatus.OnGround || unit.IsDead || !unit.IsPerson)
                 {
                     Interrupt(unit);
                     continue;
@@ -63,7 +63,7 @@ namespace HollowCrown.Sim.Objectives
                     continue;
                 }
                 if (unit.ClaimStartTick == 0) unit.ClaimStartTick = tick;
-                if (unit.LastAttackedAtTick >= unit.ClaimStartTick)
+                if (unit.StruckAtTick >= unit.ClaimStartTick)
                 {
                     Interrupt(unit);
                     continue;
@@ -82,7 +82,7 @@ namespace HollowCrown.Sim.Objectives
         {
             bool levy = unit.Brain.Kind == BrainKind.Levy;
             bool wanted = crown.Status == CrownStatus.Carried && unit.Team == crown.Holder && !unit.IsDead &&
-                (unit.Role == UnitRole.Claimant || levy);
+                (unit.IsPerson || levy);
             if (wanted == unit.HasCrownAura) return;
             if (!wanted)
             {

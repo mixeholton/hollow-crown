@@ -65,6 +65,9 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Killer.Index);
                 WriteInt(unit.Killer.Generation);
                 WriteInt((int)unit.Role);
+                WriteInt(unit.Body);
+                WriteFloat(unit.BodyReach);
+                WriteFloat(unit.BlowShare);
                 WriteInt(unit.LastAttacker.Index);
                 WriteInt(unit.LastAttacker.Generation);
                 WriteLong(unit.LastAttackedAtTick);

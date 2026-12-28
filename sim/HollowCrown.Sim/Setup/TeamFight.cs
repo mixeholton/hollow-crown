@@ -45,7 +45,7 @@ namespace HollowCrown.Sim.Setup
             bool begins = world.Tick == StartsAt, ready = (world.Tick - StartsAt) % ReadyEvery == 0;
             foreach (Unit unit in world.Units)
             {
-                if (unit.Role != UnitRole.Claimant) continue;
+                if (!unit.IsPerson) continue;
                 if (unit.IsDead)
                 {
                     if (unit.DeathProcessed) unit.RespawnAtTick = world.Tick;
@@ -62,7 +62,7 @@ namespace HollowCrown.Sim.Setup
         {
             foreach (Unit unit in world.Units)
             {
-                if (unit.Role != UnitRole.Claimant) continue;
+                if (!unit.IsPerson) continue;
                 EconomySystem.GrantExperience(unit, Progression.TotalExperienceFor(Progression.MaxLevel));
                 unit.Gold += Gold;
             }

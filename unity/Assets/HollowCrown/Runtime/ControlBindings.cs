@@ -12,7 +12,7 @@ namespace HollowCrown.View
         public const string MapName = "Player";
         public const string Point = "Point", Order = "Order", Confirm = "Confirm", AttackMove = "AttackMove", Stop = "Stop",
             Cancel = "Cancel", SelfCast = "SelfCast", LevelUp = "LevelUp", Recall = "Recall", Shop = "Shop", Score = "Score", CameraCentre = "CameraCentre", CameraLock = "CameraLock",
-            Ping = "Ping", PingDanger = "PingDanger", Music = "Music", Quieter = "Quieter", Louder = "Louder";
+            Ping = "Ping", PingDanger = "PingDanger", LeadOther = "LeadOther", LeadAll = "LeadAll", Music = "Music", Quieter = "Quieter", Louder = "Louder";
 
         public static string Ability(int slot) => "Ability" + slot;
 

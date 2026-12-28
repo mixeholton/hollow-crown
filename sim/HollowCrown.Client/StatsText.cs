@@ -120,6 +120,9 @@ namespace HollowCrown.Client
             if (c.Backs > 0f)
                 return $"From behind: your attacks deal {Percent(c.Backs)} more to whoever has their back to you.";
             if (c.Blows != null) return Blows(c.Blows);
+            if (c.Bodies != null)
+                return $"{(c.Bodies.Others.Length == 1 ? "Two" : "Three")} bodies: {c.Bodies.First} and {string.Join(" and ", c.Bodies.Others.Select(o => o.Name))} each go where you send them, strike by themselves with {Percent(c.Bodies.Share)} of your attack damage, and have one health. " +
+                       $"They never part by more than {N(c.Bodies.Reach, "0.#")} m. What strikes both strikes you twice.";
             if (c.HasPairs)
                 return "Two to a dish: each of your first three abilities takes two presses. The same key twice makes that key's own dish; two different keys, in either order, make a third. " +
                        "What two make together is as good as the two of them: its rank lies halfway between theirs, rounded down.";

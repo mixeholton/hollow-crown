@@ -149,6 +149,7 @@ namespace HollowCrown.Editor
             FieldShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             CastShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             WallShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
+            SawShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             PracticeShot.Draw(content, camera, view.Materials, (name, over) => Shot(camera, 1920, 1080, name, over));
             MoteShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             PlayerCamera.Look(camera, new Vec2(110f, 64f));
@@ -170,6 +171,9 @@ namespace HollowCrown.Editor
         /// <summary>The walls raised during a match alone (tools/unity.sh shot walls).</summary>
         public static void ShotWalls() => Alone((content, camera, materials) => WallShot.Draw(content, camera, materials, (width, height, name) => Shot(camera, width, height, name)));
 
+        /// <summary>The Sawyers alone (tools/unity.sh shot saw).</summary>
+        public static void ShotSaw() => Alone((content, camera, materials) => SawShot.Draw(content, camera, materials, (width, height, name) => Shot(camera, width, height, name)));
+
         /// <summary>A practice match alone (tools/unity.sh shot practice).</summary>
         public static void ShotPractice() => Alone((content, camera, materials) => PracticeShot.Draw(content, camera, materials, (name, over) => Shot(camera, 1920, 1080, name, over)));
 
@@ -187,6 +191,7 @@ namespace HollowCrown.Editor
         {
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
             Shot(camera, 1920, 1080, "two-keys.png", target => HudShot.Draw(content, target, who: "claimant.ursel"));
+            Shot(camera, 1920, 1080, "two-bodies.png", target => HudShot.Draw(content, target, rests: -3, who: "claimant.odo"));
             foreach (string id in new[] { "claimant.wilmot", "claimant.vesper", "claimant.ursel" })
                 Shot(camera, 1920, 1080, $"choose-{id.Substring(id.IndexOf('.') + 1)}.png", target => ChooseShot.Draw(content, materials, target, id));
             Shot(camera, 1920, 1080, "choose-races.png", target => ChooseShot.Draw(content, materials, target, "claimant.griselda", list => list.Order(ChooseSort.Race)));

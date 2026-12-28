@@ -34,7 +34,7 @@ namespace HollowCrown.Sim.Economy
         {
             foreach (Unit unit in world.Units)
             {
-                if (unit.Role != UnitRole.Claimant) continue; // the dead cannot be healed, and respawn refills them anyway
+                if (!unit.IsPerson) continue; // the dead cannot be healed, and respawn refills them anyway
                 int team = (int)unit.Team;
                 if (team >= _radius.Length || !(_radius[team] > 0f)) continue;
                 if (Vec2.DistanceSquared(unit.Position, _centre[team]) > _radius[team] * _radius[team]) continue;

@@ -58,7 +58,7 @@ namespace HollowCrown.Client
 
         /// <summary>The place of the one that shoots at the own Claimant, or −1.</summary>
         public int Aiming { get; private set; } = -1;
-        /// <summary>Where the own Claimant is drawn; meaningless with nothing shown.</summary>
+        /// <summary>Where the own Claimant is drawn, of several bodies the nearest to the last of them, or to the one that shoots; meaningless with nothing shown.</summary>
         public Vec2 Own { get; private set; }
 
         /// <param name="units">The units of this frame, for where the own Claimant is drawn.</param>
@@ -70,18 +70,28 @@ namespace HollowCrown.Client
             Aiming = -1;
             int me = own.IsNone ? -1 : units.Find(own);
             if (me < 0 || units[me].Dead) return;
-            Own = units[me].Position;
             for (int i = 0; i < _reach.Length; i++)
             {
                 if (_reach[i] <= 0f || _view.HasFallen(i)) continue;
                 ref readonly Net.UnitView s = ref _view.Structure(i);
-                float reach = _reach[i] + units[me].Radius;
+                int body = Nearest(units, own, s.Position);
+                Vec2 at = units[body].Position;
+                float reach = _reach[i] + units[body].Radius;
                 bool aims = !aimedAtBy.IsNone && s.Id == aimedAtBy;
-                float shown = aims ? 1f : Math.Clamp(1f - (Vec2.Distance(Own, s.Position) - reach) / NearMetres, 0f, 1f);
+                float shown = aims ? 1f : Math.Clamp(1f - (Vec2.Distance(at, s.Position) - reach) / NearMetres, 0f, 1f);
                 if (shown <= 0f) continue;
+                if (aims || Aiming < 0) Own = at;
                 if (aims) Aiming = Count;
                 _shown[Count++] = new TowerReach { Id = s.Id, Team = s.Team, Position = s.Position, Reach = reach, Shown = shown, Aims = aims };
             }
+        }
+
+        private static int Nearest(UnitScene units, UnitId own, Vec2 to)
+        {
+            int best = -1;
+            for (int i = 0; i < units.Count; i++)
+                if (units[i].IsOf(own) && (best < 0 || Vec2.DistanceSquared(units[i].Position, to) < Vec2.DistanceSquared(units[best].Position, to))) best = i;
+            return best;
         }
     }
 }

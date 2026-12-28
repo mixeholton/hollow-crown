@@ -98,6 +98,9 @@ namespace HollowCrown.View
             _ => new Vector2(52f, 4f + 2 * Line),
         };
 
+        /// <summary>Of a Claimant's other bodies: the same health, and nothing else.</summary>
+        public static readonly Vector2 OtherSize = new Vector2(84f, 8f + 2 * Line);
+
         /// <summary>How high over the ground a unit's bar stands: over what is drawn there.</summary>
         public static float Height(in SceneUnit u, UnitLooks looks)
         {
@@ -139,7 +142,7 @@ namespace HollowCrown.View
             Layer.MarkDirtyRepaint();
         }
 
-        private static int Pass(in SceneUnit u, UnitId me) => u.Id == me ? 4 : u.Kind switch
+        private static int Pass(in SceneUnit u, UnitId me) => u.IsOf(me) ? 4 : u.Kind switch
         {
             UnitKind.Structure => 0,
             UnitKind.Monster => 1,
@@ -153,17 +156,18 @@ namespace HollowCrown.View
             Vector3 head = MapSpace.ToWorld(u.Position, Height(in u, looks));
             Vector4 clip = toClip * new Vector4(head.x, head.y, head.z, 1f);
             if (!(clip.w > 0f)) return; // behind the camera
-            Vector2 size = FrameSize(u.Kind);
+            bool other = u.Body > 0; // the first says level and mana for all of them
+            Vector2 size = other ? OtherSize : FrameSize(u.Kind);
             var frame = new Rect((clip.x / clip.w * 0.5f + 0.5f) * whole.width - size.x / 2f, (0.5f - clip.y / clip.w * 0.5f) * whole.height - size.y, size.x, size.y);
             if (frame.xMax <= 0f || frame.x >= whole.width || frame.yMax <= 0f || frame.y >= whole.height) return;
 
             _ids[Count] = u.Id;
-            bool marked = _marked[Count] = _mine != null && LastHit.Marks(in u, in looks[u.Archetype], team, _mine.Stats);
+            bool marked = _marked[Count] = _mine != null && LastHit.Marks(in u, in looks[u.Archetype], team, _mine.Stats, _mine.Claimant?.Bodies?.Share ?? 1f);
             _frames[Count++] = frame;
             if (marked) Put(new Rect(frame.x - Rim, frame.y - Rim, frame.width + 2 * Rim, frame.height + 2 * Rim), MarkColour);
             Put(frame, Frame);
             float left = frame.x + Line, width = frame.width - 2 * Line, height = frame.height - 2 * Line;
-            if (u.Kind == UnitKind.Claimant)
+            if (u.Kind == UnitKind.Claimant && !other)
             {
                 left += LevelWidth;
                 width -= LevelWidth;

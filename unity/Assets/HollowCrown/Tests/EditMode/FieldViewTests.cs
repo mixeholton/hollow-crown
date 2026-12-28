@@ -206,7 +206,9 @@ namespace HollowCrown.Tests
                 for (int rank = 1; rank <= Mathf.Max(1, wall.Length.Length); rank++)
                     Assert.That(wall.Length.At(rank) / RaisedWallShapes.StonesFor(wall.Length.At(rank)), Is.InRange(0.6f, 1.05f), $"{id} {rank}: stones as long as stones are");
             }
-            var shapes = new List<Mesh> { RaisedWallShapes.Heap() };
+            float trunk = System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<RaiseWallEffect>(Content.Abilities.Get("odo.timber").Effects)).Thickness.At(1);
+            Assert.That((trunk, trunk < FieldView.TrunkBelow), Is.EqualTo((0.7f, true)));
+            var shapes = new List<Mesh> { RaisedWallShapes.Heap(), RaisedWallShapes.Trunk() };
             foreach (int stones in new[] { 3, 5, 7, 9 }) shapes.Add(RaisedWallShapes.Masonry(stones));
             foreach (Mesh shape in shapes)
             {
@@ -229,12 +231,13 @@ namespace HollowCrown.Tests
             Play(1);
             FieldView.Block b = _view.BlockAt(0);
             Assert.That((b.Shape.sharedMesh.name, b.Cap.enabled, b.Foot.enabled), Is.EqualTo(("Fallen stones", false, true)));
-            foreach ((float thickness, bool cloth, string name) in new[] { (0.4f, true, "Curtain"), (1f, false, "Raised wall"), (0.8f, false, "Fallen stones") })
+            foreach ((float thickness, bool cloth, string name) in new[] { (0.4f, true, "Curtain"), (1f, false, "Raised wall"), (0.8f, false, "Fallen stones"), (0.7f, false, "Felled trunk") })
             {
                 _world.Terrain.Expire(null, _world.Tick + 99);
                 Raise(thickness, cloth);
                 Play(1);
-                Assert.That((_view.Blocks, b.Shape.sharedMesh.name, b.Cap.enabled, b.Foot.enabled), Is.EqualTo((1, name, name != "Fallen stones", !cloth)));
+                Assert.That((_view.Blocks, b.Shape.sharedMesh.name, b.Cap.enabled, b.Foot.enabled), Is.EqualTo((1, name, name == "Curtain" || name == "Raised wall", !cloth)));
+                if (thickness == 0.7f) Assert.That(b.Stone.transform.localScale.y, Is.EqualTo(FieldView.TrunkHeight));
             }
         }
 

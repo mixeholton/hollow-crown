@@ -237,6 +237,9 @@ public class CastSceneTests
         AbilityDefinition a = who.Kit(slot);
         if (slot >= who.Abilities.Length) slot += AbilitySlots.FirstPair - who.Abilities.Length;
         var rig = new Rig(who.Id);
+        Unit caster = rig.Me.BodyAt(a.Body)!;
+        if (a.Body > 0) caster.Position = Rig.Home + new Vec2(0f, 1.2f); // set down in the middle of the map without it
+        Vec2 home = caster.Position;
         if (ability == "wilmot.up_again") foreach (IEffect dig in Content.Abilities.Get("wilmot.dig").Effects) dig.Apply(new EffectContext(rig.World, rig.Me, 1, Rig.Home + new Vec2(3f, 1f), null));
         if (a.Targeting.Type == TargetingType.Unit)
             rig.Cast(slot, ability == "kesh.turncloak" ? rig.Levy : a.Targeting.Filter == TargetFilter.Ally || a.Targeting.Filter == TargetFilter.Companion ? rig.Mate : rig.Foe);
@@ -248,12 +251,12 @@ public class CastSceneTests
         {
             Snapshot s = rig.Newest(mine);
             CastView v = Enumerable.Range(0, s.CastCount).Select(i => s.Cast(i)).Single();
-            Assert.That((v.Tick, v.Windup, v.Team, Wire.Ability(v.Ability), v.Rank, v.Source), Is.EqualTo(((uint)began, (int)windup, TeamId.Team1, ability, 1, rig.Me.Id)));
+            Assert.That((v.Tick, v.Windup, v.Team, Wire.Ability(v.Ability), v.Rank, v.Source), Is.EqualTo(((uint)began, (int)windup, TeamId.Team1, ability, 1, caster.Id)));
             Assert.That(Vec2.Distance(v.At, a.Targeting.Type switch
             {
                 TargetingType.Point => Rig.Home + new Vec2(3f, 1f),
                 TargetingType.Unit => ability == "kesh.turncloak" ? rig.Levy.Position : a.Targeting.Filter == TargetFilter.Ally || a.Targeting.Filter == TargetFilter.Companion ? rig.Mate.Position : Rig.Home + new Vec2(1.6f, 0f),
-                _ => Rig.Home,
+                _ => home,
             }), Is.LessThan(0.02f), "told where it lands");
             rig.Draw(began + windup + 1.5, mine);
             Assert.That(rig.Casts.Count, Is.EqualTo(1));
@@ -262,7 +265,7 @@ public class CastSceneTests
             Assert.That(c.Age, Is.EqualTo(0.05f).Within(0.001f));
             Assert.That(Looks[c.Ability].Colour, Is.Not.EqualTo(EffectLooks.NoColour), "a colour somebody chose");
 
-            AimPicture aimed = AimPicture.At(a, 1, Rig.Home, 0.5f, Rig.Home + new Vec2(3f, 1f));
+            AimPicture aimed = AimPicture.At(a, 1, home, 0.5f, Rig.Home + new Vec2(3f, 1f));
             bool circle = aimed.Radius > 0f && a.Targeting.Type != TargetingType.Unit;
             Assert.That(c.OnBody, Is.EqualTo(!circle));
             Assert.That(c.Radius, circle ? Is.EqualTo(aimed.Radius) : Is.InRange(0.3f, 1f), "as wide as the aim said it would be");
@@ -270,7 +273,7 @@ public class CastSceneTests
             {
                 TargetingType.Point when ability != "wilmot.up_again" => Rig.Home + new Vec2(3f, 1f),
                 TargetingType.Unit => rig.Units[rig.Units.Find(v.Target)].Position,
-                _ => circle ? Rig.Home : rig.Units[rig.Units.Find(rig.Me.Id)].Position,
+                _ => circle ? home : rig.Units[rig.Units.Find(caster.Id)].Position,
             };
             Assert.That(Vec2.Distance(c.Centre, there), Is.LessThan(0.02f));
         }

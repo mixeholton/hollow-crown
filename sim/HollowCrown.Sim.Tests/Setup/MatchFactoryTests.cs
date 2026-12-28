@@ -63,7 +63,7 @@ public class MatchFactoryTests
     [Test]
     public void A_pick_nobody_knows_or_without_a_seat_is_refused()
     {
-        Assert.That(Assert.Throws<System.ArgumentException>(() => Teams(5, "odo"))!.Message, Does.Contain("no Claimant is called 'odo'"));
+        Assert.That(Assert.Throws<System.ArgumentException>(() => Teams(5, "nobody"))!.Message, Does.Contain("no Claimant is called 'nobody'"));
         Assert.That(Assert.Throws<System.ArgumentException>(() => Teams(5, "vesper", "quill", "ysolt"))!.Message, Does.Contain("no seat for claimant.ysolt"));
         Assert.That(Assert.Throws<System.ArgumentException>(() => Teams(1, "tobias"))!.Message, Does.Contain("none left for a Solo"));
     }

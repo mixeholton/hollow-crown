@@ -90,6 +90,22 @@ namespace HollowCrown.Tests
         }
 
         [Test]
+        public void The_key_that_leads_the_other_body_comes_before_the_click_of_the_same_frame()
+        {
+            PlayerControls controls = Controls("claimant.odo");
+            Press(_keyboard.cKey, queueEventOnly: true);
+            Press(_mouse.rightButton);
+            _driver.Apply(controls);
+            Assert.That((controls.Led, Only(controls).Type, Only(controls).Body), Is.EqualTo((2, CommandType.Move, 2)));
+            InputSystem.Update();
+            _driver.Apply(controls);
+            Assert.That(controls.Led, Is.EqualTo(2), "held");
+            Press(_keyboard.xKey);
+            _driver.Apply(controls);
+            Assert.That((controls.Led, controls.CommandCount), Is.EqualTo((0, 1)));
+        }
+
+        [Test]
         public void Every_action_starts_on_its_default_key()
         {
             string[] expected =
@@ -107,6 +123,7 @@ namespace HollowCrown.Tests
                 ControlBindings.Quieter, "<Keyboard>/f10", ControlBindings.Louder, "<Keyboard>/f11",
                 ControlBindings.SelfCast, "<Keyboard>/alt", ControlBindings.LevelUp, "<Keyboard>/ctrl",
                 ControlBindings.Ping, "<Keyboard>/g", ControlBindings.PingDanger, "<Keyboard>/v",
+                ControlBindings.LeadOther, "<Keyboard>/c", ControlBindings.LeadAll, "<Keyboard>/x",
             };
             for (int i = 0; i < expected.Length; i += 2)
             {
@@ -114,7 +131,7 @@ namespace HollowCrown.Tests
                 Assert.That(action.bindings.Count, Is.EqualTo(1), expected[i]);
                 Assert.That(action.bindings[0].path, Is.EqualTo(expected[i + 1]), expected[i]);
             }
-            Assert.That(_map.actions.Count, Is.EqualTo(26));
+            Assert.That(_map.actions.Count, Is.EqualTo(28));
         }
 
         [Test]

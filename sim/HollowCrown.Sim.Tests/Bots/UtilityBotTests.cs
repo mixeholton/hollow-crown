@@ -98,6 +98,40 @@ public class UtilityBotTests
         Assert.That(_bot.Reasoner.CurrentTarget, Is.EqualTo(foe.Id));
     }
 
+    /// <summary>Odo and Fen have one health between them: as many as one, not as many as two.</summary>
+    [Test]
+    public void Two_bodies_of_one_are_one_to_fight()
+    {
+        Unit odo = global::HollowCrown.Sim.Claimants.ClaimantSetup.Spawn(_world, MatchFactoryTests.Content().Claimants.Get("claimant.odo"), TeamId.Team2, _me.Position + new Vec2(4f, 0f));
+        float max = _me.Stats.Get(StatId.MaxHealth);
+        odo.Stats.SetBase(StatId.MaxHealth, max);
+        odo.RestoreFullHealth();
+        Enemy(new Vec2(4.5f, -1.5f), UnitRole.Claimant, max, max);
+        var odds = typeof(UtilityBot).GetMethod("Odds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        float share = 0f;
+        var ask = new Asks(_me.Id, c =>
+        {
+            for (int i = 0; i < c.Perception.Count; i++)
+                if (c.Perception[i].Id == odo.Id) share = (float)odds.Invoke(null, new object[] { c, i })!;
+        });
+        var driver = new BotDriver(_world, new IBot[] { ask });
+        for (int i = 0; i < 12; i++)
+        {
+            driver.Think();
+            _s.Match.Step();
+        }
+        Assert.That(share, Is.EqualTo(1f / 3f).Within(0.02f));
+    }
+
+    private sealed class Asks : IBot
+    {
+        private readonly System.Action<BotContext> _what;
+        public Asks(UnitId unit, System.Action<BotContext> what) => (Unit, _what) = (unit, what);
+        public UnitId Unit { get; }
+        public int ReactionTicks => 0;
+        public void Think(BotContext context) => _what(context);
+    }
+
     [Test]
     public void It_will_not_take_one_against_three()
     {

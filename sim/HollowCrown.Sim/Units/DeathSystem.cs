@@ -19,6 +19,12 @@ namespace HollowCrown.Sim.Units
             foreach (Unit unit in world.Units)
             {
                 if (!unit.IsDead) continue;
+                if (unit.IsOther)
+                {
+                    if (!unit.DeathProcessed) unit.ClearCombatState();
+                    unit.DeathProcessed = true; // the first body dies and rises for all of them
+                    continue;
+                }
 
                 if (!unit.DeathProcessed)
                 {
@@ -48,6 +54,12 @@ namespace HollowCrown.Sim.Units
             unit.Position = unit.RespawnPoint;
             unit.RestoreFullHealth();
             unit.RestoreFullResource();
+            for (int b = 1; b < unit.BodyCount; b++)
+            {
+                Unit other = unit.BodyAt(b)!;
+                other.DeathProcessed = false;
+                BodySystem.Bring(other);
+            }
         }
     }
 }

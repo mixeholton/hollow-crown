@@ -77,7 +77,7 @@ namespace HollowCrown.Sim.Combat
         private static void LandAttack(World world, Unit unit, Unit target)
         {
             if (unit.Statuses.Has(StatusKind.Blind, world.Tick)) return; // it struck beside it
-            float damage = unit.Stats.Get(StatId.AttackDamage) * unit.LongShot.Multiplier(unit.EdgeDistanceTo(target)) * unit.Blade.Strike(world.Tick) * Opening(world, unit, target);
+            float damage = unit.Stats.Get(StatId.AttackDamage) * unit.LongShot.Multiplier(unit.EdgeDistanceTo(target)) * unit.Blade.Strike(world.Tick) * Opening(world, unit, target) * unit.BlowShare;
             float projectileSpeed = unit.AutoAttack.ProjectileSpeed;
             if (projectileSpeed > 0f)
                 world.Projectiles.SpawnHoming(unit, target, projectileSpeed, DamageType.Physical, damage, unit.Spring.Springs(world.Tick));

@@ -45,6 +45,7 @@ namespace HollowCrown.Client
         private readonly float _width, _height;
         private readonly Vec2[] _doors;
         // A structure out of sight is no unit of the snapshot, so both together can pass the wire's unit limit.
+        private int _mine; // the own archetype, 0 while it is not known
         private readonly MapDot[] _dots = new MapDot[2 * Snapshot.MaxUnits];
 
         public MiniMap(MapDefinition map, UnitLooks looks)
@@ -85,6 +86,8 @@ namespace HollowCrown.Client
         {
             if (view == null) throw new ArgumentNullException(nameof(view));
             Count = 0;
+            _mine = 0;
+            for (int i = 0; i < view.Count; i++) if (!me.IsNone && view[i].View.Id == me) _mine = view[i].View.Archetype;
             for (int i = 0; i < view.StructureCount; i++)
             {
                 if (view.HasFallen(i)) continue;
@@ -97,7 +100,7 @@ namespace HollowCrown.Client
                 {
                     ref readonly KnownUnit k = ref view[i];
                     UnitKind kind = _looks[k.View.Archetype].Kind;
-                    if (kind == UnitKind.Structure || k.View.IsDead || IsGreat(view.News, k.View.Id) || Order(in k, kind, me) != order) continue;
+                    if (kind == UnitKind.Structure || k.View.IsDead || IsGreat(view.News, k.View.Id) || Order(in k, kind, view.Team, me) != order) continue;
                     if (!k.Visible && view.Tick - k.SeenAtTick > RememberTicks) continue;
                     Add(in k.View, kind, view.Team, me, !k.Visible);
                 }
@@ -130,10 +133,14 @@ namespace HollowCrown.Client
             return false;
         }
 
-        private static int Order(in KnownUnit k, UnitKind kind, UnitId me) => kind switch
+        /// <summary>The own Claimant, or another body of it: of its side, and of what only its bodies are.</summary>
+        private bool IsMine(in UnitView v, TeamId team, UnitId me) =>
+            v.Id == me || (_mine != 0 && v.Team == team && _looks.Wire.Body(v.Archetype) > 0 && _looks.Wire.FirstBody(v.Archetype) == _mine);
+
+        private int Order(in KnownUnit k, UnitKind kind, TeamId team, UnitId me) => kind switch
         {
             UnitKind.Monster => 1,
-            UnitKind.Claimant => k.View.Id == me ? 5 : k.Visible ? 4 : 3,
+            UnitKind.Claimant => IsMine(in k.View, team, me) ? 5 : k.Visible ? 4 : 3,
             _ => 2,
         };
 
@@ -142,7 +149,7 @@ namespace HollowCrown.Client
             ref MapDot d = ref _dots[Count++];
             d.Id = v.Id;
             d.Kind = kind;
-            d.Side = v.Id == me ? BarSide.Own : v.Team == team ? BarSide.Ally : v.Team == TeamId.Neutral ? BarSide.Neutral : BarSide.Enemy;
+            d.Side = IsMine(in v, team, me) ? BarSide.Own : v.Team == team ? BarSide.Ally : v.Team == TeamId.Neutral ? BarSide.Neutral : BarSide.Enemy;
             d.Position = v.Position;
             d.Radius = _looks[v.Archetype].Radius;
             d.Remembered = remembered;

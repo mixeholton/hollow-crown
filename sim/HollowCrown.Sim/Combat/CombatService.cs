@@ -131,14 +131,14 @@ namespace HollowCrown.Sim.Combat
             if (killed)
             {
                 target.IsDead = true;
-                target.Killer = source?.Id ?? UnitId.None;
+                target.Killer = source?.Whole.Id ?? UnitId.None;
             }
             if (source != null && source.Role == UnitRole.Claimant && source.Team != target.Team && absorbed + healthLost > 0f &&
                 (Sees == null || Sees(source.Team, target)))
-                Hits.Add(source, target, Tick, absorbed + healthLost, killed);
+                Hits.Add(source.Whole, target, Tick, absorbed + healthLost, killed);
             if (source?.Team != target.Team) _tally.Harmed(source, target, absorbed + healthLost);
             if (target.Role == UnitRole.Claimant && source?.Team != target.Team && absorbed + healthLost > 0f)
-                Hurts.Add(source, target, Tick, absorbed + healthLost, type, ability, killed);
+                Hurts.Add(source?.Whole, target.Whole, Tick, absorbed + healthLost, type, ability, killed);
             return new DamageResult(mitigated, absorbed, healthLost, killed);
         }
 

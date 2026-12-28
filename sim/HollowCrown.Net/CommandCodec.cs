@@ -25,6 +25,7 @@ namespace HollowCrown.Net
             if (command.Type == CommandType.None || command.Type > CommandType.Last)
                 throw new ArgumentException($"no wire form for {command.Type}", nameof(command));
             writer.WriteBits((uint)command.Type, TypeBits);
+            if (Command.NamesABody(command.Type)) writer.WriteRanged(command.Body, 0, Unit.MaxBodies);
             switch (command.Type)
             {
                 case CommandType.Move:
@@ -68,6 +69,7 @@ namespace HollowCrown.Net
             Vec2 point = Vec2.Zero;
             UnitId target = UnitId.None;
             int slot = 0;
+            int body = Command.NamesABody(type) ? reader.ReadRanged(0, Unit.MaxBodies) : 0;
             switch (type)
             {
                 case CommandType.Move:
@@ -105,7 +107,7 @@ namespace HollowCrown.Net
                     return false;
             }
             if (reader.IsBad) return false;
-            command = Command.FromParts(type, sender, point, target, slot);
+            command = Command.FromParts(type, sender, point, target, slot, body);
             return true;
         }
 

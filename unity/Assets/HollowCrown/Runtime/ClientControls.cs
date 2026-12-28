@@ -89,7 +89,7 @@ namespace HollowCrown.View
             controls.Frame(scene, onGround, ground, crown, lean, mine);
             Driver.Apply(controls, clicks);
             own?.Why.Hear(controls, own);
-            if (own != null) own.Begun = controls.Begun;
+            if (own != null) (own.Begun, own.Led) = (controls.Begun, controls.Led);
             for (int i = 0; i < controls.CommandCount; i++)
             {
                 if (session.Queue(controls.Command(i))) Sent++;

@@ -84,7 +84,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < context.Perception.Count && count < ends.Length; i++)
             {
                 Sighting u = context.Perception[i];
-                if (u.Team == me.Team && u.Summon == SummonKind.Rod) ends[count++] = u.Position;
+                if (arc.Between == ArcEnds.Bodies ? u.Id != me.Id && me.Is(u.Id) : u.Team == me.Team && u.Summon == SummonKind.Rod) ends[count++] = u.Position;
             }
             return arc.Crosses(ends.Slice(0, count), rank, target.Position, target.Radius);
         }
@@ -134,8 +134,15 @@ namespace HollowCrown.Sim.Bots
                 else if (def.Effects[i] is ChordEffect) return me.Notes == Units.ChordState.Room;
                 else if (def.Effects[i] is CollectEffect) return me.LentOut >= WorthCalling;
                 else if (def.Effects[i] is RefreshEffect) return HasCooked(me, tick);
+                else if (def.Effects[i] is ChangeEndsEffect) return WantsOut(me, tick);
             return true;
         }
+
+        /// <summary>With less of its health than this, and struck just now, a bot changes ends.</summary>
+        private const float WorthChanging = 0.6f;
+
+        private static bool WantsOut(BotSelf me, long tick) =>
+            HealthShare(me) < WorthChanging && me.LastAttackedAtTick > 0 && tick - me.LastAttackedAtTick <= SimInfo.TicksPerSecond;
 
         private static bool HasCooked(BotSelf me, long tick)
         {
@@ -166,7 +173,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < seen.Count; i++)
             {
                 Sighting u = seen[i];
-                if (u.Id == me.Id || u.Team != me.Team || u.Role != UnitRole.Claimant || Vec2.DistanceSquared(me.Position, u.Position) > range * range) continue;
+                if (me.Is(u.Id) || u.Team != me.Team || u.Role != UnitRole.Claimant || Vec2.DistanceSquared(me.Position, u.Position) > range * range) continue;
                 if (HealthShare(u) >= least) continue;
                 least = HealthShare(u);
                 best = i;

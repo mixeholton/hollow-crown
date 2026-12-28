@@ -61,28 +61,24 @@ namespace HollowCrown.Sim.Commands
             switch (command.Type)
             {
                 case CommandType.Move:
-                    if (!command.Point.IsFinite) return false;
-                    unit.Give(UnitOrder.MoveTo(command.Point));
-                    return true;
+                    return command.Point.IsFinite && GiveBodies(unit, command.Body, UnitOrder.MoveTo(command.Point));
 
                 case CommandType.AttackMove:
-                    if (!command.Point.IsFinite) return false;
-                    unit.Give(UnitOrder.AttackMoveTo(command.Point)); // a target is picked in the AI phase, this tick
-                    return true;
+                    return command.Point.IsFinite && GiveBodies(unit, command.Body, UnitOrder.AttackMoveTo(command.Point)); // a target is picked in the AI phase, this tick
 
                 case CommandType.Attack:
                     if (!world.Units.TryGet(command.Target, out Unit? target)) return false;
                     if (target == unit || (target.Team == unit.Team && !Economy.Denying.May(unit, target)) || target.IsDead || target.Hidden.IsActive) return false;
                     if (!world.CanSee(unit.Team, target)) return false; // no clicking into the fog
-                    unit.Give(UnitOrder.AttackUnit(target.Id));
-                    return true;
+                    return GiveBodies(unit, command.Body, UnitOrder.AttackUnit(target.Id));
 
                 case CommandType.Cast:
                     // Only the shape is checked here; whether and when the cast can happen is the casting system's call.
                     // Until it does, the order goes on: a key pressed too soon never stops the unit.
                     if (!AbilitySlots.IsValidSlot(command.Slot) || !command.Point.IsFinite) return false;
-                    if (unit.Abilities[command.Slot].Definition == null) return false;
-                    unit.HeldCast = new HeldCast(UnitOrder.CastAbility(command.Slot, command.Point, command.Target), world.Tick + HeldCast.WaitTicks);
+                    Abilities.AbilityDefinition? ability = unit.Abilities[command.Slot].Definition;
+                    if (ability == null || unit.BodyAt(ability.Body) is not Unit caster) return false;
+                    caster.HeldCast = new HeldCast(UnitOrder.CastAbility(command.Slot, command.Point, command.Target), world.Tick + HeldCast.WaitTicks);
                     return true;
                 case CommandType.Claim:
                     if (unit.Role != UnitRole.Claimant || world.Crown == null || world.Crown.Status != Objectives.CrownStatus.OnGround) return false;
@@ -95,13 +91,36 @@ namespace HollowCrown.Sim.Commands
                     return true;
 
                 case CommandType.Stop:
-                    unit.StopOrders();
-                    return true;
+                    return GiveBodies(unit, command.Body, UnitOrder.None);
 
                 default:
                     // Other command types arrive in later milestones.
                     return false;
             }
+        }
+
+        /// <summary>
+        /// The order for the body named, or for all (<see cref="Command.Body"/>); none is a stop. False if there is no such body.
+        /// All of them on their way to one place keep the side they are on, so that they do not jostle for it.
+        /// </summary>
+        private static bool GiveBodies(Unit unit, int body, UnitOrder order)
+        {
+            if (body < 0 || body > unit.BodyCount) return false;
+            for (int b = 0; b < unit.BodyCount; b++)
+            {
+                if (body != 0 && body != b + 1) continue;
+                Unit one = unit.BodyAt(b)!;
+                if (order.Type == OrderType.None) one.StopOrders();
+                else if (b == 0 || body != 0 || order.Type == OrderType.Attack) one.Give(order);
+                else one.Give(order.Type == OrderType.Move ? UnitOrder.MoveTo(order.Point + Side(unit, one)) : UnitOrder.AttackMoveTo(order.Point + Side(unit, one)));
+            }
+            return true;
+        }
+
+        private static Core.Vec2 Side(Unit first, Unit other)
+        {
+            Core.Vec2 side = other.Position - first.Position;
+            return side.LengthSquared <= BodySystem.Beside * BodySystem.Beside ? side : side.Normalized * BodySystem.Beside;
         }
     }
 }

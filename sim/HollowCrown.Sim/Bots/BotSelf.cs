@@ -18,6 +18,17 @@ namespace HollowCrown.Sim.Bots
         public bool IsReady(long tick) => tick >= ReadyAtTick;
     }
 
+    /// <summary>One more body of a bot's own Claimant: where it is, and what the bot itself told it last.</summary>
+    public struct BotBody
+    {
+        public UnitId Id;
+        public Vec2 Position;
+        /// <summary>Neither in a cast nor kept from one.</summary>
+        public bool HasHands;
+        public UnitOrder Told;
+        public long ToldAtTick;
+    }
+
     /// <summary>
     /// A bot's own Claimant as the bot knows it: a copy, never the unit. On the server it is copied from the live
     /// unit each think; a bot in a client fills it from its snapshots (docs/BLUEPRINT.md §3, Client match view row),
@@ -59,6 +70,22 @@ namespace HollowCrown.Sim.Bots
         public int Notes;
         /// <summary>What the worst of Ambrose's debtors owes him, as a share of the most he lends.</summary>
         public float LentOut;
+
+        /// <summary>Its other bodies, the second first.</summary>
+        public BotBody[] Others { get; } = new BotBody[Unit.MaxBodies - 1];
+        public int OtherCount;
+
+        /// <summary>Whether that is itself, in whichever body.</summary>
+        public bool Is(UnitId id)
+        {
+            for (int i = 0; i < OtherCount; i++) if (Others[i].Id == id) return true;
+            return id == Id;
+        }
+
+        public Vec2 PlaceOf(int body) => body == 0 || body > OtherCount ? Position : Others[body - 1].Position;
+
+        /// <summary>Whether that body could cast now; the first has said so by <see cref="Casting"/> and <see cref="CanCast"/>.</summary>
+        public bool HasHands(int body) => body == 0 || (body <= OtherCount && Others[body - 1].HasHands);
 
         public BotAbility[] Abilities => _abilities;
         /// <summary>Its Regalia by inventory slot; null for an empty slot.</summary>
@@ -103,6 +130,14 @@ namespace HollowCrown.Sim.Bots
                 _abilities[slot] = new BotAbility { Definition = a.Definition, Rank = a.Rank, ReadyAtTick = a.ReadyAtTick };
             }
             for (int s = 0; s < Inventory.Slots; s++) _regalia[s] = unit.Regalia[s];
+            OtherCount = unit.BodyCount - 1;
+            for (int b = 1; b <= OtherCount; b++)
+            {
+                Unit other = unit.BodyAt(b)!;
+                Others[b - 1].Id = other.Id;
+                Others[b - 1].Position = other.Position;
+                Others[b - 1].HasHands = other.CanCast(tick) && !other.Casting.IsActive && !(other.Act.Kind == UnitActKind.Cast && tick < other.Act.BeganAtTick + other.Act.WindupTicks); // drawing the saw with the other is work too
+            }
         }
     }
 }

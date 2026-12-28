@@ -102,7 +102,7 @@ namespace HollowCrown.Sim.Jungle
             if (Hound.Many != null && Hounds(team) >= Hound.ManyFrom) Add(Hound.Many, 1);
             for (int k = 0; k < Gaoler.Boons.Length; k++) Add(Gaoler.Boons[k], Until(team, k) > 0 ? 1 : 0);
             foreach (Unit u in world.Units)
-                if (u.Team == team && u.Role == UnitRole.Claimant) Give(u);
+                if (u.Team == team && u.IsPerson) Give(u);
         }
 
         private void Add(BoonDefinition boon, int times)

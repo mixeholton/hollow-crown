@@ -96,6 +96,7 @@ namespace HollowCrown.Sim.Abilities
 
             long windup = SimInfo.SecondsToTicks(ability.CastTime);
             unit.Act = UnitAct.Cast(order.Slot, tick, windup);
+            if (ability.Together) ShowAll(unit, tick);
             world.Casts.Begin(unit, ability, slot.Rank, point, target, tick, windup);
             if (windup <= 0)
             {
@@ -103,6 +104,19 @@ namespace HollowCrown.Sim.Abilities
                 return;
             }
             unit.Casting.Start(order.Slot, point, target?.Id ?? UnitId.None, windup);
+        }
+
+        /// <summary>The other bodies are seen to do it with the one that casts, unless they are at something of their own.</summary>
+        private static void ShowAll(Unit unit, long tick)
+        {
+            for (int b = 0; b < unit.BodyCount; b++)
+            {
+                Unit other = unit.BodyAt(b)!;
+                if (other == unit || other.Casting.IsActive || !other.CanCast(tick)) continue;
+                other.Act = unit.Act;
+                Vec2 toward = unit.Position - other.Position;
+                if (toward.LengthSquared > 0f) other.Facing = toward.Normalized;
+            }
         }
 
         private static void ContinueWindup(World world, Unit unit, long tick)

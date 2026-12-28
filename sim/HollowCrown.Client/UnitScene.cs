@@ -77,7 +77,7 @@ namespace HollowCrown.Client
             "monster.ember_hound" => 2.2f, "monster.barrow_hound" => 2.2f, "monster.thorn_hound" => 2.2f, "monster.gale_hound" => 2.2f, "monster.moor_hound" => 2.2f,
             "device.watch_candle" => 0.8f, "device.rusty_shackle" => 0.3f, SummonKinds.Rat => 0.45f, SummonKinds.Glass => 1.5f, SummonKinds.Rod => 2.4f, SummonKinds.Grave => 0.6f, SummonKinds.Hawk => 2.6f, SummonKinds.Loaf => 0.35f, SummonKinds.Doll => 0.8f, SummonKinds.Snare => 0.35f,
             "throne" => ThroneHeight,
-            _ => id.StartsWith("claimant.", StringComparison.Ordinal) ? ClaimantHeight : id.StartsWith("bulwark.", StringComparison.Ordinal) ? BulwarkHeight : 1.4f,
+            _ => id.StartsWith("claimant.", StringComparison.Ordinal) || id.StartsWith(Bodies.IdPrefix, StringComparison.Ordinal) ? ClaimantHeight : id.StartsWith("bulwark.", StringComparison.Ordinal) ? BulwarkHeight : 1.4f,
         };
 
         private readonly UnitLook[] _looks;
@@ -88,6 +88,7 @@ namespace HollowCrown.Client
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             var claimants = new Dictionary<string, ClaimantDefinition>(StringComparer.Ordinal);
             for (int i = 0; i < content.Claimants.Count; i++) claimants[content.Claimants[i].Id] = content.Claimants[i];
+            Wire = wire;
             var levies = new HashSet<string>(content.Levies.Ids, StringComparer.Ordinal);
             var monsters = new HashSet<string>(content.Monsters.MonsterIds, StringComparer.Ordinal);
 
@@ -96,7 +97,13 @@ namespace HollowCrown.Client
             for (int i = 1; i < _looks.Length; i++)
             {
                 string id = wire.Archetype(i);
-                if (claimants.TryGetValue(id, out ClaimantDefinition? claimant)) _looks[i] = new UnitLook(UnitKind.Claimant, claimant!.Radius, id, claimant.Sight, size: claimant.Size);
+                ClaimantDefinition? of = claimants.TryGetValue(wire.Archetype(wire.FirstBody(i)), out ClaimantDefinition? whole) ? whole : null;
+                if (wire.Body(i) > 0)
+                {
+                    BodyDefinition body = of!.Bodies!.Others[wire.Body(i) - 1];
+                    _looks[i] = new UnitLook(UnitKind.Claimant, body.Radius, id, of.Sight, size: body.Size);
+                }
+                else if (claimants.TryGetValue(id, out ClaimantDefinition? claimant)) _looks[i] = new UnitLook(UnitKind.Claimant, claimant!.Radius, id, claimant.Sight, size: claimant.Size);
                 else if (levies.Contains(id)) _looks[i] = LevyLook(content.Levies.Get(id));
                 else if (content.Structures.TryGet(id, out var structure)) _looks[i] = new UnitLook(UnitKind.Structure, structure!.Radius, id, structure.Sight);
                 else if (monsters.Contains(id)) _looks[i] = new UnitLook(UnitKind.Monster, content.Monsters.Monster(id).Radius, id, armor: content.Monsters.Monster(id).Armor);
@@ -110,6 +117,7 @@ namespace HollowCrown.Client
         private static UnitLook LevyLook(LevyDefinition d) => new UnitLook(UnitKind.Levy, d.Radius, d.Id, d.Sight, d.Armor, d.ClaimantAttackBonus);
 
         public int Count => _looks.Length;
+        public WireContent Wire { get; }
 
         /// <summary>The look of a wire archetype number; unknown for one out of range.</summary>
         public ref readonly UnitLook this[int archetype] => ref _looks[(uint)archetype < (uint)_looks.Length ? archetype : 0];
@@ -119,6 +127,12 @@ namespace HollowCrown.Client
     public struct SceneUnit
     {
         public UnitId Id;
+        /// <summary>Which body of its Claimant it is: 0 the first, as for all that have only one.</summary>
+        public int Body;
+        /// <summary>The first body of the one this is a body of, itself for all others; none while the first is not in sight.</summary>
+        public UnitId Whole;
+        /// <summary>It is this Claimant, or another body of it.</summary>
+        public readonly bool IsOf(UnitId claimant) => Id == claimant || (Body > 0 && !Whole.IsNone && Whole == claimant);
         public int Archetype;
         public UnitKind Kind;
         public TeamId Team;
@@ -246,8 +260,9 @@ namespace HollowCrown.Client
                 ref readonly UnitView v = ref from![i.Index];
                 ref readonly UnitLook look = ref _looks[v.Archetype];
                 ref SceneUnit u = ref _units[Count++];
-                u.Id = i.Id;
+                u.Id = u.Whole = i.Id;
                 u.Archetype = v.Archetype;
+                u.Body = _looks.Wire.Body(v.Archetype);
                 u.Kind = look.Kind;
                 u.Team = v.Team;
                 u.Radius = look.Radius;
@@ -284,6 +299,7 @@ namespace HollowCrown.Client
                 _shown[slot] = i.Id;
                 _appeared[AppearedCount++] = i.Id;
             }
+            Join();
             _anew = false;
             for (int slot = 0; slot < _shown.Length; slot++)
             {
@@ -295,6 +311,20 @@ namespace HollowCrown.Client
                 }
             }
             for (int i = 0; i < GoneCount; i++) _fell[i] = from != null && from.Fell(_gone[i]);
+        }
+
+        /// <summary>Whose the other bodies are: the wire does not say, but the first was set up just before them.</summary>
+        private void Join()
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                ref SceneUnit u = ref _units[i];
+                if (u.Body == 0) continue;
+                int first = _looks.Wire.FirstBody(u.Archetype), best = -1;
+                for (int k = 0; k < Count; k++)
+                    if (_units[k].Archetype == first && _units[k].Team == u.Team && _units[k].Id.Index < u.Id.Index && (best < 0 || _units[k].Id.Index > _units[best].Id.Index)) best = k;
+                u.Whole = best < 0 ? UnitId.None : _units[best].Id;
+            }
         }
     }
 }

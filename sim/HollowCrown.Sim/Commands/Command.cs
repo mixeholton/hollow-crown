@@ -15,24 +15,30 @@ namespace HollowCrown.Sim.Commands
         public readonly Vec2 Point;
         public readonly UnitId Target;
         public readonly int Slot;
+        /// <summary>
+        /// Whom of a Claimant with several bodies an order is for: 0 all of them, 1 the first, 2 the second, 3 the third. Only a
+        /// move, an attack, an attack-move and a stop have one; which body casts is the ability's to say.
+        /// </summary>
+        public readonly int Body;
 
-        private Command(CommandType type, UnitId unit, Vec2 point, UnitId target, int slot)
+        private Command(CommandType type, UnitId unit, Vec2 point, UnitId target, int slot, int body = 0)
         {
             Type = type;
             Unit = unit;
             Point = point;
             Target = target;
             Slot = slot;
+            Body = body;
         }
 
         /// <summary>Walk to a point on the map.</summary>
-        public static Command Move(UnitId unit, Vec2 point) => new Command(CommandType.Move, unit, point, UnitId.None, 0);
+        public static Command Move(UnitId unit, Vec2 point, int body = 0) => new Command(CommandType.Move, unit, point, UnitId.None, 0, body);
 
         /// <summary>Walk to a point, fighting what comes into attack range on the way (<see cref="AttackMoveSystem"/>).</summary>
-        public static Command AttackMove(UnitId unit, Vec2 point) => new Command(CommandType.AttackMove, unit, point, UnitId.None, 0);
+        public static Command AttackMove(UnitId unit, Vec2 point, int body = 0) => new Command(CommandType.AttackMove, unit, point, UnitId.None, 0, body);
 
         /// <summary>Auto-attack a unit, walking into range first.</summary>
-        public static Command Attack(UnitId unit, UnitId target) => new Command(CommandType.Attack, unit, Vec2.Zero, target, 0);
+        public static Command Attack(UnitId unit, UnitId target, int body = 0) => new Command(CommandType.Attack, unit, Vec2.Zero, target, 0, body);
 
         /// <summary>
         /// Cast the ability in <paramref name="slot"/>, aimed at <paramref name="point"/> (Point and Direction abilities)
@@ -72,14 +78,17 @@ namespace HollowCrown.Sim.Commands
         public static Command Ping(UnitId unit, Vec2 at, PingKind kind) => new Command(CommandType.Ping, unit, at, UnitId.None, (int)kind);
 
         /// <summary>Drop the current order and stand still.</summary>
-        public static Command Stop(UnitId unit) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0);
+        public static Command Stop(UnitId unit, int body = 0) => new Command(CommandType.Stop, unit, Vec2.Zero, UnitId.None, 0, body);
 
         /// <summary>
         /// Any command from its parts, exactly as stored: for replays and network decoders, which must give back what
         /// was recorded or sent. The world checks every command when it runs, so a nonsense one is refused there.
         /// </summary>
-        public static Command FromParts(CommandType type, UnitId unit, Vec2 point, UnitId target, int slot) =>
-            new Command(type, unit, point, target, slot);
+        public static Command FromParts(CommandType type, UnitId unit, Vec2 point, UnitId target, int slot, int body = 0) =>
+            new Command(type, unit, point, target, slot, body);
+
+        /// <summary>Whether orders of this kind say which body they are for.</summary>
+        public static bool NamesABody(CommandType type) => type == CommandType.Move || type == CommandType.Stop || type == CommandType.AttackMove || type == CommandType.Attack;
 
         public override string ToString() => $"{Type} {Unit} {Point}";
     }

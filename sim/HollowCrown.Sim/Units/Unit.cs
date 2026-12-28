@@ -10,7 +10,7 @@ namespace HollowCrown.Sim.Units
     /// for all of them; they differ by data and by the parts they carry (docs/BLUEPRINT.md §2.4).
     /// Instances are owned and recycled by <see cref="UnitPool"/>; never create or keep them elsewhere.
     /// </summary>
-    public sealed class Unit
+    public sealed partial class Unit
     {
         private static readonly Vec2 DefaultFacing = new Vec2(0f, 1f);
 
@@ -23,10 +23,10 @@ namespace HollowCrown.Sim.Units
         public bool IsAlive { get; private set; }
 
         /// <summary>Killed and not yet respawned. Dead units cannot act and cannot be targeted.</summary>
-        public bool IsDead { get; internal set; }
+        public bool IsDead { get => _whole._isDead; internal set => _whole._isDead = value; }
 
         /// <summary>Who dealt the killing blow (None for no one); kept until respawn.</summary>
-        public UnitId Killer { get; internal set; }
+        public UnitId Killer { get => _whole._killer; internal set => _whole._killer = value; }
 
         /// <summary>The last enemy that damaged this unit (shields count), and when. For call-for-help and aggro rules.</summary>
         public UnitId LastAttacker { get; internal set; }
@@ -56,7 +56,7 @@ namespace HollowCrown.Sim.Units
         public UnitRole Role { get; set; }
 
         /// <summary>A Claimant's seat in <see cref="Scoring.MatchScore"/>, which hands it out; <see cref="Scoring.MatchScore.NoSeat"/> for everyone else.</summary>
-        public int Seat { get; internal set; } = Scoring.MatchScore.NoSeat;
+        public int Seat { get => _whole._seat; internal set => _whole._seat = value; }
 
         /// <summary>Where a Claimant returns after death.</summary>
         public Vec2 RespawnPoint { get; set; }
@@ -65,16 +65,16 @@ namespace HollowCrown.Sim.Units
         public bool DeathProcessed { get; internal set; }
 
         /// <summary>Gold, spent on Regalia (M3).</summary>
-        public int Gold { get; internal set; }
+        public int Gold { get => _whole._gold; internal set => _whole._gold = value; }
 
         /// <summary>Total experience earned; the level follows from it (Claimants only).</summary>
-        public float Experience { get; internal set; }
+        public float Experience { get => _whole._experience; internal set => _whole._experience = value; }
 
         /// <summary>The role a Claimant plays now: its own at first, then whichever it takes at the shop.</summary>
-        public Claimants.ClaimantRole Calling { get; internal set; }
+        public Claimants.ClaimantRole Calling { get => _whole._calling; internal set => _whole._calling = value; }
 
         /// <summary>Unspent points for raising ability ranks.</summary>
-        public int SkillPoints { get; set; }
+        public int SkillPoints { get => _whole._skillPoints; set => _whole._skillPoints = value; }
 
         /// <summary>Gold paid to the Claimant who kills this unit.</summary>
         public int GoldBounty { get; set; }
@@ -265,7 +265,7 @@ namespace HollowCrown.Sim.Units
         }
 
         /// <summary>The Claimant's Regalia (six slots); empty for everyone else.</summary>
-        public Items.Inventory Regalia { get; } = new Items.Inventory();
+        public Items.Inventory Regalia => _whole._regalia;
 
         /// <summary>True while this unit carries the Crowned team's aura modifiers.</summary>
         public bool HasCrownAura { get; internal set; }
@@ -274,7 +274,7 @@ namespace HollowCrown.Sim.Units
         public float ExperienceBounty { get; set; }
 
         /// <summary>Tick on which a dead Claimant comes back; 0 while alive.</summary>
-        public long RespawnAtTick { get; internal set; }
+        public long RespawnAtTick { get => _whole._respawnAtTick; internal set => _whole._respawnAtTick = value; }
 
         /// <summary>Centre on the map plane, in metres.</summary>
         public Vec2 Position
@@ -294,22 +294,22 @@ namespace HollowCrown.Sim.Units
         public Vec2 Facing { get; set; }
 
         /// <summary>Health, damage, speed and every other number; see <see cref="UnitStats"/>.</summary>
-        public UnitStats Stats { get; } = new UnitStats(MaxModifiers);
+        public UnitStats Stats => _whole._stats;
 
         /// <summary>Current health; between 0 and the MaxHealth stat. Changed only by the combat service and healing.</summary>
-        public float Health { get; internal set; }
+        public float Health { get => _whole._health; internal set => _whole._health = value; }
 
         /// <summary>Temporary extra health that damage uses up first.</summary>
-        public ShieldList Shields { get; } = new ShieldList();
+        public ShieldList Shields => _whole._shields;
 
         /// <summary>Auto-attack wind-up and cooldown.</summary>
         public AutoAttack AutoAttack { get; } = new AutoAttack();
 
         /// <summary>Mana or energy for ability costs; between 0 and the MaxResource stat.</summary>
-        public float Resource { get; internal set; }
+        public float Resource { get => _whole._resource; internal set => _whole._resource = value; }
 
         /// <summary>The unit's abilities, ranks and cooldowns.</summary>
-        public AbilitySlots Abilities { get; } = new AbilitySlots();
+        public AbilitySlots Abilities => _whole._abilities;
 
         /// <summary>Ability wind-up in progress, if any.</summary>
         public CastState Casting { get; } = new CastState();
@@ -364,7 +364,11 @@ namespace HollowCrown.Sim.Units
         private readonly UnitPool _pool;
         private Vec2 _position;
 
-        internal Unit(UnitPool pool) => _pool = pool;
+        internal Unit(UnitPool pool)
+        {
+            _pool = pool;
+            _whole = this;
+        }
 
         /// <summary>
         /// The how-manieth unit of its team this is (1 for the first spawned). Both teams spawn their Claimants,
@@ -381,6 +385,7 @@ namespace HollowCrown.Sim.Units
 
         internal void Activate(UnitId id, TeamId team, Vec2 position, float radius, int teamSerial)
         {
+            StandAlone();
             Id = id;
             Team = team;
             TeamSerial = teamSerial;
@@ -405,6 +410,7 @@ namespace HollowCrown.Sim.Units
 
         internal void Deactivate()
         {
+            StandAlone(); // first: what is cleared below must be its own
             IsAlive = false;
             Team = TeamId.Neutral;
             Position = Vec2.Zero;

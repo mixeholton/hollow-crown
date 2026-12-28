@@ -40,12 +40,17 @@ namespace HollowCrown.Sim.Economy
 
             foreach (Unit unit in world.Units)
             {
+                if (unit.IsOther)
+                {
+                    if (Shown(world, unit)) world.Score.Show(unit);
+                    continue; // paid, mended and grown in the first body
+                }
                 if (unit.Role == UnitRole.Claimant)
                 {
                     RegaliaGrowth.Tick(unit, world.Tick);
                     Draughts.Tick(unit, world.Tick);
                     if (unit.Regalia.Trades is { Count: > 0 } trades && world.Shop?.CanShop(unit) != true) trades.Forget();
-                    if (world.CanSee(unit.Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1, unit)) world.Score.Show(unit);
+                    if (Shown(world, unit)) world.Score.Show(unit);
                 }
                 if (unit.IsDead)
                 {
@@ -55,6 +60,8 @@ namespace HollowCrown.Sim.Economy
                 Regenerate(unit);
             }
         }
+
+        private static bool Shown(World world, Unit unit) => world.CanSee(unit.Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1, unit);
 
         /// <summary>Adds experience and applies any level-ups it earns. Claimants and anyone else alike.</summary>
         public static void GrantExperience(Unit unit, float amount)
@@ -134,8 +141,7 @@ namespace HollowCrown.Sim.Economy
 
         /// <summary>A living Claimant of the team near the body, or the killer wherever it is.</summary>
         private static bool Shares(Unit unit, Unit victim, TeamId team, Unit? killer) =>
-            unit.Role == UnitRole.Claimant && !unit.IsDead && unit.Team == team &&
-            (unit == killer || Core.Vec2.DistanceSquared(unit.Position, victim.Position) <= Progression.ExperienceShareRange * Progression.ExperienceShareRange);
+            unit.IsPerson && !unit.IsDead && unit.Team == team && (unit == killer?.Whole || unit.IsNear(victim.Position, Progression.ExperienceShareRange));
 
         private static void LevelUp(Unit unit)
         {

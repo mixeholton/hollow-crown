@@ -79,7 +79,7 @@ public class ChooseListTests
         Ask("Giant");
         Assert.That((List.Count, List.Groups.Count, List.Says), Is.EqualTo((0, 0, "Nobody is like that")));
         Ask("Small", "Easy", "Support", "Solo");
-        Assert.That(Names, Is.EqualTo("Brakka Tobias Wilmot Ursel"));
+        Assert.That(Names, Is.EqualTo("Brakka Odo and Fen Tobias Wilmot Ursel"));
         Ask("Giant");
         Assert.That((List.Count, List.IsNarrowed), Is.EqualTo((_page.Count, false)), "asked for no longer");
     }
@@ -90,7 +90,7 @@ public class ChooseListTests
         Ask("Human");
         Assert.That(Names, Does.Contain("Tamsin").And.Contain("Tobias").And.Contain("Osric").And.Not.Contain("Lambert").And.Not.Contain("Griselda"));
         Ask("Human", "Dwarf");
-        Assert.That(Names, Is.EqualTo("Aldous Lambert Tamsin"));
+        Assert.That(Names, Is.EqualTo("Odo and Fen Aldous Lambert Tamsin"));
     }
 
     [TestCase("nell", "Nell")]

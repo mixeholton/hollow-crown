@@ -35,6 +35,8 @@ namespace HollowCrown.Client
             ["trait.roll"] = (0xA88A5E, "own9 O 62 48 34|own5 M62 16 L62 80|own5 M30 48 L94 48|deep O 62 48 9|pale4 M0 30 L22 30|pale4 M-2 48 L18 48|pale4 M0 66 L22 66|fire4 M6 94 L94 94"),
             // Osmund: into the back
             ["trait.backs"] = (0xA6805A, "own @cloak 40 52 96 0|deep3 M40 22 L40 84|fire @burst 52 48 34 0|pale @knife 76 32 66 235"),
+            // The Sawyers: a tall one and a short one, and one saw
+            ["trait.bodies"] = (0xB9A27A, "own O 20 20 12|own M6 78 Q4 34 20 34 Q36 34 34 78 Z|deep O 82 42 10|deep M70 84 Q68 54 82 54 Q96 54 94 84 Z|pale M14 58 L88 64 L88 72 L82 80 L76 71 L69 79 L62 70 L55 78 L48 69 L41 77 L34 68 L27 76 L20 67 L14 70 Z"),
             // Ursel: two that make a third
             ["trait.pairs"] = (0xD0A45C, "own O 26 28 20|deep O 74 28 20|pale5 M34 50 L44 64|pale5 M66 50 L56 64|own O 50 82 17|fire @flame 50 80 22 0"),
         };

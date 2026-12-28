@@ -243,6 +243,10 @@ namespace HollowCrown.Client
             ["ursel.spitting_pan"] = 0xE8C27C,
             ["ursel.broth"] = 0xC8A464,
             ["ursel.everything_on_the_stove"] = 0xF0AC54,
+            ["odo.crosscut"] = 0xC6CCC8,
+            ["odo.wedge"] = 0xD2A868,
+            ["odo.change_ends"] = 0xB4BE94,
+            ["odo.timber"] = 0xA88452,
         };
     }
 }

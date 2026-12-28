@@ -32,7 +32,7 @@ namespace HollowCrown.Client
             for (int seat = 0; seat < newest.Score.SeatCount; seat++)
             {
                 ref readonly SeatView s = ref newest.Score.Seat(seat);
-                _all.Add((_looks[s.Archetype].Id, s.Team));
+                for (int i = 0; i < _looks.Count; i++) if (_looks.Wire.FirstBody(i) == s.Archetype) _all.Add((_looks[i].Id, s.Team)); // it, and its other bodies
             }
             for (int i = 0; i < _looks.Count; i++)
             {

@@ -20,11 +20,13 @@ namespace HollowCrown.Client
         public float Strike;
         /// <summary>No lightning but Isolde's thread between two she has tied: at the height of a waist, and it strikes nobody.</summary>
         public bool IsThread;
+        /// <summary>The long saw between two bodies of one Claimant: always there, and it strikes when they draw it.</summary>
+        public bool IsSaw;
     }
 
     /// <summary>
-    /// The threads between those Isolde has tied, and the lines between Emeric and his rods, and from rod to rod (<see cref="ArcEffect"/>), from the units drawn: both
-    /// sides see where not to stand. The wire does not say whose a rod is: of two Emerics on one side each is drawn with
+    /// The threads between those Isolde has tied, and the lines between Emeric and his rods, and from rod to rod (<see cref="ArcEffect"/>), and the saw
+    /// between the Sawyers, from the units drawn: both sides see where not to stand. The wire does not say whose a rod is: of two Emerics on one side each is drawn with
     /// both's. No allocation after construction.
     /// </summary>
     public sealed class ArcScene
@@ -38,6 +40,8 @@ namespace HollowCrown.Client
         private readonly ArcEffect?[] _arcs;
         private readonly bool[] _throws;
         private readonly ArcEffect? _arc;
+        /// <summary>By the archetype of a first body: what runs between it and the others, of its first ability that has such; or null.</summary>
+        private readonly ArcEffect?[] _saws;
         private readonly SceneArc[] _lines = new SceneArc[MaxArcs];
         private readonly Vec2[] _ends = new Vec2[ArcEffect.MostEnds];
 
@@ -47,6 +51,7 @@ namespace HollowCrown.Client
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             _arcs = new ArcEffect?[wire.AbilityCount];
             _throws = new bool[wire.ArchetypeCount];
+            _saws = new ArcEffect?[wire.ArchetypeCount];
             for (int i = 1; i < _throws.Length; i++)
                 if (wire.Archetype(i) == SummonKinds.Rod) _rod = i;
             for (int c = 0; c < content.Claimants.Count; c++)
@@ -56,8 +61,10 @@ namespace HollowCrown.Client
                     foreach (IEffect effect in claimant.Kit(k).Effects)
                         if (effect is ArcEffect arc)
                         {
-                            _arc = _arcs[wire.AbilityIndex(claimant.Kit(k).Id)] = arc;
-                            _throws[wire.ArchetypeIndex(claimant.Id)] = true;
+                            _arcs[wire.AbilityIndex(claimant.Kit(k).Id)] = arc;
+                            int who = wire.ArchetypeIndex(claimant.Id);
+                            if (arc.Between == ArcEnds.Bodies) _saws[who] ??= arc;
+                            else (_arc, _throws[who]) = (arc, true);
                         }
             }
         }
@@ -82,8 +89,27 @@ namespace HollowCrown.Client
             if (marks == null) throw new ArgumentNullException(nameof(marks));
             Count = 0;
             Threads(units, marks);
+            Saws(units, casts);
             if (_arc == null) return;
-            for (TeamId team = TeamId.Team1; team <= TeamId.Team2; team++) Lines(units, team, StrikeOf(casts, team));
+            for (TeamId team = TeamId.Team1; team <= TeamId.Team2; team++) Lines(units, team, StrikeOf(casts, team, ArcEnds.Rods, out _));
+        }
+
+        /// <summary>From every body to every other of the same Claimant.</summary>
+        private void Saws(UnitScene units, CastScene casts)
+        {
+            for (int i = 0; i < units.Count; i++)
+            {
+                ref readonly SceneUnit u = ref units[i];
+                if (u.Body == 0 || u.Whole.IsNone || u.Dead || u.Hidden) continue;
+                ArcEffect? saw = _saws[units.Looks.Wire.FirstBody(u.Archetype)];
+                if (saw == null) continue;
+                float strike = StrikeOf(casts, u.Team, ArcEnds.Bodies, out ArcEffect? drawn);
+                for (int k = 0; k < units.Count && Count < MaxArcs; k++)
+                {
+                    if (units[k].Body >= u.Body || units[k].Whole != u.Whole || units[k].Kind != UnitKind.Claimant) continue;
+                    _lines[Count++] = new SceneArc { Team = u.Team, From = units[k].Position, To = u.Position, Width = (drawn ?? saw).Width, Strike = strike, IsSaw = true };
+                }
+            }
         }
 
         private void Threads(UnitScene units, MarksScene marks)
@@ -117,13 +143,16 @@ namespace HollowCrown.Client
             return false;
         }
 
-        private float StrikeOf(CastScene casts, TeamId team)
+        private float StrikeOf(CastScene casts, TeamId team, ArcEnds between, out ArcEffect? by)
         {
             float strike = 0f;
+            by = null;
             for (int i = 0; i < casts.Count; i++)
             {
                 ref readonly SceneCast c = ref casts[i];
-                if (c.Team == team && c.Age >= 0f && _arcs[c.Ability] != null) strike = Math.Max(strike, 1f - c.Age / CastScene.BurstSeconds);
+                if (c.Team != team || c.Age < 0f || !(_arcs[c.Ability] is ArcEffect arc) || arc.Between != between || 1f - c.Age / CastScene.BurstSeconds <= strike) continue;
+                strike = 1f - c.Age / CastScene.BurstSeconds;
+                by = arc;
             }
             return strike;
         }

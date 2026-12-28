@@ -158,7 +158,13 @@ namespace HollowCrown.Tests
         public void Every_unit_with_clips_is_in_the_content()
         {
             GameContent content = ContentSource.Load();
-            foreach (string id in Ids) Assert.That(content.Claimants.Get(id), Is.Not.Null);
+            var all = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < content.Claimants.Count; i++)
+            {
+                all.Add(content.Claimants[i].Id);
+                if (content.Claimants[i].Bodies != null) foreach (HollowCrown.Sim.Claimants.BodyDefinition other in content.Claimants[i].Bodies!.Others) all.Add(other.Id);
+            }
+            Assert.That(Ids, Is.EquivalentTo(all), "each of its bodies too");
         }
 
         /// <summary>A fallen one lies: the pose follows the time asked for, forwards and back again.</summary>

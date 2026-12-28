@@ -9,7 +9,8 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// Isolde's threads, pale and at the height of a waist, and the lines between Emeric's rods (<see cref="ArcScene"/>) on the ground, as wide as they strike: faint in his side's
-    /// colour while they wait, and white hot for a moment as the lightning runs.
+    /// colour while they wait, and white hot for a moment as the lightning runs. The Sawyers' saw too: its blade at the height of
+    /// a waist, and on the ground under it how wide it cuts.
     /// </summary>
     public sealed class ArcsView : IDisposable
     {
@@ -18,7 +19,11 @@ namespace HollowCrown.View
         public const float Edge = 0.05f, Fill = 0.35f;
         /// <summary>Metres over the ground.</summary>
         public const float ThreadLift = 1f;
-        private static readonly Color Thread = PalaceProps.Hex(0xF2E6C4), Lightning = PalaceProps.Hex(0xE6E9FF);
+        /// <summary>Metres wide as it is seen, and how far from each body it begins: at the hands.</summary>
+        public const float BladeWidth = 0.22f, Hands = 0.5f;
+        /// <summary>Nearer to each other than this they stand side by side, and what each holds of it is all there is to see.</summary>
+        public const float Apart = 1.5f;
+        private static readonly Color Thread = PalaceProps.Hex(0xF2E6C4), Lightning = PalaceProps.Hex(0xE6E9FF), Steel = PalaceProps.Hex(0xAEB4B6);
 
         private readonly GreyboxMaterials _colours;
         private readonly Material _source;
@@ -56,6 +61,11 @@ namespace HollowCrown.View
                     continue;
                 }
                 if (shown == _lines.Count) _lines.Add(new AimView.Shape("Arc", Root.transform, _mesh, _source, Edge, Fill));
+                if (a.IsSaw && length > Apart)
+                {
+                    if (tied == _threads.Count) _threads.Add(new AimView.Shape("Thread", Root.transform, _mesh, _source, 0f, 1f));
+                    _threads[tied++].Show(a.From + way * 0.5f, way * (1f / length), length * 0.5f - Hands, BladeWidth * 0.5f, 0f, Color.Lerp(Steel, Color.white, a.Strike), ThreadLift);
+                }
                 Color colour = Color.Lerp(_colours.SideColour(a.Team), Lightning, a.Strike);
                 colour.a = Mathf.Lerp(WaitingAlpha, StrikingAlpha, a.Strike);
                 _lines[shown++].Show(a.From + way * 0.5f, way * (1f / length), length * 0.5f, a.Width * 0.5f, 0f, colour, TowersView.Lift);

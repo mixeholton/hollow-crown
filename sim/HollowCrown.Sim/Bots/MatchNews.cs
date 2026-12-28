@@ -208,7 +208,7 @@ namespace HollowCrown.Sim.Bots
             UpdateBulwarks(world);
             _alive[0] = _alive[1] = _alive[2] = 0;
             foreach (Unit u in world.Units)
-                if (u.Role == UnitRole.Claimant && !u.IsDead) _alive[(int)u.Team]++;
+                if (u.IsPerson && !u.IsDead) _alive[(int)u.Team]++;
             Boons(TeamId.Team1).Read(world.Boons, TeamId.Team1);
             Boons(TeamId.Team2).Read(world.Boons, TeamId.Team2);
 

@@ -16,6 +16,7 @@ namespace HollowCrown.Sim.Abilities
             float amount = Amount.At(ctx.Rank) + Scaling.From(ctx.Caster.Stats);
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects, targets);
+            EffectTargets.Once(targets);
             foreach (Unit target in targets)
                 ctx.World.Combat.Heal(ctx.Caster, target, amount);
         }

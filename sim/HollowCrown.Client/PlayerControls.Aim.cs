@@ -1,7 +1,9 @@
 using System;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Core;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Stats;
+using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Client
 {
@@ -35,7 +37,7 @@ namespace HollowCrown.Client
         {
             if (scene == null) throw new ArgumentNullException(nameof(scene));
             if (hud == null) throw new ArgumentNullException(nameof(hud));
-            int mine = scene.Find(Me);
+            int mine = Caster(scene, Ability(Aiming));
             if (mine < 0 || scene[mine].Dead || !onGround || !ground.IsFinite) return default;
             Vec2 self = scene[mine].Position;
             if (AimingAttackMove) return new AimPicture { State = AimState.Ready, From = self, Centre = ground, Radius = AttackMoveSpot };
@@ -53,5 +55,15 @@ namespace HollowCrown.Client
             if (hud.Ability(Aiming).State != AbilityState.Ready) picture.State = AimState.NotNow;
             return picture;
         }
+
+        /// <summary>The own Levy under the pointer that may be denied (<see cref="Denying"/>), by its place in the scene; −1 for none.</summary>
+        private int Deniable(UnitScene scene, Vec2 ground, Vec2 lean)
+        {
+            int at = Pointing.At(scene, ground, lean, Team, TargetFilter.Ally, Me);
+            return at >= 0 && scene[at].Kind == UnitKind.Levy && scene[at].Health <= Denying.Below ? at : -1;
+        }
+
+        private bool Dies(UnitScene scene, int at, Func<StatId, float>? mine) =>
+            mine != null && LastHit.Kills(in scene[at], in scene.Looks[scene[at].Archetype], mine, _share);
     }
 }

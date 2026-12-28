@@ -176,6 +176,19 @@ public class CrownTests
     }
 
     [Test]
+    public void A_blow_on_another_body_breaks_the_channel()
+    {
+        RunTo(Ticks(1));
+        Unit odo = global::HollowCrown.Sim.Claimants.ClaimantSetup.Spawn(_world, Claimants.ClaimantCatalogueTests.Roster().Get("claimant.odo"), TeamId.Team1, Crown.Dais + V(-1, 0));
+        ClaimFromHere(odo);
+        Run(45);
+        Assert.That(odo.Order.Type, Is.EqualTo(OrderType.Claim));
+        _world.Combat.Deal(Claimant(TeamId.Team2, Crown.Dais + V(8, 8)), odo.BodyAt(1)!, DamageType.Physical, 5f);
+        _match.Step();
+        Assert.That(odo.Order.Type, Is.EqualTo(OrderType.None));
+    }
+
+    [Test]
     public void Damage_a_stun_or_a_new_order_breaks_the_channel()
     {
         RunTo(Ticks(1));

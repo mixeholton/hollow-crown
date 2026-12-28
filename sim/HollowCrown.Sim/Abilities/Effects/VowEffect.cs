@@ -55,7 +55,7 @@ namespace HollowCrown.Sim.Abilities
             for (int i = 0; i < near.Count; i++)
             {
                 Unit u = near[i];
-                if (u == first || u.Role != UnitRole.Claimant || !EffectTargets.Matches(first.Team, u, Affects.Allies)) continue;
+                if (u.Whole == first.Whole || u.Role != UnitRole.Claimant || !EffectTargets.Matches(first.Team, u, Affects.Allies)) continue;
                 float d = Vec2.DistanceSquared(u.Position, first.Position);
                 if (d < bestDistance)
                 {

@@ -7,15 +7,20 @@ using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Summons
 {
+    /// <summary>What an arc runs between, besides its caster.</summary>
+    public enum ArcEnds : byte { Rods, Bodies }
+
     /// <summary>
     /// <c>{ "type": "Arc", "reach": 9, "width": 1, "onHit": [ … ] }</c>. Lightning runs in straight lines between the caster
     /// and his rods, every two of them no further than <see cref="Reach"/> apart. An enemy on any of the lines is struck once.
+    /// With <c>"between": "Bodies"</c> the ends are a Claimant's bodies: the Sawyers' saw.
     /// </summary>
     public sealed class ArcEffect : IEffect
     {
         /// <summary>The caster and his rods.</summary>
         public const int MostEnds = 8;
 
+        public ArcEnds Between { get; private set; }
         public RankedValue Reach { get; private set; }
         public float Width { get; private set; }
         public IEffect[] OnHit { get; private set; } = Array.Empty<IEffect>();
@@ -27,7 +32,7 @@ namespace HollowCrown.Sim.Summons
             int count = 1;
             ends[0] = ctx.Caster.Position;
             foreach (Unit unit in world.Units)
-                if (count < MostEnds && unit.Summon.Kind == SummonKind.Rod && unit.Summon.Owner == ctx.Caster.Id && !unit.IsDead) ends[count++] = unit.Position;
+                if (count < MostEnds && !unit.IsDead && IsEnd(unit, ctx.Caster)) ends[count++] = unit.Position;
 
             List<Unit> near = world.ArcBuffer, struck = world.StruckBuffer;
             struck.Clear();
@@ -46,6 +51,8 @@ namespace HollowCrown.Sim.Summons
                 for (int e = 0; e < OnHit.Length; e++) OnHit[e].Apply(hit);
             }
         }
+
+        private bool IsEnd(Unit unit, Unit caster) => Between == ArcEnds.Bodies ? unit.Whole == caster.Whole && unit != caster : unit.Summon.Kind == SummonKind.Rod && unit.Summon.Owner == caster.Id;
 
         /// <summary>Whether somebody at <paramref name="at"/> stands on one of the lines between these ends: for whoever has to judge it beforehand.</summary>
         public bool Crosses(ReadOnlySpan<Vec2> ends, int rank, Vec2 at, float radius)
@@ -67,6 +74,7 @@ namespace HollowCrown.Sim.Summons
         {
             var effect = new ArcEffect
             {
+                Between = r.OptionalEnum("between", ArcEnds.Rods),
                 Reach = r.RequireRanked("reach"),
                 Width = r.RequireFloat("width"),
                 OnHit = registry.ParseList(r, "onHit"),

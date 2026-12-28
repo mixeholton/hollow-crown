@@ -1513,6 +1513,21 @@ In this order, because each step carries the next:
    |---|---|---|
    | **Ursel, the Cook** | Mid mage, a giant, hard | Q is fire, W is fat, E is salt, and any two of them make a dish: a flame that goes through three, slippery ground, a friend packed in salt; fat in the fire burns on, a spitting pan throws back whoever is close, broth mends all around her. Her great ability burns a place and makes all the dishes ready again (`Refresh`). Counter-play is to be on her before the second key. |
 
+4. *Several bodies* (done 2026-12-28, protocol 34). `"bodies"` in the content: what the first is called, what share of the attack
+   damage a blow of one does, how far they may part, and one or two others with a name, a radius and a size. Every body is a
+   unit of its own: it stands, walks, strikes, casts, is seen, slowed and stunned by itself. What makes the person is there
+   once, in the first body, and the others look it up there (`Unit.Whole`): health, shields, mana, level and stats, abilities,
+   gold, Regalia, the seat, and whether they live. So nothing has to be kept in step; what strikes both strikes the one twice,
+   and what helps in a circle helps once. Whoever counts Claimants counts `IsPerson`. An order says for which body it is, 0 for
+   all; which body casts is written in the ability. One too far off comes back whatever it was told (`BodySystem`), and one
+   left behind by a recall or a passage is beside the first at once. The player leads both at first; C goes from one to the
+   other and X back to both, a pale ring lies round the feet of those led, and a locked camera keeps to them. Bots lead them
+   apart only to stand the second behind whom they fight. The first who has them:
+
+   | Claimant | Role | Signature mechanic |
+   |---|---|---|
+   | **Odo and Fen, the Sawyers** | Solo fighter, a giant and a dwarf, hard | One long saw with a man at each end, and one health between them. Drawn, it cuts whoever stands on the line from the one to the other (`Arc` between bodies). The dwarf splits a wedge into the ground, they change ends in a blink, and at last the tree comes down along the line and lies there as a wall. Counter-play is not to stand between them, and that both can be struck. |
+
    Bots light her stove once half of what she has learned is still to wait for, more than 1.5 s each (`Bots/BotSkills.Crafts`).
 4. *Several bodies under one player.* All sixteen values of the command's four bits are in use, so an order to one body needs
    a wider command and a new protocol number. Bots have to be able to play them too.

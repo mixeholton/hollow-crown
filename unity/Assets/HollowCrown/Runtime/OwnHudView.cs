@@ -116,6 +116,7 @@ namespace HollowCrown.View
                 row.Add((_abilities[s] = new AbilityButton(keys.FindAction(ControlBindings.Ability(s), true), s < DeviceCatalogue.FirstSlot ? ButtonSize : CarriedSize, s >= SpellCatalogue.FirstSlot)).Root);
 
             _pairs = PairButtons.Add(middle, _abilities, keys);
+            Bodies = new BodiesRow(middle, keys);
 
             VisualElement health = Bar(24, 5);
             HealthFill = Fill(health, HealthColour);
@@ -184,6 +185,8 @@ namespace HollowCrown.View
         public AbilityButton Ability(int slot) => _abilities[slot];
         /// <summary>Under the abilities, for whoever has them: what two keys make.</summary>
         public VisualElement Pairs => _pairs;
+        /// <summary>Under the abilities, for whoever has several: which of its bodies the clicks are for.</summary>
+        public BodiesRow Bodies { get; }
         public PictureElement Regalia(int slot) => _regalia[slot];
         /// <summary>On a piece that grows: how often it has.</summary>
         public Label Grown(int slot) => _grown[slot];
@@ -289,6 +292,7 @@ namespace HollowCrown.View
             if (hud.Why.Count != _whys && hud.Why.Slot >= 0) _abilities[hud.Why.Slot].Shake(now);
             _whys = hud.Why.Count;
             Abilities(hud, now);
+            Bodies.Apply(hud);
             for (int i = 0; i < _regalia.Length; i++)
             {
                 RegaliaDefinition? piece = hud.Regalia(i);

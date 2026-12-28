@@ -35,7 +35,7 @@ public class UnitSceneTests
         Assert.That(looks[wire.ArchetypeCount].Kind, Is.EqualTo(UnitKind.Unknown));
 
         var kinds = Enumerable.Range(1, wire.ArchetypeCount - 1).GroupBy(i => looks[i].Kind).ToDictionary(g => g.Key, g => g.Count());
-        Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.EqualTo(content.Claimants.Count));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.EqualTo(content.Claimants.Count + 1), "and Odo's other half");
         Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.EqualTo(content.Levies.Ids.Count + 1), "Maud's rat is as small a thing");
         Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.EqualTo(content.Structures.Ids.Count));
         Assert.That(kinds.GetValueOrDefault(UnitKind.Monster), Is.EqualTo(content.Monsters.MonsterIds.Count));
@@ -49,6 +49,13 @@ public class UnitSceneTests
             if (SummonKinds.Of(look.Id) is SummonKind summon && summon != SummonKind.None)
             {
                 Assert.That((look.Radius, look.Sight), Is.EqualTo((SummonKinds.Radius(summon), 0f)), look.Id);
+                continue;
+            }
+            if (wire.Body(i) > 0)
+            {
+                Sim.Claimants.ClaimantDefinition whose = content.Claimants.Get(wire.Archetype(wire.FirstBody(i)));
+                Sim.Claimants.BodyDefinition body = whose.Bodies!.Others[wire.Body(i) - 1];
+                Assert.That((look.Id, look.Radius, look.Size, look.Sight), Is.EqualTo((body.Id, body.Radius, body.Size, whose.Sight)));
                 continue;
             }
             float radius = look.Kind switch

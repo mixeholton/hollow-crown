@@ -140,7 +140,7 @@ namespace HollowCrown.Client
         private void Look(in SceneUnit u, int health, UnitId own, bool quiet)
         {
             ref Known k = ref _known[u.Id.Index];
-            bool mine = u.Id == own;
+            bool mine = u.IsOf(own);
             if (k.Id != u.Id || quiet)
                 k = new Known { Id = u.Id, Health = health, Dead = u.Dead, Position = u.Position, BlowAt = BlowAt(in u), Struck = u.Act != ActKind.Attack || u.ActAge >= u.ActWindup };
             else
@@ -220,8 +220,8 @@ namespace HollowCrown.Client
             {
                 ref readonly CastView c = ref newest.Cast(i);
                 int by = units.Find(c.Source);
-                bool mine = !c.Source.IsNone && c.Source == own, foe = c.Team != newest.Team;
-                bool atMe = foe && me >= 0 && !units[me].Dead && AimsAt(in c, in units[me]);
+                bool mine = !c.Source.IsNone && (c.Source == own || (by >= 0 && units[by].IsOf(own))), foe = c.Team != newest.Team;
+                bool atMe = foe && me >= 0 && !units[me].Dead && AimsAtAny(in c, units, own);
                 if (c.Windup > 0 && c.Tick > before && c.Tick <= _now)
                 {
                     if (by >= 0) At(_book.OfWindup(units[by].Archetype), mine ? SoundRank.Mine : SoundRank.Ally, units[by].Position, mine ? 1f : 0.8f);
@@ -233,6 +233,12 @@ namespace HollowCrown.Client
                 At(_book.OfAbility(c.Ability), rank, mine && me >= 0 && _looks[c.Ability].OnSelf ? units[me].Position : c.At, rank == SoundRank.Ally ? 0.75f : 1f);
                 if (atMe) _foughtAt = _now;
             }
+        }
+
+        private bool AimsAtAny(in CastView c, UnitScene units, UnitId own)
+        {
+            for (int i = 0; i < units.Count; i++) if (units[i].IsOf(own) && AimsAt(in c, in units[i])) return true;
+            return false;
         }
 
         /// <summary>It is cast on the player, or on ground the player stands on.</summary>

@@ -51,7 +51,24 @@ namespace HollowCrown.Sim.Claimants
             u.RestoreFullHealth();
             u.RestoreFullResource();
             world.Score.Seat(u);
+            if (definition.Bodies != null) AddBodies(world, definition, definition.Bodies, u);
             return u;
+        }
+
+        private static void AddBodies(World world, ClaimantDefinition definition, Bodies bodies, Unit first)
+        {
+            first.ShareBlows(bodies.Share, bodies.Reach);
+            for (int b = 0; b < bodies.Others.Length; b++)
+            {
+                Unit other = world.Units.Spawn(first.Team, first.Position, bodies.Others[b].Radius);
+                other.Join(first);
+                other.Role = UnitRole.Claimant;
+                other.Archetype = bodies.Others[b].Id;
+                other.AutoAttack.ProjectileSpeed = definition.ProjectileSpeed;
+                other.SightRange = definition.Sight;
+                other.ShareBlows(bodies.Share, 0f);
+                BodySystem.Bring(other);
+            }
         }
     }
 }

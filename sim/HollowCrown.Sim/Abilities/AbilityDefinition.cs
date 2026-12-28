@@ -49,6 +49,12 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>One chosen in the shop (<see cref="Spells.SpellCatalogue"/>): it grows by itself and takes no haste.</summary>
         public bool IsSpell { get; internal set; }
 
+        /// <summary>Which body of a Claimant with several casts it, 0 the first; and whether the others are seen to do it too.</summary>
+        public int Body { get; internal set; }
+        public bool Together { get; internal set; }
+        /// <summary>What that other body is called; "" for what the first does.</summary>
+        public string BodyName { get; internal set; } = "";
+
         /// <summary>The cost is the caster's health, not its resource (Lenore's cuts); it can never be the last of it.</summary>
         public bool CostsHealth { get; internal set; }
 

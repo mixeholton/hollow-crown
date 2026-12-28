@@ -112,6 +112,10 @@ namespace HollowCrown.Sim.Abilities
 
             bool costsHealth = r.OptionalEnum("paidIn", Payment.Resource) == Payment.Health;
 
+            int body = r.OptionalInt("body", 0);
+            if (body < 0 || body >= Units.Unit.MaxBodies) r.Error($"body must be 0 to {Units.Unit.MaxBodies - 1}");
+            bool together = r.OptionalBool("together", false);
+
             IEffect[] effects = registry.ParseList(r, "effects");
 
             r.ReportUnknownProperties();
@@ -124,7 +128,7 @@ namespace HollowCrown.Sim.Abilities
                 if (length != 1 && length != maxRank)
                     r.Error($"{path} has {length} values but the ability has {maxRank} ranks");
 
-            return new AbilityDefinition(id, targeting, castTime, maxRank, cooldown, cost, effects) { CostsHealth = costsHealth };
+            return new AbilityDefinition(id, targeting, castTime, maxRank, cooldown, cost, effects) { CostsHealth = costsHealth, Body = body, Together = together };
         }
 
         /// <summary>What a cost is taken from.</summary>

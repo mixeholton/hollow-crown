@@ -160,8 +160,9 @@ def make(name, extra, model, **colours):
     return rig, model().build(name + 'Body', rig, **colours)
 
 
-def finish(rig, body, all_clips, poses, look=(-.08, -.05, 1.05), lamp=None):
-    """The pictures, the clips and the game's file, into the folder after `--`. `poses` are clips' names and seconds to be seen close by."""
+def finish(rig, body, all_clips, poses, look=(-.08, -.05, 1.05), lamp=None, unit=None):
+    """The pictures, the clips and the game's file, into the folder after `--`. `poses` are clips' names and seconds to be seen close by;
+    `unit` is the content's id where it is no Claimant's first body."""
     folder = sys.argv[sys.argv.index('--') + 1]
     name = rig.name.lower()
     assert len(body.data.polygons) <= 8000 and len(rig.data.bones) <= 30, 'over the budget of docs/THEME.md'
@@ -189,4 +190,4 @@ def finish(rig, body, all_clips, poses, look=(-.08, -.05, 1.05), lamp=None):
         clips.film(rig, made, folder + '/film-' + name)
     scene.frame_set(0)
     clips.still(rig)
-    hc.export(f'{folder}/claimant.{name}.fbx', [rig, body])
+    hc.export(f'{folder}/{unit or "claimant." + name}.fbx', [rig, body])

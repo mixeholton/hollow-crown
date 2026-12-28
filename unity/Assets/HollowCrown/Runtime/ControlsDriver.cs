@@ -8,14 +8,14 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// Reads the <see cref="ControlBindings"/> actions once a frame and tells <see cref="PlayerControls"/> what was
-    /// pressed and let go, in a fixed order: abilities (down, then up), attack-move, stop, recall, cancel, then the clicks, so a
+    /// pressed and let go, in a fixed order: whom it leads, abilities (down, then up), attack-move, stop, recall, cancel, then the clicks, so a
     /// key and a click in the same frame act as key first. Plain C# over an action map: EditMode tests press keys
     /// through the Input System's test devices. Call <see cref="PlayerControls.Frame(UnitScene, bool, HollowCrown.Sim.Core.Vec2)"/>
     /// with the pointer's ground point before <see cref="Apply"/>.
     /// </summary>
     public sealed class ControlsDriver
     {
-        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _shop, _score, _cameraCentre, _cameraLock, _ping, _pingDanger;
+        private readonly InputAction _point, _order, _confirm, _attackMove, _stop, _cancel, _selfCast, _levelUp, _recall, _shop, _score, _cameraCentre, _cameraLock, _ping, _pingDanger, _leadOther, _leadAll;
         private readonly InputAction[] _abilities = new InputAction[KeyTable.Abilities];
 
         public ControlsDriver(InputActionMap map)
@@ -36,6 +36,8 @@ namespace HollowCrown.View
             _cameraLock = map.FindAction(ControlBindings.CameraLock, true);
             _ping = map.FindAction(ControlBindings.Ping, true);
             _pingDanger = map.FindAction(ControlBindings.PingDanger, true);
+            _leadOther = map.FindAction(ControlBindings.LeadOther, true);
+            _leadAll = map.FindAction(ControlBindings.LeadAll, true);
             for (int slot = 0; slot < _abilities.Length; slot++) _abilities[slot] = map.FindAction(ControlBindings.Ability(slot), true);
         }
 
@@ -64,6 +66,8 @@ namespace HollowCrown.View
         public void Apply(PlayerControls controls, bool clicks = true)
         {
             if (controls == null) throw new ArgumentNullException(nameof(controls));
+            if (_leadOther.WasPressedThisFrame()) controls.LeadOther();
+            if (_leadAll.WasPressedThisFrame()) controls.LeadAll();
             bool self = _selfCast.IsPressed(), level = _levelUp.IsPressed();
             for (int slot = 0; slot < _abilities.Length; slot++)
             {

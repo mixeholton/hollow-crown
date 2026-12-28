@@ -36,6 +36,11 @@ namespace HollowCrown.Sim.Bots
         public readonly long SeenAtTick;
         /// <summary>Metres a tick it was seen to walk; none for one that is thrown or dashes, or has only just come to sight.</summary>
         public readonly Vec2 Moved;
+        /// <summary>Which body of a Claimant it is, 0 the first, and how many there are.</summary>
+        public readonly int Body, Bodies;
+
+        /// <summary>A Claimant, counted once however many bodies it has.</summary>
+        public bool IsPerson => Role == UnitRole.Claimant && Body == 0;
 
         /// <summary>The same one, walking.</summary>
         public Sighting(in Sighting seen, Vec2 moved)
@@ -47,8 +52,10 @@ namespace HollowCrown.Sim.Bots
         /// <summary>A sighting from what a client was shown (<c>ClientPerception</c>), field by field.</summary>
         public Sighting(UnitId id, TeamId team, UnitRole role, BrainKind brain, Lane? lane, Vec2 position, float radius,
             float health, float maxHealth, float attackRange, bool isInvulnerable, int level, bool visible, long seenAtTick, Devices.DeviceDefinition? device = null,
-            Summons.SummonKind summon = Summons.SummonKind.None)
+            Summons.SummonKind summon = Summons.SummonKind.None, int body = 0, int bodies = 1)
         {
+            Body = body;
+            Bodies = bodies;
             Summon = summon;
             Device = device;
             Id = id;
@@ -76,6 +83,8 @@ namespace HollowCrown.Sim.Bots
         /// <summary>As last seen: the place, health, maximum health and level of then, and whether it could be hurt.</summary>
         internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health, float maxHealth, int level, bool isInvulnerable)
         {
+            Body = u.Body;
+            Bodies = u.BodyCount;
             Summon = u.Summon.Kind;
             Id = u.Id;
             Team = u.Team;

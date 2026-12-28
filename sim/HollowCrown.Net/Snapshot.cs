@@ -387,7 +387,7 @@ namespace HollowCrown.Net
                 v.Invulnerable = u.IsInvulnerable;
                 CaptureAct(u, ref v, tick);
 
-                if (claimant && u.Team == team && PrivateCount < MaxClaimants)
+                if (claimant && !u.IsOther && u.Team == team && PrivateCount < MaxClaimants)
                 {
                     ClaimantPrivate p = _private[PrivateCount++];
                     p.View = Count;
@@ -469,11 +469,11 @@ namespace HollowCrown.Net
             for (int i = 0; i < PrivateCount; i++) _private[i].AimedAtBy = UnitId.None;
             foreach (Unit u in world.Units)
             {
-                if (u.Brain.Kind != BrainKind.Bulwark || u.IsDead || u.Team == team || u.Order.Type != OrderType.Attack) continue;
+                if (u.Brain.Kind != BrainKind.Bulwark || u.IsDead || u.Team == team || u.Order.Type != OrderType.Attack || !world.Units.TryGet(u.Order.Target, out Unit? aimed)) continue;
                 for (int i = 0; i < PrivateCount; i++)
                 {
                     ClaimantPrivate p = _private[i];
-                    if (p.AimedAtBy.IsNone && _units[p.View].Id == u.Order.Target && !_units[p.View].IsDead) p.AimedAtBy = u.Id;
+                    if (p.AimedAtBy.IsNone && _units[p.View].Id == aimed!.Whole.Id && !_units[p.View].IsDead) p.AimedAtBy = u.Id;
                 }
             }
         }

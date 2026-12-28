@@ -28,7 +28,7 @@ namespace HollowCrown.Sim.Economy
             if (tick >= _passiveFromTick && tick % SimInfo.TicksPerSecond == 0) gold += _rules.PassiveGoldPerSecond;
             if (gold == 0) return;
             foreach (Unit unit in world.Units)
-                if (unit.Role == UnitRole.Claimant) world.Tally.Pay(unit, gold);
+                if (unit.IsPerson) world.Tally.Pay(unit, gold);
         }
     }
 }

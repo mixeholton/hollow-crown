@@ -38,7 +38,7 @@ namespace HollowCrown.Sim.Summons
             Unit? dead = null;
             foreach (Unit unit in world.Units)
             {
-                if (!unit.IsDead || unit.DeathProcessed || (unit.Role != UnitRole.Claimant && unit.Role != UnitRole.Expendable) || unit.Summon.IsActive) continue;
+                if (!unit.IsDead || unit.DeathProcessed || unit.IsOther || (unit.Role != UnitRole.Claimant && unit.Role != UnitRole.Expendable) || unit.Summon.IsActive) continue;
                 if (Vec2.Distance(unit.Position, digger.Position) > rule.Within) continue;
                 if (dead == null || (unit.Role == UnitRole.Claimant && dead.Role != UnitRole.Claimant)) dead = unit;
             }

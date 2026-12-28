@@ -101,7 +101,7 @@ namespace HollowCrown.Client
                     }, false, aim.Filter == TargetFilter.Ally || aim.Filter == TargetFilter.Companion ? " of the ally" : " of the target"),
                 _ => new Place("you", true, " of the spot"),
             };
-            return Sentence(All(_ability.Effects, place));
+            return Sentence((_ability.BodyName.Length == 0 ? "" : $"from where {_ability.BodyName} stands: ") + All(_ability.Effects, place));
         }
 
         /// <summary>What another rank changes: "damage 75 to 110, cooldown 5.5 to 5 s"; nothing at the last or before the first.</summary>
@@ -262,12 +262,17 @@ namespace HollowCrown.Client
                     return $"for {Plain(e.Duration, "lasts", " s")} each of your attacks carries all three heads at once";
                 case MarkHourEffect e:
                     return $"marks where {at.Who} stands. {Plain(e.Seconds, "until", " s")} later it is thrown back there, {Plain(e.Most, "throw", " m")} at most, and {All(e.OnStrike, new Place("it", false, " of it"))}";
+                case RaiseWallEffect e when e.Between:
+                    return $"a felled trunk lies in the way from the one of your bodies to the other for {Plain(e.Duration, "lasts", " s")}";
+                case ChangeEndsEffect _: return "your bodies change places, each at once to where the other stood";
                 case RaiseWallEffect e:
                     return $"a wall {Plain(e.Length, "wall", " m")} long stands across the way for {Plain(e.Duration, "lasts", " s")}";
                 case PlateEffect e: return $"you wear {Plain(e.Count, "plates", "")} more plate{(e.Count.At(_rank) > 1f ? "s" : "")} of clay, up to as many as you had";
                 case RefreshEffect _: return "all your other abilities are ready again";
                 case GrindEffect e:
                     return $"your blade is sharp{(e.Share.At(_rank) < 1f ? $" by {Share(e.Share, "edge")}" : "")} again" + (e.Holds.At(_rank) > 0f ? $", and nothing dulls it for {Plain(e.Holds, "stays sharp", " s")}" : "");
+                case ArcEffect e when e.Between == Sim.Summons.ArcEnds.Bodies:
+                    return $"every enemy between your bodies, within {Number(e.Width / 2f)} m of the line from the one to the other, is struck once: {All(e.OnHit, new Place("it", false, " of it"))}";
                 case ArcEffect e:
                     return $"lightning runs between you and your rods, and from rod to rod, wherever two of them are within {Plain(e.Reach, "reach", " m")}. Every enemy on such a line is struck once: {All(e.OnHit, new Place("it", false, " of it"))}";
                 case HeatEffect e: return e.Add.At(_rank) >= 5f ? "your iron is white hot at once" : $"your iron is hotter by {Plain(e.Add, "heat", "")}";

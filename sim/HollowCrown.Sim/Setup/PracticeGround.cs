@@ -66,7 +66,7 @@ namespace HollowCrown.Sim.Setup
             world.Shop!.SellsEverywhere = true;
             foreach (Unit unit in world.Units)
             {
-                if (unit.Role != UnitRole.Claimant) continue;
+                if (!unit.IsPerson) continue;
                 float side = unit.Team == TeamId.Team1 ? -1f : 1f;
                 ref Place place = ref _places[unit.Seat];
                 place.Home = unit.RespawnPoint;
@@ -78,7 +78,7 @@ namespace HollowCrown.Sim.Setup
         }
 
         /// <summary>Nobody has given it an order.</summary>
-        public bool IsDummy(Unit unit) => unit.Role == UnitRole.Claimant && !_places[unit.Seat].Plays;
+        public bool IsDummy(Unit unit) => unit.IsPerson && !_places[unit.Seat].Plays;
 
         /// <summary>It has given an order: from now on it is a player.</summary>
         internal void Plays(Unit unit)
@@ -94,14 +94,14 @@ namespace HollowCrown.Sim.Setup
             bool one = false, two = false;
             foreach (Unit unit in world.Units)
             {
-                if (unit.Role != UnitRole.Claimant || IsDummy(unit)) continue;
+                if (!unit.IsPerson || IsDummy(unit)) continue;
                 level = Math.Max(level, unit.Stats.Level);
                 one |= unit.Team == TeamId.Team1;
                 two |= unit.Team == TeamId.Team2;
             }
             foreach (Unit unit in world.Units)
             {
-                if (unit.Role != UnitRole.Claimant) continue;
+                if (!unit.IsPerson) continue;
                 if (unit.IsDead)
                 {
                     if (unit.DeathProcessed) unit.RespawnAtTick = Math.Min(unit.RespawnAtTick, world.Tick + FallenTicks);

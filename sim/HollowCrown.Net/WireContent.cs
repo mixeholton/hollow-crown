@@ -18,19 +18,26 @@ namespace HollowCrown.Net
         private readonly Dictionary<string, int> _abilityIndex;
         private readonly Lane[] _lanes;
         private readonly int[] _growsMost, _lasts;
+        private readonly int[] _body, _first, _bodies;
         private readonly Sim.Spells.SpellCatalogue _spells;
 
         public WireContent(GameContent content)
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
             var ids = new List<string>();
-            for (int i = 0; i < content.Claimants.Count; i++) ids.Add(content.Claimants[i].Id);
+            for (int i = 0; i < content.Claimants.Count; i++)
+            {
+                ids.Add(content.Claimants[i].Id);
+                if (content.Claimants[i].Bodies is Sim.Claimants.Bodies bodies) foreach (Sim.Claimants.BodyDefinition other in bodies.Others) ids.Add(other.Id);
+            }
             ids.AddRange(content.Levies.Ids);
             ids.AddRange(content.Structures.Ids);
             ids.AddRange(content.Monsters.MonsterIds);
             for (int i = 0; i < content.Devices.Count; i++) ids.Add(content.Devices[i].Id);
             ids.AddRange(Sim.Summons.SummonKinds.Ids);
             (_archetypes, _archetypeIndex) = Number(ids, "archetype");
+            (_body, _first, _bodies) = (new int[_archetypes.Length], new int[_archetypes.Length], new int[_archetypes.Length]);
+            NumberBodies(content);
             (_abilities, _abilityIndex) = Number(new List<string>(content.Abilities.Ids), "ability");
             _spells = content.Spells;
             RegaliaCount = content.Regalia.Count;
@@ -45,6 +52,30 @@ namespace HollowCrown.Net
             for (int i = 0; i < _lanes.Length; i++) _lanes[i] = content.Map.Lanes[i];
             Fingerprint = content.Fingerprint;
         }
+
+        private void NumberBodies(GameContent content)
+        {
+            for (int a = 0; a < _archetypes.Length; a++) (_first[a], _bodies[a]) = (a, 1);
+            for (int i = 0; i < content.Claimants.Count; i++)
+            {
+                Sim.Claimants.Bodies? bodies = content.Claimants[i].Bodies;
+                if (bodies == null) continue;
+                int first = _archetypeIndex[content.Claimants[i].Id];
+                _bodies[first] = bodies.Others.Length + 1;
+                for (int b = 0; b < bodies.Others.Length; b++)
+                {
+                    int other = _archetypeIndex[bodies.Others[b].Id];
+                    (_body[other], _first[other], _bodies[other]) = (b + 1, first, bodies.Others.Length + 1);
+                }
+            }
+        }
+
+        /// <summary>Which body of its Claimant this archetype is: 0 the first, as for all that have only one.</summary>
+        public int Body(int archetype) => _body[archetype];
+        /// <summary>The archetype of the first body of the Claimant this is a body of; itself for all others.</summary>
+        public int FirstBody(int archetype) => _first[archetype];
+        /// <summary>How many bodies they are.</summary>
+        public int BodyCount(int archetype) => _bodies[archetype];
 
         public ulong Fingerprint { get; }
 

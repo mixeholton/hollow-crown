@@ -88,6 +88,7 @@ public class ClaimantStrengthTests
         ClaimantStrength.Kindling => Any(d, e => Says(e, "type", "Taper")),
         ClaimantStrength.Trophies => d.Pelts != null,
         ClaimantStrength.Combiner => d.HasPairs,
+        ClaimantStrength.Band => d.Bodies != null,
         ClaimantStrength.Cleanser => Any(d, e => Says(e, "type", "Wash")),
         ClaimantStrength.Shadow => Any(d, e => new[] { "dark", "cloth" }.Any(p => e.TryGetProperty(p, out JsonElement v) && v.ValueKind == JsonValueKind.True)),
         _ => false,
@@ -107,7 +108,7 @@ public class ClaimantStrengthTests
     [Test]
     public void Nobody_else_heals_scouts_or_besieges_without_it_being_said()
     {
-        foreach (ClaimantStrength rare in new[] { ClaimantStrength.Healer, ClaimantStrength.Scout, ClaimantStrength.Siege, ClaimantStrength.Leech, ClaimantStrength.Sunder, ClaimantStrength.Swarm, ClaimantStrength.Shadow, ClaimantStrength.Builder, ClaimantStrength.Burst, ClaimantStrength.Cleanser, ClaimantStrength.Binder, ClaimantStrength.Sweep, ClaimantStrength.Patience, ClaimantStrength.Muddle, ClaimantStrength.Trophies, ClaimantStrength.Momentum, ClaimantStrength.Trapper, ClaimantStrength.Trickster, ClaimantStrength.Pursuit, ClaimantStrength.Kindling, ClaimantStrength.Combiner })
+        foreach (ClaimantStrength rare in new[] { ClaimantStrength.Healer, ClaimantStrength.Scout, ClaimantStrength.Siege, ClaimantStrength.Leech, ClaimantStrength.Sunder, ClaimantStrength.Swarm, ClaimantStrength.Shadow, ClaimantStrength.Builder, ClaimantStrength.Burst, ClaimantStrength.Cleanser, ClaimantStrength.Binder, ClaimantStrength.Sweep, ClaimantStrength.Patience, ClaimantStrength.Muddle, ClaimantStrength.Trophies, ClaimantStrength.Momentum, ClaimantStrength.Trapper, ClaimantStrength.Trickster, ClaimantStrength.Pursuit, ClaimantStrength.Kindling, ClaimantStrength.Combiner, ClaimantStrength.Band })
             foreach (ClaimantDefinition d in All)
                 Assert.That(d.Strengths.Contains(rare), Is.EqualTo(BorneOut(d, rare)), $"{d.Name}: {rare}");
     }
@@ -186,8 +187,9 @@ public class ClaimantStrengthTests
     {
         foreach (ClaimantDefinition d in All)
         {
-            if (d.Races.Contains(ClaimantRace.Giant)) Assert.That(d.Size, Is.GreaterThanOrEqualTo(1.15f), d.Name);
-            if (d.Races.Contains(ClaimantRace.Dwarf)) Assert.That(d.Size, Is.LessThanOrEqualTo(0.9f), d.Name);
+            float[] sizes = (d.Bodies?.Others.Select(o => o.Size) ?? Array.Empty<float>()).Append(d.Size).ToArray(); // of several bodies one is the giant
+            if (d.Races.Contains(ClaimantRace.Giant)) Assert.That(sizes.Max(), Is.GreaterThanOrEqualTo(1.15f), d.Name);
+            if (d.Races.Contains(ClaimantRace.Dwarf)) Assert.That(sizes.Min(), Is.LessThanOrEqualTo(0.9f), d.Name);
         }
     }
 }

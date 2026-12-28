@@ -40,16 +40,18 @@ internal sealed class ClaimantRig
     public readonly Match Match;
     public readonly Unit Me;
 
-    public ClaimantRig(string id)
+    public ClaimantRig(string id) : this(ClaimantCatalogueTests.Roster().Get(id)) { }
+
+    public ClaimantRig(ClaimantDefinition who)
     {
         MapDefinition map = MapLoader.Load(Open);
         World = new World(64, seed: 7) { Navigation = NavGrid.Build(map), Vision = VisionGrid.Build(map) };
         Match = new Match(World, new ISimSystem[]
         {
-            new StatusSystem(), new CommandSystem(), new global::HollowCrown.Sim.Summons.SummonSystem(), new CastingSystem(), new MovementSystem(), new AttackSystem(), new ProjectileSystem(),
+            new StatusSystem(), new CommandSystem(), new global::HollowCrown.Sim.Summons.SummonSystem(), new BodySystem(), new CastingSystem(), new MovementSystem(), new AttackSystem(), new ProjectileSystem(),
             new AreaSystem(), new HourSystem(), new WoundSystem(), new TradeSystem(), new ThreadSystem(), new SwarmSystem(), new global::HollowCrown.Sim.Summons.GraveSystem(), new global::HollowCrown.Sim.Summons.LoafSystem(), new CaskSystem(), new VisionSystem(), new TerrainSystem(), new ChainSystem(), new global::HollowCrown.Sim.Summons.DollSystem(), new DebtSystem(), new global::HollowCrown.Sim.Summons.PeltSystem(), new RollSystem(), new TaperSystem(), new global::HollowCrown.Sim.Summons.SnareSystem(), new DeathSystem(),
         });
-        Me = ClaimantSetup.Spawn(World, ClaimantCatalogueTests.Roster().Get(id), TeamId.Team1, V(0));
+        Me = ClaimantSetup.Spawn(World, who, TeamId.Team1, V(0));
         EconomySystem.GrantExperience(Me, Progression.TotalExperienceFor(6));
         for (int slot = 0; slot < 4; slot++) Me.Abilities.Learn(slot);
         Me.RestoreFullResource();
@@ -85,6 +87,8 @@ internal sealed class ClaimantRig
         Run(VisionSystem.UpdateTicks);
         World.Commands.Enqueue(Command.Cast(Me.Id, slot, at.Position, at.Id));
     }
+
+    public void Order(Command command) => World.Commands.Enqueue(command);
 
     public void Strike(Unit at)
     {

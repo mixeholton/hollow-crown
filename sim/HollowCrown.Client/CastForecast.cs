@@ -70,6 +70,7 @@ namespace HollowCrown.Client
         public int StandTicks(in Command command, long tick, Vec2 from)
         {
             AbilityDefinition? ability = AbilitySlots.IsValidSlot(command.Slot) ? _kit[command.Slot] : null;
+            if (ability != null && ability.Body > 0) return 0; // another body stands for it
             if (ability == null || !_canCast || ability.NeedsFeet && !_canMove || _lacking[command.Slot]) return 0;
             int rank = _ranks[command.Slot];
             if (rank == 0 || !ability.CanPay(rank, _resource, _health) || _readyAt[command.Slot] > tick + HeldCast.WaitTicks) return 0;
@@ -81,7 +82,7 @@ namespace HollowCrown.Client
             for (int i = 0; i < ability.Effects.Count; i++)
             {
                 IEffect effect = ability.Effects[i];
-                if (effect is DashEffect || effect is StepEffect || effect is ToBulwarkEffect || effect is DeployEffect || effect is HideInLevyEffect || effect is ReelEffect) return Unknown;
+                if (effect is DashEffect || effect is StepEffect || effect is ToBulwarkEffect || effect is DeployEffect || effect is HideInLevyEffect || effect is ReelEffect || effect is ChangeEndsEffect) return Unknown;
             }
             return (int)SimInfo.SecondsToTicks(ability.CastTime);
         }

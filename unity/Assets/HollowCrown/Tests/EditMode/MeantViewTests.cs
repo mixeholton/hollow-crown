@@ -19,17 +19,23 @@ namespace HollowCrown.Tests
         private GameObject _root = null!;
         private GreyboxMaterials _materials = null!;
         private UnitScene _scene = null!;
+        private PlayerControls _controls = null!;
         private Unit _me = null!, _foe = null!, _levy = null!;
 
         [SetUp]
-        public void Build()
+        public void Build() => Build(null);
+
+        private void Build(string? mine)
         {
             GameContent content = ContentSource.Load();
             var wire = new WireContent(content);
-            MatchSession session = MatchFactory.Create(content, MatchConfig.Standard(1, 3));
+            MatchConfig config = MatchConfig.Standard(1, 3);
+            if (mine != null) config.Team1 = new[] { mine };
+            MatchSession session = MatchFactory.Create(content, config);
             (_me, _foe) = (session.Team1[0], session.Team2[0]);
             _me.Position = new Vec2(108f, 64f);
             _foe.Position = new Vec2(112f, 66f);
+            if (mine != null) _me.BodyAt(1)!.Position = new Vec2(105f, 62f);
             _levy = session.World.Units.Spawn(TeamId.Team2, new Vec2(105f, 67f), content.Levies.Get("levy.footman").Radius);
             _levy.Archetype = "levy.footman";
             _levy.Stats.SetBase(StatId.MaxHealth, 100f);
@@ -41,7 +47,10 @@ namespace HollowCrown.Tests
             interpolator.Update(history, (uint)session.World.Tick, session.World.Tick);
             _scene = new UnitScene(new UnitLooks(content, wire));
             _scene.Update(interpolator);
+            if (_root != null) Object.DestroyImmediate(_root);
             _root = new GameObject("Root");
+            _controls = new PlayerControls(new ClaimantKits(content, wire), _me.Id, TeamId.Team1);
+            _controls.Frame(_scene, true, new Vec2(110f, 64f));
             _materials = GreyboxMaterials.CreateDefault();
         }
 
@@ -83,6 +92,33 @@ namespace HollowCrown.Tests
                 UnitLook look = _scene.Looks[a];
                 float drawn = look.Kind != UnitKind.Structure ? BodyShapes.Height(look.Id) * look.Size : look.Id == "throne" ? MapGreybox.ThroneHeight : MapGreybox.BulwarkHeight;
                 Assert.That(look.Height, Is.EqualTo(drawn), look.Id);
+            }
+        }
+
+        /// <summary>Which of the Sawyers the clicks are for is seen on the ground.</summary>
+        [Test]
+        public void A_pale_ring_lies_round_the_bodies_that_are_led()
+        {
+            using (var view = new MeantView(_root.transform, _materials))
+            {
+                view.Apply(_scene, -1, _controls);
+                Assert.That((view.Led(0).Shown, view.Led(1).Shown), Is.EqualTo((false, false)), "nobody else has any");
+            }
+            Build("claimant.odo");
+            using (var view = new MeantView(_root.transform, _materials))
+            {
+                view.Apply(_scene, -1, _controls);
+                Assert.That((view.Led(0).Shown, view.Led(1).Shown, view.Led(2).Shown, view.Ring.Shown), Is.EqualTo((true, true, false, false)));
+                _controls.LeadOther();
+                view.Apply(_scene, -1, _controls);
+                Assert.That((view.Led(0).Shown, view.Led(1).Shown), Is.EqualTo((false, true)));
+                SceneUnit fen = _scene[_scene.Find(_me.BodyAt(1)!.Id)];
+                Assert.That(view.Led(1).Object.transform.localPosition, Is.EqualTo(MapSpace.ToWorld(fen.Position, MeantView.Lift)));
+                _controls.LeadOther();
+                view.Apply(_scene, -1, _controls);
+                Assert.That((view.Led(0).Shown, view.Led(1).Shown), Is.EqualTo((true, false)));
+                view.Apply(_scene, -1);
+                Assert.That((view.Led(0).Shown, view.Led(1).Shown), Is.EqualTo((false, false)), "a film has no leader");
             }
         }
 

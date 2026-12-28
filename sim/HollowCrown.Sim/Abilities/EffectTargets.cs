@@ -59,6 +59,19 @@ namespace HollowCrown.Sim.Abilities
     /// <summary>Finds the units an effect applies to. Allocation-free: fills a caller-owned list.</summary>
     public static class EffectTargets
     {
+        /// <summary>Whoever is there with two bodies is there once: a kindness, or a change of the stats they share, is not doubled.</summary>
+        public static void Once(List<Unit> targets)
+        {
+            int kept = 0;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                bool told = false;
+                for (int j = 0; j < kept && !told; j++) told = targets[j].Whole == targets[i].Whole;
+                if (!told) targets[kept++] = targets[i];
+            }
+            targets.RemoveRange(kept, targets.Count - kept);
+        }
+
         public static void Collect(in EffectContext ctx, in Area area, Affects affects, List<Unit> results)
         {
             results.Clear();

@@ -76,6 +76,16 @@ public class WilmotTests
     }
 
     [Test]
+    public void Who_falls_with_two_bodies_is_buried_once_where_the_first_lies()
+    {
+        Unit odo = global::HollowCrown.Sim.Claimants.ClaimantSetup.Spawn(_rig.World, ClaimantCatalogueTests.Roster().Get("claimant.odo"), TeamId.Team2, V(11));
+        odo.BodyAt(1)!.Position = V(4);
+        Kill(odo);
+        _rig.Run(1);
+        Assert.That(Graves(), Is.Empty, "Odo fell too far away");
+    }
+
+    [Test]
     public void The_first_enemy_Claimant_to_set_foot_in_it_falls_in_and_it_is_filled()
     {
         _rig.Cast(Dig, V(5));

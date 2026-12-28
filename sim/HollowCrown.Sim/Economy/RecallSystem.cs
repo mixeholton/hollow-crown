@@ -32,7 +32,7 @@ namespace HollowCrown.Sim.Economy
                     continue;
                 }
                 if (unit.RecallStartTick == 0) unit.RecallStartTick = tick;
-                if (unit.IsDead || !unit.CanCast(tick) || unit.Displacement.IsActive || unit.LastAttackedAtTick >= unit.RecallStartTick)
+                if (unit.IsDead || !unit.CanCast(tick) || unit.Displacement.IsActive || unit.StruckAtTick >= unit.RecallStartTick)
                 {
                     Stop(unit); // hurt this tick counts, as for the crown channel
                     continue;

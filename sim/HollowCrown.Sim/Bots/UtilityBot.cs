@@ -103,10 +103,10 @@ namespace HollowCrown.Sim.Bots
             {
                 Sighting u = seen[i];
                 bool levy = u.Brain == BrainKind.Levy;
-                if ((u.Role != UnitRole.Claimant && !levy) || !u.Visible || u.Id == c.Me.Id) continue;
+                if ((u.Role != UnitRole.Claimant && !levy) || !u.Visible || c.Me.Is(u.Id)) continue;
                 float reach = levy ? LevySystem.AcquireRange : SkirmishRadius;
                 if (Vec2.DistanceSquared(u.Position, at) > reach * reach) continue;
-                float weight = levy ? LevyWeight * c.Me.MaxHealth : u.Health;
+                float weight = levy ? LevyWeight * c.Me.MaxHealth : u.Health / u.Bodies; // each body its share of the one health
                 if (u.Team == c.Me.Team) ours += weight;
                 else if (u.Team != TeamId.Neutral) theirs += weight;
             }
@@ -305,7 +305,7 @@ namespace HollowCrown.Sim.Bots
                 for (int i = 0; i < c.Perception.Count; i++)
                 {
                     Sighting u = c.Perception[i];
-                    if (u.Team == c.Me.Team && u.Role == UnitRole.Claimant && Vec2.DistanceSquared(u.Position, at) <= PitRadius * PitRadius) n++;
+                    if (u.Team == c.Me.Team && u.IsPerson && Vec2.DistanceSquared(u.Position, at) <= PitRadius * PitRadius) n++;
                 }
                 return n;
             }

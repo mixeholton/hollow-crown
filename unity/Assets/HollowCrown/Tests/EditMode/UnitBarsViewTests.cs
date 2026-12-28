@@ -207,6 +207,28 @@ namespace HollowCrown.Tests
             Assert.That(seen, Is.EqualTo(3));
         }
 
+        /// <summary>The Sawyers have one health and two heads: a bar over each, and level and mana over the first alone.</summary>
+        [Test]
+        public void Another_body_of_the_player_has_a_smaller_bar_of_its_own()
+        {
+            MatchConfig config = MatchConfig.Standard(1, 5);
+            (config.Team1, config.Team2) = (new[] { "claimant.odo" }, new[] { "claimant.grael" });
+            _session = MatchFactory.Create(Content, config);
+            _driver = new BotDriver(_session.World, new IBot[0]);
+            _history = new SnapshotHistory();
+            _me = _session.Team1[0];
+            Unit fen = _me.BodyAt(1)!;
+            fen.Position = _me.Position + new Vec2(3f, 0f);
+            Play(1);
+            PlayerCamera.Look(_camera, _me.Position);
+            Draw();
+            int first = BarOf(_me.Id), other = BarOf(fen.Id);
+            Assert.That((first >= 0, other >= 0), Is.EqualTo((true, true)));
+            Assert.That((_bars.FrameAt(first).width, _bars.FrameAt(other).width), Is.EqualTo((UnitBarsView.FrameSize(UnitKind.Claimant).x, UnitBarsView.OtherSize.x)));
+            Assert.That(_bars.FrameAt(other).height, Is.EqualTo(UnitBarsView.OtherSize.y).Within(0.01f));
+            Assert.That(_bars.LevelCount, Is.EqualTo(1));
+        }
+
         [Test]
         public void Every_living_unit_on_screen_has_its_bar_over_its_head()
         {

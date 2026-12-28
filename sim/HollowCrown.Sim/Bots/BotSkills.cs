@@ -79,7 +79,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < seen.Count; i++)
             {
                 Sighting u = seen[i];
-                if (u.Id == me.Id || u.Team != me.Team || u.Role != UnitRole.Claimant) continue;
+                if (me.Is(u.Id) || u.Team != me.Team || u.Role != UnitRole.Claimant) continue;
                 float d = Vec2.DistanceSquared(me.Position, u.Position);
                 if (d <= bestDistance)
                 {
@@ -99,7 +99,6 @@ namespace HollowCrown.Sim.Bots
         {
             long tick = context.Tick;
             if (me.Casting || !me.CanCast) return false;
-            float distance = Vec2.Distance(me.Position, target.Position);
             CommandQueue commands = context.Commands;
             for (int slot = 0; slot < AbilitySlots.Count; slot++)
             {
@@ -108,7 +107,9 @@ namespace HollowCrown.Sim.Bots
                 AbilityDefinition? def = ability.Definition;
                 if (def == null || !me.IsAble(slot, tick)) continue;
                 if (def.CostsHealth && me.Health - def.Cost.At(ability.Rank) < BloodKept * me.MaxHealth) continue;
-                if (IsStance(def) || !IsRipe(me, def, tick)) continue;
+                if (IsStance(def) || !IsRipe(me, def, tick) || !me.HasHands(def.Body)) continue;
+                Vec2 from = me.PlaceOf(def.Body);
+                float distance = Vec2.Distance(from, target.Position);
 
                 switch (def.Targeting.Type)
                 {
@@ -136,12 +137,12 @@ namespace HollowCrown.Sim.Bots
                         commands.Enqueue(Command.Cast(me.Id, slot, target.Position, target.Id));
                         return true;
                     default: // Point and Direction: at the target
-                        Vec2 aim = lead < 0 ? target.Position : Ahead(me.Position, in target, def, ability.Rank, lead);
+                        Vec2 aim = lead < 0 ? target.Position : Ahead(from, in target, def, ability.Rank, lead);
                         if (!ComesUp(context, me, def, ability.Rank, target) || !MayChange(context, me, def, target) || HasBait(me, slot, tick)) continue;
                         if (BotBaking.IsLoaf(def) && !BotBaking.TryFind(context, me, def, out aim)) continue;
-                        if (Vec2.Distance(me.Position, aim) > def.Targeting.Range) aim = AtItsDoll(context, me, def, target, aim);
+                        if (Vec2.Distance(from, aim) > def.Targeting.Range) aim = AtItsDoll(context, me, def, target, aim);
                         if (IsCurtain(def)) aim = me.Position + (aim - me.Position) * 0.5f;
-                        if (Vec2.Distance(me.Position, aim) > def.Targeting.Range + 1f) continue;
+                        if (Vec2.Distance(from, aim) > def.Targeting.Range + 1f) continue;
                         commands.Enqueue(Command.Cast(me.Id, slot, aim, UnitId.None));
                         return true;
                 }
@@ -193,10 +194,13 @@ namespace HollowCrown.Sim.Bots
                     DonEffect _ => PeltReach,
                     QuenchEffect e => Around(e.On),
                     SpawnAreaEffect e when e.Affects != Affects.Allies => e.Radius.At(rank),
+                    ArcEffect { Between: ArcEnds.Bodies } e => e.Reach.At(rank), // where exactly the line itself will say
                     _ => 0f,
                 });
-            return reach > 0f ? Math.Min(FightRange, reach) : FightRange;
+            return reach > 0f ? Math.Min(Lines(def) ? reach : FightRange, reach) : FightRange;
         }
+
+        private static bool Lines(AbilityDefinition def) => def.Effects.Count > 0 && def.Effects[0] is ArcEffect { Between: ArcEnds.Bodies };
 
         private static float Around(IEffect[] effects)
         {
@@ -216,6 +220,7 @@ namespace HollowCrown.Sim.Bots
             if (me.Casting || me.Order.Type == OrderType.Cast) return false; // let the cast finish
             if (me.Order.Type != OrderType.Attack || me.Order.Target != target.Id)
                 context.Commands.Enqueue(Command.Attack(me.Id, target.Id));
+            BotBodies.Surround(context, me, in target);
             return false;
         }
 

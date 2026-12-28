@@ -166,7 +166,7 @@ namespace HollowCrown.Sim.Setup
         {
             new StatusSystem(),
             new CommandSystem(),
-            new LevySystem(), new BulwarkSystem(), new MonsterSystem(), new Summons.SummonSystem(), new AttackMoveSystem(),
+            new LevySystem(), new BulwarkSystem(), new MonsterSystem(), new Summons.SummonSystem(), new BodySystem(), new AttackMoveSystem(),
             new CastingSystem(),
             new MovementSystem(), new CrowdSystem(),
             new AttackSystem(),

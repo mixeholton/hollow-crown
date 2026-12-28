@@ -22,6 +22,7 @@ namespace HollowCrown.Sim.Abilities
             var source = ctx.World.NewModifierSource();
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects, targets);
+            EffectTargets.Once(targets);
             foreach (Unit target in targets)
             {
                 target.Shields.Add(source, amount, expiresAt);

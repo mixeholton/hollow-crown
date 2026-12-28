@@ -31,7 +31,9 @@ namespace HollowCrown.Sim.Replays
     public sealed class Replay
     {
         /// <summary>Bump when the file layout changes; old files are then refused, not misread.</summary>
-        public const int FormatVersion = 1;
+        public const int FormatVersion = 2;
+        /// <summary>Format 1 said nothing of bodies: every order in it is for all there are.</summary>
+        public const int OldestFormat = 1;
         public const int DefaultCheckpointTicks = 10 * SimInfo.TicksPerSecond;
         private const int MaxNames = 64;
         private static readonly byte[] Magic = { (byte)'H', (byte)'C', (byte)'R', (byte)'P' };
@@ -81,6 +83,7 @@ namespace HollowCrown.Sim.Replays
                 w.Write(c.Point.Y);
                 WriteId(w, c.Target);
                 WriteVarint(w, (ulong)(uint)c.Slot);
+                if (Command.NamesABody(c.Type)) w.Write((byte)c.Body);
             }
 
             w.Write(Checkpoints.Count);
@@ -103,7 +106,7 @@ namespace HollowCrown.Sim.Replays
                 for (int i = 0; i < Magic.Length; i++)
                     if (magic.Length != Magic.Length || magic[i] != Magic[i]) throw new InvalidDataException("not a Hollow Crown replay");
                 int version = r.ReadInt32();
-                if (version != FormatVersion) throw new InvalidDataException($"replay format {version}; this build reads {FormatVersion}");
+                if (version < OldestFormat || version > FormatVersion) throw new InvalidDataException($"replay format {version}; this build reads {OldestFormat} to {FormatVersion}");
 
                 var replay = new Replay
                 {
@@ -130,7 +133,8 @@ namespace HollowCrown.Sim.Replays
                     var point = new Vec2(r.ReadSingle(), r.ReadSingle());
                     UnitId target = ReadId(r);
                     int slot = (int)(uint)ReadVarint(r);
-                    replay.Commands.Add(new ReplayCommand(tick, Command.FromParts(type, unit, point, target, slot)));
+                    int body = version > 1 && Command.NamesABody(type) ? r.ReadByte() : 0;
+                    replay.Commands.Add(new ReplayCommand(tick, Command.FromParts(type, unit, point, target, slot, body)));
                 }
                 int checkpoints = Count(r);
                 for (int i = 0; i < checkpoints; i++) replay.Checkpoints.Add(r.ReadUInt64());

@@ -227,7 +227,7 @@ namespace HollowCrown.View
             if (Connection.Link.View.Team != _team) Turn(Connection, _content!);
             Costs?.Lap(FramePart.Match);
             if (View != null) Heed(View, Settings!);
-            if (_camera != null && Choose == null) View?.Frame(real, Controls.Driver, Application.isFocused && !set, Connection.Scene, Connection.Session.Claimant);
+            if (_camera != null && Choose == null) View?.Frame(real, Controls.Driver, Application.isFocused && !set, Connection.Scene, Controls.Controls?.Followed(Connection.Scene) ?? Connection.Session.Claimant);
             // Units and camera have moved since the input was taken: whom it means and the aim are drawn from where they are
             // now. Not with the pointer on the panel or the map, where a click hits and casts nothing.
             bool aimed = clicks && _camera != null && GroundPick.TryPick(_camera, Controls.Driver.Pointer, out ground, out lean);
@@ -235,7 +235,7 @@ namespace HollowCrown.View
             Costs?.Lap(FramePart.Input);
             if (_sights!.Next(Connection.Session.Latest, out string coming, out TeamId side)) Views.Prepare(coming, side); // one a frame
             Views.Apply(Connection.Scene, now, Connection.Hits, meant >= 0 ? Connection.Scene[meant].Id : UnitId.None, Connection.Stops);
-            Meant?.Apply(Connection.Scene, meant);
+            Meant?.Apply(Connection.Scene, meant, _film == null ? Controls.Controls : null);
             Costs?.Lap(FramePart.Units);
             Structures?.Apply(Connection.Link.View, now, Connection.Hits);
             Field?.Apply(Connection.Field);

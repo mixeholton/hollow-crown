@@ -554,6 +554,34 @@ namespace HollowCrown.Tests
             Assert.That(Edge(_view.Ability(1).Root), Is.EqualTo(OwnHudView.Gold));
         }
 
+        /// <summary>Which of the Sawyers the clicks are for stands under the keys, with the two that change it.</summary>
+        [TestCase(1920, 1080)]
+        [TestCase(1024, 768)]
+        public void Whoever_has_two_bodies_reads_which_of_them_is_led(int width, int height)
+        {
+            Size(width, height);
+            Show();
+            Assert.That(Displayed(_view.Bodies.Root), Is.False, "nobody else has any");
+            As("claimant.odo");
+            Show();
+            RuntimePanels.Layout();
+            BodiesRow row = _view.Bodies;
+            Assert.That((Displayed(row.Root), row.Body(0).text, row.Body(1).text, Displayed(row.Body(2))), Is.EqualTo((true, "Odo", "Fen", false)));
+            Assert.That(row.Keys.text, Is.EqualTo("C: the other   X: all"));
+            Rect panel = _view.Panel.worldBound, box = row.Root.worldBound;
+            Assert.That(box.xMin >= panel.xMin && box.xMax <= panel.xMax && box.yMin >= panel.yMin && box.yMax <= panel.yMax, Is.True, $"{box} in {panel}");
+            Assert.That(box.yMin, Is.GreaterThan(_view.Ability(0).Pips[0].worldBound.yMax - 1f));
+            Assert.That(box.yMax, Is.LessThan(_view.HealthText.worldBound.yMin + 1f));
+            foreach ((int led, bool odo, bool fen) in new[] { (0, true, true), (2, false, true), (1, true, false) })
+            {
+                _hud.Led = led;
+                _view.Apply(_hud);
+                Assert.That((row.IsLit(0), row.IsLit(1)), Is.EqualTo((odo, fen)));
+                Assert.That((Edge(row.Body(0)), Edge(row.Body(1))), Is.EqualTo((odo ? OwnHudView.Gold : OwnHudView.Trim, fen ? OwnHudView.Gold : OwnHudView.Trim)));
+            }
+            Assert.That(() => _view.Apply(_hud), Is.Not.AllocatingGCMemory());
+        }
+
         [Test]
         public void A_frame_without_news_allocates_nothing()
         {

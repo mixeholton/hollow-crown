@@ -32,13 +32,16 @@ namespace HollowCrown.Tests
         private ArcsView _view = null!;
 
         [SetUp]
-        public void Build()
+        public void Build() => Build("claimant.emeric");
+
+        private void Build(string mine)
         {
+            if (_root != null) Free();
             _materials = GreyboxMaterials.CreateDefault();
             _root = new GameObject("Root");
             _wire = new WireContent(Content);
             MatchConfig config = MatchConfig.Standard(3, 3);
-            config.Team1 = new[] { "claimant.emeric", "claimant.grael", "claimant.sorrel" };
+            config.Team1 = new[] { mine, "claimant.grael", "claimant.sorrel" };
             _session = MatchFactory.Create(Content, config);
             _units = new UnitScene(new UnitLooks(Content, _wire));
             _casts = new CastScene(new EffectLooks(Content, _wire));
@@ -51,6 +54,7 @@ namespace HollowCrown.Tests
         {
             _view.Dispose();
             Object.DestroyImmediate(_root);
+            _root = null!;
             foreach (Material? m in _materials.All)
                 if (m != null) Object.DestroyImmediate(m);
         }
@@ -116,6 +120,29 @@ namespace HollowCrown.Tests
             Assert.That(ends.OrderBy(x => Mathf.Abs(x)), Is.EqualTo(new[] { 0f, other.Position.X - all[0].Position.X }).Within(0.05f));
             Assert.That(thread.Object.transform.position.y, Is.EqualTo(ArcsView.ThreadLift).Within(0.01f));
             Assert.That((_view.Lines.Count(l => l.Shown), thread.Material.GetColor("_BaseColor").a), Is.EqualTo((0, 1f)));
+        }
+
+        /// <summary>The Sawyers' saw: its blade from hand to hand at the height of a waist, and how wide it cuts on the ground.</summary>
+        [Test]
+        public void The_saw_hangs_between_its_two_and_its_cut_lies_under_it()
+        {
+            Build("claimant.odo");
+            Unit fen = Me.BodyAt(1)!;
+            fen.Position = Me.Position + new Vec2(4f, 0f);
+            Show();
+            AimView.Shape blade = _view.Threads.Single(l => l.Shown), cut = _view.Lines.Single(l => l.Shown);
+            Vec2 way = (fen.Position - Me.Position).Normalized;
+            Near(Corner(blade, -1f, 0f), Me.Position + way * ArcsView.Hands);
+            Near(Corner(blade, 1f, 0f), fen.Position - way * ArcsView.Hands);
+            Near(Corner(cut, -1f, 0f), Me.Position);
+            Near(Corner(cut, 1f, 0f), fen.Position);
+            Assert.That(Vec2.Distance(Corner(cut, 0f, -1f), Corner(cut, 0f, 1f)), Is.EqualTo(1.4f).Within(0.03f));
+            Assert.That((blade.Object.transform.position.y > 0.9f, cut.Object.transform.position.y < AimView.Lift), Is.EqualTo((true, true)));
+            Assert.That((blade.Material.GetColor("_BaseColor").a, cut.Material.GetColor("_BaseColor").a), Is.EqualTo((1f, ArcsView.WaitingAlpha)));
+            Assert.That(() => _view.Apply(_arcs), Is.Not.AllocatingGCMemory());
+            fen.Position = Me.Position + way * BodySystem.Beside;
+            Show();
+            Assert.That(_view.Threads.Count(l => l.Shown), Is.Zero, "side by side it is in their hands");
         }
 
         [Test]

@@ -126,6 +126,7 @@ namespace HollowCrown.Client
             ShatterEffect _ => true,
             SpawnProjectileEffect _ => true,
             DashEffect _ => true,
+            Sim.Summons.ArcEffect e => e.Between == Sim.Summons.ArcEnds.Bodies && Array.Exists(e.OnHit, Hurts), // rods have to be set first
             _ => false,
         };
 

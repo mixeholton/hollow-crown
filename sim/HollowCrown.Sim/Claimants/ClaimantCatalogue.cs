@@ -66,6 +66,8 @@ namespace HollowCrown.Sim.Claimants
         Kindling,
         /// <summary>Has more abilities than keys: two in turn make a third.</summary>
         Combiner,
+        /// <summary>Is more than one body.</summary>
+        Band,
     }
 
     /// <summary>What a Claimant is by birth, or by whoever made them (docs/BLUEPRINT.md §13). For a player choosing one; says nothing to the sim.</summary>
@@ -152,6 +154,9 @@ namespace HollowCrown.Sim.Claimants
         /// <summary>Osmund's passive: so much more, as a share, to one whose back is to him; 0 for the others.</summary>
         public float Backs;
 
+        /// <summary>That it has more bodies than one; null for nearly everybody.</summary>
+        public Bodies? Bodies;
+
         /// <summary>Whether each basic ability takes two presses.</summary>
         public bool HasPairs => Pairs.Length > 0;
         /// <summary>All that can be cast: how many, and each, the pairs last.</summary>
@@ -233,6 +238,7 @@ namespace HollowCrown.Sim.Claimants
                 ReadAbilities(c, d, abilities);
                 ObjectReader? passive = c.OptionalObject("passive");
                 if (passive != null) ReadPassive(passive, d, abilities);
+                ReadBodies(c, d, ids);
                 c.ReportUnknownProperties();
                 if (d.Id.Length == 0) continue;
                 if (!ids.Add(d.Id)) c.Error($"duplicate claimant id '{d.Id}'");
@@ -241,6 +247,24 @@ namespace HollowCrown.Sim.Claimants
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
             return new ClaimantCatalogue(all.ToArray());
+        }
+
+        private static void ReadBodies(ObjectReader c, ClaimantDefinition d, HashSet<string> ids)
+        {
+            ObjectReader? block = c.OptionalObject("bodies");
+            if (block != null)
+            {
+                d.Bodies = Bodies.Read(block);
+                if (c.Has("passive")) c.Error("whoever has several bodies has no passive beside them"); // it would work in the first alone
+                foreach (BodyDefinition other in d.Bodies.Others) if (!ids.Add(other.Id)) c.Error($"duplicate body id '{other.Id}'");
+            }
+            int most = d.Bodies?.Others.Length ?? 0;
+            for (int i = 0; i < d.KitCount; i++)
+            {
+                int body = d.Kit(i).Body;
+                if (body > most) c.Error($"{d.Kit(i).Id} is cast by body {body}, and there is none");
+                else if (body > 0) d.Kit(i).BodyName = d.Bodies!.Others[body - 1].Name;
+            }
         }
 
         /// <summary>From one to <paramref name="most"/> different names of <typeparamref name="T"/>.</summary>

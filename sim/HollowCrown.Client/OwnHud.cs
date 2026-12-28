@@ -94,6 +94,7 @@ namespace HollowCrown.Client
     {
         private readonly ClaimantKits _kits;
         private readonly CastNeeds _needs;
+        private readonly WireContent _wire;
         private readonly RegaliaCatalogue _catalogue;
         private readonly int _recallTicks, _claimTicks, _passageTicks;
         private readonly Sim.Maps.MapDefinition _map;
@@ -111,6 +112,7 @@ namespace HollowCrown.Client
         {
             _kits = new ClaimantKits(content, wire);
             _needs = new CastNeeds(wire);
+            _wire = wire;
             _catalogue = content.Regalia;
             Shop = new OwnShop(content);
             Spells = new OwnSpells(content.Spells);
@@ -179,6 +181,8 @@ namespace HollowCrown.Client
         public int Begun { get; set; } = -1;
         /// <summary>What this ability key would cast now: with one begun, what the two make.</summary>
         public int SlotOf(int key) => Begun >= 0 && key < AbilitySlots.Ultimate && Claimant is { HasPairs: true } ? AbilitySlots.PairOf(Begun, key) : key;
+        /// <summary>Whom of its bodies the clicks are for, as <see cref="PlayerControls.Led"/> has it.</summary>
+        public int Led { get; set; }
         public RegaliaDefinition? Regalia(int slot) => _regalia[slot];
         /// <summary>How often the piece in this slot has grown.</summary>
         public int Grown(int slot) => _grown[slot];
@@ -226,6 +230,7 @@ namespace HollowCrown.Client
             BulwarkHeat = 1f;
             Barred = HudBar.None;
             Begun = -1;
+            Led = 0;
             Why.Clear();
             Channel = HudChannel.None;
             ChannelShare = 0f;
@@ -260,7 +265,13 @@ namespace HollowCrown.Client
             Claimant = _kits.Claimant(v.Archetype);
             HudBar feet = Barred != HudBar.None || p.CanMove ? Barred : (v.Statuses & Snapshot.StatusBit(StatusKind.Root)) != 0 ? HudBar.Root : HudBar.Ballista;
             TakeStats(p);
-            for (int s = 0; s < _abilities.Length; s++) _abilities[s] = Slot(s, _kits.At(v.Archetype, s, p), p, afresh, feet, casting == s);
+            for (int s = 0; s < _abilities.Length; s++)
+            {
+                AbilityDefinition? ability = _kits.At(v.Archetype, s, p);
+                int by = ability == null || ability.Body == 0 ? -1 : OtherBodies.Find(snapshot, _wire, in v, ability.Body);
+                if (by < 0) _abilities[s] = Slot(s, ability, p, afresh, Barred, feet, casting == s);
+                else _abilities[s] = Slot(s, ability, p, afresh, Bar(in snapshot[by], false), Bar(in snapshot[by], false), snapshot[by].CastingSlot(snapshot.Tick) == s); // its own arms
+            }
             for (int s = 0; s < _abilities.Length; s++) if (_abilities[s].Definition?.Need != null) Lack(ref _abilities[s], snapshot, in v);
             for (int s = 0; s < _regalia.Length; s++) _regalia[s] = p.Regalia[s] == 0 ? null : _catalogue[p.Regalia[s] - 1];
             Array.Copy(p.Grown, _grown, _grown.Length);
@@ -323,7 +334,7 @@ namespace HollowCrown.Client
             return false;
         }
 
-        private HudAbility Slot(int s, AbilityDefinition? ability, ClaimantPrivate p, bool afresh, HudBar feet, bool casting)
+        private HudAbility Slot(int s, AbilityDefinition? ability, ClaimantPrivate p, bool afresh, HudBar arms, HudBar feet, bool casting)
         {
             if (ability == null) return default;
             int rank = p.Ranks[s], left = p.CooldownTicks[s];
@@ -333,7 +344,7 @@ namespace HollowCrown.Client
             var a = new HudAbility
             {
                 Definition = ability,
-                Barred = ability.NeedsFeet ? feet : Barred,
+                Barred = ability.NeedsFeet ? feet : arms,
                 Rank = rank,
                 Cost = (int)MathF.Ceiling(ability.Cost.At(Math.Max(1, rank))),
                 CostsHealth = ability.CostsHealth,

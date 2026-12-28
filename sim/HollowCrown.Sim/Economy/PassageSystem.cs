@@ -26,7 +26,7 @@ namespace HollowCrown.Sim.Economy
             long tick = world.Tick;
             foreach (Unit unit in world.Units)
             {
-                if (unit.Role != UnitRole.Claimant) continue;
+                if (!unit.IsPerson) continue; // its other bodies are brought after it
                 Passage? passage = At(world, unit);
                 if (passage == null || unit.IsDead || !unit.CanCast(tick) || unit.Displacement.IsActive)
                 {

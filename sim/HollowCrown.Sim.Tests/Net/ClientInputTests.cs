@@ -97,10 +97,10 @@ public class ClientInputTests
         var input = new ClientInput { Sequence = 1234, AckedSnapshotTick = 30_000 };
         Assert.That(Encode(input).bytes, Is.EqualTo(5), "no frames, an acknowledgement only: type, 3-byte tick, frame count");
         input.TryAdd(Command.Move(Me, new Vec2(80, 55)));
-        Assert.That(Encode(input).bytes, Is.EqualTo(12), "one move: a 16-bit sequence, a 4-bit length and 4 + 32 bits more");
+        Assert.That(Encode(input).bytes, Is.EqualTo(12), "one move: a 16-bit sequence, a 4-bit length and 4 + 2 + 32 bits more");
         input.BeginFrame();
         input.TryAdd(Command.Stop(Me));
-        Assert.That(Encode(input).bytes, Is.EqualTo(13), "a second frame of one Stop: 8 bits more");
+        Assert.That(Encode(input).bytes, Is.EqualTo(14), "a second frame of one Stop: 8 bits more, and 2 for whose body");
         input.Clear();
         input.TryAdd(Command.Cast(Me, 1, new Vec2(80, 55), Foe));
         Assert.That(Encode(input).bytes, Is.LessThanOrEqualTo(17));
@@ -298,6 +298,7 @@ public class ClientInputTests
 
         writer.Reset();
         writer.WriteBits((uint)CommandType.Attack, CommandCodec.TypeBits);
+        writer.WriteRanged(0, 0, global::HollowCrown.Sim.Units.Unit.MaxBodies);
         writer.WriteRanged(7, 0, CommandCodec.UnitIndexLimit - 1);
         writer.WriteVarUInt(uint.MaxValue);
         Assert.That(CommandCodec.TryRead(new BitReader(buffer, writer.ByteCount), Me, out Command attack), Is.True);

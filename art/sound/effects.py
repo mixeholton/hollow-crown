@@ -124,6 +124,15 @@ def shards(rg, seconds=0.4):
     return mix((0, 1, stone(rg, 700, 0.03)), (0, 0.6, glass(rg, 1100, 0.06)), (0.02, 0.9, grains(rg, seconds, 70, stone(rg, 1500, 0.012), curve(seconds, (0, 1), (seconds, 0)))))
 
 
+def sawn(rg, seconds=0.35, teeth=62, down=False):
+    """A long saw drawn once through oak: its teeth one after the other, and the blade singing behind them."""
+    t = clock(seconds)
+    pace = teeth * (1.15 - 0.4 * t / seconds if down else 0.8 + 0.4 * t / seconds)
+    bite = 0.25 + 0.75 * np.abs(np.sin(np.pi * np.cumsum(pace) / SR)) ** 3
+    pull = curve(seconds, (0, 0), (seconds * 0.25, 1), (seconds * 0.7, 0.8), (seconds, 0))
+    return noise(rg, seconds, 700, 5200) * bite * pull + 0.25 * rung(rg, 540, seconds, STEEL, seconds, 0.3)[:len(t)] * pull
+
+
 def crackle(rg, seconds=0.4):
     """Lightning close by: torn cloth without the cloth."""
     torn = np.abs(band(rg.standard_normal(len(clock(seconds))), 25, 90)) * 14
@@ -1118,6 +1127,17 @@ def _(rg): return mix((0, 0.6, pan(rg, 760, 0.3)), (0.05, 1, bubbles(rg, 0.9, 26
 def _(rg): return mix((0, 0.8, slash(rg, 300, 0.4)), (0.35, 1.2, thud(rg, 52, 0.7, 0.6)), (0.35, 0.9, pan(rg, 380, 0.9)), *[(0.38 + 0.09 * i, 1, flame(rg, 0.6, 500 + 130 * i, curve(0.6, (0, 0), (0.04, 1), (0.6, 0)))) for i in range(5)], (0.5, 0.6, embers(rg, 1.0, 80)), *[(0.4 + 0.12 * i, 0.4, bell(rg, f, 1.2, 0.1)) for i, f in enumerate((D4, A4, D5))])
 @sound("cast.ursel", 2, -22)
 def _(rg): return mix((0, 0.7, pan(rg, rg.uniform(680, 780), 0.12)), (0.03, 0.5, cloth(rg, 0.2)))
+
+@ability("odo.crosscut", loud=-15)
+def _(rg): return mix((0, 0.5, wood(rg, 210, 0.05)), (0.08, 1.3, sawn(rg, 0.42, 58)), (0.2, 0.5, thud(rg, 85, 0.22, 0.5)), (0.36, 0.4, grains(rg, 0.35, 70, tick(rg, 1800, 0.006), curve(0.35, (0, 1), (0.35, 0)))))
+@ability("odo.wedge", loud=-16)
+def _(rg): return mix((0, 0.5, slash(rg, 480, 0.2)), (0.19, 1.1, wood(rg, 300, 0.06)), (0.19, 0.7, steel(rg, 1150, 0.2)), (0.2, 1, thud(rg, 74, 0.35, 0.8)), (0.24, 0.8, crackle(rg, 0.3)))
+@ability("odo.change_ends", loud=-18)
+def _(rg): return mix((0, 0.8, slash(rg, 700, 0.22)), (0.07, 0.7, slash(rg, 1100, 0.2)), (0.04, 0.7, cloth(rg, 0.25)), (0.16, 0.7, thud(rg, 92, 0.2, 0.5)), (0.24, 0.5, thud(rg, 130, 0.16, 0.4)), (0.18, 0.35, rung(rg, 620, 0.6, STEEL, 0.25)))
+@ability("odo.timber", loud=-11, wet=0.35, hall=1.8)
+def _(rg): return mix((0, 0.9, sawn(rg, 0.4, 52)), (0.3, 1.1, crackle(rg, 0.5)), (0.34, 0.8, wood(rg, 140, 0.16)), (0.42, 0.8, slash(rg, 240, 0.45)), (0.62, 1.7, thud(rg, 44, 1.0, 1.0)), (0.62, 0.9, wood(rg, 95, 0.2)), (0.66, 0.6, grains(rg, 0.9, 60, tick(rg, 1100, 0.01), curve(0.9, (0, 1), (0.9, 0)))))
+@sound("cast.odo", 2, -22)
+def _(rg): return mix((0, 0.8, wood(rg, rg.uniform(180, 230), 0.05)), (0.03, 0.5, rung(rg, rg.uniform(560, 640), 0.4, STEEL, 0.14)), (0, 0.5, cloth(rg, 0.2)))
 
 # ---------------------------------------------------------------- what comes of itself: a third blow, an arrow's head, a skin put on
 

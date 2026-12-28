@@ -150,7 +150,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < own.Count; i++)
             {
                 Sighting u = own[i];
-                if (u.Team != Team || u.Role != UnitRole.Claimant || _held[u.Id.Index]) continue;
+                if (u.Team != Team || !u.IsPerson || _held[u.Id.Index]) continue;
                 if (u.Id == Claimer && BotSkills.HealthShare(u) > KeepClaimAbove)
                 {
                     Set(Claimer, Duty.Claim);
@@ -224,7 +224,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < own.Count; i++)
             {
                 Sighting u = own[i];
-                if (u.Team == Team && u.Role == UnitRole.Claimant && BotSkills.HealthShare(u) >= GatherAbove) Set(u.Id, Duty.Push);
+                if (u.Team == Team && u.IsPerson && BotSkills.HealthShare(u) >= GatherAbove) Set(u.Id, Duty.Push);
             }
         }
 
@@ -266,7 +266,7 @@ namespace HollowCrown.Sim.Bots
         }
 
         private bool IsFit(in Sighting u) =>
-            u.Team == Team && u.Role == UnitRole.Claimant && BotSkills.HealthShare(u) >= GatherAbove;
+            u.Team == Team && u.IsPerson && BotSkills.HealthShare(u) >= GatherAbove;
 
         /// <summary>Whoever a person plays counts towards what the team can do, but goes where the person likes.</summary>
         private bool CanGo(in Sighting u) => IsFit(u) && !_held[u.Id.Index];
@@ -317,7 +317,7 @@ namespace HollowCrown.Sim.Bots
             int n = 0;
             for (int i = 0; i < own.Count; i++)
             {
-                if (own[i].Team != Team || own[i].Role != UnitRole.Claimant) continue;
+                if (own[i].Team != Team || !own[i].IsPerson) continue;
                 x += own[i].Position.X;
                 y += own[i].Position.Y;
                 n++;

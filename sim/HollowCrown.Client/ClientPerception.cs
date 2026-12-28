@@ -74,7 +74,7 @@ namespace HollowCrown.Client
                 if (v.IsDead) continue;
                 perception.Append(new Sighting(v.Id, v.Team, v.Role, _brain[v.Archetype], _wire.LaneAt(v.Lane), v.Position,
                     _radius[v.Archetype], v.Health, v.MaxHealth, AttackRange(v.Archetype, v.Level), v.Invulnerable,
-                    v.Role == UnitRole.Claimant ? v.Level : 1, k.Visible, k.SeenAtTick, _device[v.Archetype], _summon[v.Archetype]));
+                    v.Role == UnitRole.Claimant ? v.Level : 1, k.Visible, k.SeenAtTick, _device[v.Archetype], _summon[v.Archetype], _wire.Body(v.Archetype), _wire.BodyCount(v.Archetype)));
             }
         }
 
@@ -91,9 +91,9 @@ namespace HollowCrown.Client
             for (int c = 0; c < content.Claimants.Count; c++)
             {
                 ClaimantDefinition d = content.Claimants[c];
-                if (d.Id != id) continue;
+                if (d.Id != _wire.Archetype(_wire.FirstBody(archetype))) continue;
                 _brain[archetype] = BrainKind.None;
-                _radius[archetype] = d.Radius;
+                _radius[archetype] = _wire.Body(archetype) == 0 ? d.Radius : d.Bodies!.Others[_wire.Body(archetype) - 1].Radius;
                 var stats = new UnitStats(1);
                 for (int i = 0; i < d.Stats.Length; i++) stats.SetBase(d.Stats[i], d.Base[i], d.PerLevel[i]);
                 _claimantStats[archetype] = stats;

@@ -326,14 +326,24 @@ public class UnitClipsTests
         Assert.That(() => new ClipTiming(1f, -0.1f), Throws.InstanceOf<ArgumentOutOfRangeException>());
         Assert.That(() => new ClipSet(2f, new ClipTiming(1f)), Throws.ArgumentException);
         Assert.That(() => new ClipSet(0f, new ClipTiming[ClipSet.Count]), Throws.InstanceOf<ArgumentOutOfRangeException>());
-        Assert.That(ClipSet.ByUnit.Keys, Is.SubsetOf(Enumerable.Range(0, Setup.MatchFactoryTests.Content().Claimants.Count).Select(i => Setup.MatchFactoryTests.Content().Claimants[i].Id)));
+        Assert.That(ClipSet.ByUnit.Keys, Is.SubsetOf(Bodies().Select(b => b.Id)));
     }
 
     [Test]
     public void Every_Claimant_has_a_model()
     {
+        Assert.That(Bodies().Select(b => b.Id), Is.SubsetOf(ClipSet.ByUnit.Keys), "each of its bodies");
+    }
+
+    /// <summary>Everybody who is to be drawn, and whose abilities they show.</summary>
+    private static System.Collections.Generic.IEnumerable<(string Id, global::HollowCrown.Sim.Claimants.ClaimantDefinition Who)> Bodies()
+    {
         var all = Setup.MatchFactoryTests.Content().Claimants;
-        Assert.That(Enumerable.Range(0, all.Count).Select(i => all[i].Id), Is.SubsetOf(ClipSet.ByUnit.Keys));
+        for (int i = 0; i < all.Count; i++)
+        {
+            yield return (all[i].Id, all[i]);
+            if (all[i].Bodies is { } bodies) foreach (var other in bodies.Others) yield return (other.Id, all[i]);
+        }
     }
 
     /// <summary>An ability's clip shows its blow when the server lets it fall: at the end of its wind-up, or at once.</summary>
@@ -342,7 +352,7 @@ public class UnitClipsTests
     {
         foreach ((string id, ClipSet set) in ClipSet.ByUnit)
         {
-            var who = Setup.MatchFactoryTests.Content().Claimants.Get(id);
+            var who = Bodies().First(b => b.Id == id).Who;
             var abilities = who.Abilities;
             // What two keys make borrows a movement: Q's, E's and W's in turn.
             for (int pair = 0; pair < who.Pairs.Length; pair++)

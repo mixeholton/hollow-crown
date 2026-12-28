@@ -29,6 +29,7 @@ namespace HollowCrown.Sim.Abilities
 
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects, targets);
+            EffectTargets.Once(targets);
             foreach (Unit target in targets)
             {
                 target.AddTimedModifier(modifier, ctx.Caster.Id, ctx.World.Tick, duration);

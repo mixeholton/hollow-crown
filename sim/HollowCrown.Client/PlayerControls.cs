@@ -104,6 +104,7 @@ namespace HollowCrown.Client
             _archetype = archetype;
             _kit = _kits[archetype];
             if (!HasPairs) Begun = -1;
+            Count(_kits.Claimant(archetype));
             _self = self;
             _onGround = onGround && ground.IsFinite;
             _ground = ground;
@@ -144,16 +145,6 @@ namespace HollowCrown.Client
             }
         }
 
-        /// <summary>The own Levy under the pointer that may be denied (<see cref="Denying"/>), by its place in the scene; −1 for none.</summary>
-        private int Deniable(UnitScene scene, Vec2 ground, Vec2 lean)
-        {
-            int at = Pointing.At(scene, ground, lean, Team, TargetFilter.Ally, Me);
-            return at >= 0 && scene[at].Kind == UnitKind.Levy && scene[at].Health <= Denying.Below ? at : -1;
-        }
-
-        private static bool Dies(UnitScene scene, int at, Func<StatId, float>? mine) =>
-            mine != null && LastHit.Kills(in scene[at], in scene.Looks[scene[at].Archetype], mine);
-
         /// <summary>The left click: sends what is aimed; otherwise nothing (selection is not an order).</summary>
         public void Primary()
         {
@@ -181,7 +172,7 @@ namespace HollowCrown.Client
                 Mark(crown, MarkerKind.Claim, UnitId.None);
                 return;
             }
-            Send(Sim.Commands.Command.Move(Me, _ground));
+            Send(Sim.Commands.Command.Move(Me, _ground, Led));
             Mark(_ground, MarkerKind.Move, UnitId.None);
         }
 
@@ -190,7 +181,7 @@ namespace HollowCrown.Client
         {
             if (!ground.IsFinite) return;
             DropAim();
-            Send(Sim.Commands.Command.Move(Me, ground));
+            Send(Sim.Commands.Command.Move(Me, ground, Led));
             Mark(ground, MarkerKind.Move, UnitId.None);
         }
 
@@ -209,7 +200,7 @@ namespace HollowCrown.Client
             }
             if (!AimingAttackMove) return false;
             AimingAttackMove = false;
-            Send(Sim.Commands.Command.AttackMove(Me, ground));
+            Send(Sim.Commands.Command.AttackMove(Me, ground, Led));
             Mark(ground, MarkerKind.AttackMove, UnitId.None);
             return true;
         }
@@ -229,7 +220,7 @@ namespace HollowCrown.Client
         public void Stop()
         {
             DropAim();
-            Send(Sim.Commands.Command.Stop(Me));
+            Send(Sim.Commands.Command.Stop(Me, Led));
         }
 
         /// <summary>Channel the way home; drops any aim, as any order but a level-up.</summary>
@@ -377,7 +368,7 @@ namespace HollowCrown.Client
         {
             Pointed at = !_foe.IsUnit && deny ? _deny : _foe;
             if (!at.IsUnit) return false;
-            Send(Sim.Commands.Command.Attack(Me, at.Id));
+            Send(Sim.Commands.Command.Attack(Me, at.Id, Led));
             Mark(at.Position, MarkerKind.Attack, at.Id);
             return true;
         }
@@ -385,7 +376,7 @@ namespace HollowCrown.Client
         private void SendAttackMove()
         {
             if (AttackPointed(deny: true) || !_onGround) return;
-            Send(Sim.Commands.Command.AttackMove(Me, _ground));
+            Send(Sim.Commands.Command.AttackMove(Me, _ground, Led));
             Mark(_ground, MarkerKind.AttackMove, UnitId.None);
         }
 

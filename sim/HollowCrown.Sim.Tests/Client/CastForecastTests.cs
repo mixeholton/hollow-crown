@@ -64,6 +64,13 @@ public class CastForecastTests
     }
 
     [Test]
+    public void What_another_body_casts_costs_the_first_no_step()
+    {
+        Seat("claimant.odo");
+        Assert.That((Stands(3), Stands(1), Stands(1, away: 30f)), Is.EqualTo((15, 0, 0)), "the tree is his to fell, the wedge is Fen's to throw");
+    }
+
+    [Test]
     public void A_target_is_in_range_from_its_edge_and_a_dash_or_a_hiding_place_is_not_known()
     {
         Seat("claimant.kesh");

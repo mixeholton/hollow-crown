@@ -94,6 +94,32 @@ public class ReplayTests
         }
     }
 
+    /// <summary>Format 1 knew nothing of bodies: the same file without the byte that names one is an order for all.</summary>
+    [Test]
+    public void An_order_keeps_its_body_and_the_format_before_bodies_is_read()
+    {
+        byte[] Written(int body)
+        {
+            var replay = new Replay { Team1 = new[] { "claimant.odo" }, Team2 = new[] { "claimant.quill" } };
+            replay.Commands.Add(new ReplayCommand(7, Command.Move(new UnitId(3, 1), new Vec2(12f, 5f), body)));
+            replay.Commands.Add(new ReplayCommand(9, Command.Buy(new UnitId(3, 1), 11)));
+            using var s = new MemoryStream();
+            replay.Write(s);
+            return Unzip(s.ToArray());
+        }
+        byte[] first = Written(1), second = Written(2);
+        Replay back = Replay.Read(new MemoryStream(Zip(second)));
+        Assert.That((back.Commands[0].Command.Body, back.Commands[1].Command.Body), Is.EqualTo((2, 0)));
+
+        int at = Enumerable.Range(0, first.Length).Single(i => first[i] != second[i]);
+        byte[] old = second.Where((_, i) => i != at).ToArray();
+        old[4] = 1;
+        back = Replay.Read(new MemoryStream(Zip(old)));
+        Assert.That((back.Commands.Count, back.Commands[0].Command.Body, back.Commands[0].Command.Point, back.Commands[1].Command.Slot), Is.EqualTo((2, 0, new Vec2(12f, 5f), 11)));
+        old[4] = 0;
+        Assert.Throws<InvalidDataException>(() => Replay.Read(new MemoryStream(Zip(old))));
+    }
+
     [Test]
     public void Commands_out_of_tick_order_are_refused_when_writing()
     {
