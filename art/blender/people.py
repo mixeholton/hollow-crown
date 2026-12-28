@@ -32,14 +32,14 @@ def legs(m, cloth, shoe, calf=None, thick=1.0, heel=True):
             m.box((x, .055, .02), (.088 * thick, .075, .04), LEATHER_DARK, 'foot' + s)
 
 
-def arm(m, side, sleeve, cuff, hand, wide=1.0, bell=1.0, fingers=None, bare=None):
-    """`wide` is the sleeve's thickness, `bell` how much wider it is at the wrist; `bare` what shows from the elbow down, where it is turned back."""
+def arm(m, side, sleeve, cuff, hand, wide=1.0, bell=1.0, fingers=None, bare=None, top=None):
+    """`wide` is the sleeve's thickness (`top` that at the shoulder, to stay under a collar), `bell` how much wider it is at the wrist; `bare` what shows from the elbow down, where it is turned back."""
     s = '_L' if side > 0 else '_R'
     up, fore, palm = 'upper_arm' + s, 'forearm' + s, 'hand' + s
     at = lambda x, y, z: (x * side, y, z)
     w = wide
     m.tube([at(.13, 0, 1.29), at(.20, 0, 1.25), at(.27, .015, 1.12), at(.31, .02, 1.05), at(.332, -.025, .99), at(.355, -.07, .91), at(.362, -.082, .895), at(.358, -.075, .908)],
-           [.055, .073 * w, .064 * w, .061 * w, .062 * w, .066 * w * bell, .066 * w * bell, .035], 9,
+           [.055, .073 * (top or w), .064 * w, .061 * w, .062 * w, .066 * w * bell, .066 * w * bell, .035], 9,
            lambda band, a: cuff if band >= 5 else bare if bare and band > 2 else sleeve,
            [{'chest': 1}, {'chest': .3, up: .7}, up, {up: .5, fore: .5}, fore, fore, fore, fore])
     m.tube([at(.355, -.07, .92), at(.385, -.12, .84)], [.036, .034], 7, hand, fore)
@@ -118,6 +118,16 @@ def strap(m, colour, side=1, wide=.028):
     """A strap from one shoulder to the other hip, front and back."""
     for y in (-1, 1):
         m.tube([(.115 * side, .10 * y, 1.335), (.04 * side, .142 * y, 1.18), (-.06 * side, .135 * y, 1.05), (-.15 * side, .10 * y, .955)], wide * .62, 4, colour, ['chest', 'chest', 'spine', 'hips'])
+
+
+def slab(m, outline, x, thick, paint, bone):
+    """A plate standing in the y-z plane at `x`, cut to `outline` [(y, z), …]: a blade, a weathercock."""
+    near, far = ([m._vert((x + s * thick / 2, y, z), bone) for y, z in outline] for s in (-1, 1))
+    m._face(near[::-1], paint)
+    m._face(far, paint)
+    for k in range(len(outline)):
+        n = (k + 1) % len(outline)
+        m._face([near[k], near[n], far[n], far[k]], paint)
 
 
 def flame(m, at, bone, size=1.0):

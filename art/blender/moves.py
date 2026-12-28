@@ -14,16 +14,22 @@ KNEES = {'thigh_L': (-6, -4, 0), 'shin_L': (88, 0, 0), 'thigh_R': (-6, 4, 0), 's
          'skirt_F': (-30, 0, 0), 'skirt_B': (34, 0, 0), 'skirt_L': (0, -20, 0), 'skirt_R': (0, 20, 0), 'cape': (16, 0, 0)}
 
 
-def idle(hold, sway=(), glance=8, seconds=2.4, turns=()):
-    """`sway`: a bone that hangs, and how far it swings. `turns`: bones that go round once, as a clock's hand seen from behind them."""
-    round_ = lambda k: {bone: (0, 90 * k, 0) for bone in turns}
+def _round(turns, quarters):
+    return {bone: tuple(90 * quarters * a for a in axis) for bone, axis in dict(turns).items()}
+
+
+def idle(hold, sway=(), glance=8, seconds=2.4, turns=(), veer=()):
+    """`sway`: a bone that hangs, and how far it swings. `turns`: a bone that goes round once, and about which axis. `veer`: one
+    that looks about to either side, and how far."""
+    round_ = lambda k: _round(turns, k)
+    look = lambda k: {bone: (0, 0, k * by) for bone, by in dict(veer).items()}
     hang = lambda x, y: {bone: (x * by, y * by, 0) for bone, by in dict(sway).items()}
     q = seconds / 4
-    return lambda rig: clip(rig, 'idle', [(0, mix(hold, hang(1, 0))), (q, mix(hold, BREATH, hang(-.2, .6), {'cape': (2, 0, 0)}, round_(1))), (2 * q, mix(hold, hang(-1, 0), {'head': (0, 0, -glance)}, round_(2))),
-                                          (3 * q, mix(hold, BREATH, hang(.2, -.6), {'cape': (3, 0, 0)}, round_(3))), (seconds, None)], loop=True)
+    return lambda rig: clip(rig, 'idle', [(0, mix(hold, hang(1, 0), look(1))), (q, mix(hold, BREATH, hang(-.2, .6), {'cape': (2, 0, 0)}, round_(1), look(-.4))), (2 * q, mix(hold, hang(-1, 0), {'head': (0, 0, -glance)}, round_(2), look(-1))),
+                                          (3 * q, mix(hold, BREATH, hang(.2, -.6), {'cape': (3, 0, 0)}, round_(3), look(.3))), (seconds, None)], loop=True)
 
 
-def run(carry, sway=(), seconds=.6, lean=1.0, reach=1.0, free_left=True, bob=.05):
+def run(carry, sway=(), seconds=.6, lean=1.0, reach=1.0, free_left=True, bob=.05, turns=()):
     """`reach` is how long the stride is, `lean` how far the body goes ahead of the feet; a left arm that carries does not swing."""
     r = reach
     ahead = mix(carry, {'spine': (9 * lean, 0, 0), 'chest': (10 * lean, 0, 0), 'head': (-14 * lean, 0, 0), 'cape': (24, 0, 0), 'skirt_B': (24, 0, 0)})
@@ -33,8 +39,8 @@ def run(carry, sway=(), seconds=.6, lean=1.0, reach=1.0, free_left=True, bob=.05
     forth, back = ({'upper_arm_L': (38, -10, 0)}, {'upper_arm_L': (-44, -10, 0)}) if free_left else ({}, {})
     hang = lambda x, y: {bone: (x * by, y * by, 0) for bone, by in dict(sway).items()}
     q = seconds / 4
-    return lambda rig: clip(rig, 'run', [(0, mix(ahead, apart, forth, hang(1.6, 1.2), {'cape': (0, 6, 0)})), (q, mix(ahead, passing, hang(-.6, 0), {'cape': (12, 0, 0)})),
-                                         (2 * q, mix(ahead, mirrored(apart), back, hang(1.6, -1.2), {'cape': (0, -6, 0)})), (3 * q, mix(ahead, mirrored(passing), hang(-.6, 0), {'cape': (12, 0, 0)})), (seconds, None)], loop=True)
+    return lambda rig: clip(rig, 'run', [(0, mix(ahead, apart, forth, hang(1.6, 1.2), {'cape': (0, 6, 0)})), (q, mix(ahead, passing, hang(-.6, 0), {'cape': (12, 0, 0)}, _round(turns, 1))),
+                                         (2 * q, mix(ahead, mirrored(apart), back, hang(1.6, -1.2), {'cape': (0, -6, 0)}, _round(turns, 2))), (3 * q, mix(ahead, mirrored(passing), hang(-.6, 0), {'cape': (12, 0, 0)}, _round(turns, 3))), (seconds, None)], loop=True)
 
 
 def stunned(slump, sway=()):

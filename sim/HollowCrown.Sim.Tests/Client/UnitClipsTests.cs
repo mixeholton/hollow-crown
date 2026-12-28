@@ -328,7 +328,8 @@ public class UnitClipsTests
     public void The_first_ten_and_the_groups_made_since_all_have_a_model()
     {
         var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren", "tobias", "linnet", "ysolt", "gawen", "blaise",
-            "bram", "lenore", "aldous", "maud", "perrin", "wat", "piers", "lambert", "corvin", "edith" };
+            "bram", "lenore", "aldous", "maud", "perrin", "wat", "piers", "lambert", "corvin", "edith",
+            "hob", "rolf", "emeric", "rafe", "joan" };
         Assert.That(first.Where(n => !ClipSet.ByUnit.ContainsKey("claimant." + n)), Is.Empty);
     }
 

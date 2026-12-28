@@ -164,7 +164,7 @@ STOPPED = L(mix(moves.BACK, {'spine': (2, 0, 0), 'chest': (0, 0, 0), 'head': (-8
 
 ALL = [
     # The long hand goes round once with every breath.
-    moves.idle(HOLD, sway={'tool': 9, 'weights': 4}, glance=14, seconds=2.8, turns=('dial_long',)),
+    moves.idle(HOLD, sway={'tool': 9, 'weights': 4}, glance=14, seconds=2.8, turns={'dial_long': (0, 1, 0)}),
     moves.run(CARRY, sway={'weights': 12, 'tool': 8}, seconds=.5667, reach=.95, bob=.05, lean=.8),
     moves.act('attack', (0, HOLD), (.167, BACKED), (.267, SWUNG), (.42, mix(SWUNG, {'tool': (16, 0, 0)})), (.75, HOLD), (1.0667, HOLD)),
     # Q: one swing of it, from the one side to the other and back.

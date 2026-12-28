@@ -90,6 +90,11 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
 | Lambert, the Clockmaker | A clock's pendulum, and the key; the clock itself on his back | A little house with a man under its eaves | Coat `#4F5A4C`, brass `#A8854A`, dial `#E9E0C6` | Bent and even; the long hand goes round as he breathes |
 | Corvin, the Chimney Sweep | Round brush on a long rod; a hat like a flue | Thin and black, a black sun beside him, two ends of a scarf | Soot `#3F3A3E`, ash `#6E6763` | Lanky; lunges full length, goes straight up |
 | Edith, the Draper | A pin as long as a sword; a bolt of cloth across her back | A roll slantwise behind her, its end trailing | Plum `#6B4C68`, cream `#DACBB2`, dusk `#40364C` | Tall and unhurried; throws from behind the ear |
+| Hob, the Potter | The last pot off the wheel, held by its neck; tiles for armour | A jug with a face, wide as a door; a fire behind bars in his belly | Clay `#B06E48`, raw clay `#7C6656`, glaze `#E2D6BC` | Slow and level; his plates lift when he fires one, and fly when they go |
+| Rolf, the Butcher | A cleaver as broad as a shield; a hook on a chain | All neck and forearms, flat on top; a long pale apron | Hide `#B79F7C`, linen `#BDB09E`, liver `#7C4834` | Planted; chops from the shoulder, throws the hook underhand and hauls |
+| Emeric, the Steeplejack | A lightning rod, two more on his back | Long and thin; three points and a weathercock over a wide hat | Slate `#4B5560`, rope `#C2A870`, old copper `#7FB09A` | Light on his feet; the cock looks about before he does |
+| Rafe, the Knife-grinder | A blade with its edge still hot; a row more across his chest | A grey wheel upright behind a kerchief | Vest `#7A6644`, stone `#A9A396`, brick `#A85E3C` | Loose and sideways; the wheel goes round as he goes |
+| Joan, the Laundress | A ribbed paddle, two-handed; the full tub on her back | A white cap over a bell of skirts, foam behind it, a sheet hanging | Dress `#7E9490`, linen `#EDE9DC`, oak `#8A6844` | Square and brisk; bows, and the tub goes over her head |
 
 ## 5. Models and animation
 
@@ -97,7 +102,7 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
   scripts are the source; the `.fbx` files are what Unity reads. What people share is in `people.py` (legs, arms, face,
   cape, mantle, coat), `moves.py` (idle, run, stunned, claim, recall, death) and `reach.py` (hands that find what they
   hold); a Claimant's own file adds the tool, the hat and the attack and four abilities. Pictures: `docs/art/the_nine.jpg`,
-  `vesper.jpg`, `group_1.jpg`, `group_2.jpg` and `group_3.jpg`; all of them together, each at its own size, `roster.jpg`.
+  `vesper.jpg`, `group_1.jpg`, `group_2.jpg`, `group_3.jpg` and `group_4.jpg`; all of them together, each at its own size, `roster.jpg`.
 - **How big** is not in the model but in the content (`"size"` in `claimants.json`, 1 as modelled): all are made about 1.9 m tall,
   and the smallest of the fifty is drawn at 0.83 of that, the largest at 1.2. Whoever is drawn at 1.1 or more is at least
   0.55 m in radius to hit, and nobody at 0.9 or less is over 0.5.

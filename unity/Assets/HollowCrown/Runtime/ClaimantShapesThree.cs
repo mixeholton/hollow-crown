@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace HollowCrown.View
 {
-    /// <summary>What Maud and Perrin bring with them (docs/BLUEPRINT.md §13), who have models of their own; and an apron for those who have not.</summary>
+    /// <summary>What Maud, Perrin and Emeric bring with them (docs/BLUEPRINT.md §13), who have models of their own; and an apron for those who have not.</summary>
     public static partial class BodyShapes
     {
         /// <summary>An apron from the breast down to <paramref name="foot"/>, lying on a coat with that hem.</summary>
@@ -61,5 +61,23 @@ namespace HollowCrown.View
 
         private static Vector3 Oval(float turn, float size) =>
             V(0.36f * size * Mathf.Cos(turn * 2f * Mathf.PI), 0.9f + 0.54f * size * Mathf.Sin(turn * 2f * Mathf.PI), 0f);
+
+        /// <summary>What Emeric sets: an iron rod in a stone foot, three points at the top, his side's colour in a ring round it.</summary>
+        private static void LightningRod(PaintedMesh mesh, Color side)
+        {
+            mesh.Colour = PalaceProps.Hex(0x7F7A70);
+            mesh.Bar(V(0f, 0f, 0f), V(0f, 0.22f, 0f), 0.34f, 0.24f, 8);
+            mesh.Colour = Iron * 1.2f;
+            mesh.Bar(V(0f, 0.2f, 0f), V(0f, 2.05f, 0f), 0.05f, 0.035f, 6);
+            mesh.Colour = Steel * 1.2f;
+            mesh.Bar(V(0f, 2.05f, 0f), V(0f, 2.4f, 0f), 0.06f, 0f, 6);
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 knee = Around(i / 3f, 0.2f, 1.9f);
+                mesh.Bar(V(0f, 1.72f, 0f), knee, 0.02f, 0.02f, 5);
+                mesh.Bar(knee, knee + V(0f, 0.24f, 0f), 0.028f, 0f, 5);
+            }
+            Shine(mesh, side, () => mesh.Bar(V(0f, 1.38f, 0f), V(0f, 1.48f, 0f), 0.1f, 0.1f, 9));
+        }
     }
 }
