@@ -133,5 +133,32 @@ namespace HollowCrown.View
 
             static Color straw(float light) => PalaceProps.Hex(0xC79A3E) * light;
         }
+
+        /// <summary>A round loaf, crossed on top.</summary>
+        private static void Bun(PaintedMesh mesh, Vector3 at, float radius, float height)
+        {
+            Color crust = PalaceProps.Hex(0xC8965A);
+            mesh.Colour = crust * 0.8f;
+            mesh.Bar(at, at + V(0f, height * 0.4f, 0f), radius * 0.92f, radius, 11);
+            mesh.Colour = crust;
+            mesh.Bar(at + V(0f, height * 0.4f, 0f), at + V(0f, height * 0.8f, 0f), radius, radius * 0.72f, 11);
+            mesh.Bar(at + V(0f, height * 0.8f, 0f), at + V(0f, height, 0f), radius * 0.72f, radius * 0.2f, 11);
+            mesh.Colour = PalaceProps.Hex(0xEAD9B0);
+            mesh.Box(at + V(0f, height * 0.94f, 0f), radius * 1.1f, height * 0.1f, radius * 0.16f);
+            mesh.Box(at + V(0f, height * 0.94f, 0f), radius * 0.16f, height * 0.1f, radius * 1.1f);
+        }
+
+        /// <summary>What Beatrice sets down: a loaf on a cloth of her side's colour, warm enough to glow at the edge.</summary>
+        private static void Loaf(PaintedMesh mesh, Color side)
+        {
+            Shine(mesh, side, () =>
+            {
+                mesh.Quad(V(-0.36f, 0.03f, -0.3f), V(-0.3f, 0.03f, 0.36f), V(0.36f, 0.03f, 0.3f), V(0.3f, 0.03f, -0.36f));
+            });
+            Shine(mesh, Ember, () => mesh.Bar(V(0f, 0.035f, 0f), V(0f, 0.05f, 0f), 0.26f, 0.25f, 12));
+            Bun(mesh, V(0f, 0.05f, 0f), 0.24f, 0.24f);
+            mesh.Colour = side; // a band baked round it
+            mesh.Bar(V(0f, 0.13f, 0f), V(0f, 0.18f, 0f), 0.275f, 0.25f, 12);
+        }
     }
 }

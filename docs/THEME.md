@@ -100,6 +100,11 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
 | Isolde, the Weaver | A shuttle longer than her arm, its thread alight | Narrow under a tall comb, a roll across the shoulders, a striped cloth out of it down her back | Gown `#7E6480`, linen `#E0D2B0`, madder `#A85048` | Upright and exact; the roll turns as she works |
 | Fulk, the Falconer | A crossbow; in the other hand a lure, two wings on a cord | A hood with a beak and a plume, one great glove held out, a cape of feathers | Coat `#626B4C`, feather `#A07C50`, glove `#8A5C3A` | Light, looks about; the lure goes round his head |
 | Agnes, the Beekeeper | A smoker, puffing | A hive for a hood and a hive on her back, bees round her | Smock `#94906E`, straw `#CFA445`, linen `#EAE2CC` | Calm and broad; the bees go round her, and faster when it matters |
+| Cuthbert, the Cooper | A mallet with a cask for a head | A cask for a coat, leaking light at the bung, two loose hoops round it; a tub for a cap, a keg on his back | Oak `#A87C4C`, iron `#5A5C64`, rust `#A4562E` | Rolling, on short legs; the hoops reel round him and never fall |
+| Dunstan, the Ploughman | A plough, carried like a pole | An ox yoke across the shoulders, horns and lanterns at its ends; a straw hat as wide as a gate | Smock `#93886A`, straw `#CDB068`, earth `#5E4630` | Leans into it; the lanterns swing |
+| Cecily, the Organist | Three pipes on a foot, played out of her hand | Nine organ pipes in a fan behind her head, light in their mouths; a keyboard down her gown | Gown `#4A4458`, tin `#C8BE9C`, ivory `#F0E8D4` | Upright; the pipes open like a tail as she plays |
+| Tamsin, the Tinker | A nail gun with a spring and a box of nails | Small under her pack, a pan for a hat, goggles alight, striped hose, pans and a kettle hanging | Coat `#7E6478`, copper `#C27C4A`, brass `#C8A854` | Quick; everything that hangs on her clatters |
+| Beatrice, the Baker | A peel with a loaf on it | Round, an oven alight in her middle with an iron door, a tall soft cap, long loaves on her back | Dress `#A07A5E`, flour `#ECE4D0`, brick `#A86248` | Broad and busy; the door opens when she works, the cap flops |
 
 ## 5. Models and animation
 

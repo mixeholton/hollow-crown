@@ -330,7 +330,8 @@ public class UnitClipsTests
         var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren", "tobias", "linnet", "ysolt", "gawen", "blaise",
             "bram", "lenore", "aldous", "maud", "perrin", "wat", "piers", "lambert", "corvin", "edith",
             "hob", "rolf", "emeric", "rafe", "joan",
-            "osric", "wilmot", "isolde", "fulk", "agnes" };
+            "osric", "wilmot", "isolde", "fulk", "agnes",
+            "cuthbert", "dunstan", "cecily", "tamsin", "beatrice" };
         Assert.That(first.Where(n => !ClipSet.ByUnit.ContainsKey("claimant." + n)), Is.Empty);
     }
 

@@ -102,6 +102,11 @@ namespace HollowCrown.Client
             ["claimant.isolde"] = Made(1.95f, idle: 3f, run: 18f / 30f, q: 24, qBlow: 6, w: 22, wBlow: 5, e: 22, eBlow: 3, r: 38, rBlow: 9),
             ["claimant.fulk"] = Made(2.15f, idle: 2.6f, run: 17f / 30f, q: 24, qBlow: 5, w: 24, e: 24, r: 38, rBlow: 11),
             ["claimant.agnes"] = Made(1.8f, idle: 2.8f, run: 17f / 30f, q: 27, qBlow: 8, w: 23, e: 22, eBlow: 5, r: 40, rBlow: 8),
+            ["claimant.cuthbert"] = Made(1.85f, idle: 3f, run: 19f / 30f, q: 27, qBlow: 8, w: 24, wBlow: 6, e: 24, r: 38, rBlow: 9),
+            ["claimant.dunstan"] = Made(2f, idle: 3f, run: 19f / 30f, q: 26, qBlow: 6, w: 24, wBlow: 5, e: 22, r: 42, rBlow: 11),
+            ["claimant.cecily"] = Made(1.95f, idle: 2.8f, run: 18f / 30f, q: 25, qBlow: 6, w: 23, wBlow: 5, e: 22, r: 43, rBlow: 14),
+            ["claimant.tamsin"] = Made(2.1f, idle: 2.4f, run: 15f / 30f, q: 24, qBlow: 6, w: 22, e: 21, r: 36),
+            ["claimant.beatrice"] = Made(1.8f, idle: 2.8f, run: 17f / 30f, q: 24, w: 25, wBlow: 6, e: 23, eBlow: 5, r: 40, rBlow: 8),
         };
 
         /// <summary>A set of those that share art/blender/moves.py; the abilities' lengths and blows in frames, 30 a second.</summary>
