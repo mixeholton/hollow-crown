@@ -34,6 +34,7 @@ namespace HollowCrown.Client
                     var kit = new AbilityDefinition?[AbilitySlots.Count];
                     AbilityDefinition[] abilities = content.Claimants[c].Abilities;
                     for (int s = 0; s < kit.Length && s < abilities.Length; s++) kit[s] = abilities[s];
+                    for (int p = 0; p < content.Claimants[c].Pairs.Length; p++) kit[AbilitySlots.FirstPair + p] = content.Claimants[c].Pairs[p];
                     for (int d = 0; d < content.Devices.Count; d++) kit[content.Devices[d].Slot] = content.Devices[d].Ability;
                     _kits[a] = kit;
                     _claimants[a] = content.Claimants[c];
@@ -45,12 +46,12 @@ namespace HollowCrown.Client
         public AbilityDefinition?[]? this[int archetype] => (uint)archetype < (uint)_kits.Length ? _kits[archetype] : null;
 
         /// <summary>
-        /// What is in this slot of an own Claimant: its kit's, or in the last two the spells it has chosen
+        /// What is in this slot of an own Claimant: its kit's, or in the two for them the spells it has chosen
         /// (<see cref="ClaimantPrivate.Spells"/>). Null for an empty slot.
         /// </summary>
         public AbilityDefinition? At(int archetype, int slot, ClaimantPrivate own)
         {
-            if (slot < SpellCatalogue.FirstSlot) return this[archetype]?[slot];
+            if (!SpellCatalogue.IsSlot(slot)) return this[archetype]?[slot];
             int spell = own.Spells[slot - SpellCatalogue.FirstSlot];
             return spell == 0 ? null : _spells[spell - 1];
         }

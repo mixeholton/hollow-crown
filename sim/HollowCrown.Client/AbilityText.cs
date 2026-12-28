@@ -265,6 +265,7 @@ namespace HollowCrown.Client
                 case RaiseWallEffect e:
                     return $"a wall {Plain(e.Length, "wall", " m")} long stands across the way for {Plain(e.Duration, "lasts", " s")}";
                 case PlateEffect e: return $"you wear {Plain(e.Count, "plates", "")} more plate{(e.Count.At(_rank) > 1f ? "s" : "")} of clay, up to as many as you had";
+                case RefreshEffect _: return "all your other abilities are ready again";
                 case GrindEffect e:
                     return $"your blade is sharp{(e.Share.At(_rank) < 1f ? $" by {Share(e.Share, "edge")}" : "")} again" + (e.Holds.At(_rank) > 0f ? $", and nothing dulls it for {Plain(e.Holds, "stays sharp", " s")}" : "");
                 case ArcEffect e:

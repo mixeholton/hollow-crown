@@ -129,7 +129,7 @@ namespace HollowCrown.Tests
         {
             int first = SpellCatalogue.FirstSlot;
             Show();
-            for (int s = first; s < AbilitySlots.Count; s++)
+            for (int s = first; s < KeyTable.Abilities; s++)
             {
                 Assert.That((Displayed(_view.Ability(s).Root), _view.Ability(s).Key.text, Plus(_view.Ability(s))), Is.EqualTo((true, (s - first + 1).ToString(), false)));
                 Assert.That(_view.Ability(s).Picture.Picture, Is.Null);
@@ -492,6 +492,66 @@ namespace HollowCrown.Tests
             RuntimePanels.Layout();
             Assert.That((_view.Why.Shown, _view.Why.Label.style.visibility.value), Is.EqualTo((false, Visibility.Hidden)));
             Assert.That(_view.Why.Label.worldBound.yMax, Is.LessThan(_view.Ability(0).Level.worldBound.yMin), "without the bar too");
+        }
+
+        private void As(string claimant)
+        {
+            _session = MatchFactory.Create(Content, new MatchConfig { Team1 = new[] { claimant }, Team2 = new[] { "claimant.grael" } });
+            _me = _session.Team1[0];
+            _session.Match.Step();
+        }
+
+        /// <summary>Ursel makes a third thing of two keys: under the keys stands what each two make, and with one pressed each key shows what it would finish.</summary>
+        [TestCase(1920, 1080)]
+        [TestCase(1024, 768)]
+        public void What_two_keys_make_stands_under_them_and_a_begun_one_changes_the_keys(int width, int height)
+        {
+            Size(width, height);
+            Show();
+            Assert.That(Displayed(_view.Pairs), Is.False, "nobody else has any");
+            RuntimePanels.Layout();
+            float usual = _view.Panel.worldBound.height;
+            As("claimant.ursel");
+            for (int s = 0; s < 3; s++) _me.Abilities.Learn(s);
+            _me.Abilities.Learn(0);
+            EconomySystem.GrantExperience(_me, Progression.TotalExperienceFor(6));
+            Show(p => p.CooldownTicks[9] = 90);
+            RuntimePanels.Layout();
+            Rect panel = _view.Panel.worldBound;
+            Assert.That(Displayed(_view.Pairs), Is.True);
+            Assert.That(panel.height - usual, Is.EqualTo(53f).Within(4f));
+            string[] keys = { "Q W", "Q E", "W E" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                AbilityButton b = _view.Ability(AbilitySlots.FirstPair + i);
+                Rect box = b.Root.worldBound;
+                Assert.That((b.Key.text, b.Picture.Picture), Is.EqualTo((keys[i], Picture.Of(_me.Abilities[AbilitySlots.FirstPair + i].Definition!.Id))));
+                Assert.That(Plus(b), Is.False, "it takes no point");
+                Assert.That(box.center.x, Is.EqualTo(_view.Ability(i).Root.worldBound.center.x).Within(4f), "under one of the three keys");
+                Assert.That(b.Key.worldBound.xMax, Is.LessThan(box.xMax), "its keys have room");
+                Assert.That(box.yMin, Is.GreaterThan(_view.Ability(0).Pips[0].worldBound.yMax));
+                Assert.That(b.Pips[0].worldBound.yMax, Is.LessThan(_view.HealthText.worldBound.yMin));
+                Assert.That(box.xMin >= panel.xMin && box.xMax <= panel.xMax, Is.True);
+                _view.Point(box.center, _hud);
+                Assert.That(_view.Hint.Title.text, Is.EqualTo(HudText.Name(_me.Abilities[AbilitySlots.FirstPair + i].Definition!.Id)));
+            }
+            Assert.That(_view.Ability(9).Seconds.text, Is.EqualTo("3"));
+
+            _hud.Begun = 1;
+            Show();
+            foreach ((int key, int slot) in new[] { (0, 8), (1, 1), (2, 10), (3, 3) })
+                Assert.That(_view.Ability(key).Picture.Picture, Is.SameAs(Picture.Of(_me.Abilities[slot].Definition!.Id)), $"key {key}");
+            Assert.That((Edge(_view.Ability(1).Root), Edge(_view.Ability(0).Root)), Is.EqualTo((AbilityButton.Lit, OwnHudView.Gold)));
+            Assert.That((Plus(_view.Ability(0)), Plus(_view.Ability(1))), Is.EqualTo((true, true)), "the + stays the key's own");
+            Assert.That(_view.LevelAt(_view.Ability(0).Level.worldBound.center), Is.Zero);
+            _view.Point(_view.Ability(0).Root.worldBound.center, _hud);
+            Assert.That(_view.Hint.Title.text, Is.EqualTo("Fat in the Fire"));
+            Assert.That(() => _view.Apply(_hud), Is.Not.AllocatingGCMemory());
+
+            _hud.Begun = -1;
+            Show();
+            Assert.That(_view.Ability(0).Picture.Picture, Is.SameAs(Picture.Of(_me.Abilities[0].Definition!.Id)));
+            Assert.That(Edge(_view.Ability(1).Root), Is.EqualTo(OwnHudView.Gold));
         }
 
         [Test]

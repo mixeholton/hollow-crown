@@ -62,7 +62,7 @@ public class ChoosePageTests
         foreach (ClaimantRole role in Enum.GetValues<ClaimantRole>())
         {
             ChooseGroup group = page.List.Groups[(int)role];
-            Assert.That((group.Head, group.Words, group.Start, group.Count), Is.EqualTo((HudText.Role(role), HudText.Duty(role), seen, 10)));
+            Assert.That((group.Head, group.Words, group.Start, group.Count), Is.EqualTo((HudText.Role(role), HudText.Duty(role), seen, Enumerable.Range(0, Content.Claimants.Count).Count(i => Content.Claimants[i].Role == role))));
             for (int i = 0; i < group.Count; i++, seen++)
             {
                 Assert.That(page.List[seen], Is.EqualTo(seen), "the page counts them as it first shows them");

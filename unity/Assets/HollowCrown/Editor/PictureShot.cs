@@ -24,7 +24,7 @@ namespace HollowCrown.Editor
 
         private static string[] Ids(GameContent content)
         {
-            IEnumerable<string> abilities = Enumerable.Range(0, content.Claimants.Count).SelectMany(c => content.Claimants[c].Abilities).Where(a => a != null).Select(a => a!.Id);
+            IEnumerable<string> abilities = Enumerable.Range(0, content.Claimants.Count).SelectMany(c => content.Claimants[c].Abilities.Concat(content.Claimants[c].Pairs)).Where(a => a != null).Select(a => a!.Id);
             IEnumerable<string> traits = Enumerable.Range(0, content.Claimants.Count).Select(c => TraitText.PictureOf(content.Claimants[c])).Where(t => t.Length > 0);
             return abilities.Concat(traits).Concat(Enumerable.Range(0, content.Regalia.Count).Select(i => content.Regalia[i].Id)).ToArray();
         }

@@ -35,6 +35,8 @@ namespace HollowCrown.Client
             ["trait.roll"] = (0xA88A5E, "own9 O 62 48 34|own5 M62 16 L62 80|own5 M30 48 L94 48|deep O 62 48 9|pale4 M0 30 L22 30|pale4 M-2 48 L18 48|pale4 M0 66 L22 66|fire4 M6 94 L94 94"),
             // Osmund: into the back
             ["trait.backs"] = (0xA6805A, "own @cloak 40 52 96 0|deep3 M40 22 L40 84|fire @burst 52 48 34 0|pale @knife 76 32 66 235"),
+            // Ursel: two that make a third
+            ["trait.pairs"] = (0xD0A45C, "own O 26 28 20|deep O 74 28 20|pale5 M34 50 L44 64|pale5 M66 50 L56 64|own O 50 82 17|fire @flame 50 80 22 0"),
         };
     }
 }

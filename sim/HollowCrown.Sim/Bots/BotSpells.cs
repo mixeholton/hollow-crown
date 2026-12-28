@@ -39,7 +39,7 @@ namespace HollowCrown.Sim.Bots
             BotSelf me = context.Me;
             if (me.Casting || !me.CanCast || me.Order.Type == OrderType.Cast) return false;
             int foe = BotSkills.NearestEnemyClaimant(context.Perception, me.Team, me.Position, DangerWithin);
-            for (int slot = SpellCatalogue.FirstSlot; slot < AbilitySlots.Count; slot++)
+            for (int slot = SpellCatalogue.FirstSlot; slot < SpellCatalogue.FirstSlot + SpellCatalogue.Places; slot++)
             {
                 BotAbility spell = me.Abilities[slot];
                 if (!spell.IsLearned || !spell.IsReady(context.Tick)) continue;

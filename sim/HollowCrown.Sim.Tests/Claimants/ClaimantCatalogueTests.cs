@@ -34,15 +34,15 @@ public class ClaimantCatalogueTests
     public void The_roster_has_the_blueprint_s_Claimants_as_many_of_every_role()
     {
         ClaimantCatalogue roster = Roster();
-        int each = roster.Count / 5;
-        Assert.That(roster.Count, Is.EqualTo(5 * each).And.GreaterThanOrEqualTo(15));
+        Assert.That(roster.Count, Is.GreaterThanOrEqualTo(50));
 
         string blueprint = File.ReadAllText(ContentPath("docs/BLUEPRINT.md"));
         for (int i = 0; i < roster.Count; i++)
             Assert.That(blueprint, Does.Contain($"**{roster[i].Name}**"), "every Claimant is the one the blueprint describes");
 
+        // The harder kinds come one at a time (BLUEPRINT §13, steps 3 to 6): until the groups of five no role is more than one ahead.
         foreach (ClaimantRole role in System.Enum.GetValues<ClaimantRole>())
-            Assert.That(Enumerable.Range(0, roster.Count).Count(i => roster[i].Role == role), Is.EqualTo(each), role.ToString());
+            Assert.That(Enumerable.Range(0, roster.Count).Count(i => roster[i].Role == role), Is.InRange(roster.Count / 5, roster.Count / 5 + 1), role.ToString());
     }
 
     /// <summary>Whoever looks big is as wide to hit as they look, and nobody who looks small is.</summary>

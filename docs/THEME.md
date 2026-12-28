@@ -114,6 +114,7 @@ The forty who came after (`docs/BLUEPRINT.md` §13):
 | Nell, the Poacher | A billhook; in the other hand a loop of wire | A slouched hat with a hare's ears through it, one of them bent; a kerchief to the eyes, a hare at her back | Coat `#5A5E3E`, hare `#A8845C`, wire `#C8B078` | Low and quick; the ears turn before she does |
 | Pell, the Jester | Himself on a stick, with a worse temper | Three horns with a light in every bell, a ruff of points, three pins going round before him | Plum `#6E3F66`, straw `#D8A848`, white `#F2EAE0` | Never still; he juggles through everything |
 | Osmund, the Drover | A whip as long as he is tall, a light at its end | An ox's horns through a broad hat, a piebald hide, a great bell at his breast | Coat `#6A4A32`, hide `#E0CDB0`, brass `#B8924E` | Broad and easy; the end of the lash comes last |
+| Ursel, the Cook | A ladle as long as a halberd, with fire in it | A giant; a black pot as wide as she is on her back, on three feet, with nothing in it; a kerchief knotted over the brow | Dress `#8A4A34`, linen `#E8DCC4`, copper `#C07A48` | Heavy and sure; the pot swings after her, and she still tastes what is not there |
 | Mabel, the Chandler | A snuffer on a long pole; a rod of tapers in the other hand | A burning candle for a hat, its wax run down for hair and a collar | Dress `#6A5A74`, wax `#EFDDAC`, honey `#DDA83E` | Soft and upright; the flame leans where she goes |
 
 ## 5. Models and animation
@@ -124,7 +125,7 @@ The forty who came after (`docs/BLUEPRINT.md` §13):
   hold); a Claimant's own file adds the tool, the hat and the attack and four abilities. Pictures: `docs/art/the_nine.jpg`,
   `vesper.jpg`, `group_1.jpg`, `group_2.jpg`, `group_3.jpg` and `group_4.jpg`; all of them together, each at its own size, `roster.jpg`.
 - **How big** is not in the model but in the content (`"size"` in `claimants.json`, 1 as modelled): all are made about 1.9 m tall,
-  and the smallest of the fifty is drawn at 0.83 of that, the largest at 1.2. Whoever is drawn at 1.1 or more is at least
+  and the smallest is drawn at 0.83 of that, the largest at 1.2. Whoever is drawn at 1.1 or more is at least
   0.55 m in radius to hit, and nobody at 0.9 or less is over 0.5.
 - **Whose side** is seen from wherever the camera stands: the mantle, the back of the cape, and something in front. A test
   measures it standing and running, turned four ways: never less than 12 % of what shows. The two hoods (Mordaunt, Kesh) are

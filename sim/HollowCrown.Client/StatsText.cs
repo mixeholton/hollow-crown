@@ -120,6 +120,9 @@ namespace HollowCrown.Client
             if (c.Backs > 0f)
                 return $"From behind: your attacks deal {Percent(c.Backs)} more to whoever has their back to you.";
             if (c.Blows != null) return Blows(c.Blows);
+            if (c.HasPairs)
+                return "Two to a dish: each of your first three abilities takes two presses. The same key twice makes that key's own dish; two different keys, in either order, make a third. " +
+                       "What two make together is as good as the two of them: its rank lies halfway between theirs, rounded down.";
             return "";
         }
 

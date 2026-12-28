@@ -36,7 +36,7 @@ public class AbilityTextTests
     };
 
     private static AbilityDefinition Ability(string id) =>
-        Enumerable.Range(0, Content.Claimants.Count).SelectMany(c => Content.Claimants[c].Abilities).Single(a => a.Id == id);
+        Enumerable.Range(0, Content.Claimants.Count).SelectMany(c => Content.Claimants[c].Abilities.Concat(Content.Claimants[c].Pairs)).Single(a => a.Id == id);
 
     private static string Words(string id, int rank) => AbilityText.Of(Ability(id), rank, Stats).Split("\n\n")[1];
 
@@ -211,14 +211,21 @@ public class AbilityTextTests
     [TestCase("mabel.taper", "The ally gains a shield of 40 (40 + 20% ability power) for 2 s and has a candle lit for it that heals 10 (10 + 7% ability power) every 0.5 s, each time 15% more, for 5 s. Any hit by an enemy Claimant puts it out.")]
     [TestCase("mabel.snuffer", "The first 2 enemies it hits take 60 (60 + 40% ability power) magic damage and cannot use abilities for 1 s.")]
     [TestCase("mabel.every_candle", "You and allies within 6 m are healed for 80 (80 + 35% ability power) and have a candle lit for them that heals 14 (14 + 7% ability power) every 0.5 s, each time 15% more, for 5 s. Nothing puts it out.")]
-    public void What_the_last_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
+    [TestCase("ursel.flare_up", "The first 3 enemies it hits take 80 (80 + 65% ability power) magic damage.")]
+    [TestCase("ursel.spilt_dripping", "After 0.3 s, a circle of 2.4 m lasts for 3.1 s: enemies in it are slowed by 35%.")]
+    [TestCase("ursel.packed_in_salt", "The ally gains a shield of 55 (55 + 35% ability power) for 3 s.")]
+    [TestCase("ursel.fat_in_the_fire", "After 0.4 s, a circle of 2.2 m lasts for 3 s: enemies in it take 42 (42 + 28% ability power) magic damage a second.")]
+    [TestCase("ursel.spitting_pan", "Enemies within 3 m take 50 (50 + 40% ability power) magic damage and are pushed 2.5 m away.")]
+    [TestCase("ursel.broth", "You and allies within 4 m are healed for 40 (40 + 25% ability power).")]
+    [TestCase("ursel.everything_on_the_stove", "Enemies within 3.4 m of the spot take 150 (150 + 65% ability power) magic damage. All your other abilities are ready again.")]
+    public void What_the_last_five_and_the_cook_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
 
     [Test]
     public void Every_ability_at_every_rank_has_a_text_in_whole_sentences()
     {
         int texts = 0;
         for (int c = 0; c < Content.Claimants.Count; c++)
-            foreach (AbilityDefinition a in Content.Claimants[c].Abilities)
+            foreach (AbilityDefinition a in Content.Claimants[c].Abilities.Concat(Content.Claimants[c].Pairs))
                 for (int rank = 0; rank <= a.MaxRank; rank++)
                 {
                     string[] parts = AbilityText.Of(a, rank, Stats).Split("\n\n");

@@ -116,6 +116,53 @@ namespace HollowCrown.Tests
             Assert.That(Recalling(), Is.True, "B: the server has the Claimant channel home");
         }
 
+        /// <summary>Ursel's keys work in twos: the first shows on her panel and sends nothing, the second casts.</summary>
+        [Test]
+        public void The_first_of_two_keys_waits_and_the_second_casts_on_the_real_server()
+        {
+            using TestServer server = TestServer.Start(Port, wait: 1, pick: "ursel");
+            using var connection = new ClientConnection(Content, "127.0.0.1", Port, TeamId.Team1, 0);
+            var settings = new GameSettings();
+            settings.SetCast(0, CastMode.Quick);
+            var controls = new ClientControls(connection.Kits, new ControlsDriver(_map), settings);
+            var clock = Stopwatch.StartNew();
+            OwnHud hud = connection.Link.Hud;
+            void Frames(double seconds, System.Func<bool> done)
+            {
+                double until = clock.Elapsed.TotalSeconds + seconds;
+                do
+                {
+                    InputSystem.Update();
+                    controls.Frame(connection.Session, connection.Scene, true, Open, own: hud);
+                    connection.Frame(clock.Elapsed.TotalSeconds);
+                    Thread.Sleep(8);
+                }
+                while (clock.Elapsed.TotalSeconds < until && !done());
+            }
+            void Tap(UnityEngine.InputSystem.Controls.KeyControl key)
+            {
+                Press(key, queueEventOnly: true);
+                Frames(0, () => true);
+                Release(key, queueEventOnly: true);
+                Frames(0, () => true);
+            }
+            Frames(10, () => hud.Claimant != null && controls.Controls != null);
+            Assert.That(hud.Claimant?.Id, Is.EqualTo("claimant.ursel"));
+            Tap(_keyboard.qKey);
+            Assert.That((hud.Begun, controls.Sent, hud.Why.Text), Is.EqualTo((-1, 0, "Not learned yet: click the + over it")));
+            Assert.That(connection.Session.Queue(HollowCrown.Sim.Commands.Command.LevelUp(connection.Session.Claimant, 0)), Is.True);
+            Frames(5, () => hud.Ability(0).Rank == 1);
+            Assert.That(hud.Ability(0).Rank, Is.EqualTo(1));
+            Tap(_keyboard.qKey);
+            Assert.That((hud.Begun, hud.SlotOf(1), controls.Sent), Is.EqualTo((0, HollowCrown.Sim.Units.AbilitySlots.PairOf(0, 1), 0)));
+            Frames(0.5, () => false);
+            Assert.That((hud.Begun, hud.Ability(0).CooldownSeconds), Is.EqualTo((0, 0f)), "it waits");
+            Tap(_keyboard.qKey);
+            Assert.That((hud.Begun, controls.Sent), Is.EqualTo((-1, 1)));
+            Frames(5, () => hud.Ability(0).CooldownSeconds > 0f);
+            Assert.That(hud.Ability(0).CooldownSeconds, Is.GreaterThan(0f));
+        }
+
         [Test]
         public void The_Crown_where_it_lies_reaches_the_controls()
         {

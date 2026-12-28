@@ -186,7 +186,8 @@ namespace HollowCrown.Editor
         private static void Choosing(Camera camera, GameContent content, GreyboxMaterials materials)
         {
             Shot(camera, 1920, 1080, "hud.png", target => HudShot.Draw(content, target));
-            foreach (string id in new[] { "claimant.wilmot", "claimant.vesper" })
+            Shot(camera, 1920, 1080, "two-keys.png", target => HudShot.Draw(content, target, who: "claimant.ursel"));
+            foreach (string id in new[] { "claimant.wilmot", "claimant.vesper", "claimant.ursel" })
                 Shot(camera, 1920, 1080, $"choose-{id.Substring(id.IndexOf('.') + 1)}.png", target => ChooseShot.Draw(content, materials, target, id));
             Shot(camera, 1920, 1080, "choose-races.png", target => ChooseShot.Draw(content, materials, target, "claimant.griselda", list => list.Order(ChooseSort.Race)));
             Shot(camera, 1440, 1080, "choose-4-3.png", target => ChooseShot.Draw(content, materials, target, "claimant.wilmot"));

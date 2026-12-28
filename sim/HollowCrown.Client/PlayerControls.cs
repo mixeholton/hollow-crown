@@ -55,7 +55,7 @@ namespace HollowCrown.Client
         public UnitId Me { get; }
         public TeamId Team { get; }
 
-        /// <summary>Each ability slot's cast mode (normal unless set).</summary>
+        /// <summary>Each ability key's cast mode (normal unless set); a pair is cast as its second key.</summary>
         public CastMode[] Modes { get; } = new CastMode[AbilitySlots.Count];
 
         /// <summary>The attack-move key sends at once, at the cursor, instead of aiming.</summary>
@@ -67,8 +67,8 @@ namespace HollowCrown.Client
         /// <summary>The attack-move key was pressed and a left click will send it.</summary>
         public bool AimingAttackMove { get; private set; }
 
-        /// <summary>Something waits for a click, or for its key to be let go.</summary>
-        public bool IsAiming => Aiming >= 0 || AimingAttackMove;
+        /// <summary>Something waits for a click, for its key to be let go, or for the second key of a pair.</summary>
+        public bool IsAiming => Aiming >= 0 || AimingAttackMove || Begun >= 0;
 
         public ClickMarker Marker { get; private set; }
 
@@ -103,6 +103,7 @@ namespace HollowCrown.Client
             _dies = false;
             _archetype = archetype;
             _kit = _kits[archetype];
+            if (!HasPairs) Begun = -1;
             _self = self;
             _onGround = onGround && ground.IsFinite;
             _ground = ground;
@@ -172,7 +173,7 @@ namespace HollowCrown.Client
         /// </summary>
         public void Secondary()
         {
-            Cancel();
+            DropAim();
             if (AttackPointed(deny: _dies) || !_onGround) return;
             if (_crown is Vec2 crown && Vec2.DistanceSquared(crown, _ground) <= CrownPickRadius * CrownPickRadius)
             {
@@ -188,7 +189,7 @@ namespace HollowCrown.Client
         public void MapOrder(Vec2 ground)
         {
             if (!ground.IsFinite) return;
-            Cancel();
+            DropAim();
             Send(Sim.Commands.Command.Move(Me, ground));
             Mark(ground, MarkerKind.Move, UnitId.None);
         }
@@ -227,14 +228,14 @@ namespace HollowCrown.Client
 
         public void Stop()
         {
-            Cancel();
+            DropAim();
             Send(Sim.Commands.Command.Stop(Me));
         }
 
         /// <summary>Channel the way home; drops any aim, as any order but a level-up.</summary>
         public void Recall()
         {
-            Cancel();
+            DropAim();
             Ask(AskedFor.Recall, -1);
             Send(Sim.Commands.Command.Recall(Me));
         }
@@ -290,11 +291,21 @@ namespace HollowCrown.Client
         /// <summary>Asks to undo what was bought or sold last.</summary>
         public void Undo() => Send(Sim.Commands.Command.Undo(Me));
 
-        /// <summary>Escape: drops any aim, sends nothing.</summary>
-        public void Cancel() => (Aiming, AimingAttackMove) = (-1, false);
-
-        public void AbilityDown(int slot, bool selfCast)
+        /// <summary>Escape: drops any aim and the first key of a pair, sends nothing.</summary>
+        public void Cancel()
         {
+            DropAim();
+            Begun = -1;
+        }
+
+        private void DropAim() => (Aiming, AimingAttackMove) = (-1, false);
+
+        /// <summary>One of the ability keys goes down. For who has pairs the first three only begin or end one (<see cref="Begun"/>).</summary>
+        public void AbilityDown(int key, bool selfCast)
+        {
+            int slot = Pair(key);
+            if (slot < 0) return;
+            _aimKey = key;
             AbilityDefinition? ability = Ability(slot);
             if (ability == null || ability.Targeting.Type == TargetingType.Self || selfCast) Ask(AskedFor.Cast, slot);
             if (ability == null) return; // an empty or unknown slot changes nothing
@@ -313,25 +324,25 @@ namespace HollowCrown.Client
                 Send(Sim.Commands.Command.Cast(Me, slot, _self, Me));
                 return;
             }
-            if (Modes[slot] == CastMode.Quick)
+            if (Modes[key] == CastMode.Quick)
             {
                 Aiming = -1;
                 TryCast(slot);
                 return;
             }
-            if (Modes[slot] == CastMode.Normal) Ask(AskedFor.Aim, slot); // the other is let go, and asks then
+            if (Modes[key] == CastMode.Normal) Ask(AskedFor.Aim, slot); // the other is let go, and asks then
             Aiming = slot;
         }
 
-        public void AbilityUp(int slot)
+        public void AbilityUp(int key)
         {
-            if (slot != Aiming || Modes[slot] != CastMode.QuickWithIndicator) return;
-            TryCast(slot);
+            if (Aiming < 0 || key != _aimKey || Modes[key] != CastMode.QuickWithIndicator) return;
+            TryCast(Aiming);
             Aiming = -1; // let go without a fitting target: no cast, and no aim left behind
         }
 
         private AbilityDefinition? Ability(int slot) =>
-            slot >= SpellCatalogue.FirstSlot && slot < AbilitySlots.Count ? _spells[slot - SpellCatalogue.FirstSlot]
+            SpellCatalogue.IsSlot(slot) ? _spells[slot - SpellCatalogue.FirstSlot]
             : _kit != null && (uint)slot < (uint)_kit.Length ? _kit[slot] : null;
 
         /// <summary>Casts the slot at what the cursor shows, if that fits the ability's aim.</summary>

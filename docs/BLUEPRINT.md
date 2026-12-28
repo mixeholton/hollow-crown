@@ -1500,7 +1500,20 @@ In this order, because each step carries the next:
    human and five more half human: they were modelled so before races were asked for. A race is in the list once three show it first, so
    the ninety bring the rest. The difficulty is a judgement by hand, for the playtest to correct: every role has at least two
    easy ones and one hard one, and a test keeps it so.
-3. *Two keys in turn*: more than four abilities for one Claimant, in the content, the snapshot, the HUD and the bots.
+3. *Two keys in turn* (done 2026-12-28, protocol 33). `"pairs"` in the content, three abilities or none: what Q and W, Q and E, and W and E
+   make. The first press only begins and sends nothing; the second casts: the same key twice is that key's own ability, two
+   different ones in either order are the pair. The great ability, traps and spells stay one press. What is begun waits
+   through walking, fighting and other casts, and Escape drops it. A pair has a slot of its own (8 to 10, after the spells),
+   its own cooldown and cost, takes no point, and its rank lies halfway between the two, rounded down; until both are
+   learned there is none. The server knows nothing of the first press: it is told a slot, as ever. On the panel the keys show what they
+   would finish once one is begun, and the three pairs stand under them with their waits. Bots cast by slot, so they play it
+   without knowing of keys. The first who has them:
+
+   | Claimant | Role | Signature mechanic |
+   |---|---|---|
+   | **Ursel, the Cook** | Mid mage, a giant, hard | Q is fire, W is fat, E is salt, and any two of them make a dish: a flame that goes through three, slippery ground, a friend packed in salt; fat in the fire burns on, a spitting pan throws back whoever is close, broth mends all around her. Her great ability burns a place and makes all the dishes ready again (`Refresh`). Counter-play is to be on her before the second key. |
+
+   Bots light her stove once half of what she has learned is still to wait for, more than 1.5 s each (`Bots/BotSkills.Crafts`).
 4. *Several bodies under one player.* All sixteen values of the command's four bits are in use, so an order to one body needs
    a wider command and a new protocol number. Bots have to be able to play them too.
 5. *Illusions.* The server must not tell the enemy's game which body is the true one: whatever is sent can be read.

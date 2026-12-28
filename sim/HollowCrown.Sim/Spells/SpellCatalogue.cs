@@ -17,7 +17,10 @@ namespace HollowCrown.Sim.Spells
     {
         public const int SchemaVersion = 1;
         /// <summary>How many a Claimant has, and the ability slot of the first.</summary>
-        public const int Places = 2, FirstSlot = AbilitySlots.Count - Places;
+        public const int Places = 2, FirstSlot = AbilitySlots.FirstPair - Places;
+
+        /// <summary>One of the slots of a Claimant's that hold a spell.</summary>
+        public static bool IsSlot(int slot) => slot >= FirstSlot && slot < FirstSlot + Places;
         /// <summary>The most there may be: a choice names its spell and its place in one small number.</summary>
         public const int MostSpells = 32;
 

@@ -631,7 +631,7 @@ public class SnapshotTests
             w.WriteBits((uint)act.Act, 3);
             if (act.Act == ActKind.None) continue;
             w.WriteVarBits(act.Age, 4);
-            if (act.Act == ActKind.Cast) w.WriteBits((uint)act.Slot, 3);
+            if (act.Act == ActKind.Cast) w.WriteBits((uint)act.Slot, 4);
             if (act.Act == ActKind.Attack || act.Act == ActKind.Cast) w.WriteVarBits(act.Windup, 4);
         }
         w.WriteRanged(0, 0, Snapshot.MaxProjectiles); // the lies are elsewhere: no shots or areas

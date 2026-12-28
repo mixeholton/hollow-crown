@@ -42,9 +42,9 @@ public class ClaimantStrengthTests
     private static bool Says(JsonElement e, string name, params string[] values) =>
         e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String && values.Contains(v.GetString());
 
-    /// <summary>The four abilities, and what the attacks do besides.</summary>
+    /// <summary>All that can be cast, and what the attacks do besides.</summary>
     private static IEnumerable<global::HollowCrown.Sim.Abilities.AbilityDefinition> Whole(ClaimantDefinition d) =>
-        d.Blows == null ? d.Abilities : d.Abilities.Concat(d.Blows.Blows.OfType<global::HollowCrown.Sim.Abilities.AbilityDefinition>());
+        d.Blows == null ? d.Abilities.Concat(d.Pairs) : d.Abilities.Concat(d.Blows.Blows.OfType<global::HollowCrown.Sim.Abilities.AbilityDefinition>());
 
     private static bool Any(ClaimantDefinition d, Func<JsonElement, bool> what) => Whole(d).Any(a => Inside(Kits[a.Id]).Any(what));
 
@@ -66,9 +66,9 @@ public class ClaimantStrengthTests
         ClaimantStrength.Fighter => Melee(d) && Toughness(d) > All.Average(Toughness),
         ClaimantStrength.Assassin => Melee(d) && Any(d, e => Says(e, "type", "Dash")) && Stat(d, StatId.MoveSpeed) >= All.Max(o => Stat(o, StatId.MoveSpeed)),
         ClaimantStrength.Marksman => !Melee(d) && Any(d, e => Says(e, "damageType", "Physical")) && !Any(d, e => Says(e, "damageType", "Magic")),
-        ClaimantStrength.Mage => !Melee(d) && d.Abilities.Count(a => Inside(Kits[a.Id]).Any(e => Says(e, "damageType", "Magic"))) >= 3,
-        ClaimantStrength.Healer => d.Abilities.Count(a => Inside(Kits[a.Id]).Any(e => Says(e, "type", "Heal", "Taper"))) + (d.Bread != null ? 1 : 0) >= 2,
-        ClaimantStrength.Protector => d.Abilities.Any(a => OnAllies(Kits[a.Id]) && Inside(Kits[a.Id]).Any(e => Says(e, "type", "Shield"))),
+        ClaimantStrength.Mage => !Melee(d) && Whole(d).Count(a => Inside(Kits[a.Id]).Any(e => Says(e, "damageType", "Magic"))) >= 3,
+        ClaimantStrength.Healer => Whole(d).Count(a => Inside(Kits[a.Id]).Any(e => Says(e, "type", "Heal", "Taper"))) + (d.Bread != null ? 1 : 0) >= 2,
+        ClaimantStrength.Protector => Whole(d).Any(a => OnAllies(Kits[a.Id]) && Inside(Kits[a.Id]).Any(e => Says(e, "type", "Shield"))),
         ClaimantStrength.Control => Any(d, e => Says(e, "status", HoldingStatuses) || Says(e, "type", "Reel", "Knockback")),
         ClaimantStrength.Scout => Any(d, e => Says(e, "type", "Reveal") || Says(e, "status", "Nearsight")),
         ClaimantStrength.Siege => Reach(d) > BulwarkRange(),
@@ -87,6 +87,7 @@ public class ClaimantStrengthTests
         ClaimantStrength.Pursuit => d.Backs > 0f,
         ClaimantStrength.Kindling => Any(d, e => Says(e, "type", "Taper")),
         ClaimantStrength.Trophies => d.Pelts != null,
+        ClaimantStrength.Combiner => d.HasPairs,
         ClaimantStrength.Cleanser => Any(d, e => Says(e, "type", "Wash")),
         ClaimantStrength.Shadow => Any(d, e => new[] { "dark", "cloth" }.Any(p => e.TryGetProperty(p, out JsonElement v) && v.ValueKind == JsonValueKind.True)),
         _ => false,
@@ -106,7 +107,7 @@ public class ClaimantStrengthTests
     [Test]
     public void Nobody_else_heals_scouts_or_besieges_without_it_being_said()
     {
-        foreach (ClaimantStrength rare in new[] { ClaimantStrength.Healer, ClaimantStrength.Scout, ClaimantStrength.Siege, ClaimantStrength.Leech, ClaimantStrength.Sunder, ClaimantStrength.Swarm, ClaimantStrength.Shadow, ClaimantStrength.Builder, ClaimantStrength.Burst, ClaimantStrength.Cleanser, ClaimantStrength.Binder, ClaimantStrength.Sweep, ClaimantStrength.Patience, ClaimantStrength.Muddle, ClaimantStrength.Trophies, ClaimantStrength.Momentum, ClaimantStrength.Trapper, ClaimantStrength.Trickster, ClaimantStrength.Pursuit, ClaimantStrength.Kindling })
+        foreach (ClaimantStrength rare in new[] { ClaimantStrength.Healer, ClaimantStrength.Scout, ClaimantStrength.Siege, ClaimantStrength.Leech, ClaimantStrength.Sunder, ClaimantStrength.Swarm, ClaimantStrength.Shadow, ClaimantStrength.Builder, ClaimantStrength.Burst, ClaimantStrength.Cleanser, ClaimantStrength.Binder, ClaimantStrength.Sweep, ClaimantStrength.Patience, ClaimantStrength.Muddle, ClaimantStrength.Trophies, ClaimantStrength.Momentum, ClaimantStrength.Trapper, ClaimantStrength.Trickster, ClaimantStrength.Pursuit, ClaimantStrength.Kindling, ClaimantStrength.Combiner })
             foreach (ClaimantDefinition d in All)
                 Assert.That(d.Strengths.Contains(rare), Is.EqualTo(BorneOut(d, rare)), $"{d.Name}: {rare}");
     }

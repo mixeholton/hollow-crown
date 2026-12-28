@@ -502,7 +502,7 @@ public class FieldSceneTests
             float most = Math.Max(r, Math.Max(g, b)), least = Math.Min(r, Math.Min(g, b)), strong = most - least;
             Assert.That(b - Math.Max(r, g) > 0.25f && r < 0.6f && g > r || r - Math.Max(g, b) > 0.35f && strong > 0.45f, Is.False, $"{look.Ability} looks like a team");
         }
-        Assert.That((launched, laid), Is.EqualTo((30, 36)));
+        Assert.That((launched, laid), Is.EqualTo((31, 38)));
         Assert.That(Enumerable.Range(0, looks.Count).Where(i => looks[i].IsFurrow).Select(i => looks[i].Ability), Is.EquivalentTo(new[] { "dunstan.furrow", "dunstan.put_to_the_plough", "dunstan.break_the_field" }));
         Assert.That(looks[0].Colour, Is.EqualTo(EffectLooks.AttackColour));
         Assert.That(looks[9999], Is.SameAs(looks[0]));

@@ -31,8 +31,9 @@ public class AimPictureTests
 
     private static IEnumerable<(string Claimant, int Slot, AbilityDefinition Ability)> Aimed(TargetingType? type = null) =>
         from c in Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i])
-        from slot in Enumerable.Range(0, c.Abilities.Length)
-        let a = c.Abilities[slot]
+        from k in Enumerable.Range(0, c.KitCount)
+        let a = c.Kit(k)
+        let slot = k < c.Abilities.Length ? k : AbilitySlots.FirstPair + k - c.Abilities.Length
         where a != null && a.Targeting.Type != TargetingType.Self && (type == null || a.Targeting.Type == type)
         select (c.Id, slot, a);
 
@@ -45,7 +46,8 @@ public class AimPictureTests
         var world = new World(16, seed: 5);
         var match = new Match(world, new ISimSystem[] { new StatusSystem(), new CommandSystem(), new CastingSystem(), new MovementSystem(), new ProjectileSystem(), new AreaSystem() });
         Unit caster = ClaimantSetup.Spawn(world, Content.Claimants.Get(claimant), TeamId.Team1, Here);
-        for (int i = 0; i < rank; i++) Assert.That(caster.Abilities.Learn(slot), Is.True);
+        for (int i = 0; i < rank; i++) 
+            foreach (int part in AbilitySlots.IsPair(slot) ? new[] { AbilitySlots.PartsOf(slot).Item1, AbilitySlots.PartsOf(slot).Item2 } : new[] { slot }) Assert.That(caster.Abilities.Learn(part), Is.True);
         caster.Stats.SetBase(StatId.MaxResource, 1000);
         caster.AddResource(1000);
         return (world, match, caster);
@@ -85,7 +87,7 @@ public class AimPictureTests
     [TestCaseSource(nameof(OnTheGround))]
     public void What_is_drawn_is_what_is_hit(string claimant, int slot, int rank)
     {
-        AbilityDefinition ability = Content.Claimants.Get(claimant).Abilities[slot];
+        AbilityDefinition ability = AbilitySlots.IsPair(slot) ? Content.Claimants.Get(claimant).Pairs[slot - AbilitySlots.FirstPair] : Content.Claimants.Get(claimant).Abilities[slot];
         bool touches = ability.Effects.Any(e => e is IAreaEffect { Area: { Shape: AreaShape.Circle } } || e is SpawnAreaEffect { UnderCaster: false } || e is GlyphEffect || e is SpawnProjectileEffect { Count: 1 });
         if (!touches) Assert.Pass("a wall, a dash or a light: see the other tests");
         bool heals = ability.Effects.Any(e => e is SpawnAreaEffect a && a.Affects == Affects.Allies);

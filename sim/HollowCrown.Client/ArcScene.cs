@@ -52,11 +52,11 @@ namespace HollowCrown.Client
             for (int c = 0; c < content.Claimants.Count; c++)
             {
                 ClaimantDefinition claimant = content.Claimants[c];
-                foreach (AbilityDefinition ability in claimant.Abilities)
-                    foreach (IEffect effect in ability.Effects)
+                for (int k = 0; k < claimant.KitCount; k++)
+                    foreach (IEffect effect in claimant.Kit(k).Effects)
                         if (effect is ArcEffect arc)
                         {
-                            _arc = _arcs[wire.AbilityIndex(ability.Id)] = arc;
+                            _arc = _arcs[wire.AbilityIndex(claimant.Kit(k).Id)] = arc;
                             _throws[wire.ArchetypeIndex(claimant.Id)] = true;
                         }
             }

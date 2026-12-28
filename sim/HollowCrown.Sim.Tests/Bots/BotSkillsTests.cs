@@ -335,6 +335,29 @@ public class BotSkillsTests
         Assert.That((Sounded(2), Sounded(3)), Is.EqualTo((false, true)));
     }
 
+    /// <summary>What two keys make it casts as it casts anything; and the whole stove only when half of what it can is still to wait for.</summary>
+    [Test]
+    public void It_cooks_with_two_keys_and_lights_the_whole_stove_once_most_is_served()
+    {
+        bool Lit(long wait, int[] waiting, params int[] forgotten)
+        {
+            var (session, me, _) = Fight("ursel", 6, (_, m, _) =>
+            {
+                m.Abilities.Learn(AbilitySlots.Ultimate);
+                foreach (int slot in forgotten) m.Abilities.Assign(slot, m.Abilities[slot].Definition!);
+                foreach (int slot in waiting) typeof(AbilitySlot).GetProperty("ReadyAtTick")!.SetValue(m.Abilities[slot], wait);
+            }, away: 5f);
+            return me.Casting.IsActive && me.Casting.Slot == AbilitySlots.Ultimate || !me.Abilities[AbilitySlots.Ultimate].IsReady(session.World.Tick);
+        }
+        int[] all = { 0, 1, 2, 8, 9, 10 };
+        Assert.That((Lit(3000, all), Lit(40, all), Lit(3000, new int[0])), Is.EqualTo((true, false, false)));
+        Assert.That(Lit(3000, new[] { 0, 1, 8 }), Is.True, "half of the six, and nothing else for a foe five metres away");
+        Assert.That((Lit(3000, new[] { 0, 9 }, 1, 8, 10), Lit(3000, new[] { 0 }, 1, 8, 10)), Is.EqualTo((true, false)), "without the fat she knows three");
+
+        var (cooked, cook, _) = Fight("ursel", 6, (_, m, _) => { foreach (int own in new[] { 0, 1, 2 }) Spend(m, own); }, away: 4f);
+        Assert.That(Enumerable.Range(AbilitySlots.FirstPair, AbilitySlots.Pairs).Any(s => !cook.Abilities[s].IsReady(cooked.World.Tick)) || cook.Casting.IsActive && AbilitySlots.IsPair(cook.Casting.Slot), Is.True);
+    }
+
     /// <summary>A loaf goes under whoever needs it most, and nowhere while nobody does.</summary>
     [Test]
     public void It_bakes_for_the_hungriest_in_reach()

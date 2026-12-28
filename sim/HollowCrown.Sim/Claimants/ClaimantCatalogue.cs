@@ -64,6 +64,8 @@ namespace HollowCrown.Sim.Claimants
         Pursuit,
         /// <summary>Mends the more the longer they are left alone.</summary>
         Kindling,
+        /// <summary>Has more abilities than keys: two in turn make a third.</summary>
+        Combiner,
     }
 
     /// <summary>What a Claimant is by birth, or by whoever made them (docs/BLUEPRINT.md §13). For a player choosing one; says nothing to the sim.</summary>
@@ -101,6 +103,11 @@ namespace HollowCrown.Sim.Claimants
         public float[] PerLevel = System.Array.Empty<float>();
         /// <summary>Abilities in slot order (0 to 3, slot 3 the ultimate). May be shorter while a kit is unwritten.</summary>
         public AbilityDefinition[] Abilities = System.Array.Empty<AbilityDefinition>();
+        /// <summary>
+        /// What two different ones of the first three abilities make together: the first with the second, the first with the
+        /// third, the second with the third (<see cref="Units.AbilitySlots.PairOf"/>). Empty for most.
+        /// </summary>
+        public AbilityDefinition[] Pairs = System.Array.Empty<AbilityDefinition>();
         /// <summary>Mordaunt's passive: the share of health he takes that becomes Sentence. 0 for the others.</summary>
         public float SentenceRatio;
         /// <summary>Ilse's passive: most tethers on one target (0: none) and how long they last.</summary>
@@ -144,6 +151,12 @@ namespace HollowCrown.Sim.Claimants
         public Units.Snaring? Snares;
         /// <summary>Osmund's passive: so much more, as a share, to one whose back is to him; 0 for the others.</summary>
         public float Backs;
+
+        /// <summary>Whether each basic ability takes two presses.</summary>
+        public bool HasPairs => Pairs.Length > 0;
+        /// <summary>All that can be cast: how many, and each, the pairs last.</summary>
+        public int KitCount => Abilities.Length + Pairs.Length;
+        public AbilityDefinition Kit(int index) => index < Abilities.Length ? Abilities[index] : Pairs[index - Abilities.Length];
     }
 
     /// <summary>All Claimants. Strict loading against an ability library; every error at once.</summary>
@@ -294,14 +307,24 @@ namespace HollowCrown.Sim.Claimants
         {
             IReadOnlyList<JsonValue> list = c.RequireArray("abilities");
             if (list.Count > MaxAbilities) c.Error($"at most {MaxAbilities} abilities (slot 3 is the ultimate)");
+            d.Abilities = Named(c, list, MaxAbilities, library);
+            if (!c.Has("pairs")) return;
+            list = c.RequireArray("pairs");
+            if (list.Count != Units.AbilitySlots.Pairs || d.Abilities.Length < MaxAbilities)
+                c.Error($"pairs must be {Units.AbilitySlots.Pairs} abilities, beside {MaxAbilities} others: what the first and second, the first and third, and the second and third make");
+            d.Pairs = Named(c, list, Units.AbilitySlots.Pairs, library);
+        }
+
+        private static AbilityDefinition[] Named(ObjectReader c, IReadOnlyList<JsonValue> list, int most, AbilityLibrary library)
+        {
             var found = new List<AbilityDefinition>();
-            for (int k = 0; k < list.Count && k < MaxAbilities; k++)
+            for (int k = 0; k < list.Count && k < most; k++)
             {
                 string id = list[k].Kind == JsonKind.String ? list[k].AsString() : "";
                 if (library.TryGet(id, out AbilityDefinition? a)) found.Add(a!);
                 else c.Error($"unknown ability '{id}'");
             }
-            d.Abilities = found.ToArray();
+            return found.ToArray();
         }
     }
 }

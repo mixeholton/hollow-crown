@@ -68,15 +68,20 @@ namespace HollowCrown.Sim.Units
 
     /// <summary>
     /// A unit's abilities: slots 0–3 are a Claimant's four abilities, 4–5 what it carries to set down
-    /// (<see cref="Devices.DeviceDefinition"/>), whose rank is how many, and 6–7 the spells it chose
-    /// (<see cref="Spells.SpellCatalogue"/>). Empty slots are allowed.
+    /// (<see cref="Devices.DeviceDefinition"/>), whose rank is how many, 6–7 the spells it chose
+    /// (<see cref="Spells.SpellCatalogue"/>), and 8–10 what two different ones of its first three make together
+    /// (<see cref="PairOf"/>), for the few who have that. Empty slots are allowed.
     /// </summary>
     public sealed class AbilitySlots
     {
-        public const int Count = 8;
+        /// <summary>The slots a snapshot, a command and a panel know.</summary>
+        public const int Count = FirstPair + Pairs;
 
-        /// <summary>The ultimate's slot; its ranks unlock at levels 6, 11 and 16.</summary>
+        /// <summary>The ultimate's slot; its ranks unlock at levels 6, 11 and 16. All before it are basic.</summary>
         public const int Ultimate = 3;
+
+        /// <summary>Where the pairs begin, and how many two different ones of three make.</summary>
+        public const int FirstPair = 8, Pairs = 3;
 
         private readonly AbilitySlot[] _slots;
 
@@ -90,11 +95,41 @@ namespace HollowCrown.Sim.Units
 
         public static bool IsValidSlot(int slot) => slot >= 0 && slot < Count;
 
+        public static bool IsPair(int slot) => slot >= FirstPair && slot < FirstPair + Pairs;
+
+        /// <summary>One of a Claimant's own: no trap, no spell.</summary>
+        public static bool IsOwn(int slot) => slot >= 0 && slot <= Ultimate || IsPair(slot);
+
+        /// <summary>
+        /// The slot of what two basic abilities make, whichever comes first: the ability itself for one twice, else 0 and 1
+        /// the first of the pairs, 0 and 2 the second, 1 and 2 the third.
+        /// </summary>
+        public static int PairOf(int one, int other) => one == other ? one : FirstPair + one + other - 1;
+
+        /// <summary>The two a pair is made of, the lower first.</summary>
+        public static (int First, int Second) PartsOf(int pair) => pair == FirstPair ? (0, 1) : pair == FirstPair + 1 ? (0, 2) : (1, 2);
+
         /// <summary>Puts an ability in a slot at rank 0 (not learned), ready at once.</summary>
         public void Assign(int slot, AbilityDefinition? definition) => _slots[slot].Assign(definition);
 
-        /// <summary>Raises the slot's rank by one, up to the ability's max rank. Returns false if it cannot.</summary>
-        public bool Learn(int slot) => IsValidSlot(slot) && _slots[slot].Learn();
+        /// <summary>
+        /// Raises the slot's rank by one, up to the ability's max rank, and the pairs it is part of with it. Returns false
+        /// if it cannot; a pair takes no points of its own.
+        /// </summary>
+        public bool Learn(int slot)
+        {
+            if (!IsValidSlot(slot) || IsPair(slot) || !_slots[slot].Learn()) return false;
+            for (int pair = FirstPair; slot < Ultimate && pair < FirstPair + Pairs; pair++) _slots[pair].GrowTo(PairRank(pair));
+            return true;
+        }
+
+        /// <summary>Halfway between the ranks of the two it is made of, rounded down; 0 while one of them is not learned.</summary>
+        private int PairRank(int pair)
+        {
+            (int first, int second) = PartsOf(pair);
+            int a = _slots[first].Rank, b = _slots[second].Rank;
+            return a == 0 || b == 0 ? 0 : (a + b) / 2;
+        }
 
         /// <summary>One fewer of what a slot carries; false if it carries none.</summary>
         internal bool Spend(int slot) => IsValidSlot(slot) && _slots[slot].Spend();

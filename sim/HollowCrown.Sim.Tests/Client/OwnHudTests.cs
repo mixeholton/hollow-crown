@@ -114,7 +114,7 @@ public class OwnHudTests
                     {
                         HudAbility a = hud.Ability(s);
                         AbilitySlot slot = u.Abilities[s];
-                        seen[(int)a.State]++;
+                        if (!AbilitySlots.IsPair(s)) seen[(int)a.State]++; // of which most have none
                         if (a.Casting) casting++;
                         Assert.That(a.Definition, Is.SameAs(slot.Definition), at);
                         if (slot.Definition == null) Assert.That(a.State, Is.EqualTo(AbilityState.Empty), at);
@@ -544,6 +544,6 @@ public class OwnHudTests
     {
         for (int i = 0; i < Content.Regalia.Count; i++) Assert.That(HudText.Name(Content.Regalia[i].Id), Has.Length.InRange(3, 24));
         for (int c = 0; c < Content.Claimants.Count; c++)
-            foreach (AbilityDefinition a in Content.Claimants[c].Abilities) Assert.That(HudText.Name(a.Id), Has.Length.InRange(3, 24));
+            foreach (AbilityDefinition a in Content.Claimants[c].Abilities.Concat(Content.Claimants[c].Pairs)) Assert.That(HudText.Name(a.Id), Has.Length.InRange(3, 24));
     }
 }

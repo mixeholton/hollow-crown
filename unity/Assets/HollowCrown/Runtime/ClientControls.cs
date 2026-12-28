@@ -85,9 +85,11 @@ namespace HollowCrown.View
             PlayerControls? controls = Ready(session.Claimant, session.Team);
             if (controls == null) return;
             for (int p = 0; own != null && p < SpellCatalogue.Places; p++) controls.Hold(p, own.Ability(SpellCatalogue.FirstSlot + p).Definition);
+            for (int s = 0; own != null && s < AbilitySlots.Ultimate; s++) controls.Learned(s, own.Ability(s).Rank > 0);
             controls.Frame(scene, onGround, ground, crown, lean, mine);
             Driver.Apply(controls, clicks);
             own?.Why.Hear(controls, own);
+            if (own != null) own.Begun = controls.Begun;
             for (int i = 0; i < controls.CommandCount; i++)
             {
                 if (session.Queue(controls.Command(i))) Sent++;

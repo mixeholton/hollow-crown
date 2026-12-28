@@ -50,6 +50,7 @@ namespace HollowCrown.Tests
         private ChoosePage _page = null!;
         private ChooseView _view = null!;
         private Ear _ear = null!;
+        private double _now;
         private readonly List<string> _copied = new List<string>();
         private ClientSession _session = null!;
 
@@ -100,8 +101,20 @@ namespace HollowCrown.Tests
 
         private int At(string name) => Enumerable.Range(0, _page.Count).Single(i => _page[i].Definition.Id == "claimant." + name);
 
+        /// <summary>Rolls to where this one is seen whole, with the head over it: more of them than the window shows.</summary>
+        private void Bring(int entry)
+        {
+            Rect window = _view.Tiles.Window.worldBound, tile = _view.Tiles[entry].worldBound;
+            float past = tile.yMax > window.yMax ? tile.yMax - window.yMax : Mathf.Min(0f, tile.yMin - 22f - window.yMin);
+            if (past == 0f) return;
+            _view.Tiles.Roll(-past / 145f);
+            for (int n = 0; n < 30; n++) _view.Apply(_now += 0.1);
+            RuntimePanels.Layout();
+        }
+
         private void Click(VisualElement on)
         {
+            for (int i = 0; i < _page.Count; i++) if (_view.Tiles[i] == on) Bring(i);
             _view.Click(on.worldBound.center, _session, 77_000);
             Draw();
         }
@@ -115,6 +128,7 @@ namespace HollowCrown.Tests
             Assert.That((_view.IsWhole, _portraits.Taken, RenderTexture.active == null), Is.EqualTo((true, _page.Count, true)), "whole, and no picture left as the one drawn into");
             for (int i = 0; i < _page.Count; i++)
             {
+                Bring(i);
                 VisualElement tile = _view.Tiles[i];
                 Label name = tile.Q<Label>();
                 Assert.That(name.text, Is.EqualTo(_page[i].Name));
@@ -149,6 +163,7 @@ namespace HollowCrown.Tests
                 Assert.That(part.worldBound.xMin >= whole.xMin && part.worldBound.xMax <= whole.xMax && part.worldBound.yMin >= 0f && part.worldBound.yMax <= whole.yMax, Is.True, part.worldBound.ToString());
             for (int i = 0; i < _page.Count; i++)
             {
+                Bring(i);
                 Rect tile = _view.Tiles[i].worldBound;
                 foreach (VisualElement part in right) Assert.That(tile.Overlaps(part.worldBound), Is.False, _page[i].Name);
                 Assert.That(_view.Tiles.TileAt(tile.center), Is.EqualTo(i));
@@ -174,7 +189,7 @@ namespace HollowCrown.Tests
                 Assert.That(_view.About.worldBound.xMax, Is.LessThanOrEqualTo(_view.Screen.worldBound.xMax - 44f), who);
                 Assert.That(_view.Against.worldBound.yMax, Is.LessThanOrEqualTo(_view.Portrait.worldBound.yMax), who);
                 Assert.That(_view.Craft.text, Is.Not.Empty, who);
-                for (int s = 0; s < 4; s++)
+                for (int s = 0; s < _page[i].Definition.KitCount; s++)
                 {
                     Label words = _view.AbilityWords(s), name = _view.AbilityName(s);
                     Assert.That((name.text, words.text), Is.Not.EqualTo(("", "")), $"{who} {s}");
@@ -183,6 +198,21 @@ namespace HollowCrown.Tests
                     Assert.That(words.parent.worldBound.yMax, Is.LessThanOrEqualTo(_view.Note.worldBound.yMin));
                 }
             }
+            _page.Look(At("ursel"), _session);
+            Draw();
+            string[] keys = { "Q Q", "W W", "E E", "R", "Q W", "Q E", "W E" };
+            var boxes = new List<Rect>();
+            for (int s = 0; s < keys.Length; s++)
+            {
+                Assert.That(_view.AbilityName(s).text, Does.StartWith(keys[s] + "  "), "two keys for each but the great one");
+                Rect box = _view.AbilityWords(s).parent.worldBound;
+                foreach (Rect other in boxes) Assert.That(box.Overlaps(other), Is.False, keys[s]);
+                boxes.Add(box);
+            }
+            _page.Look(At("nell"), _session);
+            Draw();
+            Assert.That(_view.AbilityName(0).text, Does.StartWith("Q  "));
+            Assert.That(_view.AbilityName(4).parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
         }
 
         [Test]
@@ -238,6 +268,7 @@ namespace HollowCrown.Tests
             for (int i = 0; i < _page.Count; i++) parts.Add(_view.Tiles[i]);
             for (int i = 0; i < parts.Count; i++)
             {
+                if (i >= parts.Count - _page.Count) Bring(i - (parts.Count - _page.Count));
                 Assert.That(whole.Contains(parts[i].worldBound.min) && whole.Contains(parts[i].worldBound.max), Is.True, i.ToString());
                 for (int j = 0; j < i && i < 15 + _page.Count; j++) Assert.That(parts[i].worldBound.Overlaps(parts[j].worldBound), Is.False, $"{i} and {j}");
             }
@@ -340,7 +371,9 @@ namespace HollowCrown.Tests
         public void With_more_than_the_window_shows_the_wheel_and_the_bar_move_them()
         {
             ChooseTiles tiles = _view.Tiles;
-            Assert.That((tiles.Most, tiles.Bar.resolvedStyle.display), Is.EqualTo((0f, DisplayStyle.None)), "fifty by role have room");
+            Type("giant");
+            Assert.That((tiles.Most, tiles.Bar.resolvedStyle.display), Is.EqualTo((0f, DisplayStyle.None)), "these have room");
+            Click(_view.Asks.Clear);
             Click(_view.Asks.SortBy(ChooseSort.Race));
             Assert.That((tiles.Most > 100f, tiles.Offset, tiles.Bar.resolvedStyle.display), Is.EqualTo((true, 0f, DisplayStyle.Flex)));
             Assert.That((tiles.Head(0).text, tiles.Head(3).text), Is.EqualTo(("Human", "Made")));

@@ -45,6 +45,7 @@ namespace HollowCrown.Sim.Claimants
             u.Snares = definition.Snares;
             u.Backs = definition.Backs;
             for (int s = 0; s < definition.Abilities.Length; s++) u.Abilities.Assign(s, definition.Abilities[s]);
+            for (int p = 0; p < definition.Pairs.Length; p++) u.Abilities.Assign(AbilitySlots.FirstPair + p, definition.Pairs[p]);
             u.SkillPoints = 1;
             u.RespawnPoint = at;
             u.RestoreFullHealth();

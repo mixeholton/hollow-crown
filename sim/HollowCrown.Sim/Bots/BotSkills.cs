@@ -101,13 +101,14 @@ namespace HollowCrown.Sim.Bots
             if (me.Casting || !me.CanCast) return false;
             float distance = Vec2.Distance(me.Position, target.Position);
             CommandQueue commands = context.Commands;
-            for (int slot = 0; slot <= AbilitySlots.Ultimate; slot++)
+            for (int slot = 0; slot < AbilitySlots.Count; slot++)
             {
+                if (!AbilitySlots.IsOwn(slot)) continue;
                 BotAbility ability = me.Abilities[slot];
                 AbilityDefinition? def = ability.Definition;
                 if (def == null || !me.IsAble(slot, tick)) continue;
                 if (def.CostsHealth && me.Health - def.Cost.At(ability.Rank) < BloodKept * me.MaxHealth) continue;
-                if (IsStance(def) || !IsRipe(me, def)) continue;
+                if (IsStance(def) || !IsRipe(me, def, tick)) continue;
 
                 switch (def.Targeting.Type)
                 {

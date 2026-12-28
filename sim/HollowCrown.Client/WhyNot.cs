@@ -89,7 +89,8 @@ namespace HollowCrown.Client
         {
             switch (ability.State)
             {
-                case AbilityState.Empty: return asked.Slot >= SpellCatalogue.FirstSlot ? "No spell here yet: choose one in the shop, at your fountain" : "";
+                case AbilityState.Empty: return SpellCatalogue.IsSlot(asked.Slot) ? "No spell here yet: choose one in the shop, at your fountain" : "";
+                case AbilityState.Unlearned when AbilitySlots.IsPair(asked.Slot): return "Both of the two must be learned first";
                 case AbilityState.Unlearned: return ability.CanLevel ? "Not learned yet: click the + over it" : NotYet("Not learned yet", in ability, asked.Slot, hud);
                 case AbilityState.NoneCarried: return "You carry none: buy one in the shop";
                 case AbilityState.Cooling:

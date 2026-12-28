@@ -760,7 +760,7 @@ public class DeltaTests
             "a step off the far end");
         Assert.That(Forged(before, w => { None(w); Changed(w, 0, 1 << 2, p => { p.WriteBool(false); p.WriteSigned(-501, 6); }); }), Is.False,
             "health below zero");
-        // Mask bit 9 is the act: kind (3 bits), age and wind-up in groups of 4, a cast's slot (3 bits) between them.
+        // Mask bit 9 is the act: kind (3 bits), age and wind-up in groups of 4, a cast's slot (4 bits) between them.
         bool Acts(int kind, uint age, uint windup, int slot = -1) => Forged(before, w =>
         {
             None(w);
@@ -768,12 +768,12 @@ public class DeltaTests
             {
                 p.WriteBits((uint)kind, 3);
                 p.WriteVarBits(age, 4);
-                if (slot >= 0) p.WriteBits((uint)slot, 3);
+                if (slot >= 0) p.WriteBits((uint)slot, 4);
                 if (kind < 3) p.WriteVarBits(windup, 4);
             });
         });
         Assert.That(Acts(1, 13, 255), Is.True, "an attack begun on tick 0, with the longest wind-up told");
-        Assert.That(Acts(2, 0, 0, 7), Is.True);
+        Assert.That((Acts(2, 0, 0, 7), Acts(2, 0, 0, 10), Acts(2, 0, 0, 11)), Is.EqualTo((true, true, false)), "the last slot there is, and one more");
         Assert.That(Acts(4, 5, 0), Is.True);
         Assert.That(Acts(1, 14, 0), Is.False, "begun before the match");
         Assert.That(Acts(3, uint.MaxValue, 0), Is.False);

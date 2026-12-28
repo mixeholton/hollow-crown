@@ -30,7 +30,10 @@ namespace HollowCrown.View
 
         /// <param name="size">Its side: less for what is carried than for an ability.</param>
         /// <param name="always">Its empty frame shows too: something may be chosen for it.</param>
-        internal AbilityButton(InputAction key, float size, bool always = false)
+        internal AbilityButton(InputAction key, float size, bool always = false) : this(KeyPress.NameOf(key), size, always) { }
+
+        /// <param name="key">What to press, as it is written on it.</param>
+        internal AbilityButton(string key, float size, bool always = false)
         {
             _always = always;
             OwnHudView.Box(Root, OwnHudView.Slot, OwnHudView.Trim);
@@ -51,7 +54,7 @@ namespace HollowCrown.View
             Seconds.style.color = Color.white;
             OwnHudView.Shadowed(Seconds);
 
-            Key.text = KeyPress.NameOf(key);
+            Key.text = key;
             Corner(Key, top: true);
             if (Key.text.Length > 2) Key.style.fontSize = 11; // no letter: Space, Mouse 4
             Key.style.left = 0;
@@ -69,7 +72,12 @@ namespace HollowCrown.View
 
         internal void Shake(double now) => _shookAt = now;
 
-        internal void Show(in HudAbility a, double now)
+        /// <summary>The edge of the key that was pressed first of two.</summary>
+        public static readonly Color Lit = new Color(1f, 0.95f, 0.8f);
+        private bool _begun;
+
+        /// <param name="begun">It is the first of two keys, and waits for the second.</param>
+        internal void Show(in HudAbility a, double now, bool begun = false)
         {
             ref HudAbility was = ref Shown;
             if (!ReferenceEquals(a.Definition, was.Definition))
@@ -91,8 +99,8 @@ namespace HollowCrown.View
                 for (int i = 0; i < Pips.Length; i++) Pips[i].style.backgroundColor = i < a.Rank ? OwnHudView.Gold : OwnHudView.NoRank;
             if (a.CanLevel != was.CanLevel) Level.style.visibility = a.CanLevel ? Visibility.Visible : Visibility.Hidden;
             if (a.State != was.State || !ReferenceEquals(a.Definition, was.Definition)) Veil.style.backgroundColor = Over(a.State);
-            if (a.State != was.State || a.Casting != was.Casting)
-                OwnHudView.Border(Root, a.Casting ? Color.white : a.State == AbilityState.Ready ? OwnHudView.Gold : OwnHudView.Trim);
+            if (a.State != was.State || a.Casting != was.Casting || begun != _begun)
+                OwnHudView.Border(Root, (_begun = begun) ? Lit : a.Casting ? Color.white : a.State == AbilityState.Ready ? OwnHudView.Gold : OwnHudView.Trim);
             Sweep.Share = a.CooldownShare;
             int tenths = a.State == AbilityState.Cooling ? HudText.CooldownTenths(a.CooldownSeconds) : 0;
             if (tenths != _shownTenths)

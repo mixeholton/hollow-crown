@@ -38,6 +38,7 @@ namespace HollowCrown.Client
             if (c.Blows != null)
                 foreach (Sim.Abilities.AbilityDefinition? blow in c.Blows.Blows)
                     if (blow != null) return blow.Id;
+            if (c.HasPairs) return "trait.pairs";
             return "";
         }
 

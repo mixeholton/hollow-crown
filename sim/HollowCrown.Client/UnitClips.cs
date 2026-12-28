@@ -116,6 +116,7 @@ namespace HollowCrown.Client
             ["claimant.nell"] = Made(2.2f, idle: 2.6f, run: 16f / 30f, q: 21, qBlow: 5, w: 22, wBlow: 5, e: 20, r: 37, rBlow: 9),
             ["claimant.pell"] = Made(2.05f, idle: 2.4f, run: 17f / 30f, q: 24, qBlow: 6, w: 24, wBlow: 5, e: 24, r: 38, rBlow: 11),
             ["claimant.osmund"] = Made(2.05f, idle: 3f, run: 18f / 30f, q: 26, qBlow: 6, w: 24, e: 21, r: 41, rBlow: 12),
+            ["claimant.ursel"] = Made(2f, idle: 3f, run: 20f / 30f, q: 25, qBlow: 6, w: 26, wBlow: 5, e: 24, r: 39, rBlow: 11),
             ["claimant.mabel"] = Made(1.8f, idle: 3f, run: 17f / 30f, q: 25, qBlow: 5, w: 26, e: 24, eBlow: 6, r: 39, rBlow: 8),
         };
 
@@ -255,8 +256,8 @@ namespace HollowCrown.Client
                     // The rest of the cycle goes at the wind-up's pace: a quick attacker is quick to the end of it.
                     if (Struck(in u, set[Clip.Attack], t.Runs ? u.ActWindup : float.PositiveInfinity, inStep: true, out time)) return Clip.Attack;
                     break;
-                case ActKind.Cast when u.ActSlot <= Clip.R - Clip.Q:
-                    Clip cast = Clip.Q + (byte)u.ActSlot;
+                case ActKind.Cast when Borrowed(u.ActSlot) <= Clip.R - Clip.Q:
+                    Clip cast = Clip.Q + (byte)Borrowed(u.ActSlot);
                     float until = !t.Runs ? float.PositiveInfinity : u.ActWindup > 0f ? u.ActWindup : WalkingCastSeconds;
                     if (Struck(in u, set[cast], until, inStep: false, out time)) return cast;
                     break;
@@ -268,6 +269,9 @@ namespace HollowCrown.Client
             }
             return Round(Clip.Idle, now + u.Id.Index * 0.37, set, out time); // no two breathe as one
         }
+
+        /// <summary>The slot whose movement a cast has: what two make has that of one of the two, each of the three another.</summary>
+        internal static int Borrowed(int slot) => !AbilitySlots.IsPair(slot) ? slot : slot == AbilitySlots.FirstPair ? 0 : slot == AbilitySlots.FirstPair + 1 ? 2 : 1;
 
         /// <summary>Where an act's clip is, its blow on the act's own; false once it is over or <paramref name="until"/> has passed.</summary>
         private static bool Struck(in SceneUnit u, ClipTiming clip, float until, bool inStep, out float time)

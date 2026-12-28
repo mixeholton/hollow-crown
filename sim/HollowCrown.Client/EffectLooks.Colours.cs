@@ -236,6 +236,13 @@ namespace HollowCrown.Client
             ["mabel.taper"] = 0xE0BC74,
             ["mabel.snuffer"] = 0x9A948A,
             ["mabel.every_candle"] = 0xE2BE78,
+            ["ursel.flare_up"] = 0xF0A048,
+            ["ursel.spilt_dripping"] = 0xD8C88C,
+            ["ursel.packed_in_salt"] = 0xE6E2D6,
+            ["ursel.fat_in_the_fire"] = 0xE08A3C,
+            ["ursel.spitting_pan"] = 0xE8C27C,
+            ["ursel.broth"] = 0xC8A464,
+            ["ursel.everything_on_the_stove"] = 0xF0AC54,
         };
     }
 }

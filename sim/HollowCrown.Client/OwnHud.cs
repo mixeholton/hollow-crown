@@ -175,6 +175,10 @@ namespace HollowCrown.Client
         public float ChannelShare { get; private set; }
 
         public ref readonly HudAbility Ability(int slot) => ref _abilities[slot];
+        /// <summary>The first key of two, as <see cref="PlayerControls.Begun"/> has it; −1 for none.</summary>
+        public int Begun { get; set; } = -1;
+        /// <summary>What this ability key would cast now: with one begun, what the two make.</summary>
+        public int SlotOf(int key) => Begun >= 0 && key < AbilitySlots.Ultimate && Claimant is { HasPairs: true } ? AbilitySlots.PairOf(Begun, key) : key;
         public RegaliaDefinition? Regalia(int slot) => _regalia[slot];
         /// <summary>How often the piece in this slot has grown.</summary>
         public int Grown(int slot) => _grown[slot];
@@ -221,6 +225,7 @@ namespace HollowCrown.Client
             Id = AimedAtBy = _heatedBy = UnitId.None;
             BulwarkHeat = 1f;
             Barred = HudBar.None;
+            Begun = -1;
             Why.Clear();
             Channel = HudChannel.None;
             ChannelShare = 0f;

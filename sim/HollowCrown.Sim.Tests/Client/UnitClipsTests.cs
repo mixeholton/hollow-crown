@@ -156,6 +156,9 @@ public class UnitClipsTests
     [TestCase(1, Clip.W)]
     [TestCase(2, Clip.E)]
     [TestCase(3, Clip.R)]
+    [TestCase(8, Clip.Q)]
+    [TestCase(9, Clip.E)]
+    [TestCase(10, Clip.W)]
     public void Each_ability_has_its_clip_to_its_end(int slot, Clip clip)
     {
         Next();
@@ -171,8 +174,11 @@ public class UnitClipsTests
     public void A_slot_without_a_clip_shows_nothing_new()
     {
         Next();
-        Begin(ActKind.Cast, 4);
-        Assert.That(Now().Clip, Is.EqualTo(Clip.Idle));
+        foreach (int slot in new[] { 4, 5, 6, 7 })
+        {
+            Begin(ActKind.Cast, slot);
+            Assert.That(Now().Clip, Is.EqualTo(Clip.Idle));
+        }
     }
 
     [Test]
@@ -336,7 +342,11 @@ public class UnitClipsTests
     {
         foreach ((string id, ClipSet set) in ClipSet.ByUnit)
         {
-            var abilities = Setup.MatchFactoryTests.Content().Claimants.Get(id).Abilities;
+            var who = Setup.MatchFactoryTests.Content().Claimants.Get(id);
+            var abilities = who.Abilities;
+            // What two keys make borrows a movement: Q's, E's and W's in turn.
+            for (int pair = 0; pair < who.Pairs.Length; pair++)
+                Assert.That(set[new[] { Clip.Q, Clip.E, Clip.W }[pair]].Blow, Is.EqualTo(who.Pairs[pair].CastTime).Within(0.6f / 30f), $"{id}, pair {pair}");
             for (int slot = 0; slot < 4; slot++)
                 Assert.That(set[Clip.Q + (byte)slot].Blow, Is.EqualTo(abilities[slot].CastTime).Within(0.6f / 30f), $"{id} {Clip.Q + (byte)slot}");
             Assert.That(set[Clip.Attack].Blow, Is.GreaterThan(0f), id);

@@ -15,7 +15,7 @@ public class PictureTests
     private static readonly GameContent Content = MatchFactoryTests.Content();
 
     private static IEnumerable<string> Abilities() =>
-        Enumerable.Range(0, Content.Claimants.Count).SelectMany(c => Content.Claimants[c].Abilities).Where(a => a != null).Select(a => a!.Id).Distinct()
+        Enumerable.Range(0, Content.Claimants.Count).SelectMany(c => Content.Claimants[c].Abilities.Concat(Content.Claimants[c].Pairs)).Where(a => a != null).Select(a => a!.Id).Distinct()
             .Concat(Enumerable.Range(0, Content.Spells.Count).Select(i => Content.Spells[i].Id));
 
     /// <summary>What they can by nature, where that has a picture that is no ability's.</summary>

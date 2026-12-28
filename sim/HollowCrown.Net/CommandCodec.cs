@@ -14,11 +14,11 @@ namespace HollowCrown.Net
     {
         public const int TypeBits = 4;
         /// <summary>Highest ability slot on the wire; the world refuses slots it has no ability for.</summary>
-        public const int MaxCastSlot = 7;
+        public const int MaxCastSlot = Sim.Units.AbilitySlots.Count - 1;
         /// <summary>Unit handles are slot indexes below this (MatchFactory.UnitCapacity) plus a generation.</summary>
         public const int UnitIndexLimit = 1024;
         /// <summary>The most a command can take, in bits: type, cast slot, a point, a target with a 5-byte generation.</summary>
-        public const int MaxBits = TypeBits + 3 + 32 + 1 + 10 + 40;
+        public const int MaxBits = TypeBits + 4 + 32 + 1 + 10 + 40;
 
         public static void Write(BitWriter writer, in Command command)
         {

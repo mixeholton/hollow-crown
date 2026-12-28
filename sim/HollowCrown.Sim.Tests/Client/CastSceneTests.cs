@@ -224,7 +224,7 @@ public class CastSceneTests
     // ---------------------------------------------------------------- every one
 
     private static IEnumerable<ClaimantDefinition> Everybody() => Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i]);
-    private static IEnumerable<string> Every() => Everybody().SelectMany(c => c.Abilities.Select(a => a.Id));
+    private static IEnumerable<string> Every() => Everybody().SelectMany(c => c.Abilities.Concat(c.Pairs).Select(a => a.Id));
 
     /// <summary>
     /// Whatever is cast, both sides are shown it landing, in its own colour, where it lands and as wide as it hits.
@@ -232,9 +232,10 @@ public class CastSceneTests
     [TestCaseSource(nameof(Every))]
     public void Every_ability_there_is_is_seen_to_go_off(string ability)
     {
-        ClaimantDefinition who = Everybody().Single(c => c.Abilities.Any(x => x.Id == ability));
-        int slot = who.Abilities.ToList().FindIndex(x => x.Id == ability);
-        AbilityDefinition a = who.Abilities[slot];
+        ClaimantDefinition who = Everybody().Single(c => c.Abilities.Concat(c.Pairs).Any(x => x.Id == ability));
+        int slot = Enumerable.Range(0, who.KitCount).First(k => who.Kit(k).Id == ability);
+        AbilityDefinition a = who.Kit(slot);
+        if (slot >= who.Abilities.Length) slot += AbilitySlots.FirstPair - who.Abilities.Length;
         var rig = new Rig(who.Id);
         if (ability == "wilmot.up_again") foreach (IEffect dig in Content.Abilities.Get("wilmot.dig").Effects) dig.Apply(new EffectContext(rig.World, rig.Me, 1, Rig.Home + new Vec2(3f, 1f), null));
         if (a.Targeting.Type == TargetingType.Unit)
@@ -276,7 +277,8 @@ public class CastSceneTests
     }
 
     [Test]
-    public void Each_Claimant_has_four_of_its_own() => Assert.That(Every().Distinct().Count(), Is.EqualTo(4 * Content.Claimants.Count));
+    public void Each_Claimant_has_four_of_its_own_and_who_makes_more_of_two_keys_seven() =>
+        Assert.That(Every().Distinct().Count(), Is.EqualTo(4 * Content.Claimants.Count + 3 * Everybody().Count(c => c.HasPairs)));
 
     // ---------------------------------------------------------------- the warning
 

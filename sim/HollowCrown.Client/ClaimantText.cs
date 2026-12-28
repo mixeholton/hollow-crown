@@ -58,6 +58,7 @@ namespace HollowCrown.Client
             ["claimant.pell"] = ("Changes places with whoever his trick hits, and shuffles all who stand together.", "Sidestep the trick, and watch where he stands."),
             ["claimant.osmund"] = ("Hurts more whoever has their back to him, and his whip turns them round.", "Go at him, or leave sideways."),
             ["claimant.mabel"] = ("Lights a candle for a friend that mends more the longer it burns.", "Strike that friend: any Claimant's blow puts it out."),
+            ["claimant.ursel"] = ("Cooks with fire, fat and salt: any two of them make a dish, and each of the six does something else.", "She needs two presses for each: be on her before she has put them together."),
         };
 
         /// <summary>What nobody else does.</summary>

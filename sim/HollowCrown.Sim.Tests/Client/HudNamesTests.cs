@@ -53,7 +53,7 @@ public class HudNamesTests
     public void No_two_abilities_or_pieces_share_a_name()
     {
         global::HollowCrown.Sim.Setup.GameContent content = Setup.MatchFactoryTests.Content();
-        var ids = Enumerable.Range(0, content.Claimants.Count).SelectMany(i => content.Claimants[i].Abilities).Select(a => a.Id)
+        var ids = Enumerable.Range(0, content.Claimants.Count).SelectMany(i => content.Claimants[i].Abilities.Concat(content.Claimants[i].Pairs)).Select(a => a.Id)
             .Concat(Enumerable.Range(0, content.Spells.Count).Select(i => content.Spells[i].Id))
             .Concat(Enumerable.Range(0, content.Regalia.Count).Select(i => content.Regalia[i].Id)).ToList();
         Assert.That(ids, Has.Count.GreaterThan(240));

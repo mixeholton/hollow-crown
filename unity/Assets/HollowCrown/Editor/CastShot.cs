@@ -79,8 +79,9 @@ namespace HollowCrown.Editor
                     Unit caster = Spawn(world, who, team, new Vec2(110f + side * x, 61f + y));
                     Vec2 aim = caster.Position + new Vec2(side * aimX, aimY);
                     int slot = 0;
-                    while (slot < who.Abilities.Length && who.Abilities[slot].Id != ability) slot++;
-                    if (slot == who.Abilities.Length)
+                    while (slot < who.KitCount && who.Kit(slot).Id != ability) slot++;
+                    if (slot >= who.Abilities.Length && slot < who.KitCount) slot += AbilitySlots.FirstPair - who.Abilities.Length;
+                    else if (slot == who.KitCount)
                     {
                         int spell = 0;
                         while (content.Spells[spell].Id != ability) spell++;

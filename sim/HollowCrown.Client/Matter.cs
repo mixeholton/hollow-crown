@@ -148,6 +148,7 @@ namespace HollowCrown.Client
                     "pell" => Matter.Petal,
                     "osmund" => Matter.Splinter,
                     "mabel" => Matter.Light,
+                    "ursel" => Matter.Light,
                     "device" => Matter.Iron,
                     "spell" => Matter.Light,
                     _ => null,

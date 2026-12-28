@@ -49,6 +49,7 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("Swap", SwapEffect.Read);
             registry.Register("Shuffle", ShuffleEffect.Read);
             registry.Register("Taper", TaperEffect.Read);
+            registry.Register("Refresh", RefreshEffect.Read);
             // These carry nested effect lists, so they read with the registry itself.
             registry.Register("SpawnProjectile", r => SpawnProjectileEffect.Read(r, registry));
             registry.Register("SpawnArea", r => SpawnAreaEffect.Read(r, registry));

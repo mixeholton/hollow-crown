@@ -1100,6 +1100,25 @@ def _(rg): return mix((0, 0.8, slash(rg, 900, 0.18)), (0.1, 1, pan(rg, 900, 0.25
 @ability("mabel.every_candle", loud=-13, wet=0.45, hall=2.2)
 def _(rg): return mix(*[(0.02 + 0.075 * i, 0.7, flame(rg, 0.35, 900 + 110 * i)) for i in range(6)], (0.15, 1, chord(rg, lambda r, f, s: hum(r, f, s, 0.35, 1.0, 5), (D4, A4, D5), 0.12, 1.9)), *[(0.2 + 0.12 * i, 0.5, bell(rg, f, 1.6, 0.05)) for i, f in enumerate((D5, A5))])
 
+# ---------------------------------------------------------------- Ursel, the Cook: a pan, a fire, fat that spits, salt
+
+@ability("ursel.flare_up")
+def _(rg): return mix((0, 0.5, pan(rg, 620, 0.15)), (0.03, 1.2, flame(rg, 0.55, 700, curve(0.55, (0, 0), (0.05, 1), (0.2, 0.7), (0.55, 0)))), (0.05, 0.6, slash(rg, 420, 0.3)), (0.12, 0.4, embers(rg, 0.5, 70)))
+@ability("ursel.spilt_dripping")
+def _(rg): return mix((0, 0.5, cask(rg, 170)), (0.06, 0.9, splash(rg, 0.35)), (0.14, 0.9, bubbles(rg, 0.6, 220)), (0.1, 0.5, thud(rg, 95, 0.2, 0.2)))
+@ability("ursel.packed_in_salt", loud=-18)
+def _(rg): return mix((0, 0.6, wood(rg, 420, 0.04)), (0.03, 1.1, grains(rg, 0.5, 260, tick(rg, 5200, 0.004), curve(0.5, (0, 0), (0.08, 1), (0.5, 0)))), (0.12, 0.6, glass(rg, 1900, 0.5)), (0.1, 0.5, hum(rg, A4, 0.7, 0.1, 0.5, 3)))
+@ability("ursel.fat_in_the_fire", loud=-15)
+def _(rg): return mix((0, 0.8, splash(rg, 0.25)), (0.12, 1.4, flame(rg, 0.9, 480, curve(0.9, (0, 0), (0.06, 1), (0.3, 0.6), (0.9, 0)))), (0.12, 0.8, thud(rg, 70, 0.35, 0.4)), (0.15, 0.8, hiss(rg, 0.8)), (0.2, 0.5, embers(rg, 0.8, 90)))
+@ability("ursel.spitting_pan", loud=-16)
+def _(rg): return mix((0, 1, pan(rg, 480, 0.5)), (0, 0.8, thud(rg, 88, 0.25, 0.4)), (0.03, 1, hiss(rg, 0.4)), (0.04, 0.9, grains(rg, 0.45, 120, tick(rg, 2900, 0.008), curve(0.45, (0, 1), (0.45, 0)))))
+@ability("ursel.broth", loud=-18, wet=0.25, hall=1.3)
+def _(rg): return mix((0, 0.6, pan(rg, 760, 0.3)), (0.05, 1, bubbles(rg, 0.9, 260)), (0.1, 0.9, chord(rg, lambda r, f, s: hum(r, f, s, 0.3, 0.8, 4), (D4, A4), 0.1, 1.3)), (0.2, 0.4, breath(rg, 0.7)))
+@ability("ursel.everything_on_the_stove", loud=-12, wet=0.35, hall=1.8)
+def _(rg): return mix((0, 0.8, slash(rg, 300, 0.4)), (0.35, 1.2, thud(rg, 52, 0.7, 0.6)), (0.35, 0.9, pan(rg, 380, 0.9)), *[(0.38 + 0.09 * i, 1, flame(rg, 0.6, 500 + 130 * i, curve(0.6, (0, 0), (0.04, 1), (0.6, 0)))) for i in range(5)], (0.5, 0.6, embers(rg, 1.0, 80)), *[(0.4 + 0.12 * i, 0.4, bell(rg, f, 1.2, 0.1)) for i, f in enumerate((D4, A4, D5))])
+@sound("cast.ursel", 2, -22)
+def _(rg): return mix((0, 0.7, pan(rg, rg.uniform(680, 780), 0.12)), (0.03, 0.5, cloth(rg, 0.2)))
+
 # ---------------------------------------------------------------- what comes of itself: a third blow, an arrow's head, a skin put on
 
 @ability("wat.third_blow", loud=-15)

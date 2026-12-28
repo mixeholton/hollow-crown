@@ -136,10 +136,15 @@ public class SoakTests
     public void A_soak_of_everybody_gives_all_of_a_role_as_many_matches_in_ever_new_company()
     {
         var options = new SoakOptions { Roster = "all" };
-        int each = Content.Claimants.Count / 5, matches = 2 * 2 * each * (each - 1) / 2; // two rounds of every pair, both ways round
+        int Of(HollowCrown.Sim.Claimants.ClaimantRole role) => Enumerable.Range(0, Content.Claimants.Count).Count(i => Content.Claimants[i].Role == role);
+        int[] pairs = Enum.GetValues<HollowCrown.Sim.Claimants.ClaimantRole>().Select(r => Of(r) * (Of(r) - 1) / 2).Distinct().ToArray();
+        int splits = pairs[0];
+        while (pairs.Any(p => splits % p != 0)) splits += pairs[0]; // whole rounds of every pair in every role
+        int matches = 2 * splits; // both ways round
         MatchConfig[] all = Enumerable.Range(0, matches).Select(i => Soak.Lineup(Content, options, i)).ToArray();
         foreach (string id in Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i].Id))
         {
+            int each = Of(Content.Claimants.Get(id).Role);
             Assert.That(all.Count(c => c.Team1.Contains(id)), Is.EqualTo(matches / each), id);
             Assert.That(all.Count(c => c.Team2.Contains(id)), Is.EqualTo(matches / each), id);
         }

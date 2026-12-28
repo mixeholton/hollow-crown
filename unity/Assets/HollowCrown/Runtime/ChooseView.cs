@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Client;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
+using HollowCrown.Sim.Units;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -19,8 +20,8 @@ namespace HollowCrown.View
     /// </summary>
     public sealed class ChooseView : IDisposable
     {
-        /// <summary>A Claimant's own abilities, in the first slots.</summary>
-        private const int Kit = 4;
+        /// <summary>The most abilities anybody has of their own, and how many most have.</summary>
+        private const int Kit = AbilitySlots.Ultimate + 1 + AbilitySlots.Pairs, Usual = AbilitySlots.Ultimate + 1;
         private const float RightWidth = 800f;
         /// <summary>What the page is laid out for; on a narrower screen all of it is drawn smaller.</summary>
         private const float Wide = 1920f, High = 1080f;
@@ -35,7 +36,9 @@ namespace HollowCrown.View
         private bool _hears;
         private readonly PictureElement[] _abilities = new PictureElement[Kit];
         private readonly Label[] _abilityNames = new Label[Kit], _abilityWords = new Label[Kit];
-        private readonly string[] _keys = new string[Kit];
+        private readonly VisualElement[] _boxes = new VisualElement[Kit];
+        /// <summary>What to press for each: one key, or for whoever makes more of two in turn, two.</summary>
+        private readonly string[] _keys = new string[Usual], _twoKeys = new string[Kit];
         private int _version = -1, _told = -1, _hovered = -1, _hoveredSeat = -1, _taken, _drawn = -1;
 
         /// <param name="root">The document's root.</param>
@@ -50,6 +53,7 @@ namespace HollowCrown.View
             _portraits = portraits ?? throw new ArgumentNullException(nameof(portraits));
             _looks = looks ?? throw new ArgumentNullException(nameof(looks));
             for (int s = 0; s < _keys.Length; s++) _keys[s] = KeyPress.NameOf(keys.FindAction(ControlBindings.Ability(s), true));
+            for (int s = 0; s < Kit; s++) _twoKeys[s] = s == AbilitySlots.Ultimate ? _keys[s] : PairButtons.Keys(keys, s < Usual ? s : AbilitySlots.FirstPair + s - Usual);
             Screen = PageParts.Page(root, "choose");
             Screen.Add(_sheet = At(new VisualElement { name = "sheet" }, 0, 0));
             _sheet.style.transformOrigin = new TransformOrigin(0, 0);
@@ -256,24 +260,37 @@ namespace HollowCrown.View
             Strengths.text = entry.Strengths;
             Craft.text = ClaimantText.Craft(entry.Definition.Id);
             Against.text = ClaimantText.Against(entry.Definition.Id);
-            AbilityDefinition[] kit = entry.Definition.Abilities;
+            bool pairs = entry.Definition.HasPairs;
             for (int s = 0; s < _abilities.Length; s++)
             {
-                AbilityDefinition ability = kit[s];
+                bool has = s < entry.Definition.KitCount;
+                _boxes[s].style.display = has ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!has) continue;
+                PutBox(s, pairs);
+                AbilityDefinition ability = entry.Definition.Kit(s);
                 _abilities[s].Picture = Picture.Of(ability.Id);
-                _abilityNames[s].text = _keys[s] + "  " + HudText.Name(ability.Id);
+                _abilityNames[s].text = (pairs ? _twoKeys : _keys)[s] + "  " + HudText.Name(ability.Id);
                 _abilityWords[s].text = AbilityText.Does(ability, 1);
             }
         }
 
+        /// <summary>Four stand two by two; of more, what each key makes stands on the left and what two make beside it, closer together.</summary>
+        private void PutBox(int slot, bool pairs)
+        {
+            int column = pairs ? slot / Usual : slot % 2, line = pairs ? slot % Usual : slot / 2;
+            float high = pairs ? 104f : 208f;
+            IStyle box = _boxes[slot].style;
+            box.left = column * (RightWidth / 2f + 6f);
+            box.top = 452f + line * high;
+            box.height = high - 6f;
+            _abilityWords[slot].style.fontSize = pairs ? 14 : 15;
+        }
+
         private VisualElement Ability(int slot)
         {
-            var box = new VisualElement();
+            VisualElement box = _boxes[slot] = new VisualElement();
             box.style.position = Position.Absolute;
-            box.style.left = slot % 2 * (RightWidth / 2f + 6f);
-            box.style.top = 452 + slot / 2 * 208;
             box.style.width = RightWidth / 2f - 6f;
-            box.style.height = 202;
             box.style.overflow = Overflow.Hidden;
             var picture = _abilities[slot] = new PictureElement();
             picture.style.position = Position.Absolute;

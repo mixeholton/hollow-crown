@@ -210,7 +210,7 @@ public class ClientInputTests
         Assert.Throws<ArgumentException>(() => CommandCodec.Write(writer, Command.Move(Me, new Vec2(float.NaN, 0))));
         Assert.Throws<ArgumentException>(() => CommandCodec.Write(writer, Command.Buy(Me, -1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => CommandCodec.Write(writer, Command.Attack(Me, new UnitId(1024, 1))));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CommandCodec.Write(writer, Command.Cast(Me, 8, Vec2.Zero)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CommandCodec.Write(writer, Command.Cast(Me, HollowCrown.Sim.Units.AbilitySlots.Count, Vec2.Zero)));
     }
 
     [Test]
@@ -338,7 +338,7 @@ public class ClientInputTests
         int decoded = 0;
         for (int round = 0; round < 50_000; round++)
         {
-            int length = rng.NextInt(buffer.Length + 1);
+            int length = rng.NextInt(rng.NextInt(2) == 0 ? 16 : buffer.Length + 1); // a short one is well formed now and then
             for (int i = 0; i < length; i++) buffer[i] = (byte)rng.NextUInt();
             if (length > 0 && rng.NextInt(2) == 0) buffer[0] = (byte)MessageType.ClientInput; // get past the first gate
             if (!back.TryRead(new BitReader(buffer, length), Me)) continue;
@@ -347,7 +347,7 @@ public class ClientInputTests
             {
                 Command c = back[i];
                 Assert.That(c.Unit, Is.EqualTo(Me));
-                Assert.That(c.Type, Is.InRange(CommandType.Move, CommandType.Claim));
+                Assert.That(c.Type, Is.InRange(CommandType.Move, CommandType.Last));
                 Assert.That(c.Point.IsFinite, Is.True);
                 Assert.That(c.Slot, Is.GreaterThanOrEqualTo(0));
                 Assert.That(c.Target.Generation, Is.GreaterThanOrEqualTo(0));

@@ -35,8 +35,9 @@ namespace HollowCrown.Net
         /// 30: what an own Claimant may undo at the shop, and undoing it.
         /// 31: what the team points out to each other, and of which kind.
         /// 32: two more reasons to turn a client away, for a server on the internet.
+        /// 33: three more ability slots, for what two keys in turn cast.
         /// </summary>
-        public const uint Version = 32;
+        public const uint Version = 33;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

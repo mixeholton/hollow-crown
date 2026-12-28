@@ -120,14 +120,33 @@ namespace HollowCrown.Sim.Bots
         /// <summary>Less of the most he may be owed than this is left to grow.</summary>
         private const float WorthCalling = 0.5f;
 
-        /// <summary>Cuthbert's cask must have something in it, Cecily's organ a whole chord, and Ambrose's ledger a debt worth calling in.</summary>
-        private static bool IsRipe(BotSelf me, AbilityDefinition def)
+        /// <summary>A dish that is ready again sooner than this is not worth lighting the whole stove for.</summary>
+        private const float WorthTheStove = 1.5f;
+
+        /// <summary>
+        /// Cuthbert's cask must have something in it, Cecily's organ a whole chord, Ambrose's ledger a debt worth calling in,
+        /// and Ursel must have cooked half of what she can.
+        /// </summary>
+        private static bool IsRipe(BotSelf me, AbilityDefinition def, long tick)
         {
             for (int i = 0; i < def.Effects.Count; i++)
                 if (def.Effects[i] is BroachEffect) return me.Cask >= WorthTheCask * me.MaxHealth;
                 else if (def.Effects[i] is ChordEffect) return me.Notes == Units.ChordState.Room;
                 else if (def.Effects[i] is CollectEffect) return me.LentOut >= WorthCalling;
+                else if (def.Effects[i] is RefreshEffect) return HasCooked(me, tick);
             return true;
+        }
+
+        private static bool HasCooked(BotSelf me, long tick)
+        {
+            int known = 0, cooling = 0;
+            for (int slot = 0; slot < AbilitySlots.Count; slot++)
+            {
+                if (slot == AbilitySlots.Ultimate || !AbilitySlots.IsOwn(slot) || !me.Abilities[slot].IsLearned) continue;
+                known++;
+                if (me.Abilities[slot].ReadyAtTick - tick > SimInfo.SecondsToTicks(WorthTheStove)) cooling++;
+            }
+            return cooling > 0 && 2 * cooling >= known;
         }
 
         /// <summary>One with more of its health than this needs no candle.</summary>

@@ -17,11 +17,11 @@ namespace HollowCrown.Tests
 
         private TestServer(Process process) => _process = process;
 
-        /// <summary>A match on this port, bots in every seat nobody joins, begun when <paramref name="wait"/> players are in; returns once the server says it listens. With <paramref name="lobby"/> private matches instead.</summary>
-        public static TestServer Start(int port, int seed = 2, int size = 1, int wait = 0, bool choose = false, bool lobby = false)
+        /// <summary>A match on this port, bots in every seat nobody joins, begun when <paramref name="wait"/> players are in; returns once the server says it listens. With <paramref name="lobby"/> private matches instead; with <paramref name="pick"/> that Claimant plays in Team 1.</summary>
+        public static TestServer Start(int port, int seed = 2, int size = 1, int wait = 0, bool choose = false, bool lobby = false, string? pick = null)
         {
             Assert.That(File.Exists(ServerDll), Is.True, $"no server at {ServerDll}: tools/unity.sh test builds it");
-            var start = new ProcessStartInfo("dotnet", $"\"{ServerDll}\" --port {port} --size {size} --stats-every 0{(lobby ? " --lobby 3" : $" --wait {wait} --seed {seed}{(choose ? " --choose 0" : "")}")} --content \"{Path.Combine(Root, "content")}\"")
+            var start = new ProcessStartInfo("dotnet", $"\"{ServerDll}\" --port {port} --size {size} --stats-every 0{(lobby ? " --lobby 3" : $" --wait {wait} --seed {seed}{(choose ? " --choose 0" : "")}{(pick != null ? " --pick " + pick : "")}")} --content \"{Path.Combine(Root, "content")}\"")
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,

@@ -79,7 +79,7 @@ public class ChooseListTests
         Ask("Giant");
         Assert.That((List.Count, List.Groups.Count, List.Says), Is.EqualTo((0, 0, "Nobody is like that")));
         Ask("Small", "Easy", "Support", "Solo");
-        Assert.That(Names, Is.EqualTo("Brakka Tobias Wilmot"));
+        Assert.That(Names, Is.EqualTo("Brakka Tobias Wilmot Ursel"));
         Ask("Giant");
         Assert.That((List.Count, List.IsNarrowed), Is.EqualTo((_page.Count, false)), "asked for no longer");
     }

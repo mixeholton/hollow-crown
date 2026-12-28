@@ -70,6 +70,7 @@ namespace HollowCrown.Editor
                 pressed.Frame(wire.ArchetypeIndex(me.Archetype), me.Position, true, me.Position, Pointed.None);
                 pressed.AbilityDown(0, false);
                 hud.Why.Hear(pressed, hud);
+                hud.Begun = pressed.Begun; // whoever makes more of two keys has only begun
             }
             Overlay(target, hud, (view, keys) =>
             {

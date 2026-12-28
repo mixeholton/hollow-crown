@@ -79,11 +79,12 @@ namespace HollowCrown.Tests
                     lines.Update(snapshot, session.Team1[0].Id);
                     score.Apply(lines);
                     RuntimePanels.Layout();
-                    for (int s = 0; s < 4; s++)
+                    for (int k = 0; k < claimant.KitCount; k++)
                     {
+                        int s = k < claimant.Abilities.Length ? k : AbilitySlots.FirstPair + k - claimant.Abilities.Length;
                         view.Point(view.Ability(s).Root.worldBound.center, hud);
                         RuntimePanels.Layout();
-                        Assert.That(view.Hint.Title.text, Is.EqualTo(HudText.Name(claimant.Abilities[s]!.Id)));
+                        Assert.That(view.Hint.Title.text, Is.EqualTo(HudText.Name(claimant.Kit(k).Id)));
                         OneLine(misfits, view.Hint.Title, $"{claimant.Id}, ability {s}");
                         Fits(misfits, view.Hint.Body, $"{claimant.Id}, ability {s}");
                         Inside(misfits, view, $"{claimant.Id}, ability {s}");

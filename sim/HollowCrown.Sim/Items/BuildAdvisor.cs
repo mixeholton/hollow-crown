@@ -80,10 +80,10 @@ namespace HollowCrown.Sim.Items
             ClaimantStrength first = claimant.Strengths.Length > 0 ? claimant.Strengths[0] : ClaimantStrength.Control;
             bool strikes = first == ClaimantStrength.Marksman || first == ClaimantStrength.Fighter || first == ClaimantStrength.Assassin;
             float physical = strikes ? 2f : 1f, magic = 0f; // the attacks
-            for (int i = 0; i < claimant.Abilities.Length; i++)
+            for (int i = 0; i < claimant.KitCount; i++)
             {
-                physical += claimant.Abilities[i].PhysicalHits;
-                magic += claimant.Abilities[i].MagicHits;
+                physical += claimant.Kit(i).PhysicalHits;
+                magic += claimant.Kit(i).MagicHits;
             }
             float harm = first == ClaimantStrength.Fighter ? 0.8f : strikes || first == ClaimantStrength.Mage ? 1f : 0.4f;
             return new Nature(claimant, physical / (physical + magic), harm);
