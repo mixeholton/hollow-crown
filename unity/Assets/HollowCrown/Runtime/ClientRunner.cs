@@ -112,6 +112,9 @@ namespace HollowCrown.View
         /// <summary>The buttons under a film; null in a match.</summary>
         public FilmDeck? Deck { get; private set; }
 
+        /// <summary>The match has a code that lets friends in.</summary>
+        public bool Invites { get; set; } = true;
+
         /// <summary>A private match on a server of those; before the object starts.</summary>
         public void Join(string host, int port, MatchWish wish, string? seats = null, string? shelf = null)
         {
@@ -330,7 +333,7 @@ namespace HollowCrown.View
         {
             Material side = _materials!.ForTeam(_team)!;
             _portraits = new ClaimantPortraits(transform, Views!, side, _team);
-            Page ??= new ChoosePage(_content!, new WireContent(_content!));
+            Page ??= new ChoosePage(_content!, new WireContent(_content!)) { Invites = Invites };
             Choose = new ChooseView(_root!, Page, _portraits, Connection!.Scene.Looks, _map!, code => GUIUtility.systemCopyBuffer = code);
         }
 

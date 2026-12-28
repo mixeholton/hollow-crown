@@ -76,7 +76,7 @@ namespace HollowCrown.Client
 
         private void Open()
         {
-            if (!_manager.IsRunning && !_manager.Start()) _session!.OnFailed(ConnectTrouble.NoSocket);
+            if (!_manager.IsRunning && !Begin()) _session!.OnFailed(ConnectTrouble.NoSocket);
             else if (_server != null) _connecting = _manager.Connect(_server, Protocol.ConnectionKey);
             else
             {
@@ -90,6 +90,9 @@ namespace HollowCrown.Client
                 }
             }
         }
+
+        /// <summary>To a server on this computer nothing goes out of it, and no firewall has a reason to ask the player.</summary>
+        private bool Begin() => _server != null && IPAddress.IsLoopback(_server.Address) ? _manager.Start(IPAddress.Loopback, IPAddress.IPv6Loopback, 0) : _manager.Start();
 
         /// <summary>The name server has answered, or nobody has: goes on to the server, or says so.</summary>
         private void Found(Task<IPAddress[]> asked)

@@ -20,8 +20,15 @@ docker compose -f deploy/compose.yaml logs -f          # "server: private 5v5 ma
 docker ps                                              # "(healthy)" after half a minute
 ```
 
-The players start the game with the machine's address: `HollowCrown.exe -hc-lobby ADDRESS`. One opens a match and tells the
-others its five letters.
+Then give the players the game with the machine's address in it, on a Windows computer with the editor:
+
+```
+bash tools/pack.sh ADDRESS                             # unity/Builds/HollowCrown-DATE.zip
+```
+
+They unpack it and start `HollowCrown.exe`; nothing else is needed. The address is in `server.txt` beside the game, one line to change
+by hand. One of them opens a match and tells the others its five letters. Practice and the tutorial are played on each player's own
+computer, on the server the game has in it (`OwnServer`), and so is everything when there is no `server.txt`.
 
 ## To renew it
 

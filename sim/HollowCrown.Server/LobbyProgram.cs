@@ -1,3 +1,4 @@
+#if NET // not in the game, which takes the server in too (OwnServer)
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -49,3 +50,4 @@ namespace HollowCrown.Server
             $"lobby: {lobby.Rooms.Count} rooms, {lobby.Rooms.Count(r => r.Match != null)} begun, {lobby.Rooms.Sum(r => r.Players)} players; tick p50 {host.Times.Within(0.5):F2} ms, p99 {host.Times.Within(0.99):F2}, worst {host.Times.Worst:F2}; {host.DroppedTicks} ticks dropped, {lobby.Refused} refused, {crowd.TurnedAway} turned away");
     }
 }
+#endif

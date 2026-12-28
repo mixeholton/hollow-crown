@@ -62,6 +62,12 @@ if [ "$built" -eq 1 ]; then
   done
 fi
 
+step "the server as the game takes it in"
+if [ "$built" -eq 1 ]; then
+  if dotnet build "$here/sim/HollowCrown.Server" --nologo -v q -p:ForGame=true -p:ArtifactsPath="$here/sim/artifacts/for-game" >"$here/sim/artifacts/verify/for-game.log" 2>&1; then echo "ok"
+  else grep -E "error" "$here/sim/artifacts/verify/for-game.log" | sort -u | head -10; fail=1; fi
+fi
+
 step "bot soak"
 harness=$(find "$here" -maxdepth 3 -type d -name 'HollowCrown.Harness' | head -1)
 if [ -z "$harness" ]; then skip "no harness yet (M4)"

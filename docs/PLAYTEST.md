@@ -20,9 +20,13 @@ starts the match with them, and easy bots, drawn from the whole fifty, take the 
 | `play.cmd --learn` | the tutorial, for somebody who has never played: eight lessons, one after the other |
 | `play.cmd --lobby` | the start page: open a match of your own (it gets a five-letter code), or join one by its code. The server is on this computer, so only windows here can join until there is one on the internet |
 | `play.cmd --lobby --two` | the same with two windows: open a match in one, click its code to copy it, paste it in the other with Ctrl+V |
+| `play.cmd --alone` | the game as somebody gets it who has nothing else: the start page, with matches against bots, practice and the tutorial on the server it brings along |
 | `play.cmd --film` | look at the newest match again that was played here with `play.cmd` |
 | `play.cmd --set Colours=1` | with this setting in place of your own, by its name in `settings.txt`; the choices count from 0. Also with any of the above |
 | `play.cmd --bad` | over a bad connection: 60 to 110 ms each way and 5 of 100 messages lost. Also with any of the above |
+
+**To give the game to somebody**: `tools/pack.sh` in Git Bash makes one zip file of it in `unity/Builds`. They unpack it and
+double-click `HollowCrown.exe`; with a server's address after `tools/pack.sh` friends can also play together (docs/HOSTING.md).
 
 **Alt+F4** leaves the game. The match goes on without you: in the black window, Enter takes you back to your seat, `q` and
 Enter ends it.

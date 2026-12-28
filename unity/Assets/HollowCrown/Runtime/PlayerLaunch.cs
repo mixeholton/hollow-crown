@@ -59,7 +59,7 @@ namespace HollowCrown.View
                 behind.StartCoroutine(ShowAlone(behind, _options));
                 return;
             }
-            if (_options.Lobby)
+            if (_options.Lobby || _options.Alone)
             {
                 HomeRunner home = StartHome(_options);
                 if (_options.Room != null || _options.Picture != null) home.StartCoroutine(GoAlone(home, _options));
@@ -112,14 +112,16 @@ namespace HollowCrown.View
         /// <summary>The settings it was told to go by. A check of a build goes by the game as it is at first, and leaves the player's own alone.</summary>
         private static GameSettings? Checked(LaunchOptions options) => options.Settings != null ? GameSettings.Load(options.Settings) : options.IsCheck ? new GameSettings() : null;
 
-        /// <summary>The page of a server of private matches, in the scene that is loaded.</summary>
-        public static HomeRunner StartHome(LaunchOptions options, string? seats = null)
+        /// <summary>The page to start on, in the scene that is loaded: of the server that was named, or of the one the <see cref="ServerFile"/> names and the game's own.</summary>
+        /// <param name="beside">The folder with that file; the game's when null.</param>
+        public static HomeRunner StartHome(LaunchOptions options, string? seats = null, string? beside = null)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));
             var holder = new GameObject("Home");
             holder.SetActive(false);
             var home = holder.AddComponent<HomeRunner>();
-            home.At(options.Host, options.Port, seats);
+            if (options.Alone) home.Alone(ServerFile.Read(beside ?? Path.GetDirectoryName(Application.dataPath)!, out string wrong), wrong, seats);
+            else home.At(options.Host, options.Port, seats);
             home.Settings = Checked(options);
             home.Reports = ErrorWatch.Reports;
             holder.SetActive(true);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,6 +44,29 @@ public class LiteNetClientTests
         var server = new MatchServer(Content, MatchConfig.Standard(size, 3), transport, new ServerOptions { Bots = null });
         transport.Start(server, port: 0);
         return (server, transport);
+    }
+
+    /// <summary>To a server on this computer the client listens to nobody else, and no firewall asks; to any other it must.</summary>
+    [Test]
+    public void Only_for_a_server_on_this_computer_it_keeps_to_this_computer()
+    {
+        Assert.That(ListensAt(IPAddress.Loopback), Is.EqualTo(IPAddress.Loopback));
+        IPAddress? other = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up).SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Select(a => a.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a) && !a.ToString().StartsWith("169.254."));
+        if (other != null) Assert.That(ListensAt(other), Is.EqualTo(IPAddress.Any));
+    }
+
+    /// <summary>Where a client's socket listens that knocks at this address.</summary>
+    private static IPAddress ListensAt(IPAddress server)
+    {
+        using var door = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { ReceiveTimeout = 5000 };
+        door.Bind(new IPEndPoint(server, 0));
+        using var transport = new LiteNetClientTransport();
+        transport.Connect(new ClientSession(new WireContent(Content), transport, TeamId.Team1, 0), server.ToString(), ((IPEndPoint)door.LocalEndPoint!).Port);
+        EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+        door.ReceiveFrom(new byte[2048], ref from);
+        int port = ((IPEndPoint)from).Port;
+        return IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().First(l => l.Port == port && l.AddressFamily == AddressFamily.InterNetwork).Address;
     }
 
     /// <summary>Polls every end until <paramref name="done"/> or <paramref name="ms"/> pass.</summary>

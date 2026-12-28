@@ -13,10 +13,13 @@ public class LaunchOptionsTests
     private static LaunchOptions Parse(string line) => LaunchOptions.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries), "-hc-other");
 
     [Test]
-    public void Without_options_it_is_the_first_seat_on_this_computer_on_the_whole_screen()
+    public void Without_options_it_is_the_page_to_start_on_on_the_whole_screen_and_no_server_is_named()
     {
         LaunchOptions o = Parse("HollowCrown.exe -logFile -hcx.txt -batchmode 3-9");
         Assert.That((o.Host, o.Port, o.Team, o.Pick, o.Width, o.Height, o.Picture, o.PictureAfter), Is.EqualTo(("127.0.0.1", 7770, TeamId.Team1, 0, 0, 0, (string?)null, 20)));
+        Assert.That((o.Alone, o.Lobby, o.Film), Is.EqualTo((true, false, (string?)null)));
+        Assert.That((Parse("-hc-join here").Alone, Parse("-hc-lobby here").Alone, Parse("-hc-film a.hcr").Alone), Is.EqualTo((false, false, false)));
+        Assert.That((Parse("-hc-code new").Room, Parse("-hc-code learn").Learns, Parse("-hc-code new").Alone), Is.EqualTo((0u, true, true)));
     }
 
     [Test]
@@ -40,12 +43,12 @@ public class LaunchOptionsTests
         MatchConfig standard = MatchConfig.Standard(5, 7);
         foreach (string id in standard.Team1.Concat(standard.Team2))
         {
-            LaunchOptions o = Parse("-hc-seat " + id.Substring("claimant.".Length));
+            LaunchOptions o = Parse("-hc-join here -hc-seat " + id.Substring("claimant.".Length));
             Assert.That((o.Team == TeamId.Team1 ? standard.Team1 : standard.Team2)[o.Pick], Is.EqualTo(id));
         }
-        Assert.That((Parse("-hc-seat VESPER").Team, Parse("-hc-seat Vesper").Pick), Is.EqualTo((TeamId.Team1, 2)));
-        Assert.That((Parse("-hc-seat 1-1").Team, Parse("-hc-seat 1-1").Pick), Is.EqualTo((TeamId.Team1, 0)));
-        Assert.That((Parse("-hc-seat 2-5").Team, Parse("-hc-seat 2-5").Pick), Is.EqualTo((TeamId.Team2, 4)));
+        Assert.That((Parse("-hc-join here -hc-seat VESPER").Team, Parse("-hc-seat Vesper -hc-join here").Pick), Is.EqualTo((TeamId.Team1, 2)));
+        Assert.That((Parse("-hc-join here -hc-seat 1-1").Team, Parse("-hc-join here -hc-seat 1-1").Pick), Is.EqualTo((TeamId.Team1, 0)));
+        Assert.That((Parse("-hc-join here -hc-seat 2-5").Team, Parse("-hc-join here -hc-seat 2-5").Pick), Is.EqualTo((TeamId.Team2, 4)));
     }
 
     [TestCase("-hc-seat ahri", "vesper, ilse")]
@@ -73,7 +76,10 @@ public class LaunchOptionsTests
     [TestCase("-hc-other", "needs a value")]
     [TestCase("-hc-lobby :9", "-hc-lobby needs a host")]
     [TestCase("-hc-lobby here -hc-code BCDFA", "five letters")]
-    [TestCase("-hc-code new", "-hc-code needs -hc-lobby")]
+    [TestCase("-hc-code new -hc-join here", "-hc-code goes with neither")]
+    [TestCase("-hc-code new -hc-film a.hcr", "-hc-code goes with neither")]
+    [TestCase("-hc-seat vesper", "-hc-seat needs -hc-join")]
+    [TestCase("-hc-seat vesper -hc-code new", "-hc-seat needs -hc-join")]
     [TestCase("-hc-film a.hcr -hc-lobby here", "nothing else")]
     [TestCase("-hc-film a.hcr -hc-measure b", "nothing else")]
     [TestCase("-hc-film a.hcr -hc-choose nell", "nothing else")]

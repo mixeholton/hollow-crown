@@ -18,6 +18,16 @@
         "com.hollowcrown.sim": "0.6.0"
       }
     },
+    "com.hollowcrown.server": {
+      "version": "file:../../sim/HollowCrown.Server",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.hollowcrown.sim": "0.6.0",
+        "com.hollowcrown.net": "0.6.0",
+        "com.revenantx.litenetlib": "2.1.5"
+      }
+    },
     "com.hollowcrown.sim": {
       "version": "file:../../sim/HollowCrown.Sim",
       "depth": 0,

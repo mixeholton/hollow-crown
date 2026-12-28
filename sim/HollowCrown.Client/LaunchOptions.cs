@@ -16,8 +16,8 @@ namespace HollowCrown.Client
     }
 
     /// <summary>
-    /// What the game was started with: the server, the seat and the window. Without any, the seat of the first of Team 1
-    /// on a server on this computer, on the whole screen. Words it does not know are left alone (Unity has its own), but
+    /// What the game was started with: the server, the seat and the window. Without any it is the page to start on, on the
+    /// whole screen, and the game finds its servers itself (<see cref="Alone"/>): that is how a player starts it. Words it does not know are left alone (Unity has its own), but
     /// one that begins as its own do and is none of them is an error: a slip of the pen should not start another game.
     /// </summary>
     public sealed class LaunchOptions
@@ -50,6 +50,9 @@ namespace HollowCrown.Client
         /// <summary>The server is one of private matches: the game starts with the page to open or join one (<see cref="HomePage"/>).</summary>
         public bool Lobby { get; private set; }
 
+        /// <summary>No server was named: friends meet where the <see cref="ServerFile"/> says, and all else is played on the game's own.</summary>
+        public bool Alone { get; private set; } = true;
+
         /// <summary>A recorded match to look at (<see cref="Film"/>), its file; there is no server then. Null to play.</summary>
         public string? Film { get; private set; }
 
@@ -77,6 +80,7 @@ namespace HollowCrown.Client
         {
             if (args == null) throw new ArgumentNullException(nameof(args));
             var o = new LaunchOptions();
+            bool seat = false;
             for (int i = 0; i < args.Count; i++)
             {
                 string flag = args[i];
@@ -87,7 +91,7 @@ namespace HollowCrown.Client
                     case "-hc-join": o.Join(flag, Value()); break;
                     case "-hc-lobby": o.Lobby = o.Join(flag, Value()); break;
                     case "-hc-code": o.Code(Value()); break;
-                    case "-hc-seat": o.Seat(Value()); break;
+                    case "-hc-seat": o.Seat(Value()); seat = true; break;
                     case "-hc-window": o.Window(Value()); break;
                     case "-hc-choose": o.Choose = "claimant." + Value().ToLowerInvariant(); break;
                     case "-hc-picture": o.Picture = Value(); break;
@@ -103,7 +107,9 @@ namespace HollowCrown.Client
                         break;
                 }
             }
-            if (o.Room != null && !o.Lobby) throw new ArgumentException("-hc-code needs -hc-lobby: only there matches have codes");
+            o.Alone &= o.Film == null;
+            if (o.Room != null && !o.Lobby && !o.Alone) throw new ArgumentException("-hc-code goes with neither -hc-join nor -hc-film: matches have codes where one starts on the page");
+            if (seat && o.Alone) throw new ArgumentException("-hc-seat needs -hc-join or -hc-film: elsewhere the seat is taken in the game");
             if (o.Film != null && (o.Lobby || o.Measure != null || o.Choose != null)) throw new ArgumentException("-hc-film plays a recorded match and nothing else");
             return o;
         }
@@ -125,11 +131,18 @@ namespace HollowCrown.Client
 
         private bool Join(string flag, string value)
         {
-            int colon = value.LastIndexOf(':');
-            Host = colon < 0 ? value : value.Substring(0, colon);
-            Port = colon < 0 ? DefaultPort : Whole("the port", value.Substring(colon + 1), 1, 65535);
-            if (Host.Length == 0) throw new ArgumentException($"{flag} needs a host, not '{value}'");
+            (Host, Port) = Address(flag, value);
+            Alone = false;
             return true;
+        }
+
+        /// <summary>HOST[:PORT]</summary>
+        internal static (string Host, int Port) Address(string what, string value)
+        {
+            int colon = value.LastIndexOf(':');
+            string host = colon < 0 ? value : value.Substring(0, colon);
+            int port = colon < 0 ? DefaultPort : Whole("the port", value.Substring(colon + 1), 1, 65535);
+            return host.Length > 0 ? (host, port) : throw new ArgumentException($"{what} needs a host, not '{value}'");
         }
 
         /// <summary>By name in the standard line-up of five, where every Claimant has a seat, or by team and place, both from 1.</summary>

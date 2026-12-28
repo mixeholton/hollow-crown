@@ -256,6 +256,68 @@ namespace HollowCrown.Tests
         }
 
         /// <summary>
+        /// The game as a player starts it, with nothing else on the computer: practice and a match with bots on its own server,
+        /// come back to from the page; with the address of a server for friends, matches go there and practice stays here.
+        /// </summary>
+        [UnityTest, Timeout(120_000)]
+        public IEnumerator Started_without_a_word_it_plays_on_a_server_of_its_own()
+        {
+            yield return SceneManager.LoadSceneAsync("Greybox", LoadSceneMode.Single);
+            Directory.CreateDirectory(_seats);
+            LaunchOptions options = LaunchOptions.Parse(Array.Empty<string>());
+            HomeRunner home = _home = PlayerLaunch.StartHome(options, _seats, _seats);
+            yield return null;
+            yield return null;
+            Assert.That((home.Page!.HasFriends, home.Page.Message, home.Own == null), Is.EqualTo((false, "", true)));
+            yield return Click(home.View!.Screen, home.View.Open.worldBound.center, _mouse.leftButton);
+            yield return Until(15, "the page to choose on", () => home.Match?.Choose is { IsWhole: true });
+            ClientSession session = home.Match!.Connection!.Session;
+            Assert.That((home.Match.Page!.Invites, home.Match.Page.Code.Length), Is.EqualTo((false, 5)));
+            yield return null;
+            Assert.That((home.Match.Choose!.Strip.Root.resolvedStyle.display, home.Match.Choose.Strip.Code.resolvedStyle.display), Is.EqualTo((DisplayStyle.Flex, DisplayStyle.None)), "the seats, but no code: nobody else can come");
+            session.Choose(session.Wire.ArchetypeIndex("claimant.vesper"), true);
+            yield return Until(15, "in the match", () => session.State == ClientState.Joined && home.Match.Connection.Link.Snapshots > 60);
+            UnitId mine = session.Claimant;
+            Assert.That(home.Match.Views!.Live, Is.GreaterThanOrEqualTo(5));
+            yield return Leave(home);
+            yield return Click(home.View.Screen, home.View.Return.worldBound.center, _mouse.leftButton);
+            yield return Until(15, "back in it", () => home.Match?.Connection?.Session.State == ClientState.Joined);
+            Assert.That(home.Match!.Connection!.Session.Claimant, Is.EqualTo(mine));
+            HollowCrown.Server.OwnServer own = home.Own!;
+            Object.DestroyImmediate(home.Match.gameObject);
+            Object.DestroyImmediate(home.gameObject);
+            Assert.That(own.IsRunning, Is.False, "it ends with the game");
+
+            _server = TestServer.Start(Port, size: 1, lobby: true);
+            File.WriteAllText(Path.Combine(_seats, ServerFile.Name), "127.0.0.1:" + Port);
+            home = _home = PlayerLaunch.StartHome(options, _seats, _seats);
+            yield return null;
+            yield return null;
+            Assert.That(home.Page!.HasFriends, Is.True);
+            yield return Click(home.View!.Screen, home.View.Open.worldBound.center, _mouse.leftButton);
+            yield return Until(15, "to choose on the friends' server", () => home.Match?.Choose is { IsWhole: true });
+            Assert.That((home.Match!.Page!.Invites, home.Own == null), Is.EqualTo((true, true)));
+            yield return Tap(_keyboard.escapeKey);
+            yield return Until(5, "out of it", () => home.Match == null);
+            yield return null;
+            yield return Click(home.View.Screen, home.View.Practice.worldBound.center, _mouse.leftButton);
+            yield return Until(15, "to choose for practice", () => home.Match?.Choose is { IsWhole: true });
+            Assert.That((home.Match!.Page!.Invites, home.Own is { IsRunning: true }), Is.EqualTo((false, true)));
+            Assert.That(_warnings, Is.Empty);
+        }
+
+        private IEnumerator Leave(HomeRunner home)
+        {
+            yield return Tap(_keyboard.escapeKey);
+            yield return null;
+            yield return null;
+            SettingsDoor door = home.Match!.Menu!.Door;
+            yield return Click(door.View!.Screen, door.View.Leave.worldBound.center, _mouse.leftButton);
+            yield return Until(5, "out of it", () => home.Match == null);
+            yield return null;
+        }
+
+        /// <summary>
         /// M10: the server says that a match is over, and how it went. The page about it comes, and leads to looking at the match again
         /// and to the start. A match takes half an hour, so the two messages are handed to the client in the midst of one.
         /// </summary>

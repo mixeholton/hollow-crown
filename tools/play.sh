@@ -7,6 +7,8 @@
 # names: a window for each. Bots are easy unless told otherwise. Whoever is not in the standard line-ups takes the seat of their role. The game is built first when anything in it has changed since (about two minutes).
 #   tools/play.sh --lobby [--two] [--check]   the game's start page and a server of private matches: open one against
 #                           bots or for friends, or join one by its code; two windows to try both. Bots are chosen there
+#   tools/play.sh --alone [--check]   the game as a player starts it who has nothing but the game: no server is started, for
+#                           it brings its own; with a server.txt beside it friends meet on that one (docs/HOSTING.md)
 #   tools/play.sh --practice [CLAIMANT] [--check]   alone against dummies, to try somebody: levels, gold and no cooldowns
 #                           for the asking. Nothing of it is kept
 #   tools/play.sh --learn [--check]   the tutorial, which is also a button on the start page
@@ -24,14 +26,15 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=() practice=0 learn=0 reports=0
-usage() { sed -n '4,23p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
+seats=() bots=easy check=0 port=7770 choose=0 two=0 measure= lobby=0 bad=() film= sets=() practice=0 learn=0 reports=0 alone=0
+usage() { sed -n '4,25p' "$root/tools/play.sh" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --bots) [ $# -ge 2 ] || usage; bots=$2; shift 2 ;;
     --check) check=1; port=7771; shift ;;
     --two) two=1; shift ;;
     --lobby) lobby=1; shift ;;
+    --alone) alone=1; shift ;;
     --practice) practice=1; shift ;;
     --learn) learn=1 lobby=1; shift ;;
     --reports) reports=1; shift ;;
@@ -51,6 +54,7 @@ case "$bots" in easy|medium|hard) ;; *) usage ;; esac
 [ "$lobby" -eq 0 ] || { [ ${#seats[@]} -eq 0 ] && [ -z "$measure" ]; } || usage # who they are is chosen in the game
 [ "$learn" -eq 0 ] || [ "$two$practice" = 00 ] || usage # one learns alone
 [ "$practice" -eq 0 ] || { [ "$lobby" -eq 0 ] && [ -z "$measure$film" ]; } || usage # the start page has a button for it
+[ "$alone" -eq 0 ] || { [ ${#seats[@]} -eq 0 ] && [ "$two$lobby$practice$reports" = 0000 ] && [ -z "$measure$film" ]; } || usage # all that is in the game
 [ -z "$measure" ] || [ ${#seats[@]} -gt 0 ] || seats=(vesper)
 if [ ${#seats[@]} -eq 0 ]; then
   # who they are is chosen in the game; a check chooses these by itself
@@ -77,7 +81,7 @@ server="$root/sim/artifacts/bin/HollowCrown.Server/release/HollowCrown.Server.dl
 game=${HC_GAME:-"$root/unity/Builds/il2cpp/HollowCrown.exe"} # another program in its place tries out this script alone
 built="$root/unity/Builds/il2cpp/built"
 if [ -n "${HC_GAME:-}" ]; then :
-elif [ ! -x "$game" ] || [ ! -f "$built" ] || [ -n "$(find unity/Assets unity/Packages unity/ProjectSettings sim/HollowCrown.Sim sim/HollowCrown.Net sim/HollowCrown.Client content licences -type f -newer "$built" -print -quit)" ]; then
+elif [ ! -x "$game" ] || [ ! -f "$built" ] || [ -n "$(find unity/Assets unity/Packages unity/ProjectSettings sim/HollowCrown.Sim sim/HollowCrown.Net sim/HollowCrown.Server sim/HollowCrown.Client content licences -type f -newer "$built" -print -quit)" ]; then
   echo "building the game (about two minutes; close Unity first if this project is open in it)..."
   bash tools/unity.sh player
 fi
@@ -107,6 +111,20 @@ if [ ${#sets[@]} -gt 0 ]; then
   mkdir -p "$name.set"
   printf '%s\n' "${sets[@]}" > "$name.set/settings.txt"
   set_to=(-hc-settings "$(windows "$root/$name.set")")
+fi
+if [ "$alone" -eq 1 ]; then # no server: the game has one in it
+  options=(-logFile "$(windows "$root/$name.alone.log")" "${set_to[@]}")
+  [ "$check" -eq 0 ] || options+=(-batchmode -hc-code new -hc-choose nell -hc-picture "$(windows "$root/$name.alone.png")")
+  echo "the game, as whoever has nothing but the game starts it. Alt+F4 leaves it."
+  code=0
+  "$game" "${options[@]}" > /dev/null || code=$?
+  [ "$check" -eq 1 ] || exit "$code"
+  grep -hE "Exception|^Hollow Crown: " "$name.alone.log" || code=1
+  ! grep -q "Exception" "$name.alone.log" || code=1
+  grep -q "^Hollow Crown: own server, .*begun with 1 in" "$name.alone.log" || code=1
+  [ -f "$name.alone.png" ] && [ -f "$name.alone.home.png" ] && [ -f "$name.alone.page.png" ] || code=1
+  if [ "$code" -eq 0 ]; then echo "PLAY CHECK: PASS (pictures in playtests/)"; else echo "PLAY CHECK: FAIL"; exit 1; fi
+  exit 0
 fi
 if [ -n "$film" ]; then # no server: the game plays it again by itself
   options=(-logFile "$(windows "$root/$name.film.log")" -hc-film "$(windows "$(realpath "$film")")" "${set_to[@]}")

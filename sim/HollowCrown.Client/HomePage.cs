@@ -37,7 +37,15 @@ namespace HollowCrown.Client
     {
         private SeatMemory _memory;
 
-        public HomePage(SeatMemory memory) => _memory = memory ?? throw new ArgumentNullException(nameof(memory));
+        /// <param name="friends">Whether there is a server to meet friends on; without one the game plays alone, on its own.</param>
+        public HomePage(SeatMemory memory, bool friends = true)
+        {
+            _memory = memory ?? throw new ArgumentNullException(nameof(memory));
+            HasFriends = friends;
+        }
+
+        /// <summary>There is a server where a code leads into a friend's match.</summary>
+        public bool HasFriends { get; }
 
         /// <summary>The letters typed so far, as large ones.</summary>
         public string Code { get; private set; } = "";
@@ -58,7 +66,7 @@ namespace HollowCrown.Client
         /// <summary>A letter typed; one that no code has does nothing.</summary>
         public void Type(char letter)
         {
-            if (Waits || Code.Length == RoomCode.Length || !RoomCode.IsLetter(letter)) return;
+            if (!HasFriends || Waits || Code.Length == RoomCode.Length || !RoomCode.IsLetter(letter)) return;
             Code += char.ToUpperInvariant(letter);
             Say("");
         }
@@ -73,7 +81,7 @@ namespace HollowCrown.Client
         /// <summary>A code as a friend sent it, in place of what was typed; anything else is no code and changes nothing.</summary>
         public void Paste(string? text)
         {
-            if (Waits || !RoomCode.TryParse(text?.Trim(), out uint code)) return;
+            if (!HasFriends || Waits || !RoomCode.TryParse(text?.Trim(), out uint code)) return;
             Code = RoomCode.ToText(code);
             Say("");
         }

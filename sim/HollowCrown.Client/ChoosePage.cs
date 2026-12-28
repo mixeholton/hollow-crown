@@ -86,6 +86,8 @@ namespace HollowCrown.Client
         public int Chosen { get; private set; } = -1;
         /// <summary>What friends join this match by, or nothing where there is no such thing: then the seats are nobody's to change either.</summary>
         public string Code { get; private set; } = "";
+        /// <summary>The code lets a friend in; not on the game's own server, which nobody else can reach.</summary>
+        public bool Invites { get; set; } = true;
         /// <summary>The seats of both sides, the player's own side first.</summary>
         public int Seats => 2 * _size;
         public ref readonly ChooseSeat Seat(int index) => ref _seats[index];

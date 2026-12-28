@@ -71,7 +71,7 @@ namespace HollowCrown.View
         {
             int seat = SeatAt(at, page);
             if (seat >= 0) page.Sit(seat, session);
-            else if (page.Code.Length > 0 && Code.worldBound.Contains(at))
+            else if (page.Code.Length > 0 && page.Invites && Code.worldBound.Contains(at))
             {
                 _copy?.Invoke(page.Code);
                 Over.text = "Copied";
@@ -83,6 +83,7 @@ namespace HollowCrown.View
         internal void Apply(ChoosePage page, ClaimantPortraits portraits, int hovered)
         {
             Root.style.display = page.Code.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Code.style.display = page.Invites ? DisplayStyle.Flex : DisplayStyle.None;
             if (page.Code.Length == 0) return;
             if (CodeText.text != page.Code) (CodeText.text, Over.text) = (page.Code, Ask);
             int size = page.Seats / 2;

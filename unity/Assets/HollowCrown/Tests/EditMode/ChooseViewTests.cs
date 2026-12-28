@@ -111,7 +111,7 @@ namespace HollowCrown.Tests
             Rect whole = _view.Screen.worldBound;
             Assert.That((whole.width, whole.height), Is.EqualTo((1920f, 1080f)));
             for (int n = 0; n < 30 && !_view.IsWhole; n++) Draw();
-            Assert.That((_view.IsWhole, _portraits.Taken), Is.EqualTo((true, _page.Count)));
+            Assert.That((_view.IsWhole, _portraits.Taken, RenderTexture.active == null), Is.EqualTo((true, _page.Count, true)), "whole, and no picture left as the one drawn into");
             for (int i = 0; i < _page.Count; i++)
             {
                 VisualElement tile = _view.Tile(i);

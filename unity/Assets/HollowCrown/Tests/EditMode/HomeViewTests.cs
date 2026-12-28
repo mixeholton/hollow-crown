@@ -72,6 +72,21 @@ namespace HollowCrown.Tests
             return wish;
         }
 
+        /// <summary>A game nobody gave a server's address to: the page says so, and what is said has its room.</summary>
+        [Test]
+        public void Without_a_server_for_friends_it_says_what_it_takes_and_takes_no_code()
+        {
+            Assert.That(_view.Asked.text, Does.StartWith("Type or paste"));
+            _document.rootVisualElement.Clear();
+            _page = new HomePage(Memory(), friends: false);
+            _view = new HomeView(_document.rootVisualElement, _page);
+            Draw();
+            Assert.That((_view.Asked.text.Contains("server.txt"), _view.Said.text), Is.EqualTo((true, "With bots, on this computer: four on your side and five against you. Practice is you alone, against dummies.")));
+            Assert.That(_view.Asked.worldBound.yMax, Is.LessThan(_view.LetterBox(0).worldBound.yMin));
+            Assert.That((Click(_view.Join), _view.LetterBox(0).resolvedStyle.borderTopColor), Is.EqualTo(((MatchWish?)null, _view.LetterBox(1).resolvedStyle.borderTopColor)));
+            Assert.That(Click(_view.Open)!.Value.Room, Is.Zero);
+        }
+
         [Test]
         public void Everything_has_its_place_and_room()
         {

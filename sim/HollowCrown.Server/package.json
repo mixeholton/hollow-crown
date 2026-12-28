@@ -1,0 +1,12 @@
+{
+  "name": "com.hollowcrown.server",
+  "version": "0.6.0",
+  "displayName": "Hollow Crown Server",
+  "description": "The match server (docs/BLUEPRINT.md §3), for the game to play on by itself (OwnServer). Its programs are not in it. No UnityEngine.",
+  "unity": "6000.7",
+  "dependencies": {
+    "com.hollowcrown.sim": "0.6.0",
+    "com.hollowcrown.net": "0.6.0",
+    "com.revenantx.litenetlib": "2.1.5"
+  }
+}

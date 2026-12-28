@@ -2,11 +2,17 @@
 
   <!-- The headless match server (docs/BLUEPRINT.md §3): one match, server-authoritative at 30 Hz. MatchServer is the
        whole server with the transport kept behind IServerTransport, so tests drive it in memory; LiteNetTransport is
-       the UDP glue and Program/ServerHost the console host. -->
+       the UDP glue and Program/ServerHost the console host. The game takes the server in too, to play on by itself
+       (OwnServer), and Unity compiles it from here: with -p:ForGame=true it is compiled for that runtime, as
+       tools/verify.sh does to see that it still can be. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>HollowCrown.Server</RootNamespace>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ForGame)' == 'true'">
+    <OutputType>Library</OutputType>
+    <TargetFramework>netstandard2.1</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>

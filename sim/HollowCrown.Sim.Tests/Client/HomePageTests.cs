@@ -70,6 +70,16 @@ public class HomePageTests
     }
 
     [Test]
+    public void Without_a_server_for_friends_no_code_is_taken_and_the_rest_goes_on()
+    {
+        var page = new HomePage(Memory(), friends: false);
+        Typed(page, "wxkpt");
+        page.Paste("WXKPT");
+        Assert.That((page.HasFriends, page.Code, page.MayJoin, page.Join()), Is.EqualTo((false, "", false, (MatchWish?)null)));
+        Assert.That((page.Open()!.Value.Room, page.Waits, Page().HasFriends), Is.EqualTo((0u, true, true)));
+    }
+
+    [Test]
     public void A_code_is_typed_letter_by_letter_and_only_a_whole_one_joins()
     {
         HomePage page = Page();

@@ -1,0 +1,19 @@
+{
+  "name": "HollowCrown.Server",
+  "rootNamespace": "HollowCrown.Server",
+  "references": [
+    "HollowCrown.Sim",
+    "HollowCrown.Net"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "LiteNetLib.dll"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

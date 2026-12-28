@@ -2,6 +2,7 @@
   "dependencies": {
     "com.hollowcrown.client": "file:../../sim/HollowCrown.Client",
     "com.hollowcrown.net": "file:../../sim/HollowCrown.Net",
+    "com.hollowcrown.server": "file:../../sim/HollowCrown.Server",
     "com.hollowcrown.sim": "file:../../sim/HollowCrown.Sim",
     "com.unity.ide.rider": "3.1.2",
     "com.unity.ide.visualstudio": "2.0.29",

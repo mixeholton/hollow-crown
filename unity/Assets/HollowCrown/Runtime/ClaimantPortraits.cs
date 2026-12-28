@@ -77,7 +77,9 @@ namespace HollowCrown.View
             Aim(0.80f * height, 0.76f * height);
             Shoot(_cell);
             var picture = new RenderTexture(SmallWidth, SmallHeight, 0) { name = "Portrait " + id };
+            RenderTexture before = RenderTexture.active;
             Graphics.Blit(_cell, picture);
+            RenderTexture.active = before; // it leaves its own there, and Unity warns when that goes
             _small[id] = picture;
         }
 

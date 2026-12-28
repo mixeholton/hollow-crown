@@ -33,7 +33,9 @@ namespace HollowCrown.View
             Screen.Add(Across(Line("Hollow Crown", 116, OwnHudView.Gold, bold: true), 110));
             Screen.Add(Across(Line("The king is dead, and it is the household that goes to war for his throne.", 24, Quiet), 256));
 
-            VisualElement mine = Plate(400f, "A match of your own", "Against bots, or with friends: a code lets them in, and bots take the seats left over. Practice is you alone, against dummies.");
+            VisualElement mine = Plate(400f, "A match of your own", page.HasFriends
+                ? "Against bots, or with friends: a code lets them in, and bots take the seats left over. Practice is you alone, against dummies."
+                : "With bots, on this computer: four on your side and five against you. Practice is you alone, against dummies.");
             Said = mine.Q<Label>("words");
             mine.Add(At(Line("The bots", 17, Quiet), Inside, 178));
             string[] names = { "Easy", "Medium", "Hard" };
@@ -48,7 +50,10 @@ namespace HollowCrown.View
             mine.Add(Practice = At(PageParts.Button(150, 66), Inside + 314f, 282));
             Practice.Add(_practiceWords = Line("Practice", 25, OwnHudView.Gold, bold: true));
 
-            VisualElement friends = Plate(980f, "A friend's match", "Type or paste the five letters your friend sees while choosing.");
+            VisualElement friends = Plate(980f, "A friend's match", page.HasFriends
+                ? "Type or paste the five letters your friend sees while choosing."
+                : $"To play with friends you all need the address of one server. It goes into {ServerFile.Name}, beside the game; then start the game again.");
+            Asked = friends.Q<Label>("words");
             for (int i = 0; i < _letters.Length; i++)
             {
                 friends.Add(_letters[i] = At(PageParts.Button(80, 84), Inside + i * 96f, 172));
@@ -79,6 +84,8 @@ namespace HollowCrown.View
         public VisualElement Screen { get; }
         /// <summary>What a match of one's own is.</summary>
         public Label Said { get; }
+        /// <summary>What it takes to join a friend's.</summary>
+        public Label Asked { get; }
         public VisualElement Open { get; }
         public VisualElement Practice { get; }
         /// <summary>To the tutorial.</summary>
@@ -141,7 +148,7 @@ namespace HollowCrown.View
             for (int i = 0; i < _letters.Length; i++)
             {
                 _letterWords[i].text = i < _page.Code.Length ? _page.Code.Substring(i, 1) : "";
-                OwnHudView.Border(_letters[i], i == _page.Code.Length && !_page.Waits ? Glow : OwnHudView.Trim); // the next one goes there
+                OwnHudView.Border(_letters[i], i == _page.Code.Length && _page.HasFriends && !_page.Waits ? Glow : OwnHudView.Trim); // the next one goes there
             }
             Show(Open, _openWords, !_page.Waits);
             Show(Practice, _practiceWords, !_page.Waits);

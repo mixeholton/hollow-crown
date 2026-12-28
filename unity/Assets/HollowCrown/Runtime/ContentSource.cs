@@ -19,9 +19,11 @@ namespace HollowCrown.View
         /// <summary>The licences of what others made: in a player beside the game itself, where a person finds them too.</summary>
         public static string Licences => Path.GetFullPath(Path.Combine(Application.dataPath, "..", Application.isEditor ? ".." : ".", CreditsPage.Folder));
 
-        public static GameContent Load()
+        public static GameContent Load() => Load(Folder);
+
+        /// <summary>From any thread: Unity is not asked for the folder.</summary>
+        public static GameContent Load(string folder)
         {
-            string folder = Folder;
             return GameContent.Load(relative => File.ReadAllText(Path.Combine(folder, relative)));
         }
     }

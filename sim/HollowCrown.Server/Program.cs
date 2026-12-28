@@ -1,3 +1,4 @@
+#if NET // not in the game, which takes the server in too (OwnServer)
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -314,3 +315,4 @@ namespace HollowCrown.Server
         }
     }
 }
+#endif

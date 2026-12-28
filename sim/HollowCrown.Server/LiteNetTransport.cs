@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using LiteNetLib;
 
 namespace HollowCrown.Server
@@ -74,10 +75,11 @@ namespace HollowCrown.Server
         public int Connections => _manager.ConnectedPeersCount;
 
         /// <summary>Starts listening on <paramref name="port"/> (0 for any free port) and sends events to <paramref name="server"/>.</summary>
-        public void Start(IServerEvents server, int port)
+        /// <param name="onlyHere">No other computer can reach it, and no firewall asks about it.</param>
+        public void Start(IServerEvents server, int port, bool onlyHere = false)
         {
             _server = server ?? throw new ArgumentNullException(nameof(server));
-            if (!_manager.Start(port)) throw new InvalidOperationException($"could not listen on port {port}");
+            if (!(onlyHere ? _manager.Start(IPAddress.Loopback, IPAddress.IPv6Loopback, port) : _manager.Start(port))) throw new InvalidOperationException($"could not listen on port {port}");
         }
 
         /// <summary>From now on events go to <paramref name="server"/>: the match, once everybody has chosen.</summary>

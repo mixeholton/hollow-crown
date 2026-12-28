@@ -1,5 +1,6 @@
 using HollowCrown.Client;
 using HollowCrown.Net;
+using HollowCrown.Server;
 using HollowCrown.Sim.Setup;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -12,11 +13,17 @@ namespace HollowCrown.View
     /// <see cref="ClientRunner"/> for as long as the player is in one, and the page again after it: when it is over or
     /// not begun and Escape is pressed, or when the server will not have the player, and then it says why. From the page
     /// one also comes to the matches one has played (<see cref="MatchesView"/>), and to look at one again; so does the page at a match's end.
+    /// Started by a player it brings a server of its own (<see cref="OwnServer"/>): practice and the tutorial are played on that,
+    /// and matches too where there is no server for friends.
     /// </summary>
     public sealed class HomeRunner : MonoBehaviour
     {
-        private string _host = "127.0.0.1", _seats = "", _shelf = "";
-        private int _port = LaunchOptions.DefaultPort;
+        private string _seats = "", _shelf = "", _wrong = "";
+        /// <summary>Where friends meet, if anywhere, and where the last match was asked for.</summary>
+        private (string Host, int Port)? _friends = ("127.0.0.1", LaunchOptions.DefaultPort);
+        private (string Host, int Port) _last = ("127.0.0.1", LaunchOptions.DefaultPort);
+        /// <summary>What one plays alone is played on the game's own server.</summary>
+        private bool _alone;
         private SeatFolder? _folder;
         private InputActionMap? _map;
         private ControlsDriver? _driver;
@@ -49,7 +56,16 @@ namespace HollowCrown.View
 
         /// <summary>The server; before the object starts.</summary>
         /// <param name="seats">Where the seat is remembered, for the game started again; the game's own folder when null.</param>
-        public void At(string host, int port, string? seats = null) => (_host, _port, _seats) = (host, port, seats ?? "");
+        public void At(string host, int port, string? seats = null) => (_friends, _last, _seats) = ((host, port), (host, port), seats ?? "");
+
+        /// <summary>The game as a player starts it, with a server of its own; before the object starts.</summary>
+        /// <param name="friends">Where friends meet; null for nowhere yet.</param>
+        /// <param name="wrong">What is wrong with that, for the player.</param>
+        public void Alone((string Host, int Port)? friends, string wrong = "", string? seats = null) =>
+            (_alone, _friends, _last, _wrong, _seats) = (true, friends, friends ?? (OwnServer.Host, 0), wrong, seats ?? "");
+
+        /// <summary>The game's own server, from the first match on it; null before.</summary>
+        public OwnServer? Own { get; private set; }
 
         private void Start()
         {
@@ -66,7 +82,8 @@ namespace HollowCrown.View
             _map = ControlBindings.CreateDefault();
             _map.Enable();
             _driver = new ControlsDriver(_map);
-            Page = new HomePage(Memory());
+            Page = new HomePage(Memory(), _friends != null);
+            Page.Tell(_wrong);
             if (Reports != null) Tell(Reports, Page);
             UIDocument document = OwnHudView.CreateDocument(transform);
             document.sortingOrder = 1; // over the match, which is made behind it
@@ -81,7 +98,7 @@ namespace HollowCrown.View
             Debug.Log("Hollow Crown: there is a report to look at");
         }
 
-        private SeatMemory Memory() => SeatMemory.OfLobby(_seats, _host, _port);
+        private SeatMemory Memory() => SeatMemory.OfLobby(_seats, _last.Host, _last.Port);
 
         private void Update()
         {
@@ -139,7 +156,23 @@ namespace HollowCrown.View
         /// <summary>Asks the server for a match, as a click on the page does.</summary>
         public void Go(MatchWish wish)
         {
-            Begin(match => match.Join(_host, _port, wish, _seats, _shelf));
+            // A seat to come back to is where it was; else friends meet on their server, and who is alone plays here.
+            bool own = _friends == null || _alone && (wish.Token != 0 ? _last != _friends : wish.Practice);
+            _last = own ? (OwnServer.Host, Serve().Port) : _friends!.Value;
+            Begin(match =>
+            {
+                match.Join(_last.Host, _last.Port, wish, _seats, _shelf);
+                match.Invites = !own;
+            });
+        }
+
+        /// <summary>The game's own server: begun when it is first needed, and begun again if it broke off.</summary>
+        private OwnServer Serve()
+        {
+            if (Own is { IsRunning: true }) return Own;
+            Own?.Dispose();
+            string folder = ContentSource.Folder;
+            return Own = new OwnServer(() => ContentSource.Load(folder), what => Debug.Log($"Hollow Crown: own server, {what}"), Debug.LogException);
         }
 
         private void Begin(System.Action<ClientRunner> how)
@@ -259,6 +292,8 @@ namespace HollowCrown.View
             Door?.Dispose();
             _folder?.Dispose();
             _folder = null;
+            Own?.Dispose();
+            Own = null;
             (_driver, View, Page) = (null, null, null); // its document is a child of this object and goes with it
         }
     }
