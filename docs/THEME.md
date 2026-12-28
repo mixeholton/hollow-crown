@@ -95,6 +95,11 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
 | Emeric, the Steeplejack | A lightning rod, two more on his back | Long and thin; three points and a weathercock over a wide hat | Slate `#4B5560`, rope `#C2A870`, old copper `#7FB09A` | Light on his feet; the cock looks about before he does |
 | Rafe, the Knife-grinder | A blade with its edge still hot; a row more across his chest | A grey wheel upright behind a kerchief | Vest `#7A6644`, stone `#A9A396`, brick `#A85E3C` | Loose and sideways; the wheel goes round as he goes |
 | Joan, the Laundress | A ribbed paddle, two-handed; the full tub on her back | A white cap over a bell of skirts, foam behind it, a sheet hanging | Dress `#7E9490`, linen `#EDE9DC`, oak `#8A6844` | Square and brisk; bows, and the tub goes over her head |
+| Osric, the Smith | A sledgehammer, two-handed, hot on the side it strikes with | An iron mask like a pot, a furnace door in his chest, a bellows on his back | Hide `#7A5638`, soot `#3A3836`, iron `#5A5C64` | Heavy and even; the bellows breathe for him |
+| Wilmot, the Gravedigger | A spade worn bright | A broad wet hat, a beard, a headstone behind, a lantern on a crook over it | Coat `#5E574A`, earth `#6E5A46`, stone `#98948A` | Stooped, in no hurry; goes into the ground and comes out of it |
+| Isolde, the Weaver | A shuttle longer than her arm, its thread alight | Narrow under a tall comb, a roll across the shoulders, a striped cloth out of it down her back | Gown `#7E6480`, linen `#E0D2B0`, madder `#A85048` | Upright and exact; the roll turns as she works |
+| Fulk, the Falconer | A crossbow; in the other hand a lure, two wings on a cord | A hood with a beak and a plume, one great glove held out, a cape of feathers | Coat `#626B4C`, feather `#A07C50`, glove `#8A5C3A` | Light, looks about; the lure goes round his head |
+| Agnes, the Beekeeper | A smoker, puffing | A hive for a hood and a hive on her back, bees round her | Smock `#94906E`, straw `#CFA445`, linen `#EAE2CC` | Calm and broad; the bees go round her, and faster when it matters |
 
 ## 5. Models and animation
 

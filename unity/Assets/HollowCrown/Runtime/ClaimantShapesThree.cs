@@ -79,5 +79,59 @@ namespace HollowCrown.View
             }
             Shine(mesh, side, () => mesh.Bar(V(0f, 1.38f, 0f), V(0f, 1.48f, 0f), 0.1f, 0.1f, 9));
         }
+
+        /// <summary>What Wilmot digs: a dark hole with its earth thrown up around it, a stake with a rag of his side's colour at the head.</summary>
+        private static void Grave(PaintedMesh mesh, Color side)
+        {
+            Color earth = PalaceProps.Hex(0x6E5A46);
+            for (int i = 0; i < 10; i++)
+            {
+                Vector3 at = Around((i + 0.5f) / 10f, 0.56f, 0f);
+                mesh.Colour = i % 2 == 0 ? earth : earth * 0.8f;
+                mesh.Bar(at, at + V(0f, 0.11f + 0.05f * (i % 3), 0f), 0.2f, 0.06f, 6);
+            }
+            mesh.Colour = PalaceProps.Hex(0x0E0B12);
+            mesh.Bar(V(0f, 0f, 0f), V(0f, 0.045f, 0f), 0.5f, 0.5f, 12);
+            mesh.Colour = Wood;
+            mesh.Bar(V(0f, 0f, -0.52f), V(0f, 0.6f, -0.54f), 0.03f, 0.025f, 5);
+            mesh.Bar(V(-0.16f, 0.44f, -0.53f), V(0.16f, 0.44f, -0.53f), 0.025f, 0.025f, 5);
+            Shine(mesh, side, () => mesh.Quad(V(-0.16f, 0.43f, -0.5f), V(0.16f, 0.43f, -0.5f), V(0.15f, 0.22f, -0.3f), V(-0.13f, 0.25f, -0.32f)));
+        }
+
+        /// <summary>Fulk's hawk, as it hangs over a shoulder with its wings spread; a feather in each dyed his side's colour, and the rings on its legs.</summary>
+        private static void Hawk(PaintedMesh mesh, Color side)
+        {
+            Color back = PalaceProps.Hex(0x8C6A44), breast = PalaceProps.Hex(0xD9C9A4);
+            mesh.Colour = back;
+            mesh.Bar(V(0f, 2.12f, -0.14f), V(0f, 2.28f, 0.08f), 0.07f, 0.12f, 8);
+            mesh.Colour = breast;
+            mesh.Bar(V(0f, 2.28f, 0.08f), V(0f, 2.4f, 0.16f), 0.12f, 0.075f, 8);
+            mesh.Colour = back * 0.8f;
+            mesh.Bar(V(0f, 2.4f, 0.16f), V(0f, 2.5f, 0.2f), 0.075f, 0.04f, 8);
+            mesh.Colour = Iron;
+            mesh.Bar(V(0f, 2.45f, 0.24f), V(0f, 2.38f, 0.34f), 0.035f, 0f, 5);
+            Eyes(mesh, 0.035f, 2.46f, 0.23f, 0.018f);
+            mesh.Moving(PaintedMotion.Flap, 0.5f, 0.08f);
+            for (int s = -1; s <= 1; s += 2)
+                for (int f = 0; f < 4; f++)
+                {
+                    Vector3 from = V(0.08f * s, 2.34f - 0.02f * f, 0.06f - 0.05f * f), to = V((0.56f - 0.07f * f) * s, 2.52f - 0.1f * f, -0.04f - 0.11f * f), wide = V(0f, 0.01f, -0.13f);
+                    mesh.Colour = f == 1 ? side : f == 0 ? back : back * 0.75f; // one feather dyed
+                    mesh.Quad(from, to, to + wide, from + wide);
+                    mesh.Quad(from + wide, to + wide, to, from);
+                }
+            mesh.Colour = back * 0.7f;
+            mesh.Quad(V(-0.05f, 2.14f, -0.14f), V(0.05f, 2.14f, -0.14f), V(0.13f, 2.02f, -0.42f), V(-0.13f, 2.02f, -0.42f));
+            mesh.Quad(V(-0.13f, 2.02f, -0.42f), V(0.13f, 2.02f, -0.42f), V(0.05f, 2.14f, -0.14f), V(-0.05f, 2.14f, -0.14f));
+            mesh.Still();
+            for (int s = -1; s <= 1; s += 2)
+            {
+                mesh.Colour = straw(1.1f);
+                mesh.Bar(V(0.05f * s, 2.18f, 0f), V(0.06f * s, 2.02f, 0.05f), 0.02f, 0.014f, 5);
+                Shine(mesh, side, () => mesh.Bar(V(0.054f * s, 2.12f, 0.02f), V(0.058f * s, 2.06f, 0.04f), 0.034f, 0.034f, 6));
+            }
+
+            static Color straw(float light) => PalaceProps.Hex(0xC79A3E) * light;
+        }
     }
 }
