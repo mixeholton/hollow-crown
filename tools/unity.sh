@@ -40,8 +40,20 @@ put_back() {
   git -C "$root" checkout -q -- $rewritten
   [ "$had_extra" = 1 ] || rm -rf "$extra"
 }
-# build_player il2cpp|mono: into unity/Builds, or an exit
+# build_player il2cpp|mono: into unity/Builds, or an exit. One that Unity calls built but that has not all it draws with
+# (tools/build-whole.sh) is built once more, and is no game if that does not help.
 build_player() {
+  build_once "$1"
+  if ! bash "$root/tools/build-whole.sh" "$logs/build-$1.log"; then
+    echo "that build is not whole; once more"
+    build_once "$1"
+    if ! bash "$root/tools/build-whole.sh" "$logs/build-$1.log"; then
+      echo "UNITY PLAYERS: FAIL (the $1 build is not whole; is another program holding files in unity/Assets?)"
+      exit 1
+    fi
+  fi
+}
+build_once() {
   local method
   method=$([ "$1" = il2cpp ] && echo Il2Cpp || echo Mono)
   if ! "$unity" -batchmode -nographics -projectPath "$root/unity" -executeMethod "HollowCrown.Editor.PlayerBuilds.$method" -logFile "$logs/build-$1.log"; then
