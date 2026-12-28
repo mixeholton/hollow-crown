@@ -85,6 +85,11 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
 | Aldous, the Alchemist | Pot of fire in tongs, flask of acid; his workshop on his back | Two lights held out, a copper still behind the head | Plum `#5C4358`, copper `#B0683C`, acid `#A9BC3C` | Belly first; holds everything well away from himself |
 | Maud, the Ratcatcher | Curved knife; a cage with a candle for bait; the sack | Lopsided flat hat with a rat on it, a round sack | Moss `#5E6242`, sacking `#9A8672` | Bent, looking about; the sack moves by itself |
 | Perrin, the Glazier | Lens on a staff; leaded panes | A pair of wings that open when he works | Smock `#8FA59A`, lead `#4E5254`, dead rose `#C98A94` | Light on his feet; opens himself to the sun |
+| Wat, the Miller | A small millstone on a haft; a full sack on his shoulder | Broad; a grey wheel on the one side, a sack on the other | Flour `#CFC4A6`, stone `#9A9283` | Heavy, legs apart; swings from the hips and lets it run |
+| Piers, the Fletcher | A short bow held flat, three heads on its string; a barrel of arrows | Small; a fan of feathers behind the head | Jerkin `#7C6A44`, goose `#E4DECE`, fox `#A05A42` | Quick, side on; hops as he looses |
+| Lambert, the Clockmaker | A clock's pendulum, and the key; the clock itself on his back | A little house with a man under its eaves | Coat `#4F5A4C`, brass `#A8854A`, dial `#E9E0C6` | Bent and even; the long hand goes round as he breathes |
+| Corvin, the Chimney Sweep | Round brush on a long rod; a hat like a flue | Thin and black, a black sun beside him, two ends of a scarf | Soot `#3F3A3E`, ash `#6E6763` | Lanky; lunges full length, goes straight up |
+| Edith, the Draper | A pin as long as a sword; a bolt of cloth across her back | A roll slantwise behind her, its end trailing | Plum `#6B4C68`, cream `#DACBB2`, dusk `#40364C` | Tall and unhurried; throws from behind the ear |
 
 ## 5. Models and animation
 
@@ -92,7 +97,10 @@ The forty who came after, as they get their models (`docs/BLUEPRINT.md` §13):
   scripts are the source; the `.fbx` files are what Unity reads. What people share is in `people.py` (legs, arms, face,
   cape, mantle, coat), `moves.py` (idle, run, stunned, claim, recall, death) and `reach.py` (hands that find what they
   hold); a Claimant's own file adds the tool, the hat and the attack and four abilities. Pictures: `docs/art/the_nine.jpg`,
-  `vesper.jpg`, `group_1.jpg` and `group_2.jpg`.
+  `vesper.jpg`, `group_1.jpg`, `group_2.jpg` and `group_3.jpg`; all of them together, each at its own size, `roster.jpg`.
+- **How big** is not in the model but in the content (`"size"` in `claimants.json`, 1 as modelled): all are made about 1.9 m tall,
+  and the smallest of the fifty is drawn at 0.83 of that, the largest at 1.2. Whoever is drawn at 1.1 or more is at least
+  0.55 m in radius to hit, and nobody at 0.9 or less is over 0.5.
 - **Whose side** is seen from wherever the camera stands: the mantle, the back of the cape, and something in front. A test
   measures it standing and running, turned four ways: never less than 12 % of what shows. The two hoods (Mordaunt, Kesh) are
   sewn flat or close to the head, never a tall point.

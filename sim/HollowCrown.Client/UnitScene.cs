@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HollowCrown.Net;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Levies;
 using HollowCrown.Sim.Setup;
@@ -38,15 +39,18 @@ namespace HollowCrown.Client
 
         /// <summary>How high it is drawn, in metres.</summary>
         public readonly float Height;
+        /// <summary>How big: 1 as it was made. Only a Claimant's is ever another.</summary>
+        public readonly float Size;
 
         /// <summary>A Levy's or a monster's armor, and what a Claimant's basic attack does more to it; 0 for any other.</summary>
         public readonly float Armor, AttackBonus;
 
-        public UnitLook(UnitKind kind, float radius, string id, float sight = 0f, float armor = 0f, float attackBonus = 0f)
+        public UnitLook(UnitKind kind, float radius, string id, float sight = 0f, float armor = 0f, float attackBonus = 0f, float size = 1f)
         {
             Armor = armor;
             AttackBonus = attackBonus;
-            Height = UnitLooks.HeightOf(id);
+            Height = UnitLooks.HeightOf(id) * size;
+            Size = size;
             Kind = kind;
             Radius = radius;
             Id = id;
@@ -65,7 +69,7 @@ namespace HollowCrown.Client
 
         public const float ClaimantHeight = 2f, BulwarkHeight = 4f, ThroneHeight = 6f;
 
-        /// <summary>How high the body of each kind of unit is, in metres: what is painted and what the pointer can be on.</summary>
+        /// <summary>How high the body of each kind of unit is as it was made, in metres: what is painted and what the pointer can be on.</summary>
         public static float HeightOf(string id) => id switch
         {
             "levy.footman" => 0.95f, "levy.bowman" => 0.95f, "levy.mangonel" => 1.1f,
@@ -82,13 +86,8 @@ namespace HollowCrown.Client
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
             if (wire == null) throw new ArgumentNullException(nameof(wire));
-            var claimants = new Dictionary<string, float>(StringComparer.Ordinal);
-            var sights = new Dictionary<string, float>(StringComparer.Ordinal);
-            for (int i = 0; i < content.Claimants.Count; i++)
-            {
-                claimants[content.Claimants[i].Id] = content.Claimants[i].Radius;
-                sights[content.Claimants[i].Id] = content.Claimants[i].Sight;
-            }
+            var claimants = new Dictionary<string, ClaimantDefinition>(StringComparer.Ordinal);
+            for (int i = 0; i < content.Claimants.Count; i++) claimants[content.Claimants[i].Id] = content.Claimants[i];
             var levies = new HashSet<string>(content.Levies.Ids, StringComparer.Ordinal);
             var monsters = new HashSet<string>(content.Monsters.MonsterIds, StringComparer.Ordinal);
 
@@ -97,7 +96,7 @@ namespace HollowCrown.Client
             for (int i = 1; i < _looks.Length; i++)
             {
                 string id = wire.Archetype(i);
-                if (claimants.TryGetValue(id, out float radius)) _looks[i] = new UnitLook(UnitKind.Claimant, radius, id, sights[id]);
+                if (claimants.TryGetValue(id, out ClaimantDefinition? claimant)) _looks[i] = new UnitLook(UnitKind.Claimant, claimant!.Radius, id, claimant.Sight, size: claimant.Size);
                 else if (levies.Contains(id)) _looks[i] = LevyLook(content.Levies.Get(id));
                 else if (content.Structures.TryGet(id, out var structure)) _looks[i] = new UnitLook(UnitKind.Structure, structure!.Radius, id, structure.Sight);
                 else if (monsters.Contains(id)) _looks[i] = new UnitLook(UnitKind.Monster, content.Monsters.Monster(id).Radius, id, armor: content.Monsters.Monster(id).Armor);

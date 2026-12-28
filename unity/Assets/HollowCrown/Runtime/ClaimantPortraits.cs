@@ -73,7 +73,7 @@ namespace HollowCrown.View
         public void Take(string id, float height)
         {
             if (_small.ContainsKey(id)) return;
-            Stand(id, 152f, 0f);
+            Stand(id, height, 152f, 0f);
             Aim(0.80f * height, 0.76f * height);
             Shoot(_cell);
             var picture = new RenderTexture(SmallWidth, SmallHeight, 0) { name = "Portrait " + id };
@@ -83,11 +83,12 @@ namespace HollowCrown.View
             _small[id] = picture;
         }
 
-        /// <summary>Draws the large one of <paramref name="id"/>, whole, as it stands at this time.</summary>
+        /// <summary>Draws the large one of <paramref name="id"/>, whole, as it stands at this time: a small one is small in it, a big one fills it.</summary>
         public void Draw(string id, float height, double now)
         {
-            Stand(id, 160f + 28f * Mathf.Sin((float)(now * 0.6 % (2 * Math.PI))), now);
-            Aim(0.61f * height, 1.36f * height);
+            Stand(id, height, 160f + 28f * Mathf.Sin((float)(now * 0.6 % (2 * Math.PI))), now);
+            float room = Mathf.Max(height, UnitLooks.ClaimantHeight);
+            Aim(0.61f * room, 1.36f * room);
             Shoot(Large);
         }
 
@@ -98,8 +99,9 @@ namespace HollowCrown.View
             _camera.Render();
         }
 
-        private void Stand(string id, float turned, double now)
+        private void Stand(string id, float height, float turned, double now)
         {
+            _body.transform.localScale = Vector3.one * (height / UnitLooks.HeightOf(id));
             if (_shown != id)
             {
                 _shown = id;

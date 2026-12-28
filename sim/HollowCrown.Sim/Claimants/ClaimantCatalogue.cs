@@ -75,6 +75,8 @@ namespace HollowCrown.Sim.Claimants
         /// <summary>One to three, the main one first.</summary>
         public ClaimantStrength[] Strengths = System.Array.Empty<ClaimantStrength>();
         public float Radius;
+        /// <summary>How big they are drawn, 1 for most people. The rules go by <see cref="Radius"/>.</summary>
+        public float Size = 1f;
         public float Sight;
         /// <summary>0 for melee: the hit lands at the end of the wind-up.</summary>
         public float ProjectileSpeed;
@@ -134,6 +136,8 @@ namespace HollowCrown.Sim.Claimants
         /// <summary>How many roles there are.</summary>
         public const int Roles = (int)ClaimantRole.Support + 1;
         public const int SchemaVersion = 1;
+        /// <summary>Smaller and nobody finds them to click on, larger and they hide who is beside them.</summary>
+        public const float SmallestSize = 0.6f, LargestSize = 1.6f;
         public const int MaxAbilities = 4;
         public const int MaxStrengths = 3;
 
@@ -187,10 +191,12 @@ namespace HollowCrown.Sim.Claimants
                     Name = c.RequireString("name"),
                     Role = c.RequireEnum<ClaimantRole>("role"),
                     Radius = c.RequireFloat("radius"),
+                    Size = c.OptionalFloat("size", 1f),
                     Sight = c.RequireFloat("sight"),
                     ProjectileSpeed = c.OptionalFloat("projectileSpeed", 0f),
                 };
                 if (!(d.Radius > 0f) || !(d.Sight > 0f)) c.Error("radius and sight must be positive");
+                if (!(d.Size >= SmallestSize && d.Size <= LargestSize)) c.Error($"size must be from {SmallestSize} to {LargestSize}");
                 if (d.ProjectileSpeed < 0f) c.Error("projectileSpeed must not be negative");
                 d.Strengths = ReadStrengths(c);
                 ReadStats(c, d);

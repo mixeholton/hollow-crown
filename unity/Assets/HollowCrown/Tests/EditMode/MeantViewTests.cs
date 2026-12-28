@@ -81,7 +81,7 @@ namespace HollowCrown.Tests
             for (int a = 1; a < _scene.Looks.Count; a++)
             {
                 UnitLook look = _scene.Looks[a];
-                float drawn = look.Kind != UnitKind.Structure ? BodyShapes.Height(look.Id) : look.Id == "throne" ? MapGreybox.ThroneHeight : MapGreybox.BulwarkHeight;
+                float drawn = look.Kind != UnitKind.Structure ? BodyShapes.Height(look.Id) * look.Size : look.Id == "throne" ? MapGreybox.ThroneHeight : MapGreybox.BulwarkHeight;
                 Assert.That(look.Height, Is.EqualTo(drawn), look.Id);
             }
         }

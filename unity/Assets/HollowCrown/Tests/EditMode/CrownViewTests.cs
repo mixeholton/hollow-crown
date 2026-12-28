@@ -92,7 +92,7 @@ namespace HollowCrown.Tests
             _news.SetCrown(CrownStatus.Carried, new Vec2(1, 1), TeamId.Team1, _me.Id);
             _view.Apply(_news, _scene, 0);
             Assert.That((_view.Shown, _view.Spot.activeSelf), Is.EqualTo((true, false)));
-            Vector3 head = MapSpace.ToWorld(_scene[_scene.Find(_me.Id)].Position, UnitViews.ClaimantHeight + CrownView.WornLift);
+            Vector3 head = MapSpace.ToWorld(_scene[_scene.Find(_me.Id)].Position, UnitViews.ClaimantHeight * _scene.Looks[_scene[_scene.Find(_me.Id)].Archetype].Size + CrownView.WornLift);
             Assert.That(Vector3.Distance(_view.Crown.transform.localPosition, head), Is.LessThan(1e-4f), "as drawn, not as the news has it");
             Assert.That(_view.Crown.transform.localScale.x, Is.EqualTo(CrownView.WornSize));
             _news.SetCrown(CrownStatus.Carried, new Vec2(1, 1), TeamId.Team2, new UnitId(900, 1));

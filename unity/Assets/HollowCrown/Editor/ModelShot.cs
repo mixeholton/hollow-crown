@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Client;
+using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Units;
 using HollowCrown.View;
@@ -10,14 +11,16 @@ namespace HollowCrown.Editor
 {
     /// <summary>
     /// Every model in the game's own light, for a look without playing (tools/unity.sh shot): model-*.png has one in each of
-    /// its clips, close by, the first of each side in front; model-*-play.png the same as a player sees them.
+    /// its clips, close by, the first of each side in front; model-*-play.png the same as a player sees them. roster.png has
+    /// all of them side by side, each as big as the content says.
     /// </summary>
     public static class ModelShot
     {
         private static readonly Vec2 Middle = new Vec2(110f, 64f);
 
-        public static void Draw(Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
+        public static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
         {
+            Together(content, camera, materials, shoot);
             foreach (string id in ClipSet.ByUnit.Keys)
             {
                 ClipSet set = ClipSet.ByUnit[id];
@@ -31,6 +34,7 @@ namespace HollowCrown.Editor
                         float across = (i % 6 - 2.5f) * 2.6f + (i >= 6 ? 1.3f : 0f), away = i >= 6 ? 3f : 0f;
                         model.Root.transform.localPosition = MapSpace.ToWorld(new Vec2(Middle.X + across, Middle.Y + away));
                         model.Root.transform.localRotation = Quaternion.Euler(0f, i >= 6 ? 180f : 160f, 0f); // towards the camera
+                        model.Root.transform.localScale = Vector3.one * content.Claimants.Get(id).Size;
                         var clip = (Clip)i;
                         float blow = set[clip].Blow;
                         model.Apply(new ClipPose { Clip = clip, From = clip, Weight = 1f, Shown = true, Time = blow > 0f ? blow : set[clip].Length * (clip == Clip.Death ? 1f : 0.3f) },
@@ -47,6 +51,31 @@ namespace HollowCrown.Editor
                 }
                 Object.DestroyImmediate(root);
             }
+        }
+
+        private static void Together(GameContent content, Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
+        {
+            const int row = 10;
+            var root = new GameObject("roster");
+            using (var models = new UnitModels())
+            {
+                int i = 0;
+                foreach (string id in ClipSet.ByUnit.Keys)
+                {
+                    UnitModel model = models.Take(id, root.transform);
+                    model.Root.transform.localPosition = MapSpace.ToWorld(new Vec2(Middle.X + (i % row - (row - 1) * 0.5f) * 1.6f, Middle.Y + i / row * 2.1f - 1.5f));
+                    model.Root.transform.localRotation = Quaternion.Euler(0f, 165f, 0f);
+                    model.Root.transform.localScale = Vector3.one * content.Claimants.Get(id).Size;
+                    model.Apply(new ClipPose { Clip = Clip.Idle, From = Clip.Idle, Weight = 1f, Shown = true }, materials.ForTeam(i++ % 2 == 0 ? TeamId.Team1 : TeamId.Team2)!);
+                }
+                float field = camera.fieldOfView;
+                camera.transform.position = MapSpace.ToWorld(new Vec2(Middle.X, Middle.Y - 13f), 9f);
+                camera.transform.LookAt(MapSpace.ToWorld(new Vec2(Middle.X, Middle.Y + 1f), 0.8f));
+                camera.fieldOfView = 40f;
+                shoot(1920, 1080, "roster.png");
+                camera.fieldOfView = field;
+            }
+            Object.DestroyImmediate(root);
         }
     }
 }

@@ -29,6 +29,8 @@ namespace HollowCrown.View
         public UnitKind Kind { get; internal set; }
         public UnitModel? Model { get; internal set; }
         internal ClipSet? Clips { get; set; }
+        /// <summary>How big it is drawn (<see cref="UnitLook.Size"/>).</summary>
+        public float Size { get; internal set; } = 1f;
         /// <summary>Drawn lighter now, because it was just hurt.</summary>
         public bool Flashing { get; internal set; }
         /// <summary>The frame's time it fell at; NaN while it stands, long ago for one that fell before anybody looked.</summary>
@@ -178,7 +180,7 @@ namespace HollowCrown.View
             {
                 ref readonly SceneUnit u = ref scene[i];
                 if (!_live.TryGetValue(u.Id, out UnitObject view)) continue; // cannot happen: the scene says what came
-                if (view.Kind == UnitKind.Unknown) Dress(view, in u, scene.Looks[u.Archetype].Id);
+                if (view.Kind == UnitKind.Unknown) Dress(view, in u, in scene.Looks[u.Archetype]);
                 float flash = hits != null ? hits.Flash(u.Id) : 0f;
                 if (!meant.IsNone && u.Id == meant) flash = Mathf.Max(flash, MeantFlash);
                 if (stops == null || u.Kind != UnitKind.Claimant) Place(view, in u, now, flash, 0f);
@@ -261,9 +263,12 @@ namespace HollowCrown.View
             view.Body.SetShaderUserValue(bits);
         }
 
-        /// <summary>Gives a unit just come its model, or else its body.</summary>
-        private void Dress(UnitObject view, in SceneUnit u, string id)
+        /// <summary>Gives a unit just come its size, and its model or else its body.</summary>
+        private void Dress(UnitObject view, in SceneUnit u, in UnitLook look)
         {
+            string id = look.Id;
+            view.Size = look.Size;
+            view.Root.transform.localScale = new Vector3(look.Size, look.Size, look.Size);
             if (u.Kind == UnitKind.Structure) return;
             if (u.Kind == UnitKind.Claimant && ClipSet.ByUnit.TryGetValue(id, out ClipSet clips))
             {
@@ -287,7 +292,7 @@ namespace HollowCrown.View
             if (view.Model != null)
             {
                 view.Body.enabled = false;
-                ref readonly ClipPose pose = ref _clips.Pose(in u, view.Clips!);
+                ref readonly ClipPose pose = ref _clips.Pose(in u, view.Clips!, view.Size);
                 view.Model.Apply(in pose, Material(u));
                 view.Model.Root.transform.localPosition = new Vector3(0f, -SinksBy * pose.Sunk, 0f);
                 return;

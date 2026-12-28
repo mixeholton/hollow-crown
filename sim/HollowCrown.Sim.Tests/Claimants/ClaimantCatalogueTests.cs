@@ -45,6 +45,18 @@ public class ClaimantCatalogueTests
             Assert.That(Enumerable.Range(0, roster.Count).Count(i => roster[i].Role == role), Is.EqualTo(each), role.ToString());
     }
 
+    /// <summary>Whoever looks big is as wide to hit as they look, and nobody who looks small is.</summary>
+    [Test]
+    public void They_are_of_many_sizes_and_as_easy_to_hit_as_they_look()
+    {
+        ClaimantCatalogue roster = Roster();
+        var all = Enumerable.Range(0, roster.Count).Select(i => roster[i]).ToArray();
+        Assert.That(all.Select(c => c.Size).Distinct().Count(), Is.GreaterThan(15));
+        Assert.That(all.Max(c => c.Size) / all.Min(c => c.Size), Is.GreaterThan(1.4f));
+        Assert.That(all.Where(c => c.Size >= 1.1f && c.Radius < 0.55f).Select(c => c.Name), Is.Empty);
+        Assert.That(all.Where(c => c.Size <= 0.9f && c.Radius > 0.5f).Select(c => c.Name), Is.Empty);
+    }
+
     [Test]
     public void Bad_claimant_content_reports_every_error()
     {
@@ -52,7 +64,7 @@ public class ClaimantCatalogueTests
         { "schema": 1, "claimants": [
           { "id": "a", "name": "A", "role": "Bard", "radius": 0, "sight": 10,
             "stats": { "maxHealth": [500], "luck": [1, 1], "armor": [-1, 0] }, "abilities": ["nope", "b", "c", "d", "e"] },
-          { "id": "a", "name": "A2", "role": "Mid", "radius": 0.5, "sight": 10,
+          { "id": "a", "name": "A2", "role": "Mid", "radius": 0.5, "size": 0.5, "sight": 10,
             "stats": { "maxHealth": [500, 1], "attackDamage": [50, 1], "attackSpeed": [0.6, 0], "attackRange": [5, 0], "moveSpeed": [3, 0] },
             "abilities": [], "hat": 1 } ] }
         """;
@@ -60,6 +72,7 @@ public class ClaimantCatalogueTests
 
         Assert.That(all, Does.Contain("Bard"));
         Assert.That(all, Does.Contain("radius and sight must be positive"));
+        Assert.That(all, Does.Contain("size must be from"));
         Assert.That(all, Does.Contain("maxHealth must be [base, perLevel]"));
         Assert.That(all, Does.Contain("unknown stat \"luck\""));
         Assert.That(all, Does.Contain("armor must not be negative"));

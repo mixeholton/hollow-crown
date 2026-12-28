@@ -86,7 +86,7 @@ public class PointingTests
     public void The_pointer_is_on_a_body_from_its_feet_to_its_top()
     {
         var rig = new Rig();
-        Vec2 top = Lean * UnitLooks.ClaimantHeight;
+        Vec2 top = Lean * (UnitLooks.ClaimantHeight * Content.Claimants.Get("claimant.brakka").Size);
         for (float up = 0f; up <= 1f; up += 0.1f) Assert.That(rig.At(rig.Foe.Position + top * up), Is.EqualTo(rig.Foe.Id), $"{up}");
         float r = rig.Foe.Radius;
         Assert.That(rig.At(rig.Foe.Position + top + new Vec2(0f, r + 0.59f)), Is.EqualTo(rig.Foe.Id), "a little over the head");

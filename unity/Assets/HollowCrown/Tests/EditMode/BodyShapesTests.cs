@@ -46,7 +46,7 @@ namespace HollowCrown.Tests
                 Object.DestroyImmediate(mesh);
                 count++;
             }
-            Assert.That(count, Is.GreaterThanOrEqualTo(55), "thirty Claimants without a model, three Levies, thirteen monsters, what is set down and what is summoned");
+            Assert.That(count, Is.GreaterThanOrEqualTo(50), "twenty-five Claimants without a model, three Levies, thirteen monsters, what is set down and what is summoned");
         }
 
         [Test]

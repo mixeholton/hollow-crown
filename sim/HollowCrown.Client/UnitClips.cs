@@ -87,6 +87,11 @@ namespace HollowCrown.Client
             ["claimant.aldous"] = Made(1.8f, idle: 3f, run: 0.6f, q: 24, w: 26, wBlow: 6, e: 26, r: 42, rBlow: 12),
             ["claimant.maud"] = Made(2.15f, idle: 2.4f, run: 17f / 30f, q: 21, w: 24, wBlow: 6, e: 19, r: 36, rBlow: 9),
             ["claimant.perrin"] = Made(2f, idle: 3f, run: 17f / 30f, q: 23, w: 26, e: 24, r: 42, rBlow: 12),
+            ["claimant.wat"] = Made(1.85f, idle: 3f, run: 20f / 30f, q: 24, qBlow: 6, w: 26, e: 26, r: 42, rBlow: 9),
+            ["claimant.piers"] = Made(2.05f, idle: 2.6f, run: 16f / 30f, q: 24, qBlow: 5, w: 21, e: 18, r: 36),
+            ["claimant.lambert"] = Made(2f, idle: 2.8f, run: 17f / 30f, q: 26, qBlow: 5, w: 26, wBlow: 6, e: 22, r: 42, rBlow: 9),
+            ["claimant.corvin"] = Made(2.2f, idle: 2.6f, run: 16f / 30f, q: 21, qBlow: 5, w: 22, e: 19, r: 36, rBlow: 6),
+            ["claimant.edith"] = Made(1.95f, idle: 3.2f, run: 18f / 30f, q: 26, qBlow: 6, w: 26, e: 24, r: 42, rBlow: 9),
         };
 
         /// <summary>A set of those that share art/blender/moves.py; the abilities' lengths and blows in frames, 30 a second.</summary>
@@ -156,7 +161,8 @@ namespace HollowCrown.Client
         private float Elapsed { get; set; }
 
         /// <summary>The pose of <paramref name="u"/> this frame. Ask once a frame for each unit drawn.</summary>
-        public ref readonly ClipPose Pose(in SceneUnit u, ClipSet set)
+        /// <param name="size">How big it is drawn (<see cref="UnitLook.Size"/>): longer legs, longer strides.</param>
+        public ref readonly ClipPose Pose(in SceneUnit u, ClipSet set, float size = 1f)
         {
             if (set == null) throw new ArgumentNullException(nameof(set));
             ref Track t = ref _tracks[u.Id.Index];
@@ -173,7 +179,7 @@ namespace HollowCrown.Client
             else if (u.Dead && !t.Dead) t.DeadSince = now;
             bool returns = t.Dead && !u.Dead;
             t.Dead = u.Dead;
-            Walk(ref t, in u, set);
+            Walk(ref t, in u, set, set.Stride * size);
 
             Clip clip = Choose(in t, in u, set, now, out float time);
             if (fresh || returns) // nothing to go over from
@@ -195,7 +201,7 @@ namespace HollowCrown.Client
             return ref t.Pose;
         }
 
-        private void Walk(ref Track t, in SceneUnit u, ClipSet set)
+        private void Walk(ref Track t, in SceneUnit u, ClipSet set, float stride)
         {
             float distance = u.Snapped ? 0f : Vec2.Distance(u.Position, t.Position);
             t.Position = u.Position;
@@ -203,7 +209,7 @@ namespace HollowCrown.Client
             t.Speed += (distance / Elapsed - t.Speed) * Math.Min(1f, Elapsed / SpeedSeconds);
             t.Runs = t.Speed > (t.Runs ? StandsBelow : RunsAbove);
             ClipTiming run = set[Clip.Run];
-            t.RunTime = t.Runs ? (t.RunTime + distance / set.Stride * run.Length) % run.Length : 0f;
+            t.RunTime = t.Runs ? (t.RunTime + distance / stride * run.Length) % run.Length : 0f;
         }
 
         private static Clip Choose(in Track t, in SceneUnit u, ClipSet set, double now, out float time)

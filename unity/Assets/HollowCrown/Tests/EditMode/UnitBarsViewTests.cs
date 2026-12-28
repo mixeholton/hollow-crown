@@ -299,10 +299,8 @@ namespace HollowCrown.Tests
             {
                 UnitLook look = _scene.Looks[a];
                 if (look.Kind != UnitKind.Structure)
-                    Assert.That(UnitBarsView.Height(new SceneUnit { Kind = look.Kind, Archetype = a, Radius = look.Radius }, _scene.Looks), Is.GreaterThan(BodyShapes.Height(look.Id)), look.Id);
+                    Assert.That(UnitBarsView.Height(new SceneUnit { Kind = look.Kind, Archetype = a, Radius = look.Radius }, _scene.Looks), Is.GreaterThan(look.Kind == UnitKind.Claimant ? UnitViews.ClaimantHeight * look.Size + CrownView.WornTop : look.Height), $"{look.Id}, and the Crown worn fits under it");
             }
-            Assert.That(UnitBarsView.Height(new SceneUnit { Kind = UnitKind.Claimant }, _scene.Looks),
-                Is.GreaterThan(UnitViews.ClaimantHeight + CrownView.WornTop), "the Crown worn fits under it");
             int bulwarks = 0, thrones = 0;
             for (int a = 0; a < _scene.Looks.Count; a++)
             {

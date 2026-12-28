@@ -134,6 +134,7 @@ namespace HollowCrown.Tests
                     Assert.That((view.Id, view.Kind, view.Root.activeSelf), Is.EqualTo((u.Id, u.Kind, true)));
                     Transform t = view.Root.transform;
                     Assert.That(Vector3.Distance(t.localPosition, MapSpace.ToWorld(u.Position)), Is.LessThan(1e-4f));
+                    Assert.That(t.localScale, Is.EqualTo(Vector3.one * scene.Looks[u.Archetype].Size), "as big as its content says, also on an object that was another's");
                     Vector3 forward = t.forward;
                     float facing = Mathf.Atan2(forward.z, forward.x);
                     float diff = Mathf.Abs(Mathf.DeltaAngle(facing * Mathf.Rad2Deg, u.Facing * Mathf.Rad2Deg));

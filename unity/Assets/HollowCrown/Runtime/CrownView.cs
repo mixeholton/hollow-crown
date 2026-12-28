@@ -62,7 +62,7 @@ namespace HollowCrown.View
                 return;
             }
             int wearer = news.CrownStatus == CrownStatus.Carried ? scene.Find(news.CrownCarrier) : -1;
-            if (wearer >= 0 && !scene[wearer].Dead) Show(MapSpace.ToWorld(scene[wearer].Position, UnitViews.ClaimantHeight + WornLift), WornSize, now);
+            if (wearer >= 0 && !scene[wearer].Dead) Show(MapSpace.ToWorld(scene[wearer].Position, UnitViews.ClaimantHeight * scene.Looks[scene[wearer].Archetype].Size + WornLift), WornSize, now);
             else if (Crown.activeSelf) Crown.SetActive(false);
         }
 

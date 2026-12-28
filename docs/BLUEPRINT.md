@@ -1489,8 +1489,10 @@ Begun when the fifty all have their models and clips. What the owner asked for:
 
 In this order, because each step carries the next:
 
-1. *Size as a rule.* A Claimant's size in the content sets the model's height, the radius it is hit and clicked at, how high
-   its bar stands and how it passes others. Today the radius lies between 0.45 and 0.6 and every model is about 1.9 m tall.
+1. *Size as a rule* (done 2026-12-28). `"size"` in the content, 0.6 to 1.6 and 1 if left out, sets how tall the model and its portrait
+   are, how high its bar and the Crown stand, where it can be clicked on and how long its strides are. What the rules go by
+   stays the `"radius"`, a number of its own: being larger must never cost a Claimant matches unseen. Tests keep the two in
+   step. The fifty lie between 0.83 and 1.2, their radii between 0.45 and 0.6 as before.
 2. *The page*: race, size and difficulty in the content, then sorting, filters, search and scrolling. Useful with fifty already.
 3. *Two keys in turn*: more than four abilities for one Claimant, in the content, the snapshot, the HUD and the bots.
 4. *Several bodies under one player.* All sixteen values of the command's four bits are in use, so an order to one body needs

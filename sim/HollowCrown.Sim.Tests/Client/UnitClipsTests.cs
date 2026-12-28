@@ -17,6 +17,7 @@ public class UnitClipsTests
     private UnitClips _clips = null!;
     private SceneUnit _unit;
     private double _now;
+    private float _size;
 
     [SetUp]
     public void SetUp()
@@ -24,6 +25,7 @@ public class UnitClipsTests
         _clips = new UnitClips();
         _unit = new SceneUnit { Id = new UnitId(3, 1), Kind = UnitKind.Claimant };
         _now = 100;
+        _size = 1f;
     }
 
     /// <summary>One frame, its act a frame older, walking at <paramref name="speed"/> metres a second.</summary>
@@ -38,7 +40,7 @@ public class UnitClipsTests
     private ClipPose Now()
     {
         _clips.Begin(_now);
-        return _clips.Pose(in _unit, Set);
+        return _clips.Pose(in _unit, Set, _size);
     }
 
     private ClipPose Run(double seconds, float speed = 0f)
@@ -73,11 +75,14 @@ public class UnitClipsTests
     }
 
     /// <summary>One round of the run a stride of ground, at any speed; speed is evened out, so a frame without a step stops nobody.</summary>
-    [TestCase(2f)]
-    [TestCase(3.3f)]
-    [TestCase(6f)]
-    public void A_run_goes_round_with_the_ground_covered(float speed)
+    [TestCase(2f, 1f)]
+    [TestCase(3.3f, 1f)]
+    [TestCase(3.3f, 1.2f)]
+    [TestCase(3.3f, 0.8f)]
+    [TestCase(6f, 1f)]
+    public void A_run_goes_round_with_the_ground_covered(float speed, float size)
     {
+        _size = size;
         Run(0.5);
         Assert.That(Run(0.5, speed).Clip, Is.EqualTo(Clip.Run));
         float before = Next(speed).Time, round = 0f, ground = 0f;
@@ -89,7 +94,7 @@ public class UnitClipsTests
             round += (pose.Time - before + Set[Clip.Run].Length) % Set[Clip.Run].Length;
             before = pose.Time;
         }
-        Assert.That(round / Set[Clip.Run].Length, Is.EqualTo(ground / Set.Stride).Within(0.01));
+        Assert.That(round / Set[Clip.Run].Length, Is.EqualTo(ground / (Set.Stride * size)).Within(0.01), "the bigger, the longer the stride");
         Assert.That(Run(0.3).Clip, Is.EqualTo(Clip.Idle), "and stands when it stops");
     }
 
@@ -323,7 +328,7 @@ public class UnitClipsTests
     public void The_first_ten_and_the_groups_made_since_all_have_a_model()
     {
         var first = new[] { "brakka", "grael", "kesh", "mordaunt", "quill", "vesper", "ilse", "rook", "sorrel", "wren", "tobias", "linnet", "ysolt", "gawen", "blaise",
-            "bram", "lenore", "aldous", "maud", "perrin" };
+            "bram", "lenore", "aldous", "maud", "perrin", "wat", "piers", "lambert", "corvin", "edith" };
         Assert.That(first.Where(n => !ClipSet.ByUnit.ContainsKey("claimant." + n)), Is.Empty);
     }
 
