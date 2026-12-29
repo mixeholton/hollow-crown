@@ -36,6 +36,8 @@ namespace HollowCrown.Client
         public bool OnUnit { get; internal set; }
         /// <summary>It is cast on the caster itself, or away from it.</summary>
         public bool OnSelf { get; internal set; }
+        /// <summary>Where it lands goes with its caster while it winds up (<see cref="CastRules.WalksOn"/>): round it, or straight out from it.</summary>
+        public bool WithCaster { get; internal set; }
         /// <summary>It lies there as a furrow, a row of circles to be drawn as one.</summary>
         public bool IsFurrow { get; internal set; }
         /// <summary>It does its own side good (a grove that heals), not the other harm.</summary>
@@ -85,7 +87,7 @@ namespace HollowCrown.Client
                 var look = new EffectLook(id, ColourOf(id));
                 AbilityDefinition ability = content.Abilities.Get(id);
                 look.OnUnit = ability.Targeting.Type == TargetingType.Unit;
-                look.OnSelf = ability.Targeting.Type == TargetingType.Self || ability.Targeting.Type == TargetingType.Direction;
+                look.OnSelf = look.WithCaster = ability.Targeting.Type == TargetingType.Self || ability.Targeting.Type == TargetingType.Direction;
                 foreach (IEffect effect in ability.Effects)
                 {
                     look.HurtsAtOnce |= Hurts(effect);

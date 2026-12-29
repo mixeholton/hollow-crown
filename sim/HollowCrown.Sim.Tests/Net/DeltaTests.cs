@@ -259,11 +259,11 @@ public class DeltaTests
         world.Commands.Enqueue(Command.Stop(vesper.Id));
         Play(5);
 
-        // Every 1/0.63 s an attack, its blow a quarter of that in (12 ticks, the first of them its own).
+        // Every 1/0.63 s an attack, its blow a fifth of that in (10 ticks, the first of them its own).
         Assert.That(seen.Select(s => (s.Act, s.Slot, s.Windup)), Is.EqualTo(new[]
         {
-            (ActKind.None, 0, 0), (ActKind.Attack, 0, 11), (ActKind.Attack, 0, 11), (ActKind.Cast, 1, 0), (ActKind.Cast, 2, 0),
-            (ActKind.Attack, 0, 11), (ActKind.Recall, 0, 0), (ActKind.Attack, 0, 11),
+            (ActKind.None, 0, 0), (ActKind.Attack, 0, 9), (ActKind.Attack, 0, 9), (ActKind.Cast, 1, 0), (ActKind.Cast, 2, 0),
+            (ActKind.Attack, 0, 9), (ActKind.Recall, 0, 0), (ActKind.Attack, 0, 9),
         }), string.Join(" ", seen));
         Assert.That(seen[^1].Tick, Is.EqualTo(seen[^3].Tick), "the recall broken off, her last attack is the last thing she did");
 

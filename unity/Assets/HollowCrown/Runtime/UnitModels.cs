@@ -10,7 +10,8 @@ namespace HollowCrown.View
 {
     /// <summary>
     /// One drawn model (docs/THEME.md §5). It never plays by itself: each frame it is put into the pose
-    /// <see cref="UnitClips"/> says, a clip at a time in it, mixed with the clip before while one goes over into the next.
+    /// <see cref="UnitClips"/> says, a clip at a time in it, mixed with the clip before while one goes over into the next, and
+    /// its legs in the run where it strikes or casts on the way.
     /// </summary>
     public sealed class UnitModel : IDisposable
     {
@@ -23,6 +24,9 @@ namespace HollowCrown.View
         private readonly AnimationClipPlayable[] _clips = new AnimationClipPlayable[ClipSet.Count];
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
+        private AnimationLayerMixerPlayable _layers;
+        private AnimationClipPlayable _run;
+        private readonly AvatarMask _legs;
         private int _shown = -1, _from = -1;
 
         internal UnitModel(string id, GameObject root, GameObject figure, SkinnedMeshRenderer renderer, Material[] materials, int teamSlot, int bodySlot, AnimationClip[] clips)
@@ -46,8 +50,31 @@ namespace HollowCrown.View
                 _clips[i].SetApplyFootIK(false);
                 _graph.Connect(_clips[i], 0, _mixer, i);
             }
-            AnimationPlayableOutput.Create(_graph, "pose", animator).SetSourcePlayable(_mixer);
+            _run = AnimationClipPlayable.Create(_graph, clips[(int)Clip.Run]);
+            _run.SetApplyFootIK(false);
+            _layers = AnimationLayerMixerPlayable.Create(_graph, 2);
+            _graph.Connect(_mixer, 0, _layers, 0);
+            _graph.Connect(_run, 0, _layers, 1);
+            _layers.SetInputWeight(0, 1f);
+            _layers.SetLayerMaskFromAvatarMask(1, _legs = LegsOf(figure.transform));
+            AnimationPlayableOutput.Create(_graph, "pose", animator).SetSourcePlayable(_layers);
             _graph.Play();
+        }
+
+        /// <summary>The bones of art/blender/hc.py's skeleton from the thighs down, and nothing else.</summary>
+        private static AvatarMask LegsOf(Transform figure)
+        {
+            // Not AddTransformPath: its paths begin at the scene's root, and the clips' at the figure.
+            Transform[] parts = figure.GetComponentsInChildren<Transform>(true);
+            var mask = new AvatarMask { hideFlags = HideFlags.HideAndDontSave, transformCount = parts.Length };
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string bone = parts[i].name, path = parts[i] == figure ? "" : bone;
+                for (Transform up = parts[i]; up != figure && up.parent != figure; up = up.parent) path = up.parent.name + "/" + path;
+                mask.SetTransformPath(i, path);
+                mask.SetTransformActive(i, bone.StartsWith("thigh", StringComparison.Ordinal) || bone.StartsWith("shin", StringComparison.Ordinal) || bone.StartsWith("foot", StringComparison.Ordinal));
+            }
+            return mask;
         }
 
         /// <summary>The material its <c>Team</c> surfaces are drawn in.</summary>
@@ -73,6 +100,8 @@ namespace HollowCrown.View
             _clips[clip].SetTime(pose.Time);
             _mixer.SetInputWeight(clip, from != clip ? pose.Weight : 1f);
             (_shown, _from) = (clip, from);
+            _layers.SetInputWeight(1, pose.Legs);
+            if (pose.Legs > 0f) _run.SetTime(pose.LegsTime);
             _graph.Evaluate(0f);
         }
 
@@ -86,6 +115,8 @@ namespace HollowCrown.View
         public void Dispose()
         {
             if (_graph.IsValid()) _graph.Destroy();
+            if (Application.isPlaying) Object.Destroy(_legs);
+            else Object.DestroyImmediate(_legs);
             if (Root == null) return;
             if (Application.isPlaying) Object.Destroy(Root);
             else Object.DestroyImmediate(Root);

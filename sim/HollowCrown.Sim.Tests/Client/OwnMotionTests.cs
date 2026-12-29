@@ -81,14 +81,19 @@ public class OwnMotionTests
 
     /// <summary>
     /// Casting on the way: Quill walks to and fro and writes glyphs, which cost no step, and his Final Edict, which he
-    /// stands 0.6 s for with the next click waiting. Every frame he is drawn where the server turns out to have him.
+    /// stands 0.6 s for with the next click waiting; Rafe throws his blade, for which he goes slower. Every frame they are drawn
+    /// where the server turns out to have them.
     /// </summary>
-    [TestCase(0)]
-    [TestCase(50)]
-    [TestCase(120)]
-    public void Casts_on_the_way_are_drawn_as_the_server_has_them(int delayMs)
+    [TestCase(0, "claimant.quill")]
+    [TestCase(50, "claimant.quill")]
+    [TestCase(120, "claimant.quill")]
+    [TestCase(0, "claimant.rafe")]
+    [TestCase(50, "claimant.rafe")]
+    [TestCase(120, "claimant.rafe")]
+    public void Casts_on_the_way_are_drawn_as_the_server_has_them(int delayMs, string who)
     {
-        var rig = new Rig(delayMs, pick: "claimant.quill");
+        bool edict = who == "claimant.quill";
+        var rig = new Rig(delayMs, pick: who);
         EconomySystem.GrantExperience(rig.Me, Progression.TotalExperienceFor(6));
         for (int slot = 0; slot < 4; slot++) rig.Me.Abilities.Learn(slot);
         rig.Me.Stats.SetBase(Sim.Stats.StatId.AbilityHaste, 1e6f);
@@ -103,7 +108,7 @@ public class OwnMotionTests
         {
             if (f % 40 == 0) rig.Move(home + new Vec2((float)random.NextDouble() * 4 - 1, (float)random.NextDouble() * 12));
             if (f % 55 == 0) rig.Session.Queue(Command.Cast(rig.Me.Id, 0, rig.Link.Own.Position + new Vec2(1, 1)));
-            if (f % 230 == 30) rig.Session.Queue(Command.Cast(rig.Me.Id, 3, rig.Link.Own.Position + new Vec2(2, 0)));
+            if (edict && f % 230 == 30) rig.Session.Queue(Command.Cast(rig.Me.Id, 3, rig.Link.Own.Position + new Vec2(2, 0)));
             double at = rig.Time;
             Vec2 before = rig.Me.Position;
             rig.Step();
@@ -113,7 +118,7 @@ public class OwnMotionTests
             Assert.That(rig.Link.Own.Snapped, Is.False);
         }
         for (int f = 0; f < 60; f++) rig.Step();
-        Assert.That(stood, Is.GreaterThan(8 * 30), "the Edict wound up again and again");
+        Assert.That(stood, Is.GreaterThan(8 * (edict ? 30 : 20)), "it was wound up again and again");
         Assert.That(moved, Is.GreaterThan(600), "and he walked between");
         var errors = new List<float>();
         foreach (var d in drawn) errors.Add(Vec2.Distance(rig.TruthAt(d.Tick), d.At));

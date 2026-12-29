@@ -263,7 +263,7 @@ public class InputBufferTests
     // ---------------- During a wind-up ----------------
 
     [Test]
-    public void A_click_during_a_wind_up_waits_for_its_end_and_the_last_one_counts()
+    public void A_click_during_a_wind_up_does_not_break_it_and_the_last_one_counts()
     {
         Cast(Smite, target: _enemy);
         Run(2);
@@ -271,13 +271,13 @@ public class InputBufferTests
         Run(2);
         Walk(5);
         Run(11);
-        Assert.That(_hero.Position, Is.EqualTo(Vec2.Zero));
+        Assert.That(_hero.Position.X, Is.EqualTo((11 - 2) * 0.06f).Within(1e-4f), "slowly there, and slowly back");
         Assert.That(Lost, Is.Zero);
         Run(1); // 15 ticks after the start
         Assert.That(Lost, Is.EqualTo(100f));
-        Assert.That(_hero.Position.X, Is.EqualTo(0.1f).Within(1e-4f), "off on the tick it ends");
+        Assert.That(_hero.Position.X, Is.EqualTo(0.64f).Within(1e-4f), "a whole step on the tick it ends");
         Run(9);
-        Assert.That(_hero.Position.X, Is.EqualTo(1f).Within(1e-4f));
+        Assert.That(_hero.Position.X, Is.EqualTo(1.54f).Within(1e-4f));
     }
 
     [Test]
@@ -289,7 +289,7 @@ public class InputBufferTests
         Run(16);
         Assert.That(Lost, Is.EqualTo(100f));
         Assert.That(_hero.Order.Type, Is.EqualTo(OrderType.Move));
-        Assert.That(_hero.Position.X, Is.EqualTo(0.6f).Within(1e-4f));
+        Assert.That(_hero.Position.X, Is.EqualTo(0.5f + 15 * 0.06f + 0.1f).Within(1e-4f));
     }
 
     [Test]

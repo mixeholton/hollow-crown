@@ -99,7 +99,7 @@ public class OwnHudTests
                     bool recall = u.Order.Type == OrderType.Recall;
                     // The wire carries places to the centimetre: on the very rim of a door the two may differ by a tick.
                     bool rim = match.World.Passages.Any(p => Math.Abs(Vec2.Distance(p.Door, u.Position) - global::HollowCrown.Sim.Maps.Passage.DoorRadius) < 0.01f);
-                    if (u.Order.Type != OrderType.Claim && !rim) Assert.That(hud.Channel, Is.EqualTo(recall ? HudChannel.Recall : u.DoorSinceTick != 0 ? HudChannel.Passage : HudChannel.None), at);
+                    if (u.Order.Type != OrderType.Claim && !rim) Assert.That(hud.Channel, Is.EqualTo(recall ? HudChannel.Recall : u.DoorSinceTick != 0 && !u.IsDead ? HudChannel.Passage : HudChannel.None), at);
                     if (hud.Channel == HudChannel.Passage && !rim)
                     {
                         doors++;

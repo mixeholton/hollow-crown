@@ -83,7 +83,7 @@ namespace HollowCrown.Client
                 int on = units.Find(look.OnUnit ? v.Target : v.Source);
                 if (on < 0) continue;
                 if (c.OnBody) c.Radius = units[on].Radius;
-                if (c.OnBody && (look.OnUnit || look.OnSelf)) c.Centre = units[on].Position; // a circle stays where it lands
+                if ((c.OnBody && (look.OnUnit || look.OnSelf)) || (look.WithCaster && age < 0f)) c.Centre = units[on].Position; // a circle stays where it landed
             }
         }
     }

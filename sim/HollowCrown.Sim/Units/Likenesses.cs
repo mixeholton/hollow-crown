@@ -93,7 +93,7 @@ namespace HollowCrown.Sim.Units
                 body.Act = first.Act;
                 world.Casts.Begin(body, ability, rank, point, target, world.Tick, windup);
                 // One whose turn is after hers winds up for this tick yet.
-                body.Casting.Start(slot, point, target?.Id ?? UnitId.None, Math.Max(1, windup + (body.Id.Index > first.Id.Index ? 1 : 0)));
+                body.Casting.Start(slot, body.Position, point, target?.Id ?? UnitId.None, Math.Max(1, windup + (body.Id.Index > first.Id.Index ? 1 : 0)));
             }
         }
 

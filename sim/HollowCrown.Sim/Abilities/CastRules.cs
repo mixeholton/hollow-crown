@@ -9,6 +9,15 @@ namespace HollowCrown.Sim.Abilities
     /// </summary>
     public static class CastRules
     {
+        /// <summary>The share of its speed at which a unit walks on, or after its target, while it winds up what it <see cref="WalksOn"/> through.</summary>
+        public const float WalkingPace = 0.6f;
+
+        /// <summary>
+        /// Whether a unit that was going somewhere goes on slowly while it winds this up. For what moves its caster and for
+        /// the great abilities it stands.
+        /// </summary>
+        public static bool WalksOn(int slot, AbilityDefinition ability) => slot != AbilitySlots.Ultimate && !ability.NeedsFeet;
+
         /// <summary>
         /// Resolves where a cast is aimed. False if the aim is invalid (unit target gone, dead or of the wrong side).
         /// Self: the caster. Unit: the target. Point and Direction: the ordered point.

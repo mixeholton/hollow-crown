@@ -392,9 +392,19 @@ Written before anything was measured. What M8 measured and therefore left out: [
 3. **Going on after a cast, and attack timing (as built, M7).** After a cast the Claimant goes on by itself with the
    walk, attack or attack-move it was on (`Unit.AfterCast`); after walking into range for the cast only with a fight,
    not with the old walk. An instant cast costs a walk no step and an attack no wind-up. A click during an ability's
-   wind-up waits for its end (the last one counts); only Stop, crowd control or a lost target ends a wind-up early.
-   An attack's *wind-up* is cancelled by a move, its *back-swing* never holds the Claimant. The client draws all this
-   without waiting for the server (`CastForecast` tells `MovePredictor` how long a cast stands: 0.2 cm off at the
+   wind-up does not break it (the last one counts); only Stop, crowd control or a lost target ends a wind-up early.
+   An attack's *wind-up* is cancelled by a move, its *back-swing* never holds the Claimant.
+   **On the way (2026-12-29, after the owner's third match: "the player stops and that is pretty annoying when you want to
+   kill but cannot reach").** *Casting:* through the wind-up of a basic ability the Claimant goes on where it was going, at
+   0.6 of its speed, its eyes on the aim (`CastRules.WalksOn`); a click turns that walk at once. It stands for its great
+   ability and for what moves it. What it aims in a direction, and a circle round itself, go with it, and so does the
+   warning on the ground. *Striking:* whoever chased somebody as fast as itself never landed a blow, for it was always one
+   tick's step behind and each blow was called off. Now a Claimant begins a blow up to 0.15 m past its reach
+   (`AutoAttack.Lunge`), a blow begun lands up to 1 m past it (`Leash`; a dash is further), and meanwhile it goes after its
+   target at 0.8 of its speed with a weapon in hand and 0.5 from afar. So equal legs give one blow and faster ones all of
+   them. The wind-up takes 0.2 of the time between two blows, 0.25 before. Levies, beasts and Bulwarks strike as they did.
+   Legs run under a body that strikes or casts (`ClipPose.Legs`). The client draws all this
+   without waiting for the server (`CastForecast` tells `MovePredictor` how long a cast stands, or slows: 0.2 cm off at the
    median with 120 ms each way, as for plain walking); casts that dash, hide or need a walk into range wait for a
    snapshot.
 4. **Quick cast, quick cast with indicator, and normal cast** as per-key options; attack-move; self-cast modifier.

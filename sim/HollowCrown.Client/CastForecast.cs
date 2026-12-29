@@ -12,8 +12,8 @@ namespace HollowCrown.Client
 {
     /// <summary>
     /// What a cast sent now will do to its Claimant's walk, as the server's casting system will judge it
-    /// (<see cref="CastingSystem"/>): nothing, for an instant one in range and for one that cannot go off; a halt as
-    /// long as its wind-up; or something the client cannot tell. From content and the newest snapshot's private block,
+    /// (<see cref="CastingSystem"/>): nothing, for an instant one in range and for one that cannot go off; a halt, or a
+    /// slower step, as long as its wind-up; or something the client cannot tell. From content and the newest snapshot's private block,
     /// so a guess: a snapshot corrects it. Nothing allocates.
     /// </summary>
     public sealed class CastForecast
@@ -64,7 +64,7 @@ namespace HollowCrown.Client
         }
 
         /// <summary>
-        /// Ticks the Claimant will stand still for <paramref name="command"/>, a cast that applies on
+        /// Ticks the Claimant will stand still, or go slowly (<see cref="WalksOn"/>), for <paramref name="command"/>, a cast that applies on
         /// <paramref name="tick"/> with the Claimant at <paramref name="from"/>: 0 if it walks on, or <see cref="Unknown"/>.
         /// </summary>
         public int StandTicks(in Command command, long tick, Vec2 from)
@@ -86,5 +86,9 @@ namespace HollowCrown.Client
             }
             return (int)SimInfo.SecondsToTicks(ability.CastTime);
         }
+
+        /// <summary>Whether it goes on where it was going while it winds up what <paramref name="command"/> casts.</summary>
+        public bool WalksOn(in Command command) =>
+            AbilitySlots.IsValidSlot(command.Slot) && _kit[command.Slot] is AbilityDefinition ability && CastRules.WalksOn(command.Slot, ability);
     }
 }

@@ -11,7 +11,8 @@ namespace HollowCrown.Sim.Combat
     /// Auto-attacks: when a unit with an attack order is in range and off cooldown it winds up; when the wind-up
     /// ends a melee unit hits and a ranged unit launches a projectile. A dashing, knocked-back, stunned or knocked-up unit cannot attack
     /// and loses its wind-up. Walking into range is done by the movement
-    /// system; flight is done by <see cref="ProjectileSystem"/>.
+    /// system; flight is done by <see cref="ProjectileSystem"/>. A Claimant's blow begins a little past its reach and
+    /// lands further past it (<see cref="AutoAttack.Lunge"/>, <see cref="AutoAttack.Leash"/>): running alone saves nobody from it.
     /// </summary>
     public sealed class AttackSystem : ISimSystem
     {
@@ -44,7 +45,7 @@ namespace HollowCrown.Sim.Combat
                     continue;
                 }
 
-                if (!InRange(unit, target))
+                if (!InRange(unit, target, unit.Role != UnitRole.Claimant ? 0f : timer.IsWindingUp ? AutoAttack.Leash : AutoAttack.Lunge))
                 {
                     CallOff(unit);
                     continue;
@@ -169,8 +170,10 @@ namespace HollowCrown.Sim.Combat
         }
 
         /// <summary>Edge-to-edge distance is within the attacker's AttackRange stat.</summary>
-        public static bool InRange(Unit attacker, Unit target) =>
-            attacker.EdgeDistanceTo(target) <= attacker.Stats.Get(StatId.AttackRange) + Epsilon;
+        public static bool InRange(Unit attacker, Unit target) => InRange(attacker, target, 0f);
+
+        private static bool InRange(Unit attacker, Unit target, float past) =>
+            attacker.EdgeDistanceTo(target) <= attacker.Stats.Get(StatId.AttackRange) + past + Epsilon;
 
         private static void StartAttack(Unit unit, Unit target, long tick)
         {

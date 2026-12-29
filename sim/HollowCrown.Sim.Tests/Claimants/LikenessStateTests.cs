@@ -103,7 +103,7 @@ public class LikenessStateTests
         UnitId shown = _me.Guise;
         Set(_foe, "AfterCast", UnitOrder.AttackUnit(_me.Id));
         Set(_foe, "HeldCast", new HeldCast(UnitOrder.CastAbility(1, V(0), _me.Id), 99, true));
-        Do(_foe.Casting, "Start", 1, V(0), _me.Id, 50L);
+        Do(_foe.Casting, "Start", 1, _foe.Position, V(0), _me.Id, 50L);
         Set(_foe, "LastAttacker", _me.Id);
         Set(_foe.Brain, "HeatedBy", _me.Id);
         Do(_foe.Brain.Struck, "Note", _me.Id, 5L);
@@ -125,7 +125,7 @@ public class LikenessStateTests
     public void One_that_is_casting_yet_is_not_begun_again()
     {
         _one.Order = UnitOrder.CastAbility(Gallery, V(0), UnitId.None);
-        Do(_one.Casting, "Start", Gallery, V(0), UnitId.None, 40L);
+        Do(_one.Casting, "Start", Gallery, _one.Position, V(0), UnitId.None, 40L);
         _rig.Cast(Spatter, V(6));
         _rig.Run(2);
         Assert.That((_me.Casting.IsActive, _me.Casting.Slot, _one.Casting.Slot), Is.EqualTo((true, Spatter, Gallery)));

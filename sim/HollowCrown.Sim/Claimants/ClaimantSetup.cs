@@ -17,6 +17,7 @@ namespace HollowCrown.Sim.Claimants
             for (int i = 0; i < definition.Stats.Length; i++)
                 u.Stats.SetBase(definition.Stats[i], definition.Base[i], definition.PerLevel[i]);
             u.AutoAttack.ProjectileSpeed = definition.ProjectileSpeed;
+            u.AutoAttack.WindupFraction = AutoAttack.ClaimantWindupFraction;
             u.SightRange = definition.Sight;
             u.SentenceRatio = definition.SentenceRatio;
             u.TetherLimit = definition.TetherLimit;
@@ -74,6 +75,7 @@ namespace HollowCrown.Sim.Claimants
                 other.Role = UnitRole.Claimant;
                 other.Archetype = bodies.Others[b].Id;
                 other.AutoAttack.ProjectileSpeed = definition.ProjectileSpeed;
+                other.AutoAttack.WindupFraction = AutoAttack.ClaimantWindupFraction;
                 other.SightRange = definition.Sight;
                 other.ShareBlows(bodies.Likeness?.Blows ?? bodies.Share, 0f);
                 if (bodies.Apart) other.OwnHealth(bodies.Others[b].Health);

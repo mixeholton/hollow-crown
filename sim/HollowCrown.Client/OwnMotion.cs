@@ -81,8 +81,9 @@ namespace HollowCrown.Client
             for (int i = 0; i < commands.Length; i++)
             {
                 if (commands[i].Body > 1) continue; // for another body than the one that is foreseen
-                int stands = commands[i].Type == CommandType.Cast ? _casts.StandTicks(in commands[i], tick, Predictor.Position) : CastForecast.Unknown;
-                Predictor.Issue(sequence, tick, in commands[i], stands);
+                bool casts = commands[i].Type == CommandType.Cast;
+                int stands = casts ? _casts.StandTicks(in commands[i], tick, Predictor.Position) : CastForecast.Unknown;
+                Predictor.Issue(sequence, tick, in commands[i], stands, casts && _casts.WalksOn(in commands[i]));
             }
         }
 

@@ -180,6 +180,8 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 2. **Ursel:** do you see what you have in hand without looking down?
 3. **Odo and Fen:** can you still see both when they are 13 m apart? How often did you fall because of Fen, and did it feel fair?
 4. **Sidony:** do you always know which one is you? When a bot of the other side has her: do you hit the wrong one, and is that funny or only annoying?
+5. **On the way:** run after somebody and strike: does the blow land now, and does it feel as if you keep going? Cast Q, W or E while you
+   walk: do you still feel stopped? And the other way round: can you still get away from anybody?
 
 ## The second round: what to look at
 

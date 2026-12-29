@@ -190,6 +190,33 @@ public class UnitClipsTests
         Assert.That(Run(0.1, 3.3f).Clip, Is.EqualTo(Clip.Run));
     }
 
+    [TestCase(ActKind.Attack)]
+    [TestCase(ActKind.Cast)]
+    public void Whoever_strikes_or_casts_on_the_way_runs_below_the_waist(ActKind act)
+    {
+        Assert.That(Run(0.5, 3.3f).Legs, Is.Zero, "all of it runs");
+        Begin(act, 0, windup: 0.4f);
+        float before = 0f, into = 0f;
+        for (int i = 0; i < 6; i++)
+        {
+            ClipPose p = Next(2f);
+            Assert.That(p.Clip, Is.Not.EqualTo(Clip.Run));
+            Assert.That(p.Legs, Is.GreaterThan(before));
+            Assert.That(p.LegsTime, Is.Not.EqualTo(into));
+            (before, into) = (p.Legs, p.LegsTime);
+        }
+        Assert.That(before, Is.EqualTo(1f).Within(1e-3f), "gone over to in a tenth of a second");
+        Assert.That(Run(0.3, 0f).Legs, Is.Zero, "it stands");
+        _unit.Act = ActKind.None;
+        Run(0.5, 3.3f);
+        Begin(act, 0, windup: 0.3f);
+        Run(0.2, 3.3f);
+        Assert.That(Run(0.25, 3.3f).Clip, Is.EqualTo(Clip.Run));
+        Assert.That(Now().Legs, Is.Zero, "and all of it runs again");
+        Begin(ActKind.Recall);
+        Assert.That(Run(0.2, 3.3f).Legs, Is.Zero, "pushed along in a channel, it does not");
+    }
+
     /// <summary>A cast with a wind-up holds the clip's first part to its end; what follows goes at the clip's own pace.</summary>
     [Test]
     public void A_wind_up_stretches_a_casts_clip_to_its_blow()

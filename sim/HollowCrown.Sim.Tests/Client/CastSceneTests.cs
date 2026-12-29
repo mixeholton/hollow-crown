@@ -324,6 +324,32 @@ public class CastSceneTests
         Assert.Throws<ArgumentNullException>(() => new CastScene(null!));
     }
 
+    /// <summary>Hob turns his wheel on the way: the warning goes with him, and what was struck stays where it was.</summary>
+    [Test]
+    public void A_circle_round_one_who_walks_goes_with_him_until_it_falls()
+    {
+        var rig = new Rig("claimant.hob");
+        rig.World.Commands.Enqueue(Command.Move(rig.Me.Id, Rig.Home + new Vec2(-1f, -8f)));
+        rig.Tick(3);
+        rig.Cast(2);
+        rig.Tick();
+        uint began = (uint)rig.World.Tick;
+        Vec2 from = rig.Me.Position;
+        rig.Tick(5);
+        rig.Draw(began + 5, mine: false);
+        SceneCast c = rig.Casts[0];
+        Assert.That((c.OnBody, c.Age < 0f), Is.EqualTo((false, true)));
+        Assert.That(Vec2.Distance(c.Centre, rig.Me.Position), Is.LessThan(0.02f));
+        Assert.That(Vec2.Distance(c.Centre, from), Is.GreaterThan(0.2f));
+        while (rig.Me.Casting.IsActive) rig.Tick();
+        Vec2 fell = rig.World.Casts[rig.World.Casts.Count - 1].At;
+        rig.Tick(6);
+        rig.Draw(rig.World.Tick, mine: false);
+        Assert.That(rig.Casts[0].Age, Is.GreaterThan(0f));
+        Assert.That(Vec2.Distance(rig.Casts[0].Centre, fell), Is.LessThan(0.02f));
+        Assert.That(Vec2.Distance(rig.Me.Position, fell), Is.GreaterThan(0.4f));
+    }
+
     /// <summary>The snapshots after a burst tell of it for longer than it is drawn, even with the moment drawn a third of a second behind.</summary>
     [Test]
     public void A_burst_is_told_as_long_as_it_is_drawn() =>

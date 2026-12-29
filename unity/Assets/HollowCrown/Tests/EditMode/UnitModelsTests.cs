@@ -190,6 +190,36 @@ namespace HollowCrown.Tests
             Assert.That(Height(half), Is.EqualTo(lying).Within(1e-3f));
         }
 
+        /// <summary>Whoever strikes on the way: from the thighs down as it runs, above them as it strikes.</summary>
+        [TestCaseSource(nameof(Ids))]
+        public void Its_legs_run_under_a_blow(string id)
+        {
+            string[] legs = { "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R" };
+            UnitModel model = _models.Take(id, _root.transform);
+            Transform[] bones = model.Renderer.bones;
+            Quaternion[] Turned() => bones.Select(b => b.localRotation).ToArray();
+            float blow = ClipSet.ByUnit[id][Clip.Attack].Blow, stride = ClipSet.ByUnit[id][Clip.Run].Length * 0.2f;
+            model.Apply(At(Clip.Run, stride), _team);
+            Quaternion[] running = Turned();
+            model.Apply(At(Clip.Attack, blow), _team);
+            Quaternion[] striking = Turned();
+            ClipPose both = At(Clip.Attack, blow);
+            (both.Legs, both.LegsTime) = (1f, stride);
+            model.Apply(both, _team);
+            Quaternion[] mixed = Turned();
+            float apart = 0f;
+            for (int i = 0; i < bones.Length; i++)
+            {
+                bool leg = legs.Contains(bones[i].name);
+                if (leg) apart = Mathf.Max(apart, Quaternion.Angle(running[i], striking[i]));
+                Assert.That(Quaternion.Angle(mixed[i], leg ? running[i] : striking[i]), Is.LessThan(0.5f), bones[i].name);
+            }
+            Assert.That(bones.Count(b => legs.Contains(b.name)), Is.EqualTo(6));
+            Assert.That(apart, Is.GreaterThan(5f), "it can be told apart");
+            model.Apply(At(Clip.Attack, blow), _team);
+            Assert.That(Turned().Zip(striking, Quaternion.Angle).Max(), Is.LessThan(0.5f), "and stands again");
+        }
+
         [Test]
         public void Its_team_shows_and_it_goes_when_told()
         {

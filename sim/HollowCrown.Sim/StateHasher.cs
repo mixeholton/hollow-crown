@@ -253,6 +253,7 @@ namespace HollowCrown.Sim
                 }
                 WriteInt(unit.Casting.IsActive ? 1 : 0);
                 WriteInt(unit.Casting.Slot);
+                WriteVec2(unit.Casting.From);
                 WriteVec2(unit.Casting.Point);
                 WriteInt(unit.Casting.Target.Index);
                 WriteInt(unit.Casting.Target.Generation);

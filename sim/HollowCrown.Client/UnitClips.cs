@@ -152,6 +152,12 @@ namespace HollowCrown.Client
         public float FromTime;
         /// <summary>The share of <see cref="Clip"/>, from 0 to 1; the rest is <see cref="From"/>'s.</summary>
         public float Weight;
+        /// <summary>
+        /// How much its legs run while the rest of it strikes or casts, 0 to 1, and how far into the run they are. 0 when
+        /// all of it runs, or stands.
+        /// </summary>
+        public float Legs;
+        public float LegsTime;
         /// <summary>False once a fallen one has lain long enough: it is taken away until it returns.</summary>
         public bool Shown;
         /// <summary>How much of a fallen one has gone into the ground, 0 to 1 (<see cref="Topple.Sunk"/>).</summary>
@@ -162,7 +168,7 @@ namespace HollowCrown.Client
     /// Says which clip shows what a unit does, from the acts the server tells (docs/BLUEPRINT.md §3). A clip follows the
     /// act's own clock, never its own: however late the act was heard of, the blow is seen when it falls. A wind-up
     /// stretches the clip's first part to its length, whatever the attack speed; walking breaks off what follows a
-    /// blow, as it does in the rules. The run goes round by the ground covered, so feet do not slide. One a scene; no
+    /// blow, as it does in the rules. Whoever strikes or casts on the way does it over running legs. The run goes round by the ground covered, so feet do not slide. One a scene; no
     /// allocation after construction.
     /// </summary>
     public sealed class UnitClips
@@ -237,6 +243,9 @@ namespace HollowCrown.Client
             }
             t.Pose.Time = time;
             t.Pose.Weight = (float)Math.Min(1, (now - t.ChangedAt) / FadeSeconds);
+            bool onTheWay = t.Runs && clip >= Clip.Attack && clip <= Clip.R;
+            t.Pose.Legs = fresh || returns ? onTheWay ? 1f : 0f : Math.Clamp(t.Pose.Legs + (onTheWay ? Elapsed : -Elapsed) / FadeSeconds, 0f, 1f);
+            if (t.Runs) t.Pose.LegsTime = t.RunTime;
             t.Pose.Shown = !u.Dead || Topple.Shown(now - t.DeadSince, set[Clip.Death].Length);
             t.Pose.Sunk = u.Dead ? Topple.Sunk(now - t.DeadSince, set[Clip.Death].Length) : 0f;
             return ref t.Pose;

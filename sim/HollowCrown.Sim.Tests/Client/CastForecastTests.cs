@@ -64,6 +64,15 @@ public class CastForecastTests
     }
 
     [Test]
+    public void Through_the_wind_up_of_a_basic_ability_it_walks_on_through_a_great_one_s_not()
+    {
+        Seat("claimant.rafe");
+        Assert.That(Stands(0), Is.EqualTo(6));
+        bool Walks(int slot) => _forecast.WalksOn(Command.Cast(_me.Id, slot, _me.Position));
+        Assert.That((Walks(0), Walks(3), Walks(-1), Walks(99)), Is.EqualTo((true, false, false, false)));
+    }
+
+    [Test]
     public void What_another_body_casts_costs_the_first_no_step()
     {
         Seat("claimant.odo");
@@ -189,6 +198,42 @@ public class CastForecastTests
         Assert.That(predictor.Predicting, Is.True, "standing is a prediction too");
         Assert.That(Up(predictor, 109), Is.EqualTo(0.3f).Within(1e-3f), "off on the tick it goes off");
         Assert.That(Up(predictor, 112), Is.EqualTo(0.6f).Within(1e-3f));
+    }
+
+    [Test]
+    public void It_goes_on_slowly_through_a_wind_up_it_may_walk_through()
+    {
+        MovePredictor predictor = Predictor(OrderType.Move);
+        predictor.Issue(1, 103, Cast, castStands: 5, walksOn: true);
+        Assert.That(Up(predictor, 107), Is.EqualTo(0.2f + 5 * 0.06f).Within(1e-3f));
+        Assert.That(predictor.Facing, Is.EqualTo(new Vec2(0f, 1f)));
+        Assert.That(Up(predictor, 109), Is.EqualTo(0.7f).Within(1e-3f));
+        predictor.Issue(2, 105, WalkTo(50f));
+        Assert.That(Up(predictor, 107), Is.EqualTo(0.2f + 2 * 0.06f - 3 * 0.06f).Within(1e-3f), "a click turns it at once");
+        Assert.That(predictor.Facing, Is.EqualTo(new Vec2(0f, 1f)), "but not its eyes");
+        Assert.That(predictor.Predicting, Is.True);
+
+        // The server has it so far; what it stands for is remembered, and that it walks.
+        predictor.Reconcile(105, 2, Start, new Vec2(1f, 0f), Private(OrderType.Cast), dead: false, casting: true);
+        Assert.That(Up(predictor, 107), Is.EqualTo(-2 * 0.06f).Within(1e-3f));
+        Assert.That(Up(predictor, 108), Is.EqualTo(-2 * 0.06f - 0.1f).Within(1e-3f));
+        predictor.Reconcile(109, 2, Start, new Vec2(1f, 0f), Private(OrderType.None), dead: false, casting: false);
+        predictor.Issue(3, 110, WalkTo(55.1f));
+        predictor.Issue(4, 110, Cast, castStands: 6, walksOn: true);
+        Assert.That(Up(predictor, 120), Is.EqualTo(0.1f).Within(1e-3f), "it stops where it was going");
+    }
+
+    [Test]
+    public void Whom_it_chases_through_a_wind_up_is_the_server_s_to_say()
+    {
+        MovePredictor predictor = Predictor(OrderType.Attack);
+        predictor.Issue(1, 101, Cast, castStands: 6, walksOn: true);
+        Assert.That(Up(predictor, 103), Is.Zero);
+        Assert.That(predictor.Predicting, Is.False);
+        predictor = Predictor(OrderType.Attack);
+        predictor.Issue(1, 101, Cast, castStands: 6);
+        predictor.Predict(103);
+        Assert.That(predictor.Predicting, Is.True, "it stands");
     }
 
     [TestCase(OrderType.None)]

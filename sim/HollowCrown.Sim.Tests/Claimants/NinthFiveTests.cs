@@ -410,7 +410,7 @@ public class BarnabyTests
     {
         Unit held = Mate(1.2f, 1f), busy = Mate(-1.2f, 1f);
         held.Statuses.Add(StatusKind.Root, default, _rig.Me.Id, _rig.World.Tick, 90, 0f);
-        typeof(CastState).GetMethod("Start", ClaimantRig.Any)!.Invoke(busy.Casting, new object[] { 0, V(0), UnitId.None, 90L });
+        typeof(CastState).GetMethod("Start", ClaimantRig.Any)!.Invoke(busy.Casting, new object[] { 0, busy.Position, V(0), UnitId.None, 90L });
         (Vec2 a, Vec2 b) = (held.Position, busy.Position);
         _rig.Cast(Over, V(0, -5));
         _rig.Run(3);

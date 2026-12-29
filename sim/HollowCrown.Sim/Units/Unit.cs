@@ -344,8 +344,8 @@ namespace HollowCrown.Sim.Units
         public HeldCast HeldCast { get; internal set; }
 
         /// <summary>
-        /// A player's new order (not a cast). One given during a cast's wind-up waits for its end: only Stop, crowd
-        /// control or a lost target ends a wind-up early.
+        /// A player's new order (not a cast). One given during a cast's wind-up is what comes after it, and is
+        /// begun slowly already (<see cref="Abilities.CastRules.WalksOn"/>): only Stop, crowd control or a lost target ends a wind-up early.
         /// </summary>
         internal void Give(UnitOrder order)
         {

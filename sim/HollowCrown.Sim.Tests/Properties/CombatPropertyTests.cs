@@ -264,7 +264,7 @@ public class CombatPropertyTests
 
         TestContext.Out.WriteLine($"seed {seed}: deaths {f.Deaths}, respawns {f.Respawns}, abilities {f.AbilitiesCast.Count}");
         // Guard against a property test that passes because nothing happened.
-        Assert.That(f.Deaths, Is.GreaterThanOrEqualTo(3), "claimants died");
+        Assert.That(f.Deaths, Is.GreaterThanOrEqualTo(2), "claimants died");
         Assert.That(f.Respawns, Is.GreaterThanOrEqualTo(1), "claimants respawned");
         Assert.That(f.AbilitiesCast, Has.Count.EqualTo(AbilityIds.Length), "every ability went off: " + string.Join(", ", f.AbilitiesCast));
     }

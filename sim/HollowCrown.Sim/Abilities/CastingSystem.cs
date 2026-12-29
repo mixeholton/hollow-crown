@@ -9,7 +9,7 @@ namespace HollowCrown.Sim.Abilities
     /// moves it: <see cref="AbilityDefinition.NeedsFeet"/>), has the ability learned and off
     /// cooldown, and has the resource; after <see cref="HeldCast.WaitTicks"/>, or the end of a wind-up and as long
     /// again, it is dropped. Then it is the unit's order, and starts once in range. It winds up for the ability's cast
-    /// time (0 = this tick) and goes off: the cost is paid, the cooldown starts and the effects run in order. A wind-up
+    /// time (0 = this tick), walking on slowly if it may (<see cref="CastRules.WalksOn"/>), and goes off: the cost is paid, the cooldown starts and the effects run in order. A wind-up
     /// is cancelled, costing nothing, by Stop, crowd control, displacement, or the target dying. Cast or not, the unit
     /// goes on with what it did before, or was told to do since (<see cref="Unit.AfterCast"/>): an instant cast costs
     /// a walk no step and an attack no wind-up.
@@ -107,7 +107,7 @@ namespace HollowCrown.Sim.Abilities
                 Release(world, unit, order.Slot, ability, point, target, tick);
                 return;
             }
-            unit.Casting.Start(order.Slot, point, target?.Id ?? UnitId.None, windup);
+            unit.Casting.Start(order.Slot, unit.Position, point, target?.Id ?? UnitId.None, windup);
         }
 
         /// <summary>The other bodies are seen to do it with the one that casts, unless they are at something of their own.</summary>
@@ -142,8 +142,10 @@ namespace HollowCrown.Sim.Abilities
             cast.TicksLeft--;
             if (cast.TicksLeft > 0) return;
 
-            // A unit target is hit where it stands now; a ground point stays where it was aimed.
+            // A unit target is hit where it stands now, a ground point stays where it was aimed, and the rest goes with the caster.
             Vec2 point = target != null ? target.Position : cast.Point;
+            if (ability.Targeting.Type == TargetingType.Self) point = unit.Position;
+            else if (ability.Targeting.Type == TargetingType.Direction) point += unit.Position - cast.From;
             Release(world, unit, cast.Slot, ability, point, target, tick);
         }
 

@@ -11,7 +11,8 @@ namespace HollowCrown.Sim.Movement
     /// <summary>
     /// Carries out move orders (walk to a point and stop exactly on it), attack orders (walk toward the target until
     /// it is in attack range) and casts (walk until the aim is in range). Speed is the MoveSpeed stat less the
-    /// strongest slow; stunned, rooted and knocked-up units keep their order but do not walk. A dash or knockback in
+    /// strongest slow, and less again while a Claimant strikes or anyone casts on the way (<see cref="AutoAttack.MeleePace"/>,
+    /// <see cref="CastRules.WalkingPace"/>); stunned, rooted and knocked-up units keep their order but do not walk. A dash or knockback in
     /// progress replaces the unit's own movement for that tick; its order is kept and resumes afterwards.
     /// <para>
     /// With <see cref="World.Navigation"/> set, units walk planned paths around walls: a move plans once per
@@ -69,17 +70,13 @@ namespace HollowCrown.Sim.Movement
                 switch (unit.Order.Type)
                 {
                     case OrderType.Move:
-                        MoveToPoint(world, nav, unit);
-                        break;
                     case OrderType.Attack:
-                        ChaseIntoRange(world, nav, unit);
-                        break;
                     case OrderType.AttackMove:
-                        if (unit.Order.Target != UnitId.None) ChaseIntoRange(world, nav, unit);
-                        else MoveToPoint(world, nav, unit);
+                        unit.Order = Go(world, nav, unit, unit.Order, Pace(unit));
                         break;
                     case OrderType.Cast:
-                        WalkIntoCastRange(world, nav, unit);
+                        if (unit.Casting.IsActive) WalkOn(world, nav, unit);
+                        else WalkIntoCastRange(world, nav, unit);
                         break;
                     case OrderType.Claim:
                         WalkToCrown(world, nav, unit);
@@ -103,41 +100,52 @@ namespace HollowCrown.Sim.Movement
             if (!clear) unit.Displacement.Clear();
         }
 
-        private void MoveToPoint(World world, NavGrid? nav, Unit unit)
-        {
-            float step = unit.MoveSpeed(world.Tick) * StepSeconds;
-            if (step <= 0f) return;
-            Vec2 goal = unit.Order.Point;
+        /// <summary>How much of its speed it has for its order: less while it strikes at somebody.</summary>
+        private static float Pace(Unit unit) =>
+            !unit.AutoAttack.IsWindingUp || unit.Role != UnitRole.Claimant || !unit.Order.IsAttack ? 1f :
+            unit.AutoAttack.ProjectileSpeed > 0f ? AutoAttack.RangedPace : AutoAttack.MeleePace;
 
-            if (nav == null)
-            {
-                if (StepStraight(unit, goal, step))
-                {
-                    unit.Position = goal;
-                    unit.Order = UnitOrder.None;
-                }
-                return;
-            }
+        /// <summary>A step for a walk or an attack; what is left of the order after it.</summary>
+        private UnitOrder Go(World world, NavGrid? nav, Unit unit, UnitOrder order, float pace)
+        {
+            if (order.Type != OrderType.Attack && order.Target == UnitId.None) return MoveToPoint(world, nav, unit, order, pace);
+            ChaseIntoRange(world, nav, unit, order.Target, pace);
+            return order;
+        }
+
+        /// <summary>During a wind-up: on with what it did before or was told since, slowly, its eyes on what it aims at.</summary>
+        private void WalkOn(World world, NavGrid? nav, Unit unit)
+        {
+            UnitOrder after = unit.AfterCast;
+            if (after.Type != OrderType.Move && after.Type != OrderType.Attack && after.Type != OrderType.AttackMove) return;
+            AbilityDefinition? ability = unit.Abilities[unit.Casting.Slot].Definition;
+            if (ability == null || !CastRules.WalksOn(unit.Casting.Slot, ability)) return;
+            Vec2 facing = unit.Facing;
+            unit.AfterCast = Go(world, nav, unit, after, CastRules.WalkingPace);
+            unit.Facing = facing;
+        }
+
+        private UnitOrder MoveToPoint(World world, NavGrid? nav, Unit unit, UnitOrder order, float pace)
+        {
+            float step = unit.MoveSpeed(world.Tick) * pace * StepSeconds;
+            if (step <= 0f) return order;
+            Vec2 goal = order.Point;
+
+            if (nav == null) return StepStraight(unit, goal, step) ? UnitOrder.None : order;
 
             UnitPath path = unit.Path;
             bool planned = path.IsValid && path.Goal == goal && path.NavRevision == nav.Revision && path.HasCorner;
             if (!planned && !Plan(world, nav, unit, goal, 0))
-            {
-                unit.Order = UnitOrder.None; // nowhere to go
-                return;
-            }
+                return UnitOrder.None; // nowhere to go
 
-            if (WalkPath(unit, step) && path.IsComplete)
-            {
-                unit.Order = UnitOrder.None;
-                path.Clear();
-            }
+            if (!WalkPath(unit, step) || !path.IsComplete) return order;
+            path.Clear();
+            return UnitOrder.None;
         }
 
-        /// <summary>Walks toward a cast's aim until it is in the ability's range. Stands still during a wind-up.</summary>
+        /// <summary>Walks toward a cast's aim until it is in the ability's range.</summary>
         private void WalkIntoCastRange(World world, NavGrid? nav, Unit unit)
         {
-            if (unit.Casting.IsActive) return;
             UnitOrder order = unit.Order;
             AbilityDefinition? ability = unit.Abilities[order.Slot].Definition;
             if (ability == null) return;
@@ -161,14 +169,14 @@ namespace HollowCrown.Sim.Movement
 
         /// <summary>Walks toward an attack target until its edge is within attack range, never further, judged from where
         /// the target stood at the start of the tick.</summary>
-        private void ChaseIntoRange(World world, NavGrid? nav, Unit unit)
+        private void ChaseIntoRange(World world, NavGrid? nav, Unit unit, UnitId prey, float pace)
         {
-            if (!world.Units.TryGet(unit.Order.Target, out Unit? target)) return;
+            if (!world.Units.TryGet(prey, out Unit? target)) return;
 
             Vec2 targetAt = _startOfTick[target.Id.Index];
             float gap = Vec2.Distance(unit.Position, targetAt) - unit.Radius - target.Radius - unit.Stats.Get(StatId.AttackRange);
             if (gap <= 0f) return;
-            Approach(world, nav, unit, targetAt, Math.Min(unit.MoveSpeed(world.Tick) * StepSeconds, gap));
+            Approach(world, nav, unit, targetAt, Math.Min(unit.MoveSpeed(world.Tick) * pace * StepSeconds, gap));
         }
 
         /// <summary>

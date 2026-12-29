@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HollowCrown.Net;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Pathing;
@@ -16,7 +17,7 @@ namespace HollowCrown.Client
     /// replayed at the ticks they are expected to apply, each tick stepped as the server's movement system steps it:
     /// the same grid search, the same corners, the leftover distance carried round each one. A move order, an
     /// attack-move with no target yet, a stop and a recall are predicted, and a cast when the caller can say how long it
-    /// stands for it (<see cref="CastForecast"/>); a chase, a claim or any other cast depend on other
+    /// stands for it, or walks on slowly (<see cref="CastForecast"/>); a chase, a claim or any other cast depend on other
     /// units, so the Claimant is held where the snapshot put it (<see cref="Predicting"/> false). A dash or knockback,
     /// a stun or death hold it too, until a snapshot shows it free.
     /// <para>
@@ -86,6 +87,8 @@ namespace HollowCrown.Client
             public UnitOrder Order;
             /// <summary>Ticks it stands for a cast; 0 for any other order, and for a cast whose length is not known.</summary>
             public int Stands;
+            /// <summary>It does not quite stand: it goes on slowly.</summary>
+            public bool WalksOn;
             /// <summary>Another order of the same frame, for when that cast is over.</summary>
             public UnitOrder Then;
             public bool HasThen;
@@ -97,6 +100,8 @@ namespace HollowCrown.Client
         {
             public long Until;
             public UnitOrder After;
+            /// <summary>Slowly on with it already.</summary>
+            public bool WalksOn;
             public bool Active => Until > 0;
         }
 
@@ -160,8 +165,9 @@ namespace HollowCrown.Client
         /// server has already acknowledged or older than the newest one recorded.
         /// </summary>
         /// <param name="castStands">For a cast, how long the Claimant stands for it (<see cref="CastForecast.StandTicks"/>).
-        /// One it walks on through changes no order, so it is not recorded.</param>
-        public bool Issue(ushort sequence, long tick, in Command command, int castStands = CastForecast.Unknown)
+        /// One without a wind-up changes no order, so it is not recorded.</param>
+        /// <param name="walksOn">It goes on slowly meanwhile (<see cref="CastForecast.WalksOn"/>).</param>
+        public bool Issue(ushort sequence, long tick, in Command command, int castStands = CastForecast.Unknown, bool walksOn = false)
         {
             if (!ToOrder(in command, out UnitOrder order)) return false;
             if (order.Type == OrderType.Cast && castStands == 0) return false;
@@ -183,6 +189,7 @@ namespace HollowCrown.Client
                     if (newest.HasThen) newest.Then = Resumed(newest.Order);
                     newest.Order = order;
                     newest.Stands = stands;
+                    newest.WalksOn = walksOn;
                     newest.Route.Clear();
                     return true;
                 }
@@ -198,6 +205,7 @@ namespace HollowCrown.Client
             f.Tick = tick;
             f.Order = order;
             f.Stands = stands;
+            f.WalksOn = walksOn;
             f.HasThen = false;
             f.Route.Clear();
             return true;
@@ -257,12 +265,13 @@ namespace HollowCrown.Client
             _displaced = claimant.Displaced;
             _dead = dead;
 
-            if (dead || _displaced || !Walks(_baseOrder))
+            UnitOrder walk = _baseStand.Active ? _baseStand.After : _baseOrder;
+            if (dead || _displaced || !Walks(walk))
             {
                 _baseRoute.Clear(); // the server's route is gone, or is a chase's
                 return true;
             }
-            Vec2 goal = _baseOrder.Point;
+            Vec2 goal = walk.Point;
             int revision = _nav.Revision;
             // Reading the frame's slot is safe: nothing is written to it before the next Issue.
             if (applied != null && applied.Route.Valid && applied.Route.Goal == goal && applied.Route.Revision == revision)
@@ -309,23 +318,31 @@ namespace HollowCrown.Client
                     owner = f.Route;
                     appliedAt = t;
                 }
-                if (stand.Active)
+                bool standing = stand.Active && t < stand.Until;
+                if (stand.Active && !standing)
                 {
-                    if (t < stand.Until) continue;
                     _order = stand.After;
                     stand = default;
                     appliedAt = t;
                 }
+                if (standing && !stand.WalksOn) continue;
 
                 if (!_nav.IsOpen(Position))
                 {
                     if (_nav.TryNearestOpen(Position, out Vec2 open)) Position = open;
                     _walk.Clear();
                 }
-                if (!_canMove || !Walks(_order)) continue;
-                Step(t, t == appliedAt ? owner : null);
+                if (!_canMove || !Walks(standing ? stand.After : _order)) continue;
+                Route? keep = t == appliedAt ? owner : null;
+                if (standing)
+                {
+                    Vec2 facing = Facing; // its eyes stay on what it aims at
+                    Step(ref stand.After, CastRules.WalkingPace, t, keep);
+                    Facing = facing;
+                }
+                else Step(ref _order, 1f, t, keep);
             }
-            Predicting = stand.Active ? stand.Until < long.MaxValue : Predictable(_order);
+            Predicting = stand.Active ? stand.Until < long.MaxValue && (!stand.WalksOn || Predictable(stand.After)) : Predictable(_order);
         }
 
         /// <summary>
@@ -345,6 +362,7 @@ namespace HollowCrown.Client
             stand = default;
             if (f.Stands == 0) return;
             stand.Until = tick + f.Stands;
+            stand.WalksOn = f.WalksOn;
             stand.After = f.HasThen ? f.Then : Resumed(before);
         }
 
@@ -353,11 +371,11 @@ namespace HollowCrown.Client
             order.Type == OrderType.Move || order.Type == OrderType.Attack || order.Type == OrderType.AttackMove ? order : UnitOrder.None;
 
         /// <summary>One tick of a walk to the order's point, as <c>MovementSystem.MoveToPoint</c> takes it.</summary>
-        private void Step(long tick, Route? keep)
+        private void Step(ref UnitOrder order, float pace, long tick, Route? keep)
         {
-            float step = _speed * StepSeconds;
+            float step = _speed * pace * StepSeconds;
             if (step <= 0f) return;
-            Vec2 goal = _order.Point;
+            Vec2 goal = order.Point;
             int revision = _nav.Revision;
             bool planned = _walk.Valid && _walk.Goal == goal && _walk.Revision == revision && _walk.HasCorner;
             if (!planned)
@@ -373,7 +391,7 @@ namespace HollowCrown.Client
                 }
                 else
                 {
-                    _order = UnitOrder.None; // nowhere to go
+                    order = UnitOrder.None; // nowhere to go
                     _walk.Clear();
                     return;
                 }
@@ -381,7 +399,7 @@ namespace HollowCrown.Client
 
             if (Walk(step) && _walk.Complete)
             {
-                _order = UnitOrder.None;
+                order = UnitOrder.None;
                 _walk.Clear();
             }
         }
