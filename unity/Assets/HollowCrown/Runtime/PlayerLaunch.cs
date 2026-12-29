@@ -17,6 +17,8 @@ namespace HollowCrown.View
     public static class PlayerLaunch
     {
         private static LaunchOptions? _options;
+        /// <summary>The game's own files, on their way into the system's memory; null in the editor.</summary>
+        public static ReadAhead? Ahead { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Read()
@@ -35,6 +37,7 @@ namespace HollowCrown.View
                 Application.Quit(2);
                 return;
             }
+            Ahead = ReadAhead.Begin(Application.dataPath);
             string? reports = _options.Reports ?? (_options.IsCheck ? null : Path.Combine(Application.persistentDataPath, Reports.Name));
             if (reports != null) ErrorWatch.Begin(reports);
             if (Application.isBatchMode) return;

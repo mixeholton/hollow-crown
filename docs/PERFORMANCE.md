@@ -79,6 +79,19 @@ The scene's first frame is still long. It comes while the game loads, before any
 of the match in the baseline's reports was at least in part the measuring's own, which made its textures there; it now
 starts with the scene.
 
+## The first match after an install, mended on 29 December
+
+The first run of a fresh build had five frames of 13 to 30 ms in the first tenth of a second of the match, the second run
+none. In each of them a Claimant's model was made ready, and it waited for the disk: 5 to 27 ms for one model and its clips,
+against 1 to 3 once Windows has the file in its memory. It was not the shaders.
+
+Now the game reads its data files through, 61 MB, on a thread of its own from the moment it starts (`ReadAhead`), and keeps
+nothing of them. A model then takes 1 ms in the first run too, and the longest frame of the beginning was 7.5, 7.7 and 7.3 ms
+in the first runs of three fresh builds. A fourth, with trial code in it, had one frame of 100 ms that was not a model and
+has not been seen again. On a slow hard disk the reading may not be done before a match that begins at once.
+
+`--measure` names the slow frames of the beginning and what was made in them.
+
 ## When collecting memory is slow
 
 On 28 December collecting all memory at once took 8.4 to 11.1 ms in most runs, over its budget, and 2.2 in the others. On the

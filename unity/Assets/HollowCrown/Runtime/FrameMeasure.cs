@@ -50,6 +50,7 @@ namespace HollowCrown.View
         private FrameCosts _costs = null!; // of what was measured last, and each counter's average
         private readonly double[] _average = new double[Counters.Length];
         private int _cameras;
+        private string _slow = ""; // frames of what was measured last, and what was made in them
         private static readonly FramePart[] Scripts = { FramePart.Input, FramePart.Match, FramePart.Units, FramePart.World, FramePart.Motes, FramePart.Panel, FramePart.Sound };
         private static readonly FramePart[] MainThread = Scripts.Append(FramePart.Draw).Append(FramePart.Rest).ToArray();
 
@@ -82,6 +83,7 @@ namespace HollowCrown.View
                 }
                 if (runner.View != null) runner.View.Rig.Locked = true;
                 yield return measure.Frames("the beginning", BeginningSeconds);
+                string slow = measure._slow;
                 measure._budgets.Add("longest frame of the beginning", measure._costs.Whole(1), 1000.0 / 60, "ms");
                 yield return measure.Frames("the fight", FightSeconds);
                 measure.HoldFight();
@@ -90,6 +92,7 @@ namespace HollowCrown.View
                 yield return measure.Collect();
                 measure.Say("\n== docs/BLUEPRINT.md §4; times are what 99 of 100 frames stay within");
                 measure.Say("  " + measure._pauses);
+                if (slow.Length > 0) measure._text.Append("  slow frames of the beginning:\n").Append(slow);
                 measure._text.Append(measure._budgets.Report());
                 File.WriteAllText(options.Measure!, measure._text.ToString());
             }
@@ -133,7 +136,8 @@ namespace HollowCrown.View
             for (int i = 0; i < _recorders.Length; i++)
                 if (_recorders[i].Valid) Say(FormattableString.Invariant($"{Counters[i].Name}: {sums[i] / frames:0.0} a frame"));
             Say(FormattableString.Invariant($"{GC.CollectionCount(0) - collections} collections of memory"));
-            _text.Append(costs.Report()).Append(costs.Slowest(1000f / 144, Named)).Append(news);
+            _slow = costs.Slowest(1000f / 144, Named) + news;
+            _text.Append(costs.Report()).Append(_slow);
         }
 
         private void HoldFight()
