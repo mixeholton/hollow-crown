@@ -60,6 +60,11 @@ namespace HollowCrown.Client
             ["claimant.mabel"] = ("Lights a candle for a friend that mends more the longer it burns.", "Strike that friend: any Claimant's blow puts it out."),
             ["claimant.ursel"] = ("Cooks with fire, fat and salt: any two of them make a dish, and each of the six does something else.", "She needs two presses for each: be on her before she has put them together."),
             ["claimant.sidony"] = ("Paints likenesses that nobody can tell from her, and is any of them when she likes.", "Slow her or burn her: that shows on her alone. A likeness breaks at half her health."),
+            ["claimant.ingram"] = ("The longer he holds his ground, the less enemies hurt him, and he hauls them to where he stands.", "Throw him off his post, or fight somewhere else."),
+            ["claimant.tibb"] = ("Each time he strikes somebody else than the last, his abilities are ready sooner.", "Meet him alone, away from the Levies."),
+            ["claimant.gerta"] = ("Melts copper, tin and lead: any two of them make a metal that does something else.", "She needs two presses for each, and bronze takes a moment to pour: step out of its line."),
+            ["claimant.alard"] = ("His tide turns every six seconds: at the flood he reaches further, at the ebb he strikes quicker.", "See over him which it is, and go in at the ebb."),
+            ["claimant.barnaby"] = ("Takes a friend along when he crosses, and in the end everyone who is near.", "Hold the friend: whoever cannot move stays behind."),
             ["claimant.odo"] = ("A giant and a dwarf at the two ends of one saw: whatever stands between them is cut.", "Do not stand between them, and strike Fen: he has less health, and if one falls both do."),
         };
 

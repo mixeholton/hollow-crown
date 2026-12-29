@@ -90,6 +90,19 @@ namespace HollowCrown.Sim.Claimants
                     d.Roll = new Units.Rolling(passive.RequireFloat("most"), passive.RequireFloat("perMetre"), passive.RequireFloat("speed"));
                     if (!(d.Roll.Most > 0f) || !(d.Roll.PerMetre > 0f) || d.Roll.Speed < 0f) passive.Error("most and perMetre must be positive and speed not negative");
                     break;
+                case "Post":
+                    d.Post = new Units.Posting(passive.OptionalInt("most", 0), SimInfo.SecondsToTicks(passive.RequireFloat("every")), passive.RequireFloat("each"), passive.RequireFloat("within"));
+                    if (d.Post.Most < 1 || d.Post.EveryTicks < 1 || !(d.Post.Each > 0f) || !(d.Post.Within > 0f) || d.Post.Most * d.Post.Each >= 1f)
+                        passive.Error("most must be a whole number from 1, every, each and within positive, and most times each below 1");
+                    break;
+                case "Round":
+                    d.RoundTicks = SimInfo.SecondsToTicks(passive.RequireFloat("sooner"));
+                    if (d.RoundTicks < 1) passive.Error("sooner must be positive");
+                    break;
+                case "Tide":
+                    d.Tide = new Units.Tides(SimInfo.SecondsToTicks(passive.RequireFloat("seconds")), passive.RequireFloat("range"), passive.RequireFloat("speed"), passive.RequireFloat("perLevel"));
+                    if (d.Tide.Ticks < 1 || !(d.Tide.Range > 0f) || !(d.Tide.Speed > 0f) || d.Tide.PerLevel < 0f) passive.Error("seconds, range and speed must be positive and perLevel not negative");
+                    break;
                 case "Snares":
                     AbilityDefinition? caught = ReadAbility(passive, "caught", abilities);
                     float held = passive.RequireFloat("held");
@@ -101,7 +114,7 @@ namespace HollowCrown.Sim.Claimants
                     if (!(d.Backs > 0f)) passive.Error("share must be positive");
                     break;
                 default:
-                    passive.Error($"unknown passive '{type}' (known: Sentence, Tether, Peal, LongShot, Hide, Leech, Blows, Plates, Edge, Heat, Graves, Talons, Cask, Spring, Bread, Pelts, Usury, Roll, Snares, Backs)");
+                    passive.Error($"unknown passive '{type}' (known: Sentence, Tether, Peal, LongShot, Hide, Leech, Blows, Plates, Edge, Heat, Graves, Talons, Cask, Spring, Bread, Pelts, Usury, Roll, Post, Round, Tide, Snares, Backs)");
                     break;
             }
             passive.ReportUnknownProperties();

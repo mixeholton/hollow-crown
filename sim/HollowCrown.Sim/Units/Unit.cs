@@ -164,6 +164,11 @@ namespace HollowCrown.Sim.Units
         /// <summary>The way Hugh has gathered; no rule for everyone else.</summary>
         public RollState Roll { get; } = new RollState();
 
+        /// <summary>Ingram's watch, Tibb's round and Alard's tide; no rule for everyone else.</summary>
+        public PostState Post { get; } = new PostState();
+        public RoundState Round { get; } = new RoundState();
+        public TideState Tide { get; } = new TideState();
+
         /// <summary>Mabel's candle on this unit.</summary>
         public TaperState Taper { get; } = new TaperState();
 
@@ -484,6 +489,9 @@ namespace HollowCrown.Sim.Units
             LentOut = 0f;
             LeansRight = false;
             Roll.Clear();
+            Post.Clear();
+            Round.Clear();
+            Tide.Clear();
             Taper.Clear();
             Snares = null;
             Backs = 0f;
@@ -541,6 +549,7 @@ namespace HollowCrown.Sim.Units
             Debt.Clear();
             LeansRight = false;
             Roll.Rest();
+            Round.Rest();
             Taper.Clear();
             Thread.Clear();
             Swarm.Clear();

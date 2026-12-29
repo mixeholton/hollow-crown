@@ -33,6 +33,9 @@ namespace HollowCrown.Client
             if (c.Pelts != null) return c.Pelts[Sim.Units.Pelt.Wolf].Id;
             if (c.Usury.IsAny) return "trait.loan";
             if (c.Roll.IsAny) return "trait.roll";
+            if (c.Post.IsAny) return "trait.post";
+            if (c.RoundTicks > 0) return "trait.round";
+            if (c.Tide.IsAny) return "trait.tide";
             if (c.Snares != null) return c.Snares.Caught.Id;
             if (c.Backs > 0f) return "trait.backs";
             if (c.Blows != null)

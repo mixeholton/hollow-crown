@@ -1047,6 +1047,21 @@ def jingle(rg, n=5):
     return mix(*[(0.04 * i + rg.uniform(0, 0.02), rg.uniform(0.4, 0.9), rung(rg, rg.uniform(4200, 6400), 0.35, (1, 1.34, 2.1), 0.1, 0.4)) for i in range(n)])
 
 
+def paper(rg, seconds=0.25):
+    """Sheets that are turned over in a hurry."""
+    return mix((0, 1, noise(rg, seconds, 1600, 9000) * curve(seconds, (0, 0), (seconds * 0.15, 1), (seconds * 0.4, 0.2), (seconds * 0.6, 0.8), (seconds, 0))), (0, 0.6, grains(rg, seconds, 120, tick(rg, 3600, 0.004), curve(seconds, (0, 1), (seconds, 0)))))
+
+
+def wave(rg, seconds=0.8):
+    """It draws back over the shingle, comes up and runs out."""
+    return mix((0, 1, sweep(rg, seconds, 260, 1500, 1.1, curve(seconds, (0, 0.1), (seconds * 0.45, 1), (seconds, 0)))), (0, 0.8, noise(rg, seconds, 60, 420) * curve(seconds, (0, 0.2), (seconds * 0.5, 1), (seconds, 0))))
+
+
+def creak(rg):
+    """Boards that take a weight."""
+    return mix(*[(0.018 * i + 0.0009 * i * i, 0.4 + 0.05 * i, wood(rg, 300 + 14 * i, 0.03)) for i in range(12)], (0, 0.4, scrape(rg, 0.3, 380)))
+
+
 @sound("cast.hugh", 2, -21)
 def _(rg): return mix((0, 0.8, wood(rg, 230, 0.06)), (0.04, 0.4, cloth(rg, 0.2)))
 @sound("cast.nell", 2, -23)
@@ -1155,6 +1170,77 @@ def _(rg): return mix((0, 0.8, breath(rg, 0.18, True)), (0.14, 0.6, bell(rg, D5,
 def _(rg): return mix(*[(0.05 * i, 0.8, wood(rg, 300 + 45 * i, 0.07)) for i in range(4)], (0.1, 1.2, splash(rg, 0.6)), (0.1, 1.1, thud(rg, 62, 0.5, 0.5)), (0.08, 0.7, slash(rg, 380, 0.4)), (0.2, 0.9, chord(rg, lambda r, f, s: hum(r, f, s, 0.3, 1.0, 5), (D4, A4, D5), 0.12, 1.7)), (0.25, 0.5, cloth(rg, 0.35)))
 @sound("cast.sidony", 2, -23)
 def _(rg): return mix((0, 0.8, cloth(rg, 0.18)), (0.03, 0.6, wood(rg, rg.uniform(620, 720), 0.03)))
+
+# ---------------------------------------------------------------- Ingram, the Night Watchman: a staff, an iron fork, the rattle and the hour bell
+
+@ability("ingram.long_staff")
+def _(rg): return mix((0, 0.8, slash(rg, 380, 0.26)), (0.13, 1.1, wood(rg, 190, 0.09)), (0.13, 0.9, thud(rg, 84, 0.25, 0.5)))
+@ability("ingram.man_catcher")
+def _(rg): return mix((0, 0.8, slash(rg, 620, 0.22)), (0.06, 0.7, scrape(rg, 0.2, 700)), (0.2, 1, clunk(rg, 210)), (0.21, 0.7, steel(rg, 1250, 0.3)), (0.24, 0.4, links(rg, 3, 0.05)))
+@ability("ingram.stand_fast", loud=-17)
+def _(rg): return mix((0, 0.9, thud(rg, 78, 0.25, 0.7)), (0.13, 1.1, thud(rg, 66, 0.35, 0.7)), (0.13, 0.7, wood(rg, 150, 0.08)), (0.16, 0.6, bell(rg, A3, 1.0, 0.3)))
+@ability("ingram.nobody_passes", loud=-12, wet=0.4, hall=1.9)
+def _(rg): return mix((0, 0.9, ratchet(rg, 14, 0.036)), (0.3, 1.3, thud(rg, 50, 0.8, 0.8)), (0.3, 0.9, clunk(rg, 120)), (0.32, 1, bell(rg, D3, 2.6, 0.4)), (0.6, 0.8, bell(rg, D3, 2.2, 0.4)), (0.34, 0.5, keys(rg, 5)))
+@sound("cast.ingram", 2, -22)
+def _(rg): return ratchet(rg, 6, 0.03)
+
+# ---------------------------------------------------------------- Tibb, the Letter Carrier: leather, paper, quick feet, a post horn
+
+@ability("tibb.satchel")
+def _(rg): return mix((0, 0.9, slash(rg, 560, 0.24)), (0.08, 0.7, cloth(rg, 0.2)), (0.12, 1, thud(rg, 120, 0.18, 0.4)), (0.15, 0.6, paper(rg, 0.3)))
+@ability("tibb.bad_news")
+def _(rg): return mix((0, 1, paper(rg, 0.18)), (0.02, 0.8, slash(rg, 1500, 0.2)), (0.12, 0.7, seal(rg)))
+@ability("tibb.short_cut", loud=-18)
+def _(rg): return mix((0, 0.9, leaves(rg, 0.35)), (0.02, 1, feet(rg, 0.4)), (0.05, 0.5, slash(rg, 1100, 0.2)))
+@ability("tibb.the_last_post", loud=-12, wet=0.4, hall=1.9)
+def _(rg): return mix((0, 1, pipe(rg, D4, 0.16, 0.02)), (0.14, 1, pipe(rg, A4, 0.16, 0.02)), (0.28, 1.1, pipe(rg, D5, 0.7, 0.03)), (0.2, 0.9, slash(rg, 480, 0.35)), (0.24, 1, feet(rg, 0.6)), (0.3, 0.9, thud(rg, 72, 0.4, 0.5)), (0.3, 0.7, paper(rg, 0.6)))
+@sound("cast.tibb", 2, -23)
+def _(rg): return mix((0, 0.8, paper(rg, 0.16)), (0.03, 0.5, cloth(rg, 0.16)))
+
+# ---------------------------------------------------------------- Gerta, the Founder: metal that runs, and each kind's own ring as it sets
+
+@ability("gerta.copper")
+def _(rg): return mix((0, 0.9, flame(rg, 0.4, 650, curve(0.4, (0, 0), (0.05, 1), (0.4, 0)))), (0.05, 0.8, splash(rg, 0.25)), (0.12, 0.8, steel(rg, 760, 0.4)), (0.14, 0.6, hiss(rg, 0.4)))
+@ability("gerta.tin")
+def _(rg): return mix((0, 0.6, splash(rg, 0.18)), *[(0.1 + 0.07 * i, 0.7, rung(rg, 2300 + 260 * i, 0.3, STEEL, 0.08)) for i in range(4)], (0.36, 0.8, crackle(rg, 0.2)), (0.4, 0.6, thud(rg, 130, 0.14, 0.3)))
+@ability("gerta.lead")
+def _(rg): return mix((0, 0.6, slash(rg, 300, 0.22)), (0.1, 1.3, thud(rg, 60, 0.4, 0.4)), (0.1, 0.9, rung(rg, 260, 0.2, (1, 1.6), 0.04)), (0.13, 0.4, scrape(rg, 0.25, 220)))
+@ability("gerta.bronze", loud=-14, wet=0.35, hall=1.7)
+def _(rg): return mix((0, 0.7, splash(rg, 0.2)), (0.05, 0.6, flame(rg, 0.3, 500)), (0.3, 1.2, bell(rg, D4, 2.0, 0.2)), (0.3, 0.8, bell(rg, D3, 1.8, 0.3)), (0.3, 0.8, thud(rg, 80, 0.25, 0.5)))
+@ability("gerta.pot_metal")
+def _(rg): return mix((0, 1, shards(rg, 0.35)), (0.02, 0.7, crackle(rg, 0.2)), *[(0.05 + 0.03 * i, 0.6, steel(rg, 1300 + 420 * i, 0.12)) for i in range(5)], (0, 0.7, thud(rg, 95, 0.2, 0.5)))
+@ability("gerta.pewter", loud=-18, wet=0.25, hall=1.2)
+def _(rg): return mix((0, 0.8, pan(rg, 520, 0.4)), (0.04, 0.5, splash(rg, 0.2)), (0.1, 0.8, hum(rg, A3, 1.0, 0.15, 0.6, 3)))
+@ability("gerta.break_the_mould", loud=-11, wet=0.35, hall=1.8)
+def _(rg): return mix((0, 0.8, anvil(rg, 1300, 0.4)), (0.67, 1, shards(rg, 0.6)), (0.7, 1.5, thud(rg, 46, 0.9, 0.8)), (0.72, 1.3, flame(rg, 1.3, 420, curve(1.3, (0, 0), (0.06, 1), (0.4, 0.6), (1.3, 0)))), (0.78, 0.8, splash(rg, 0.7)), (0.92, 0.7, hiss(rg, 0.9)))
+@sound("cast.gerta", 2, -22)
+def _(rg): return mix((0, 0.7, clunk(rg, rg.uniform(240, 280))), (0.03, 0.6, bubbles(rg, 0.25, 180)))
+
+# ---------------------------------------------------------------- Alard, the Fisherman: a line, a net, and the sea that is not there
+
+@ability("alard.cast_net")
+def _(rg): return mix((0, 0.8, cloth(rg, 0.35)), (0.02, 0.7, slash(rg, 420, 0.35)), (0.44, 1, splash(rg, 0.3)), *[(0.45 + 0.03 * i, 0.6, thud(rg, 150 - 8 * i, 0.1, 0.3)) for i in range(4)])
+@ability("alard.turn_of_the_tide", loud=-18, wet=0.35, hall=1.6)
+def _(rg): return mix((0, 1, wave(rg, 0.8)), (0.1, 0.6, hum(rg, D4, 0.9, 0.3, 0.5, 3)))
+@ability("alard.wade", loud=-18)
+def _(rg): return mix((0, 1, splash(rg, 0.3)), (0.13, 0.9, splash(rg, 0.3)), (0.02, 0.6, bubbles(rg, 0.4, 340)), (0.05, 0.4, cloth(rg, 0.25)))
+@ability("alard.spring_tide", loud=-10, wet=0.4, hall=2.0)
+def _(rg): return mix((0, 1.2, wave(rg, 1.8)), (0.35, 1.2, thud(rg, 44, 0.9, 0.6)), (0.4, 1, splash(rg, 0.9)), (0.1, 0.6, cry(rg, 0.5)), (0.3, 0.6, chord(rg, lambda r, f, s: hum(r, f, s, 0.4, 1.0, 5), (D3, A3), 0.1, 1.8)))
+@sound("cast.alard", 2, -23)
+def _(rg): return mix((0, 0.8, ratchet(rg, 5, 0.026)), (0.02, 0.4, cloth(rg, 0.18)))
+
+# ---------------------------------------------------------------- Barnaby, the Ferryman: a boat's boards, a pole, and water under them
+
+@ability("barnaby.bow_wave")
+def _(rg): return mix((0, 0.8, slash(rg, 340, 0.26)), (0.05, 1, wave(rg, 0.5)), (0.1, 0.9, splash(rg, 0.4)))
+@ability("barnaby.ferry_over", loud=-17)
+def _(rg): return mix((0, 0.9, creak(rg)), (0.06, 0.8, wave(rg, 0.6)), (0.1, 0.7, wood(rg, 160, 0.09)), (0.32, 0.6, thud(rg, 90, 0.2, 0.4)))
+@ability("barnaby.oilskin", loud=-19)
+def _(rg): return mix((0, 1, cloth(rg, 0.35)), (0.1, 0.8, grains(rg, 0.4, 70, tick(rg, 1900, 0.006), curve(0.4, (0, 1), (0.4, 0.2)))), (0.08, 0.5, hum(rg, A3, 0.7, 0.1, 0.5, 3)))
+@ability("barnaby.everyone_aboard", loud=-11, wet=0.35, hall=1.8)
+def _(rg): return mix((0, 1, bell(rg, A3, 1.4, 0.2)), (0.2, 0.9, bell(rg, A3, 1.4, 0.2)), (0.1, 0.9, creak(rg)), (0.32, 1.2, wave(rg, 1.4)), (0.36, 1, thud(rg, 54, 0.6, 0.6)), (0.42, 0.8, splash(rg, 0.8)), (0.6, 0.7, creak(rg)))
+@sound("cast.barnaby", 2, -23)
+def _(rg): return mix((0, 0.8, creak(rg)[:9000]), (0.04, 0.5, bubbles(rg, 0.2, 300)))
 
 # ---------------------------------------------------------------- what comes of itself: a third blow, an arrow's head, a skin put on
 

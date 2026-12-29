@@ -325,6 +325,7 @@ namespace HollowCrown.Client
                 case DeployEffect e:
                     return $"sets your ballista up in {Plain(e.SetupSeconds, "lasts", " s")}: +{Plain(e.Range, "reach", " m")} attack range and +{Share(e.Damage, "attack damage")} attack damage, but you cannot walk. " +
                            $"Cast again to pack it up in {Plain(e.PackSeconds, "lasts", " s")}";
+                case IEffect e when OfTheNinth(e) is { Length: > 0 } words: return words;
                 default: throw new NotSupportedException($"no words for {effect.GetType().Name} (AbilityText)");
             }
         }

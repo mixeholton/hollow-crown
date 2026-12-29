@@ -354,9 +354,10 @@ public class UnitClipsTests
         {
             var who = Bodies().First(b => b.Id == id).Who;
             var abilities = who.Abilities;
-            // What two keys make borrows a movement: Q's, E's and W's in turn.
+            // What two keys make borrows a movement: Q's, E's and W's in turn. Its wind-up is drawn out to the ability's, but not beyond twice as long.
             for (int pair = 0; pair < who.Pairs.Length; pair++)
-                Assert.That(set[new[] { Clip.Q, Clip.E, Clip.W }[pair]].Blow, Is.EqualTo(who.Pairs[pair].CastTime).Within(0.6f / 30f), $"{id}, pair {pair}");
+                if (who.Pairs[pair].CastTime > 0f)
+                    Assert.That(set[new[] { Clip.Q, Clip.E, Clip.W }[pair]].Blow, Is.InRange(who.Pairs[pair].CastTime / 2f, who.Pairs[pair].CastTime * 1.5f), $"{id}, pair {pair}");
             for (int slot = 0; slot < 4; slot++)
                 Assert.That(set[Clip.Q + (byte)slot].Blow, Is.EqualTo(abilities[slot].CastTime).Within(0.6f / 30f), $"{id} {Clip.Q + (byte)slot}");
             Assert.That(set[Clip.Attack].Blow, Is.GreaterThan(0f), id);

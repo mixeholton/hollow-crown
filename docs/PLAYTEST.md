@@ -3,7 +3,7 @@
 ## Start
 
 Double-click **`play.cmd`** in this folder's root. The first time, and after every change, it builds the game first (two to
-four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all fifty-three stand there by role. Type to search
+four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all fifty-eight stand there by role. Type to search
 (a name, "healer", "giant"), or click what to sort and ask by over the pictures; one to three squares on a picture say how hard they are.
 Click one to read what only they do, what an enemy does about it, and what their four abilities are; the large button
 starts the match with them, and easy bots, drawn from all of them, take the other nine seats.
@@ -14,7 +14,7 @@ starts the match with them, and easy bots, drawn from all of them, take the othe
 | `play.cmd --two` | two windows, one on each side; you choose in both before the match begins |
 | `play.cmd vesper` | straight into the match as her, without choosing; the other nine are then always the same |
 | `play.cmd ilse` | another Claimant: brakka, mordaunt, vesper, ilse, sorrel (one side); grael, kesh, quill, rook, wren (the other). Your own side is always blue |
-| `play.cmd nell` | any of the fifty-three, by first name: the list is below. Who is not in the standard ten takes the seat of their role |
+| `play.cmd nell` | any of the fifty-eight, by first name: the list is below. Who is not in the standard ten takes the seat of their role |
 | `play.cmd --bots medium` | better bots: `easy`, `medium`, `hard` |
 | `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
 | `play.cmd --practice` | alone against dummies, to try somebody: any level, gold and no cooldowns for the asking. `play.cmd --practice vesper` goes straight in |
@@ -77,15 +77,15 @@ one. The buttons are over your own panel, and these keys do the same:
 
 A match from before a change to the Claimants' or the map's numbers stays in the list but can no longer be shown.
 
-## The fifty-three
+## The fifty-eight
 
 | Role | Names |
 |---|---|
-| Solo lane | brakka, grael, tobias, bram, wat, hob, osric, cuthbert, godwin, hugh, odo |
-| Hunter | kesh, mordaunt, linnet, maud, corvin, rolf, wilmot, dunstan, hedda, nell |
-| Middle | quill, vesper, ysolt, aldous, lambert, emeric, isolde, cecily, griselda, pell, ursel |
-| Carry | ilse, rook, gawen, lenore, piers, rafe, fulk, tamsin, ambrose, osmund, sidony |
-| Support | sorrel, wren, blaise, perrin, edith, joan, agnes, beatrice, gisela, mabel |
+| Solo lane | brakka, grael, tobias, bram, wat, hob, osric, cuthbert, godwin, hugh, odo, ingram |
+| Hunter | kesh, mordaunt, linnet, maud, corvin, rolf, wilmot, dunstan, hedda, nell, tibb |
+| Middle | quill, vesper, ysolt, aldous, lambert, emeric, isolde, cecily, griselda, pell, ursel, gerta |
+| Carry | ilse, rook, gawen, lenore, piers, rafe, fulk, tamsin, ambrose, osmund, sidony, alard |
+| Support | sorrel, wren, blaise, perrin, edith, joan, agnes, beatrice, gisela, mabel, barnaby |
 
 No time for all? These nine use most of the words you asked for:
 
@@ -101,6 +101,10 @@ No time for all? These nine use most of the words you asked for:
 | `play.cmd nell` | wires the enemy does not see; whoever is caught is hit harder |
 | `play.cmd hedda` | kill a beast, put its skin on (W): wolf, golem, raven and boar each do something else |
 
+**The newest five**: `ingram`, a giant who gets harder to hurt the longer he holds his ground; `tibb`, a hare whose abilities come
+back sooner when he strikes one after the other; `gerta`, a dwarf who mixes three metals with two keys, as Ursel does her dishes; `alard`,
+a heron who by turns reaches further and strikes quicker, and can turn it himself (W); `barnaby`, an otter who takes a friend along when he crosses (W).
+
 The rest of the match is bots of the first ten. All of them have their finished models and moves of their own.
 
 ## Keys
@@ -111,7 +115,7 @@ The rest of the match is bots of the first ten. All of them have their finished 
 | Q W E R | aim an ability, then the **left mouse button** casts it there; right button calls it off. Drawn on the ground while you aim: the thin ring is how far it reaches, the filled shape what it hits. White: it goes off. Orange: too far, you walk there first. Grey: not now |
 | D, F | set down a Watch Candle (sight) or a Rusty Shackle (a hidden trap); buy them in the shop first |
 | 1, 2 | the two **spells** you chose in the shop, aimed and cast like an ability. The Servant's Door reaches the whole map: press its key, then click on the **minimap** |
-| mouse on a picture of your panel | what it does, in words. The small one on your level's ring is what your Claimant can **by nature**, without a key: 24 of the 53 have such a thing |
+| mouse on a picture of your panel | what it does, in words. The small one on your level's ring is what your Claimant can **by nature**, without a key: 28 of the 58 have such a thing |
 | Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
 | A, then left button | walk there and attack what you meet |
 | Right button on a Levy of **your own** whose bar has a white rim | deny it: the enemy gets no gold for it and half the experience. A, then left button, does it from half its health down |

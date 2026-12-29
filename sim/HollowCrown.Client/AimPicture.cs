@@ -82,6 +82,9 @@ namespace HollowCrown.Client
                         p.Centre = far <= p.Reach ? ground : self + way * p.Reach;
                         p.Circle(body);
                         break;
+                    case FerryEffect e: // what it strikes on its way is wider than the boat
+                        if (!(p.BarWidth > 0f)) p.Bar(self, self + way * e.Distance.At(rank), 2f * body, true);
+                        break;
                     case DashEffect e:
                         // Beyond its reach the Claimant walks there first: then it starts from the edge of it.
                         Vec2 start = p.State == AimState.TooFar ? ground - way * targeting.Range : self;

@@ -1556,6 +1556,17 @@ In this order, because each step carries the next:
 7. *The rest, in groups of five*, one of each role, as with the forty: kit, tests, bot matches until none wins far more than
    half, model, clips, sounds.
 
+**Group 9** (2026-12-29; with all five in each of 144 bot matches they won 45 to 52 %). The first three of a new race, the *Beastfolk*: out of the
+margins of old books, where hares carry letters and otters keep a ferry. Nobody drew them for long, so they are hollow too.
+
+| Claimant | Role | Signature mechanic |
+|---|---|---|
+| **Ingram, the Night Watchman** | Solo tank, a giant, easy | Every 0.8 s he holds his ground, within 2 m, is a watch kept, and each takes 4 % off whatever enemies do to him, five at most (`Units/PostState`). His man-catcher brings the first it meets to him, Stand Fast gives him every watch at once, and Nobody Passes roots all round him. Counter-play is to throw him off his post, or to fight somewhere else. |
+| **Tibb, the Letter Carrier** | Jungle fighter, a hare, medium | A blow on somebody else than the last, or after four seconds, brings his three basic abilities 0.8 s nearer (`Units/RoundState`). His satchel strikes all round, a black-edged letter slows from afar, and after The Last Post every blow counts. Counter-play is to meet him alone. |
+| **Gerta, the Founder** | Mid mage, a dwarf, hard | Two keys: Q is copper, W is tin, E is lead. Copper and tin make bronze, a stroke of the bell that stuns along a line; copper and lead make pot metal, that flies apart in five; tin and lead make pewter, a shield for herself. Her broken mould throws up and goes on burning. Counter-play: bronze takes a third of a second to pour, along a line. |
+| **Alard, the Fisherman** | Ranged carry, a heron, medium | His tide turns every six seconds: at the flood he reaches 1.25 m further, at the ebb he strikes quicker (`Units/TideState`). He may turn it himself, casts a net that roots, and the Spring Tide is a wide wave and both tides at once. Counter-play: the tide is shown over him; go in at the ebb. |
+| **Barnaby, the Ferryman** | Support, an otter, medium | Takes the nearest friend along when he crosses, 5 m, both shielded; one who is rooted or casting stays (`FerryEffect`). A bow wave slows, an oilskin shields, and at last everyone near is aboard for 8 m. Counter-play: hold the friend, and he crosses alone. |
+
 ### Earlier name candidates (kept for the record)
 
 Spireborn (dropped: "Spire" is strongly tied to *Slay the Spire*; *Spirebound* exists), Lanternfall, Sundergrove,

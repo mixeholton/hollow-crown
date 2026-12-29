@@ -135,6 +135,15 @@ public class AimPictureTests
     }
 
     /// <summary>The wall stands on the bar: its corners are the bar's.</summary>
+    /// <summary>The boat is as wide as the ferryman; what it strikes with everybody aboard is wider, and that counts.</summary>
+    [TestCase(1, 1f)]
+    [TestCase(3, 3f)]
+    public void Barnabys_crossing_is_as_wide_as_what_it_strikes(int slot, float width)
+    {
+        AimPicture p = AimPicture.At(Content.Claimants.Get("claimant.barnaby").Abilities[slot], 1, Here, 0.5f, Here + new Vec2(4, 0));
+        Assert.That(p.BarWidth, Is.EqualTo(width).Within(1e-4f));
+    }
+
     [TestCase("claimant.brakka", 2, 1)]
     [TestCase("claimant.brakka", 2, 5)]
     [TestCase("claimant.brakka", 3, 3)]

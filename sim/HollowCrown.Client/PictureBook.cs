@@ -255,6 +255,34 @@ namespace HollowCrown.Client
             ["gisela.on_the_house"] = "own M8 40 L40 32 L48 84 L18 92 Z|own M92 40 L60 32 L52 84 L82 92 Z|own6 M10 52 Q-6 56 0 72 Q4 82 16 80|own6 M90 52 Q106 56 100 72 Q96 82 84 80|pale O 16 34 9|pale O 32 28 9|pale O 68 28 9|pale O 84 34 9|fire @burst 50 14 34 0",
             ["gisela.leans_left"] = "own M4 40 L36 10 L36 30 Q92 30 92 92 L72 92 Q72 52 36 52 L36 70 Z|pale4 M14 40 L30 25|pale4 M42 37 Q78 38 84 74",
             ["gisela.leans_right"] = "own M96 40 L64 10 L64 30 Q8 30 8 92 L28 92 Q28 52 64 52 L64 70 Z|pale4 M86 40 L70 25|pale4 M58 37 Q22 38 16 74",
+            // Ingram, the Night Watchman
+            ["ingram.long_staff"] = "own7 M10 90 L84 16|deep @burst 84 16 40 0|pale6 M20 80 L30 70|pale4 M50 84 Q82 76 88 46",
+            ["ingram.man_catcher"] = "deep7 M50 98 L50 58|own7 M50 58 Q14 50 22 16|own7 M50 58 Q86 50 78 16|own M22 16 L36 24 L24 32 Z|own M78 16 L64 24 L76 32 Z|pale @cloak 50 30 40 0|fire @chevron 50 82 30 180",
+            ["ingram.stand_fast"] = "own @boot 32 56 66 0|own @boot 70 56 66 0|deep M4 86 L96 86 L96 96 L4 96 Z|pale5 M10 20 L42 20|pale5 M58 20 L90 20|fire4 M4 76 L4 40|fire4 M96 76 L96 40",
+            ["ingram.nobody_passes"] = "deep M8 20 L22 20 L22 96 L8 96 Z|deep M78 20 L92 20 L92 96 L78 96 Z|own M2 44 L98 44 L98 58 L2 58 Z|own M2 70 L98 70 L98 84 L2 84 Z|fire @flame 50 22 44 0|pale4 M22 51 L78 51",
+            // Tibb, the Letter Carrier
+            ["tibb.satchel"] = "own6 M20 44 Q34 0 82 6|own M12 42 L74 42 L80 92 L8 92 Z|deep M12 42 L74 42 L70 66 L16 66 Z|pale O 43 66 6|pale4 M86 30 Q98 52 88 76",
+            ["tibb.bad_news"] = "pale M8 24 L92 24 L92 80 L8 80 Z|dark5 M8 24 L92 24 L92 80 L8 80 L8 24|deep4 M10 26 L50 56 L90 26|own O 50 58 12|dark @drop 50 58 14 0",
+            ["tibb.short_cut"] = "deep @leaf 20 66 60 -20|deep @leaf 50 70 60 0|deep @leaf 80 66 60 20|own4 M4 60 Q50 -20 92 48|own M96 58 L78 46 L96 36 Z|pale @foot 40 22 26 70",
+            ["tibb.the_last_post"] = "own M8 44 L56 36 Q74 32 92 12 L92 78 Q74 58 56 54 L8 48 Z|deep5 O 40 62 15|pale4 M84 24 L84 66|fire4 M96 30 L100 24|fire4 M96 60 L100 66|fire3 M14 26 L30 22|fire3 M14 72 L24 80",
+            // Gerta, the Founder
+            ["gerta.copper"] = "own @drop 40 60 76 -30|pale @drop 40 64 34 -30|fire @drop 76 24 34 -30|fire O 84 58 5|fire O 60 88 4",
+            ["gerta.tin"] = "own M8 66 L26 42 L74 42 L92 66 L82 84 L18 84 Z|pale M26 42 L74 42 L82 54 L18 54 Z|deep4 M30 30 L22 14|deep4 M50 28 L50 8|deep4 M70 30 L78 14",
+            ["gerta.lead"] = "deep5 M50 2 L50 24|own M36 24 L64 24 L82 90 L18 90 Z|deep M22 74 L78 74 L82 90 L18 90 Z|pale4 M42 34 L34 66|deep5 O 50 14 8",
+            ["gerta.bronze"] = "own @bell 42 46 82 -16|deep @bell 42 52 40 -16|pale5 M80 24 Q92 44 84 70|pale4 M92 14 Q104 44 96 80|fire @star 24 18 24 0",
+            ["gerta.pot_metal"] = "own M44 86 L56 86 L62 60 L38 60 Z|deep M8 38 L24 30 L30 48 Z|own M28 16 L42 10 L44 34 Z|pale M50 4 L62 8 L54 30 Z|own M70 12 L84 20 L66 38 Z|deep M92 38 L90 54 L72 48 Z|fire @burst 50 56 34 0",
+            ["gerta.pewter"] = "own O 50 50 44|deep4 O 50 50 32|pale @shield 50 52 40 0|pale4 M20 30 Q30 14 48 12",
+            ["gerta.break_the_mould"] = "deep M6 40 L40 34 L44 92 L10 94 Z|deep M94 40 L60 34 L56 92 L90 94 Z|fire M42 30 L58 30 L62 96 L38 96 Z|fire @flame 50 22 50 0|own4 M14 50 L36 46|own4 M86 50 L64 46",
+            // Alard, the Fisherman
+            ["alard.cast_net"] = "own4 M50 6 Q10 40 8 88|own4 M50 6 L36 92|own4 M50 6 L64 92|own4 M50 6 Q90 40 92 88|pale4 M26 34 Q50 46 74 34|pale4 M14 60 Q50 76 86 60|deep O 8 90 7|deep O 36 94 7|deep O 64 94 7|deep O 92 90 7",
+            ["alard.turn_of_the_tide"] = "own7 M8 60 Q22 42 36 60 Q50 78 64 60 Q78 42 92 60|deep6 M8 82 Q22 64 36 82 Q50 100 64 82 Q78 64 92 82|pale6 M26 36 Q50 -2 74 30|pale M84 18 L78 44 L60 28 Z",
+            ["alard.wade"] = "deep5 M34 2 L38 46 L30 78|deep5 M66 2 L62 40 L70 70|own5 M2 74 Q14 64 26 74 Q38 84 50 74 Q62 64 74 74 Q86 84 98 74|pale4 M18 88 L42 88|pale4 M58 90 L84 90|deep6 M30 78 L14 82|deep6 M70 70 L86 74",
+            ["alard.spring_tide"] = "own M4 92 Q0 20 58 8 Q92 6 94 36 Q80 20 62 32 Q44 48 66 92 Z|deep M16 92 Q16 44 48 30 Q36 60 48 92 Z|pale O 78 52 6|pale O 90 58 4|pale O 72 70 4|pale5 M8 96 L92 96",
+            // Barnaby, the Ferryman
+            ["barnaby.bow_wave"] = "deep M26 6 L74 6 Q74 40 50 60 Q26 40 26 6 Z|own6 M50 64 Q22 66 6 40|own6 M50 64 Q78 66 94 40|pale5 M50 80 Q24 84 8 64|pale5 M50 80 Q76 84 92 64|own4 M50 94 Q34 96 24 88|own4 M50 94 Q66 96 76 88",
+            ["barnaby.ferry_over"] = "own M4 56 L96 56 Q88 82 70 84 L30 84 Q12 82 4 56 Z|deep M14 62 L86 62 L82 70 L18 70 Z|pale O 36 30 9|pale M24 54 Q26 40 36 40 Q46 40 48 54 Z|own O 62 34 7|own M52 54 Q54 42 62 42 Q70 42 72 54 Z|deep5 M84 4 L78 96|pale4 M4 94 L62 94",
+            ["barnaby.oilskin"] = "own @cloak 50 54 96 0|deep4 M50 26 L50 88|pale @drop 20 24 16 0|pale @drop 80 20 16 0|pale @drop 88 52 14 0|pale @drop 10 54 14 0|deep O 58 48 3|deep O 58 64 3",
+            ["barnaby.everyone_aboard"] = "own M2 58 L98 58 Q90 86 72 88 L28 88 Q10 86 2 58 Z|deep M12 64 L88 64 L84 72 L16 72 Z|pale O 20 40 7|pale O 40 34 8|pale O 60 34 8|pale O 80 40 7|deep5 M50 56 L50 4|fire M50 4 L78 14 L50 24 Z|own4 M10 98 L90 98",
             // Hugh, the Wheelwright
             ["hugh.spoke"] = "own9 O 40 58 36|own6 M40 58 L40 26|own6 M40 58 L12 74|own6 M40 58 L68 74|deep O 40 58 10|pale4 M12 44 Q20 28 36 24|own M60 30 L92 -2 L102 8 L70 40 Z|deep5 M62 6 L72 14|deep5 M84 36 L94 44",
             ["hugh.grease"] = "own M14 40 L78 40 L72 96 L20 96 Z|deep M14 40 Q46 28 78 40 Q46 54 14 40 Z|deep5 M16 62 L76 62|deep5 M18 82 L74 82|pale M40 38 Q36 8 62 4 Q84 2 90 22 Q94 40 84 44 Q80 30 66 28 Q54 28 54 40 Z|dark3 M66 6 L98 -4",

@@ -425,6 +425,71 @@ public class SnapshotMarksTests
         }
     }
 
+    /// <summary>Ingram's watches and Alard's tide are told on themselves, and on whom Tibb has been to, that; each one's bot reads its own there.</summary>
+    [Test]
+    public void A_post_a_tide_and_a_round_are_told()
+    {
+        var bot = new global::HollowCrown.Sim.Bots.BotSelf();
+        var scene = new MarksScene();
+        (string, float) Drawn(MarkKind kind, Unit on)
+        {
+            Only(kind, on);
+            scene.Update(Sent(TeamId.Team2), _world.Tick);
+            return (scene[0].Picture, scene[0].Share);
+        }
+
+        Stand("claimant.ingram");
+        Assert.That(Marks(Sent(TeamId.Team2)), Is.Empty, "no watch yet");
+        Step(50);
+        MarkView post = Only(MarkKind.Post, _me);
+        Assert.That((post.Amount, post.Of, post.Until), Is.EqualTo((_me.Post.Watches, 5, 0u)));
+        Assert.That(post.Amount, Is.InRange(1, 4));
+        Assert.That(Drawn(MarkKind.Post, _me).Item1, Is.EqualTo("ingram.stand_fast"));
+
+        Stand("claimant.alard");
+        Step(1);
+        for (int turn = 0; turn < 2; turn++)
+        {
+            MarkKind kind = turn == 0 ? MarkKind.Flood : MarkKind.Ebb;
+            MarkView tide = Only(kind, _me);
+            Assert.That((tide.Of, tide.Until), Is.EqualTo((180, (uint)_me.Tide.TurnsAt)));
+            Assert.That(Drawn(kind, _me).Item1, Is.EqualTo(turn == 0 ? "alard.spring_tide" : "alard.wade"));
+            Assert.That(new ClientSelf(Content, Wire).Fill(bot, Sent(_me.Team), _me.Id), Is.True);
+            Assert.That(bot.IsFlood, Is.EqualTo(turn == 0));
+            typeof(TideState).GetMethod("Turn", Any)!.Invoke(_me.Tide, new object[] { _me, _world });
+        }
+
+        Stand("claimant.tibb");
+        MethodInfo visit = typeof(RoundState).GetMethod("Visit", Any)!;
+        visit.Invoke(_me.Round, new object[] { _foe.Id, _world.Tick });
+        MarkView visited = Only(MarkKind.Visited, _foe);
+        Assert.That((visited.Of, visited.Until), Is.EqualTo((120, (uint)_me.Round.ForgottenAt)));
+        Assert.That(Drawn(MarkKind.Visited, _foe).Item1, Is.EqualTo("tibb.bad_news"));
+        Assert.That(new ClientSelf(Content, Wire).Fill(bot, Sent(_me.Team), _me.Id), Is.True);
+        Assert.That((bot.Visited, bot.IsFlood), Is.EqualTo((_foe.Id, false)));
+        Assert.That(new ClientSelf(Content, Wire).Fill(bot, Sent(_mate.Team), _mate.Id), Is.True);
+        Assert.That(bot.Visited, Is.EqualTo(UnitId.None), "a friend of his sees it too, and has not been there");
+        typeof(RoundState).GetProperty("ExpressUntil", Any)!.SetValue(_me.Round, _world.Tick + 5);
+        Assert.That(Marks(Sent(TeamId.Team2)), Is.Empty, "every blow of his counts");
+        Assert.That(new ClientSelf(Content, Wire).Fill(bot, Sent(_me.Team), _me.Id), Is.True);
+        Assert.That(bot.Visited, Is.EqualTo(UnitId.None));
+
+        typeof(RoundState).GetProperty("ExpressUntil", Any)!.SetValue(_me.Round, 0L);
+        _foe.Position = new Vec2(150f, 64f);
+        Step(6);
+        Assert.That((Marks(Sent(_me.Team)).Length, Marks(Sent(_foe.Team)).Length), Is.EqualTo((0, 1)), "he does not see that one any more");
+        _world.Combat.Deal(null, _foe, global::HollowCrown.Sim.Combat.DamageType.True, 99999f);
+        Step(1);
+        Assert.That((_foe.IsDead, Marks(Sent(_foe.Team)).Length), Is.EqualTo((true, 0)));
+
+        // The other side's Tibb has been to one of ours: that is nothing to go by.
+        Stand("claimant.tibb");
+        visit.Invoke(_me.Round, new object[] { _mate.Id, _world.Tick });
+        Only(MarkKind.Visited, _mate);
+        Assert.That(new ClientSelf(Content, Wire).Fill(bot, Sent(_me.Team), _me.Id), Is.True);
+        Assert.That(bot.Visited, Is.EqualTo(UnitId.None));
+    }
+
     /// <summary>The debtor bears it, and the lender how much of the most he lends the worst of them owes; his bot reads it there.</summary>
     [Test]
     public void A_debt_is_told_on_the_debtor_and_in_the_ledger()
@@ -511,7 +576,7 @@ public class SnapshotMarksTests
         }
     }
 
-    private const int Last = (int)MarkKind.WindproofTaper;
+    private const int Last = (int)MarkKind.Ebb;
 
     private static bool Forged(int kind, uint amount, uint of, uint left, int count = 1)
     {

@@ -63,7 +63,7 @@ public class PictureTests
     [Test]
     public void No_two_are_drawn_alike_and_none_is_left_over()
     {
-        string[] all = Everything().ToArray();
+        string[] all = Everything().Distinct().ToArray(); // both who mix two of three have the one
         Assert.That(all.Length, Is.GreaterThanOrEqualTo(102));
         string Drawn(string id) => string.Join("|", Picture.Of(id)!.Layers.Select(l => $"{l.Tone} {l.Width} " + string.Join(" ", l.Steps.Select(s => $"{s.Op}{s.A}{s.B}{s.D}{s.Radius}"))));
         Assert.That(all.Select(Drawn), Is.Unique);

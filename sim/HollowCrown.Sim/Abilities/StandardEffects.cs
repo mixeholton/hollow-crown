@@ -46,6 +46,10 @@ namespace HollowCrown.Sim.Abilities
             registry.Register("Collect", CollectEffect.Read);
             registry.Register("Crash", r => CrashEffect.Read(r, registry));
             registry.Register("Grease", GreaseEffect.Read);
+            registry.Register("TakePost", TakePostEffect.Read);
+            registry.Register("Express", ExpressEffect.Read);
+            registry.Register("TurnTide", TurnTideEffect.Read);
+            registry.Register("Ferry", r => FerryEffect.Read(r, registry));
             registry.Register("Swap", SwapEffect.Read);
             registry.Register("ChangeEnds", ChangeEndsEffect.Read);
             registry.Register("Likeness", LikenessEffect.Read);

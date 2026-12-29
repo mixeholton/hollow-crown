@@ -82,6 +82,10 @@ namespace HollowCrown.Client
             MarkKind.Roll => "hugh.spoke",
             MarkKind.Taper => "mabel.taper",
             MarkKind.WindproofTaper => "mabel.every_candle",
+            MarkKind.Post => "ingram.stand_fast",
+            MarkKind.Visited => "tibb.bad_news",
+            MarkKind.Flood => "alard.spring_tide",
+            MarkKind.Ebb => "alard.wade",
             _ => "linnet.stiletto",
         };
 
@@ -103,6 +107,7 @@ namespace HollowCrown.Client
                     case MarkKind.Blows:
                     case MarkKind.Tub:
                     case MarkKind.Heat:
+                    case MarkKind.Post:
                     case MarkKind.LowNotes:
                     case MarkKind.MiddleNotes:
                     case MarkKind.HighNotes:

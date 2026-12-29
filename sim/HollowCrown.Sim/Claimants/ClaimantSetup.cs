@@ -42,6 +42,9 @@ namespace HollowCrown.Sim.Claimants
             u.Pelts.Rule = definition.Pelts;
             u.Usury = definition.Usury;
             u.Roll.Rule = definition.Roll;
+            u.Post.Rule = definition.Post;
+            u.Round.Sooner = definition.RoundTicks;
+            u.Tide.Rule = definition.Tide;
             u.Snares = definition.Snares;
             u.Backs = definition.Backs;
             for (int s = 0; s < definition.Abilities.Length; s++) u.Abilities.Assign(s, definition.Abilities[s]);

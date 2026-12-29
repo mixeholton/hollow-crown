@@ -115,6 +115,14 @@ namespace HollowCrown.Client
             if (c.Roll.IsAny)
                 return $"On a roll: each metre you run straight on, up to {N(c.Roll.Most, "0")}, makes you {Percent(c.Roll.Speed)} faster and your next attack {Percent(c.Roll.PerMetre)} harder. " +
                        $"A sharp turn loses it, and so does standing still for {N(Sim.Units.RollState.StandsTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s or being thrown.";
+            if (c.Post.IsAny)
+                return $"The watch: every {N(c.Post.EveryTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s you hold your ground, enemies hurt you {Percent(c.Post.Each)} less, up to {Percent(c.Post.Most * c.Post.Each)}. " +
+                       $"More than {N(c.Post.Within, "0.#")} m from where you took post it begins anew.";
+            if (c.RoundTicks > 0)
+                return $"The round: an attack on somebody else than the last one brings your first three abilities {N(c.RoundTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s nearer. " +
+                       $"After {N(Sim.Units.RoundState.ForgetsTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s without an attack anybody will do.";
+            if (c.Tide.IsAny)
+                return $"The tide: it turns every {N(c.Tide.Ticks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s. At the flood your attacks reach {N(c.Tide.Range, "0.##")} m further, at the ebb you attack {Percent(c.Tide.Speed)} faster, and {Percent(c.Tide.PerLevel)} more for each level.";
             if (c.Snares != null)
                 return $"Wire: who treads in a snare of yours is caught: {Short(c.Snares.Caught)}. It grows at levels 6, 11 and 16. Your attacks deal {Percent(c.Snares.Held)} more to whoever cannot move.";
             if (c.Backs > 0f)
@@ -129,7 +137,7 @@ namespace HollowCrown.Client
                        (c.Bodies.Apart ? $"Each has a health of its own, {c.Bodies.First} {Percent(c.Bodies.Health)} of yours and {string.Join(" and ", c.Bodies.Others.Select(o => $"{o.Name} {Percent(o.Health)}"))}; if one falls, you fall. What you heal or shield yourself with goes to each."
                            : "They have one health: what strikes both strikes you twice.");
             if (c.HasPairs)
-                return "Two to a dish: each of your first three abilities takes two presses. The same key twice makes that key's own dish; two different keys, in either order, make a third. " +
+                return "Two in one: each of your first three abilities takes two presses. The same key twice makes that key's own; two different keys, in either order, make a third. " +
                        "What two make together is as good as the two of them: its rank lies halfway between theirs, rounded down.";
             return "";
         }

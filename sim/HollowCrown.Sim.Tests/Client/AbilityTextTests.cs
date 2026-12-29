@@ -190,6 +190,11 @@ public class AbilityTextTests
     [TestCase("gisela.on_the_house", "Enemies within 5 m take 100 (100 + 50% ability power) magic damage and are tipsy, so that what they aim goes 18 degrees wide, left and right by turns, for 3 s. You and allies within 5 m are healed for 110 (110 + 50% ability power) and have +25% attack speed for 4 s.")]
     public void What_the_seventh_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
 
+    [TestCase("ingram.stand_fast", "You take post where you stand, as if you had kept every watch there. You gain a shield of 60 (60 + 5% max health) for 3 s.")]
+    [TestCase("tibb.the_last_post", "Enemies on a line of 6.5 m take 130 (130 + 80% attack damage) physical damage. You dash 6.5 m. For 5 s each of your attacks brings your abilities nearer, whomever it hits. You have +30% attack speed for 5 s.")]
+    [TestCase("alard.turn_of_the_tide", "Your tide turns at once, and lasts as long as any. You have +14% move speed for 2 s.")]
+    [TestCase("barnaby.ferry_over", "You cross 5 m and take along the nearest allied Claimant within 2.5 m, unless it is casting or cannot move; everybody aboard gains a shield of 35 (35 + 30% ability power) for 2.5 s.")]
+    [TestCase("barnaby.everyone_aboard", "Enemies on a line of 8 m take 90 (90 + 40% ability power) magic damage and are slowed by 45% for 1.5 s. You cross 8 m and take along every allied Claimant within 5 m, but for those who are casting or cannot move; everybody aboard gains a shield of 100 (100 + 40% ability power) for 3 s.")]
     [TestCase("hugh.spoke", "Enemies on a line of 3 m take 60 (60 + 60% attack damage) physical damage and take 5 physical damage more for each metre of your run, which is spent. From a full run, they are stunned for 0.8 s.")]
     [TestCase("hugh.grease", "For 3 s neither a turn nor standing still costs you your run. You have +20% move speed for 3 s.")]
     [TestCase("emeric.rod", "Enemies within 1.6 m of the spot take 30 (30 + 20% ability power) magic damage. You stand an iron rod there for 20 s, or until struck 2 times. Of more than 3 the oldest goes.")]

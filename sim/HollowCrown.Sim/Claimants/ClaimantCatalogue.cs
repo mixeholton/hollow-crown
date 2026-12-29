@@ -56,6 +56,14 @@ namespace HollowCrown.Sim.Claimants
         Trophies,
         /// <summary>Hits the harder the further they have run.</summary>
         Momentum,
+        /// <summary>Harder to hurt the longer they hold their ground.</summary>
+        Steadfast,
+        /// <summary>Ready again the sooner the more of them they strike in turn.</summary>
+        Restless,
+        /// <summary>By turns reaches further and strikes quicker.</summary>
+        Tidal,
+        /// <summary>Takes a friend along.</summary>
+        Carrier,
         /// <summary>Lays what the enemy does not see.</summary>
         Trapper,
         /// <summary>Changes who stands where.</summary>
@@ -78,6 +86,8 @@ namespace HollowCrown.Sim.Claimants
         Giant,
         /// <summary>Put together by somebody's hands: a doll, a door with a candle behind it.</summary>
         Made,
+        /// <summary>Out of the margins of old books: a hare with a satchel, an otter with a pole.</summary>
+        Beastfolk,
     }
 
     /// <summary>How much a player has to keep in mind. A judgement by hand; says nothing to the sim, nor to the bots.</summary>
@@ -149,6 +159,12 @@ namespace HollowCrown.Sim.Claimants
         public Units.Usury Usury;
         /// <summary>Hugh's passive: what running straight on is worth; the default is none.</summary>
         public Units.Rolling Roll;
+        /// <summary>Ingram's passive: what holding his ground is worth; the default is none.</summary>
+        public Units.Posting Post;
+        /// <summary>Tibb's passive: by how much a blow on another than the last brings his basic abilities nearer; 0 for the others.</summary>
+        public long RoundTicks;
+        /// <summary>Alard's passive: how his tides go; the default is none.</summary>
+        public Units.Tides Tide;
         /// <summary>Nell's passive; null for the others.</summary>
         public Units.Snaring? Snares;
         /// <summary>Osmund's passive: so much more, as a share, to one whose back is to him; 0 for the others.</summary>

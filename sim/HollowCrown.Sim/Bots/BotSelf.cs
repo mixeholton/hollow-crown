@@ -70,6 +70,10 @@ namespace HollowCrown.Sim.Bots
         public int Notes;
         /// <summary>What the worst of Ambrose's debtors owes him, as a share of the most he lends.</summary>
         public float LentOut;
+        /// <summary>The one Tibb has been to last, while another blow on it is no delivery; none for the others.</summary>
+        public UnitId Visited;
+        /// <summary>Whether Alard's tide is in.</summary>
+        public bool IsFlood;
 
         /// <summary>Its other bodies, the second first.</summary>
         public BotBody[] Others { get; } = new BotBody[Unit.MaxBodies - 1];
@@ -143,6 +147,8 @@ namespace HollowCrown.Sim.Bots
             Cask = unit.Cask.Pool;
             Notes = unit.Chord.Count;
             LentOut = unit.Usury.IsAny ? unit.LentOut / unit.Usury.Limit(unit.Stats.Level) : 0f;
+            Visited = tick >= unit.Round.ExpressUntil && tick < unit.Round.ForgottenAt ? unit.Round.Last : UnitId.None;
+            IsFlood = unit.Tide.IsFlood;
             for (int slot = 0; slot < AbilitySlots.Count; slot++)
             {
                 AbilitySlot a = unit.Abilities[slot];

@@ -50,7 +50,7 @@ namespace HollowCrown.Client
                 ref readonly UnitView v = ref snapshot[p.View];
                 if (v.Id != claimant) continue;
                 Fill(self, in v, p, snapshot.Tick);
-                Marks(self, snapshot);
+                Marks(self, snapshot, _kits.Claimant(v.Archetype)?.RoundTicks > 0);
                 Others(self, snapshot, in v);
                 return true;
             }
@@ -107,18 +107,26 @@ namespace HollowCrown.Client
             }
         }
 
-        /// <summary>What it has in its cask and its organ is told as marks, to everyone who sees it.</summary>
-        private static void Marks(BotSelf self, Snapshot snapshot)
+        /// <summary>What it has in its cask and its organ is told as marks, to everyone who sees it; whom Tibb has been to, on that one.</summary>
+        private static void Marks(BotSelf self, Snapshot snapshot, bool visits)
         {
-            (self.Cask, self.Notes, self.LentOut) = (0f, 0, 0f);
+            (self.Cask, self.Notes, self.LentOut, self.Visited, self.IsFlood) = (0f, 0, 0f, UnitId.None, false);
             for (int i = 0; i < snapshot.MarkCount; i++)
             {
                 ref readonly MarkView m = ref snapshot.Mark(i);
+                if (m.Kind == MarkKind.Visited && visits && !IsOf(self.Team, snapshot, m.Unit)) self.Visited = m.Unit; // the other side's Tibb visits ours
                 if (m.Unit != self.Id) continue;
                 if (m.Kind == MarkKind.Cask) self.Cask = m.Amount * 0.01f * Snapshot.CaskFull * self.MaxHealth;
+                else if (m.Kind == MarkKind.Flood) self.IsFlood = true;
                 else if (m.Kind == MarkKind.Ledger) self.LentOut = m.Amount * 0.01f;
                 else if (m.Kind >= MarkKind.LowNotes && m.Kind <= MarkKind.HighNotes) self.Notes += m.Amount;
             }
+        }
+
+        private static bool IsOf(TeamId team, Snapshot snapshot, UnitId unit)
+        {
+            for (int i = 0; i < snapshot.Count; i++) if (snapshot[i].Id == unit) return snapshot[i].Team == team;
+            return false;
         }
 
         private static UnitOrder Order(ClaimantPrivate p) => p.Order switch

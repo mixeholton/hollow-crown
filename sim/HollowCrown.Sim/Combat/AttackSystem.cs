@@ -126,8 +126,15 @@ namespace HollowCrown.Sim.Combat
             if (source?.Blows.Rota != null && source.Team != target.Team && target.Role != UnitRole.Structure) LandBlow(world, source, target);
             if (source == null || source.Team == target.Team || target.Role == UnitRole.Structure) return;
             source.Heat.Add(1, world.Tick);
+            if (source.Round.Sooner > 0 && source.Round.Visit(target.Id, world.Tick)) Hasten(source, source.Round.Sooner);
             target.Debt.Lend(source, damage * source.Usury.Share, world.Tick);
             if (source.Talons != null && Summons.SummonSystem.HawkOf(world, source)?.Summon.Quarry == target.Id) Strike(world, source, target, source.Talons);
+        }
+
+        /// <summary>Its basic abilities are ready so much sooner.</summary>
+        private static void Hasten(Unit unit, long ticks)
+        {
+            for (int slot = 0; slot < AbilitySlots.Ultimate; slot++) unit.Abilities[slot].ReadyAtTick -= ticks;
         }
 
         /// <summary>What comes with a blow, on one it has not brought down.</summary>

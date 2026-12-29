@@ -28,6 +28,7 @@ public class FreeFeetTests
         "kesh.smoke_step", "ilse.slip_the_line", "rook.recoil", "linnet.slip_away", "linnet.word_in_the_dark", "maud.scurry", "corvin.up_the_flue",
         "piers.side_step", "rolf.after_them", "wilmot.up_again", "fulk.lure", "dunstan.put_to_the_plough", "tamsin.pack_up", "hedda.down_the_run",
         "ambrose.out_of_the_back", "nell.through_the_hedge", "osmund.head_them_off", "odo.change_ends",
+        "tibb.short_cut", "tibb.the_last_post", "alard.wade", "barnaby.ferry_over", "barnaby.everyone_aboard",
     };
 
     private World _world = null!;

@@ -82,7 +82,7 @@ namespace HollowCrown.Client
             for (int i = 0; i < ability.Effects.Count; i++)
             {
                 IEffect effect = ability.Effects[i];
-                if (effect is DashEffect || effect is StepEffect || effect is ToBulwarkEffect || effect is DeployEffect || effect is HideInLevyEffect || effect is ReelEffect || effect is ChangeEndsEffect || effect is LikenessEffect || effect is TradeEffect) return Unknown;
+                if (effect is DashEffect || effect is FerryEffect || effect is StepEffect || effect is ToBulwarkEffect || effect is DeployEffect || effect is HideInLevyEffect || effect is ReelEffect || effect is ChangeEndsEffect || effect is LikenessEffect || effect is TradeEffect) return Unknown;
             }
             return (int)SimInfo.SecondsToTicks(ability.CastTime);
         }

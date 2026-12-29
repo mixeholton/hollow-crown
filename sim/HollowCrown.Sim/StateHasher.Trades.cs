@@ -170,6 +170,32 @@ namespace HollowCrown.Sim
             }
         }
 
+        /// <summary>What Ingram, Tibb and Alard brought with them.</summary>
+        private void WriteHabits(Unit unit)
+        {
+            WriteInt(unit.Post.Rule.Most);
+            if (unit.Post.Rule.IsAny)
+            {
+                WriteFloat(unit.Post.Place.X);
+                WriteFloat(unit.Post.Place.Y);
+                WriteInt(unit.Post.Watches);
+                WriteLong(unit.Post.Since);
+            }
+            WriteLong(unit.Round.Sooner);
+            if (unit.Round.Sooner > 0)
+            {
+                WriteInt(unit.Round.Last.Index);
+                WriteInt(unit.Round.Last.Generation);
+                WriteLong(unit.Round.ForgottenAt);
+                WriteLong(unit.Round.ExpressUntil);
+            }
+            WriteLong(unit.Tide.Rule.Ticks);
+            if (!unit.Tide.Rule.IsAny) return;
+            WriteInt(unit.Tide.IsFlood ? 1 : 0);
+            WriteLong(unit.Tide.TurnsAt);
+            WriteInt(unit.Tide.Source.Value);
+        }
+
         /// <summary>What Hugh, Nell, Osmund and Mabel brought with them.</summary>
         private void WriteWays(Unit unit)
         {
@@ -185,6 +211,7 @@ namespace HollowCrown.Sim
                 WriteLong(unit.Roll.GreasedUntil);
                 WriteLong(unit.Roll.KeepsUntil);
             }
+            WriteHabits(unit);
             WriteFloat(unit.Backs + (unit.Snares?.Held ?? 0f));
             WriteLong(unit.Taper.Until);
             if (!unit.Taper.IsLit) return;

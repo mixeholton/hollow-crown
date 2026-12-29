@@ -73,6 +73,13 @@ namespace HollowCrown.Net
         /// <summary>Mabel's candle on it, until it has burnt down; a Claimant's blow puts the first kind out.</summary>
         Taper,
         WindproofTaper,
+        /// <summary>Ingram's own: watches kept at his post, of as many as count; not told before the first.</summary>
+        Post,
+        /// <summary>The one Tibb has been to last, until that is forgotten; not while every blow of his counts.</summary>
+        Visited,
+        /// <summary>Alard's own, until it turns: he reaches further, or he strikes quicker.</summary>
+        Flood,
+        Ebb,
     }
 
     /// <summary>One mark on one unit of the snapshot.</summary>
@@ -97,7 +104,7 @@ namespace HollowCrown.Net
     public sealed partial class Snapshot
     {
         public const int MaxMarks = 63;
-        private const int LastMark = (int)MarkKind.WindproofTaper;
+        private const int LastMark = (int)MarkKind.Ebb;
         /// <summary>So much of his max health in the cask counts as full.</summary>
         public const float CaskFull = 0.3f;
 
@@ -124,6 +131,9 @@ namespace HollowCrown.Net
                 if (Told(world, team, u)) Borne(world, team, u);
                 if (u.Oath.IsActive && world.Units.TryGet(u.Oath.SwornTo, out Unit? sworn) && Told(world, team, sworn))
                     Mark(sworn, sworn.Team == u.Team ? MarkKind.Guard : MarkKind.Advance, 0, SimInfo.SecondsToTicks(u.Oath.Effect!.Duration.At(u.Oath.Rank)), u.Oath.ExpiresAt);
+                RoundState round = u.Round;
+                if (round.ForgottenAt > world.Tick && world.Tick >= round.ExpressUntil && world.Units.TryGet(round.Last, out Unit? visited) && !visited.IsDead && Told(world, team, visited))
+                    Mark(visited, MarkKind.Visited, 0, RoundState.ForgetsTicks, round.ForgottenAt);
                 BlowState blows = u.Blows;
                 if (blows.Rota is { SameTarget: true } && blows.Next > 0 && world.Units.TryGet(blows.Target, out Unit? struck) && !struck.IsDead && Told(world, team, struck))
                     Mark(struck, MarkKind.Blows, blows.Next, blows.Rota.Blows.Length, blows.ForgottenAt);
@@ -159,6 +169,8 @@ namespace HollowCrown.Net
             long sober = SoberAt(u, world.Tick);
             if (sober > 0) Mark(u, u.LeansRight ? MarkKind.LeansRight : MarkKind.LeansLeft, 0, 0, sober);
             if (u.Roll.Metres >= 1f) Mark(u, MarkKind.Roll, (int)u.Roll.Metres, (long)u.Roll.Rule.Most, 0);
+            if (u.Post.Watches > 0) Mark(u, MarkKind.Post, u.Post.Watches, u.Post.Rule.Most, 0);
+            if (u.Tide.TurnsAt > 0) Mark(u, u.Tide.IsFlood ? MarkKind.Flood : MarkKind.Ebb, 0, u.Tide.Rule.Ticks, u.Tide.TurnsAt);
             if (u.Taper.IsLit) Mark(u, u.Taper.Effect!.Windproof ? MarkKind.WindproofTaper : MarkKind.Taper, 0, u.Taper.Until - u.Taper.LitAt, u.Taper.Until);
             if (u.Cask.Pool > 0f) Mark(u, MarkKind.Cask, Percent(u.Cask.Pool, CaskFull * u.MaxHealth), 100, 0);
             for (OrganNote note = OrganNote.Low; note <= OrganNote.High; note++)

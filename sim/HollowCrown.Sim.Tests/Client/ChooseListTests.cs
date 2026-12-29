@@ -68,18 +68,18 @@ public class ChooseListTests
     public void Of_one_kind_any_will_do_and_every_kind_has_to_be_met()
     {
         Ask("Support");
-        Assert.That(List.Count, Is.EqualTo(10));
+        Assert.That(List.Count, Is.EqualTo(11));
         Ask("Easy");
         Assert.That(Names, Is.EqualTo("Agnes Beatrice Mabel Sorrel"));
         Assert.That((List.IsNarrowed, List.Says, List.Groups.Count), Is.EqualTo((true, $"4 of {_page.Count}", 1)));
         Ask("Solo");
-        Assert.That(Names, Is.EqualTo("Bram Hob Tobias Wat Agnes Beatrice Mabel Sorrel"));
+        Assert.That(Names, Is.EqualTo("Bram Hob Ingram Tobias Wat Agnes Beatrice Mabel Sorrel"));
         Ask("Small");
         Assert.That(Names, Is.EqualTo("Mabel"));
         Ask("Giant");
         Assert.That((List.Count, List.Groups.Count, List.Says), Is.EqualTo((0, 0, "Nobody is like that")));
         Ask("Small", "Easy", "Support", "Solo");
-        Assert.That(Names, Is.EqualTo("Brakka Odo and Fen Tobias Wilmot Ursel"));
+        Assert.That(Names, Is.EqualTo("Brakka Ingram Odo and Fen Tobias Wilmot Ursel"));
         Ask("Giant");
         Assert.That((List.Count, List.IsNarrowed), Is.EqualTo((_page.Count, false)), "asked for no longer");
     }
@@ -90,7 +90,7 @@ public class ChooseListTests
         Ask("Human");
         Assert.That(Names, Does.Contain("Tamsin").And.Contain("Tobias").And.Contain("Osric").And.Not.Contain("Lambert").And.Not.Contain("Griselda"));
         Ask("Human", "Dwarf");
-        Assert.That(Names, Is.EqualTo("Odo and Fen Aldous Lambert Tamsin"));
+        Assert.That(Names, Is.EqualTo("Odo and Fen Aldous Gerta Lambert Tamsin"));
     }
 
     [TestCase("nell", "Nell")]
@@ -103,7 +103,8 @@ public class ChooseListTests
     [TestCase("knife", "Rafe")]
     [TestCase("easy healer", "Agnes Beatrice Mabel Sorrel")]
     [TestCase("hunter dwarf", "")]
-    [TestCase("giant tank", "Brakka Tobias Wilmot")]
+    [TestCase("giant tank", "Brakka Ingram Tobias Wilmot")]
+    [TestCase("beastfolk", "Tibb Alard Barnaby")]
     [TestCase("half", "")]
     public void Typing_finds_by_name_title_craft_race_and_all_that_can_be_asked_for(string typed, string found)
     {

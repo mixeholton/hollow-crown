@@ -39,6 +39,8 @@ attack("dunstan", lambda rg: swung(rg, 460, 0.26, (0, 0.8, clunk(rg, rg.uniform(
 attack("godwin", lambda rg: swung(rg, 540, 0.24, (0, 1, keys(rg, 4)), (0, 0.6, thud(rg, 95, 0.15, 0.4))))
 attack("hedda", lambda rg: mix((0, 0.8, slash(rg, rg.uniform(1300, 1600), 0.12)), (0.05, 0.6, slash(rg, 1800, 0.12)), (0.06, 0.5, cloth(rg, 0.16)), (0.02, 0.35, breath(rg, 0.14, False))))
 attack("hugh", lambda rg: swung(rg, 640, 0.22, (0, 1, wood(rg, rg.uniform(240, 290), 0.08)), (0, 0.35, steel(rg, 1100, 0.08))))
+attack("ingram", lambda rg: swung(rg, 520, 0.25, (0, 1, wood(rg, rg.uniform(180, 215), 0.09)), (0, 0.6, thud(rg, 88, 0.18, 0.4))), -22)
+attack("tibb", lambda rg: swung(rg, 1050, 0.17, (0, 0.8, thud(rg, 140, 0.12, 0.4)), (0, 0.7, paper(rg, 0.14))), -23.5)
 attack("nell", lambda rg: swung(rg, 1250, 0.17, (0, 0.7, steel(rg, rg.uniform(1900, 2200), 0.07)), (0, 0.6, leaves(rg, 0.14, 120))))
 
 # ---------------------------------------------------------------- from afar
@@ -72,6 +74,9 @@ attack("ambrose", lambda rg: flung(rg, 1700, (0, 1, coins(rg, 1))), -24)
 attack("gisela", lambda rg: flung(rg, 650, (0, 0.9, wood(rg, rg.uniform(300, 350), 0.06)), (0.03, 0.6, splash(rg, 0.16))))
 attack("pell", lambda rg: flung(rg, 1500, (0, 1, jingle(rg, 2)), (0, 0.4, wood(rg, 700, 0.03))), -24)
 attack("osmund", lambda rg: mix((0, 0.5, slash(rg, 1100, 0.16)), (0.1, 1, crack(rg))), -22.5)
+attack("gerta", lambda rg: flung(rg, 700, (0, 0.8, clunk(rg, rg.uniform(300, 340))), (0.02, 0.8, splash(rg, 0.12)), (0.05, 0.6, hiss(rg, 0.16))), -23.5)
+attack("alard", lambda rg: mix((0, 0.6, slash(rg, rg.uniform(1300, 1500), 0.2)), (0.02, 0.8, ratchet(rg, 4, 0.022)), (0.12, 0.8, tick(rg, 2700, 0.014)), (0.12, 0.6, splash(rg, 0.12))), -23.5)
+attack("barnaby", lambda rg: flung(rg, 620, (0, 0.7, wood(rg, rg.uniform(250, 290), 0.06)), (0.02, 0.9, splash(rg, 0.18))), -24)
 attack("ursel", lambda rg: flung(rg, 520, (0, 0.8, pan(rg, rg.uniform(560, 640), 0.14)), (0.02, 0.8, flame(rg, 0.2, 800, curve(0.2, (0, 0), (0.03, 1), (0.2, 0))))), -23)
 attack("odo", lambda rg: mix((0, 0.5, slash(rg, 620, 0.2)), (0.05, 1, sawn(rg, 0.16, 70, True)), (0.06, 0.8, thud(rg, 92, 0.18, 0.5))), -23)
 attack("sidony", lambda rg: flung(rg, 1300, (0, 0.7, cloth(rg, 0.12)), (0.01, 1, splash(rg, 0.14))), -25)

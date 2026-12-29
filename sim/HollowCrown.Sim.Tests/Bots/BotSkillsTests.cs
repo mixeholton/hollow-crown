@@ -41,6 +41,9 @@ public class BotSkillsTests
     [TestCase("hob.shatter", 4f)]
     [TestCase("emeric.flash", 3f)]
     [TestCase("joan.great_wash_day", 6f)]
+    [TestCase("ingram.stand_fast", 3f)]
+    [TestCase("ingram.nobody_passes", 4f)]
+    [TestCase("gerta.pewter", 6f)]
     public void What_strikes_around_it_is_cast_only_on_whom_it_reaches(string id, float reach)
     {
         AbilityDefinition ability = MatchFactoryTests.Content().Abilities.Get(id);
@@ -455,6 +458,154 @@ public class BotSkillsTests
             them[1].Position = them[0].Position + new Vec2(1f, 2f);
         }), Is.Null, "he would land between two");
         Assert.That(WithOthers("pell.juggling_pin", (_, _) => { }), Is.Not.Null);
+    }
+
+    [Test]
+    public void Barnaby_puts_out_with_a_friend_who_does_not_reach_them()
+    {
+        const string Ferry = "barnaby.ferry_over", All = "barnaby.everyone_aboard";
+        void Beside(Unit[] us, float reach, float east = -1.5f)
+        {
+            us[1].Position = us[0].Position + new Vec2(east, 0f);
+            us[1].Stats.SetBase(StatId.AttackRange, reach);
+        }
+        Assert.That(WithOthers(Ferry, (_, _) => { }), Is.Null, "alone he stays");
+        Assert.That(WithOthers(Ferry, (us, _) => Beside(us, 6f)), Is.Null, "his friend reaches them from here");
+        Assert.That(WithOthers(Ferry, (us, _) => Beside(us, 1.5f, -3.5f)), Is.Null, "too far off to come aboard");
+        Vec2 from = default;
+        Command? cast = WithOthers(Ferry, (us, them) =>
+        {
+            Beside(us, 1.5f);
+            from = us[0].Position;
+            them[0].Position = from + new Vec2(0f, 7.5f);
+        });
+        Assert.That(Vec2.Distance(cast!.Value.Point, from + new Vec2(0f, 5f)), Is.LessThan(0.01f), "part of the way");
+        Assert.That(WithOthers(All, (_, _) => { }), Is.Null);
+        Assert.That(WithOthers(All, (us, _) => Beside(us, 6f, -4f)), Is.Not.Null, "with everybody he always does");
+    }
+
+    [Test]
+    public void Barnaby_takes_who_is_in_trouble_away_from_the_enemy()
+    {
+        static void Hurt(Unit u, float share) => new global::HollowCrown.Sim.Combat.CombatService().Deal(null, u, global::HollowCrown.Sim.Combat.DamageType.True, u.Health * share);
+        static bool Away(Action<Unit, Unit> put, float foe = 3f, int spent = -1, bool struck = false, bool casting = false)
+        {
+            var (session, me, _) = Fight("barnaby", 0, (s, m, f) =>
+            {
+                s.Team1[1].Position = m.Position + new Vec2(-1.5f, 0f);
+                if (spent >= 0) Spend(m, spent);
+                put(m, s.Team1[1]);
+            }, away: foe);
+            var bot = new Once(me.Id);
+            var driver = new BotDriver(session.World, new IBot[] { bot });
+            for (int i = 0; i < 3; i++) session.Match.Step();
+            bool did = false;
+            Vec2 to = default;
+            bot.Run = c =>
+            {
+                c.Me.LastAttackedAtTick = struck ? c.Tick - 1 : 0;
+                c.Me.Casting = casting;
+                int before = c.Commands.Count;
+                did = BotSkills.TryCrossAway(c, c.Me);
+                if (did) to = c.Commands[before].Point;
+            };
+            driver.Think();
+            if (did) Assert.That((to - me.Position).Normalized.X, Is.LessThan(-0.99f), "from the enemy, not towards him");
+            return did;
+        }
+        Assert.That(Away((_, _) => { }), Is.False, "all is well");
+        Assert.That(Away((_, friend) => Hurt(friend, 0.7f)), Is.True);
+        Assert.That(Away((_, friend) => Hurt(friend, 0.5f)), Is.False, "he can take some more");
+        Assert.That(Away((_, friend) => Hurt(friend, 0.7f), foe: 5f), Is.False, "nobody is near");
+        Assert.That(Away((_, friend) => Hurt(friend, 0.7f), spent: 1), Is.False, "the boat is out");
+        Assert.That(Away((_, friend) => Hurt(friend, 0.7f), casting: true), Is.False, "one thing at a time");
+        Assert.That(Away((me, _) => Hurt(me, 0.7f)), Is.False, "nobody strikes him");
+        Assert.That(Away((me, _) => Hurt(me, 0.7f), struck: true), Is.True);
+        Assert.That(Away((_, _) => { }, struck: true), Is.False);
+    }
+
+    /// <summary>His base is 5 m, and 1.25 m more at the flood.</summary>
+    [TestCase(true, 5.8f, false)]
+    [TestCase(true, 5.0f, true)]
+    [TestCase(false, 5.0f, false)]
+    [TestCase(false, 5.8f, true)]
+    public void Alard_has_the_flood_for_who_is_far_and_the_ebb_for_who_is_near(bool flood, float away, bool turns)
+    {
+        var (session, me, _) = Fight("alard", 3, (s, m, _) =>
+        {
+            Spend(m, 0);
+            Spend(m, 2);
+            s.Match.Step();
+            if (m.Tide.IsFlood != flood) typeof(TideState).GetMethod("Turn", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(m.Tide, new object[] { m, s.World });
+        }, away);
+        Assert.That((Cast(session, me, 1), me.Tide.IsFlood), Is.EqualTo((turns, turns != flood)));
+    }
+
+    [Test]
+    public void With_a_Claimant_Tibb_stays()
+    {
+        var (session, me, foe) = Fight("tibb", 0, (_, _, _) => { }, away: 1.3f);
+        Unit other = session.Team2[1];
+        other.Position = me.Position + new Vec2(0f, 1.4f);
+        for (int slot = 0; slot < AbilitySlots.Ultimate; slot++) Spend(me, slot);
+        foreach (Unit u in new[] { foe, other })
+        {
+            u.Stats.SetBase(StatId.MaxHealth, 1e5f);
+            u.RestoreFullHealth();
+        }
+        var bot = new Once(me.Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        for (int i = 0; i < 3; i++) session.Match.Step();
+        bot.Run = c =>
+        {
+            for (int i = 0; i < c.Perception.Count; i++)
+                if (c.Perception[i].Id == foe.Id) BotSkills.Engage(c, c.Me, c.Perception[i]);
+        };
+        for (int t = 0; t < 150; t++)
+        {
+            driver.Think();
+            session.Match.Step();
+        }
+        Assert.That((foe.Health < foe.MaxHealth, other.Health), Is.EqualTo((true, other.MaxHealth)));
+    }
+
+    [TestCase("tibb", true)]
+    [TestCase("hugh", false)]
+    public void Tibb_strikes_one_Levy_and_then_the_next(string who, bool alternates)
+    {
+        var (session, me, foe) = Fight(who, 0, (_, _, f) => f.Position = new Vec2(103f, 90f));
+        session.Team2[1].Position = new Vec2(103f, 90f);
+        for (int slot = 0; slot < AbilitySlots.Ultimate; slot++) Spend(me, slot);
+        var levies = new List<Unit>();
+        void Levy(float east, float north, float health = 1e5f, TeamId team = TeamId.Team2)
+        {
+            Unit levy = session.World.Units.Spawn(team, me.Position + new Vec2(east, north), 0.3f);
+            levy.Stats.SetBase(StatId.MaxHealth, health);
+            levy.RestoreFullHealth();
+            levies.Add(levy);
+        }
+        Levy(1.3f, -0.5f);
+        Levy(1.3f, 0.5f);
+        Levy(9f, 1.5f, 5e4f); // out of reach
+        Levy(-1.2f, 0f, 5e4f, TeamId.Team1); // one of his own
+        Levy(0f, 1.4f, 5e4f); // no Levy
+        levies[4].Role = UnitRole.Structure;
+        Levy(0f, -1.4f, 2e5f); // healthier
+        var bot = new Once(me.Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        for (int i = 0; i < 3; i++) session.Match.Step();
+        bot.Run = c =>
+        {
+            for (int i = 0; i < c.Perception.Count; i++)
+                if (c.Perception[i].Id == levies[0].Id) BotSkills.Engage(c, c.Me, c.Perception[i]);
+        };
+        for (int t = 0; t < 200; t++)
+        {
+            driver.Think();
+            session.Match.Step();
+        }
+        Assert.That(levies.Select(l => l.Health < l.MaxHealth), Is.EqualTo(new[] { true, alternates, false, false, false, false }));
+        if (alternates) Assert.That((levies[0].MaxHealth - levies[0].Health) / (levies[1].MaxHealth - levies[1].Health), Is.InRange(0.6f, 1.7f));
     }
 
     private static bool Cast(MatchSession s, Unit u, int slot) => !u.Abilities[slot].IsReady(s.World.Tick);

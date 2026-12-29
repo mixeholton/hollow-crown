@@ -107,7 +107,7 @@ namespace HollowCrown.Sim.Bots
                 AbilityDefinition? def = ability.Definition;
                 if (def == null || !me.IsAble(slot, tick)) continue;
                 if (def.CostsHealth && me.Health - def.Cost.At(ability.Rank) < BloodKept * me.MaxHealth) continue;
-                if (IsStance(def) || IsTrade(def) || !IsRipe(me, def, tick) || !me.HasHands(def.Body)) continue;
+                if (IsStance(def) || IsTrade(def) || !IsRipe(me, def, tick) || !SuitsTheTide(me, def, target) || !me.HasHands(def.Body)) continue;
                 Vec2 from = me.PlaceOf(def.Body);
                 float distance = Vec2.Distance(from, target.Position);
 
@@ -140,6 +140,7 @@ namespace HollowCrown.Sim.Bots
                         Vec2 aim = lead < 0 ? target.Position : Ahead(from, in target, def, ability.Rank, lead);
                         if (!ComesUp(context, me, def, ability.Rank, target) || !MayChange(context, me, def, target) || HasBait(me, slot, tick)) continue;
                         if (BotBaking.IsLoaf(def) && !BotBaking.TryFind(context, me, def, out aim)) continue;
+                        if (!HasFare(context, me, def, ability.Rank, target, ref aim)) continue;
                         if (Vec2.Distance(from, aim) > def.Targeting.Range) aim = AtItsDoll(context, me, def, target, aim);
                         if (IsCurtain(def)) aim = me.Position + (aim - me.Position) * 0.5f;
                         if (Vec2.Distance(from, aim) > def.Targeting.Range + 1f) continue;
@@ -192,6 +193,7 @@ namespace HollowCrown.Sim.Bots
                     CollectEffect e => e.Area.Radius,
                     ChainEffect { Area: { Shape: AreaShape.Circle } } e => e.Area.Radius,
                     DonEffect _ => PeltReach,
+                    TakePostEffect _ => PeltReach, // the watch is for those who are at him
                     LikenessEffect _ => FightRange,
                     QuenchEffect e => Around(e.On),
                     SpawnAreaEffect e when e.Affects != Affects.Allies => e.Radius.At(rank),
@@ -219,9 +221,10 @@ namespace HollowCrown.Sim.Bots
         {
             if (mayCast && target.Role != UnitRole.Device && TryCast(context, me, target, lead)) return true;
             if (me.Casting || me.Order.Type == OrderType.Cast) return false; // let the cast finish
-            if (me.Order.Type != OrderType.Attack || me.Order.Target != target.Id)
-                context.Commands.Enqueue(Command.Attack(me.Id, target.Id));
-            BotBodies.Surround(context, me, in target);
+            Sighting next = NextDoor(context, me, target);
+            if (me.Order.Type != OrderType.Attack || me.Order.Target != next.Id)
+                context.Commands.Enqueue(Command.Attack(me.Id, next.Id));
+            BotBodies.Surround(context, me, in next);
             return false;
         }
 

@@ -71,6 +71,7 @@ namespace HollowCrown.Sim.Combat
             float mitigated = float.IsNaN(damage.Amount) ? 0f : Math.Max(0f, damage.Amount);
             if (target.Hide.Most > 0f && damage.Type == DamageType.Physical && source != null && source.Team != target.Team)
                 mitigated = target.Hide.Through(mitigated, target.Stats.Level);
+            if (target.Post.Watches > 0 && source != null && source.Team != target.Team) mitigated *= target.Post.Through;
             Unit? partner = target.Vow.LivingPartner;
             if (partner != null && mitigated > 0f)
             {

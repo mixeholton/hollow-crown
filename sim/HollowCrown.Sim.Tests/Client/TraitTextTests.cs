@@ -46,7 +46,9 @@ public class TraitTextTests
     public void No_two_have_the_same()
     {
         var with = Everybody().Select(Content.Claimants.Get).Where(c => TraitText.PictureOf(c).Length > 0).ToList();
-        Assert.That(with, Has.Count.EqualTo(24));
+        Assert.That(with, Has.Count.EqualTo(28));
+        Assert.That(with.Count(c => c.HasPairs), Is.EqualTo(2), "that is the same for whoever has it");
+        with.RemoveAt(with.FindLastIndex(c => c.HasPairs));
         Assert.That(with.Select(TraitText.PictureOf), Is.Unique);
         Assert.That(with.Select(TraitText.Name), Is.Unique);
     }
@@ -56,11 +58,15 @@ public class TraitTextTests
     {
         FieldInfo pages = typeof(PictureBook).GetField("Traits", BindingFlags.Static | BindingFlags.NonPublic)!;
         var drawn = ((IDictionary)pages.GetValue(null)!).Keys.Cast<string>();
-        Assert.That(drawn, Is.EquivalentTo(Everybody().Select(id => TraitText.PictureOf(Content.Claimants.Get(id))).Where(p => p.StartsWith("trait."))));
+        Assert.That(drawn, Is.EquivalentTo(Everybody().Select(id => TraitText.PictureOf(Content.Claimants.Get(id))).Where(p => p.StartsWith("trait.")).Distinct()));
     }
 
     [TestCase("claimant.gawen", "trait.long_shot", "Long shot", "Attacks hit 6% harder for each metre beyond 3, up to 24%.")]
     [TestCase("claimant.wat", "wat.third_blow", "The third blow", "Every third blow on the same enemy is heavy: it takes 12 (12 + 2.5% max health) physical damage and is stunned for 0.4 s. The count is lost with another enemy, or after 4 s.")]
+    [TestCase("claimant.ingram", "trait.post", "The watch", "Every 0.8 s you hold your ground, enemies hurt you 4% less, up to 20%. More than 2 m from where you took post it begins anew.")]
+    [TestCase("claimant.tibb", "trait.round", "The round", "An attack on somebody else than the last one brings your first three abilities 0.8 s nearer. After 4 s without an attack anybody will do.")]
+    [TestCase("claimant.alard", "trait.tide", "The tide", "It turns every 6 s. At the flood your attacks reach 1.25 m further, at the ebb you attack 20% faster, and 1% more for each level.")]
+    [TestCase("claimant.gerta", "trait.pairs", "Two in one", "Each of your first three abilities takes two presses. The same key twice makes that key's own; two different keys, in either order, make a third. What two make together is as good as the two of them: its rank lies halfway between theirs, rounded down.")]
     [TestCase("claimant.brakka", "", "", "")]
     public void It_is_taken_apart_at_its_name(string id, string picture, string name, string words)
     {

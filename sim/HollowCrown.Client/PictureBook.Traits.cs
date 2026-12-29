@@ -33,6 +33,12 @@ namespace HollowCrown.Client
             ["trait.loan"] = (0xC09A62, "own M6 82 L30 82 L30 94 L6 94 Z|own M38 68 L62 68 L62 94 L38 94 Z|own M70 42 L94 42 L94 94 L70 94 Z|dark3 M38 81 L62 81|dark3 M70 55 L94 55|dark3 M70 68 L94 68|dark3 M70 81 L94 81|pale5 M10 64 Q42 50 58 22|pale M46 18 L68 4 L68 30 Z"),
             // Hugh
             ["trait.roll"] = (0xA88A5E, "own9 O 62 48 34|own5 M62 16 L62 80|own5 M30 48 L94 48|deep O 62 48 9|pale4 M0 30 L22 30|pale4 M-2 48 L18 48|pale4 M0 66 L22 66|fire4 M6 94 L94 94"),
+            // Ingram: his lamp on its post, and the hours he has stood by it
+            ["trait.post"] = (0x9C8E6E, "deep M44 30 L56 30 L56 96 L44 96 Z|own M28 12 L72 12 L66 44 L34 44 Z|fire @flame 50 28 24 0|deep M20 90 L80 90 L80 98 L20 98 Z|pale5 M12 58 L30 58|pale5 M12 70 L30 70|pale5 M12 82 L30 82|pale5 M70 58 L88 58|pale5 M70 70 L88 70"),
+            // Tibb: from door to door
+            ["trait.round"] = (0xB09468, "pale M4 58 L36 58 L36 82 L4 82 Z|deep3 M4 58 L20 72 L36 58|own4 M38 60 Q48 22 66 36|own M76 30 L96 30 L96 62 L76 62 Z|deep M70 32 L86 14 L98 32 Z|pale M58 24 L74 38 L56 42 Z|dark M82 44 L90 44 L90 62 L82 62 Z"),
+            // Alard: high water and low
+            ["trait.tide"] = (0x90A69E, "own5 M4 34 Q16 20 28 34 Q40 48 52 34 Q64 20 76 34 Q86 46 96 34|deep5 M4 70 Q16 56 28 70 Q40 84 52 70 Q64 56 76 70 Q86 82 96 70|pale6 M50 14 L50 2|pale M38 16 L50 0 L62 16 Z|pale M38 86 L50 100 L62 86 Z"),
             // Osmund: into the back
             ["trait.backs"] = (0xA6805A, "own @cloak 40 52 96 0|deep3 M40 22 L40 84|fire @burst 52 48 34 0|pale @knife 76 32 66 235"),
             // Sidony: who is she, and who is paint?
