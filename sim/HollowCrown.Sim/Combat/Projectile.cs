@@ -45,6 +45,8 @@ namespace HollowCrown.Sim.Combat
         /// <summary>How often it springs on yet (<see cref="SpringState"/>), and whether it already has: then it is no attack any more.</summary>
         public int Springs { get; internal set; }
         public bool HasSprung { get; internal set; }
+        /// <summary>One of Fitch's that bursts where it strikes (<see cref="LoadState"/>).</summary>
+        public bool Bursts { get; internal set; }
 
         // ---- Line ----
         /// <summary>Unit-length flight direction.</summary>
@@ -62,6 +64,8 @@ namespace HollowCrown.Sim.Combat
         public Affects Affects { get; internal set; }
         /// <summary>Rank of the ability that launched it, passed on to its effects.</summary>
         public int Rank { get; internal set; }
+        /// <summary>What its effects' damage is worth (<see cref="EffectContext.Strength"/>).</summary>
+        public float Strength { get; internal set; } = 1f;
         /// <summary>Effects run on each unit hit (shared, immutable ability data).</summary>
         public IEffect[] OnHit { get; internal set; } = System.Array.Empty<IEffect>();
 
@@ -103,7 +107,7 @@ namespace HollowCrown.Sim.Combat
             DamageType = default;
             Amount = 0f;
             Springs = 0;
-            HasSprung = false;
+            HasSprung = Bursts = false;
             Direction = Vec2.Zero;
             RangeLeft = 0f;
             Width = 0f;
@@ -112,6 +116,7 @@ namespace HollowCrown.Sim.Combat
             HitsLeft = 0;
             Affects = Affects.Enemies;
             Rank = 0;
+            Strength = 1f;
             OnHit = System.Array.Empty<IEffect>();
             HitCount = 0;
         }

@@ -524,6 +524,103 @@ public class BotSkillsTests
         Assert.That(Away((_, _) => { }, struck: true), Is.False);
     }
 
+    /// <summary>What the tenth five's bot does with one ability at one moment, all the others spent.</summary>
+    private static Command? Would(string who, int slot, Action<BotSelf, BotContext> know, float away = 2f, int lead = 0, Action<MatchSession, Unit>? before = null)
+    {
+        var (session, me, foe) = Fight(who, 0, (s, m, _) =>
+        {
+            for (int other = 0; other < AbilitySlots.Ultimate; other++) if (other != slot) Spend(m, other);
+            before?.Invoke(s, m);
+        }, away);
+        var bot = new Once(me.Id);
+        var driver = new BotDriver(session.World, new IBot[] { bot });
+        for (int i = 0; i < 3; i++) session.Match.Step();
+        Command? cast = null;
+        bot.Run = c =>
+        {
+            know(c.Me, c);
+            Sighting target = Enumerable.Range(0, c.Perception.Count).Select(i => c.Perception[i]).Single(s => s.Id == foe.Id);
+            int had = c.Commands.Count;
+            if (BotSkills.TryCast(c, c.Me, target, lead)) cast = c.Commands[had];
+        };
+        driver.Think();
+        return cast;
+    }
+
+    [Test]
+    public void Florian_waits_for_the_beat_unless_he_is_a_beginner_or_there_is_music()
+    {
+        const int Pirouette = 1;
+        static Measure Beat(BotContext c, bool on)
+        {
+            Measure his = c.Me.Beat!;
+            return new Measure(1000, on ? 499 : 1, his.Row, his.Sooner, his.Step, his.Flourish); // the match is three ticks old: far from any beat, or within
+        }
+        void Off(BotSelf me, BotContext c) => me.Beat = Beat(c, false);
+        Assert.That(Would("florian", Pirouette, (me, c) => me.Beat = Beat(c, true)), Is.Not.Null);
+        Assert.That(Would("florian", Pirouette, Off), Is.Null);
+        Assert.That(Would("florian", Pirouette, Off, lead: -1), Is.Not.Null);
+        Assert.That(Would("florian", Pirouette, (me, c) => me.Beat = new Measure(1000, c.Tick, me.Beat!.Row, me.Beat.Sooner, me.Beat.Step, me.Beat.Flourish)), Is.Null, "what he tells now is begun on the next tick");
+        Assert.That(Would("florian", Pirouette, (me, c) => { Off(me, c); me.HasMusic = true; }), Is.Not.Null);
+    }
+
+    [TestCase(4, false)]
+    [TestCase(2, false)]
+    [TestCase(1, true)]
+    [TestCase(0, true)]
+    public void Fitch_loads_when_his_tubes_are_all_but_empty(int shots, bool loads) =>
+        Assert.That(Would("fitch", 1, (me, _) => me.Shots = shots) != null, Is.EqualTo(loads));
+
+    [Test]
+    public void Mags_sends_her_bird_to_a_Claimant_it_does_not_sit_by()
+    {
+        const int OffYouGo = 2;
+        Vec2 foe = new Vec2(109f, 64f);
+        Command? sent = Would("mags", OffYouGo, (_, _) => { }, away: 6f);
+        Assert.That(Vec2.Distance(sent!.Value.Point, foe), Is.LessThan(0.5f));
+        Assert.That(Would("mags", OffYouGo, (me, _) => (me.HasBird, me.BirdAt) = (true, foe + new Vec2(0f, 2.5f)), away: 6f), Is.Null);
+        Assert.That(Would("mags", OffYouGo, (me, _) => (me.HasBird, me.BirdAt) = (true, foe + new Vec2(0f, 3.5f)), away: 6f), Is.Not.Null);
+        Assert.That(Would("mags", OffYouGo, (_, _) => { }, away: 6f, before: (s, _) => s.Team2[0].Role = UnitRole.Expendable), Is.Null, "one of the Levies is not worth it");
+    }
+
+    [Test]
+    public void Her_rattle_is_worth_it_where_the_bird_sits()
+    {
+        const int Rattle = 1;
+        Assert.That(Would("mags", Rattle, (_, _) => { }, away: 6f), Is.Null);
+        Assert.That(Would("mags", Rattle, (me, _) => (me.HasBird, me.BirdAt) = (true, new Vec2(110f, 64f)), away: 6f), Is.Not.Null);
+        Assert.That(Would("mags", Rattle, (_, _) => { }, away: 2.5f), Is.Not.Null);
+    }
+
+    [Test]
+    public void Capel_goes_to_whoever_bears_something_and_then_to_whoever_is_in_need()
+    {
+        const int LayItOnMe = 1;
+        static void Slow(MatchSession s, Unit on, Unit by) => on.ApplyStatus(global::HollowCrown.Sim.Statuses.StatusKind.Slow, s.World.NewModifierSource(), by.Id, s.World.Tick, 300, 0.3f);
+        void Place(MatchSession s, Unit me)
+        {
+            s.Team1[1].Position = me.Position + new Vec2(-2f, 0f);
+            s.Team1[2].Position = me.Position + new Vec2(-5f, 0f);
+        }
+        UnitId? Aimed(Action<MatchSession> then)
+        {
+            UnitId second = default, third = default;
+            Command? cast = Would("capel", LayItOnMe, (_, _) => { }, before: (s, m) =>
+            {
+                Place(s, m);
+                then(s);
+                (second, third) = (s.Team1[1].Id, s.Team1[2].Id);
+            });
+            return cast == null ? null : cast.Value.Target == second ? new UnitId(1, 1) : cast.Value.Target == third ? new UnitId(2, 1) : UnitId.None;
+        }
+        Assert.That(Aimed(_ => { }), Is.Null, "nobody needs him");
+        Assert.That(Aimed(s => Slow(s, s.Team1[2], s.Team2[0])), Is.EqualTo(new UnitId(2, 1)), "not the nearer one");
+        Assert.That(Aimed(s => Slow(s, s.Team2[0], s.Team1[2])), Is.Null, "an enemy's burden is his own");
+        Assert.That(Aimed(s => { Slow(s, s.Team1[1], s.Team2[0]); Slow(s, s.Team1[2], s.Team2[0]); }), Is.EqualTo(new UnitId(1, 1)));
+        Assert.That(Aimed(s => s.World.Combat.Deal(null, s.Team1[1], global::HollowCrown.Sim.Combat.DamageType.True, s.Team1[1].Health * 0.3f)), Is.Null, "a scratch");
+        Assert.That(Aimed(s => s.World.Combat.Deal(null, s.Team1[1], global::HollowCrown.Sim.Combat.DamageType.True, s.Team1[1].Health * 0.5f)), Is.EqualTo(new UnitId(1, 1)));
+    }
+
     /// <summary>His base is 5 m, and 1.25 m more at the flood.</summary>
     [TestCase(true, 5.8f, false)]
     [TestCase(true, 5.0f, true)]

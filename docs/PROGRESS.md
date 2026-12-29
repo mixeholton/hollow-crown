@@ -244,6 +244,32 @@ What the forty shall draw on between them (the owner, 2026-12-24): poison, burn,
 - [x] Models and clips for the forty, in the same groups of five (docs/THEME.md §4), 8 of 8 done: Tobias, Linnet, Ysolt, Gawen, Blaise (docs/art/group_1.jpg); Bram, Lenore, Aldous, Maud, Perrin (docs/art/group_2.jpg); Wat, Piers, Lambert, Corvin, Edith (docs/art/group_3.jpg); Hob, Rolf, Emeric, Rafe, Joan (docs/art/group_4.jpg); Osric, Wilmot, Isolde, Fulk, Agnes (docs/art/group_5.jpg); Cuthbert, Dunstan, Cecily, Tamsin, Beatrice (docs/art/group_6.jpg); Godwin, Hedda, Griselda, Ambrose, Gisela (docs/art/group_7.jpg); Hugh, Nell, Pell, Osmund, Mabel (docs/art/group_8.jpg)
 - [x] The server says when it stood still, for how long, and whether its own work or the computer held it up
 
+## The owner's notes of 2026-12-29, after a match as Gerta and one as Tibb
+
+He liked both: Gerta is "flexible and agile to any position", "I like Tibb and the jungle items but not the amount of gold".
+Sidony and Barnaby are for another time. What he asked for, in the order it is to be built:
+
+- [ ] Attacking and casting on the move: "the player stops and that is pretty annoying when you want to kill but cannot reach". As it is, a blow takes a quarter of the time between two (0.38 s at 0.66 a second), one stands still for it, and it is called off as soon as the target is out of reach again (`AttackSystem`, `ChaseIntoRange` stops at the very edge of reach). To do: a blow once begun lands unless the target is well away; a shorter stop; some abilities on the move. Nobody from afar may shoot at a full run
+- [ ] Waves of three footmen and three bowmen, a mangonel in every third (it is two and two since 2026-12-28; what made them easy to last hit stays)
+- [ ] More gold: for last hits, a little for one's own Levies too; jungle creatures give more and are a little harder to kill. "17 kills and not full build after 25 minutes, which I should be"; "more gold because then the items matter more". The measure: whoever does as well as he did is full before 25 minutes, and bots' matches are not much shorter for it
+- [ ] A jungle camp or two more on each side, near the lanes
+- [ ] The Bulwark and whoever stays in its reach: it hits 0.35 harder for each second already, 1.25 to 3.25 times (`BulwarkSystem`); he asks for "stack some potential damage from a player after some time". Which of the two he means is to be asked: harder with time and to be seen, or what the player deals to it paid back
+- [ ] A recall and a passage seen better by everybody else
+- [ ] Background music calmer
+- [ ] Better sound effects, and more sounds of the characters' own, maybe voices (asked for twice)
+- [ ] When the camps, the Gaoler and the Hound come back, counted down on the map
+- [ ] Mana: more of it, or back sooner, or both; and some Claimants who need none (only Lenore today)
+- [ ] The difference between levels easier to see: how much stronger one has become, and how one stands against the one opposite
+- [ ] The shop shows better what one has and what comes next
+- [ ] Some regalia heal fast out of a fight, or below 30 % health
+- [ ] The place to buy and heal hurts enemies who come into it
+- [ ] The Throne ("the crown" of one's own): walls round it, further from the lanes' last Bulwarks, and a knight who guards it, who must fall first and is back only after a long time
+
+**Polish rounds** (asked for by the owner: "the skill grilling or grill-me when we should polish, this could happen multiple times; make sure you know the whole project"). Before each one: read the whole project's documents and look at the game as it is, then question the owner hard, one question at a time, each with an answer proposed, until it is settled what is to be better. None of that name was to be had on 2026-12-29, so the project has its own: `.claude/skills/grill-me`.
+
+- [ ] First polish round: after the notes above are built
+- [ ] Second polish round: before the final playtest
+
 ## After the fifty: 140 in all (asked for by the owner 2026-12-28; docs/BLUEPRINT.md §13)
 
 - [x] Size as a rule: from the content to the model's height, its portrait, bar, strides and where it is clicked on; the radius it is hit at stays its own number, kept in step by a test; the fifty looked over for it
@@ -252,7 +278,7 @@ What the forty shall draw on between them (the owner, 2026-12-24): poison, burn,
 - [x] Two or three bodies under one player, with one Claimant who has them; bots play it: Odo and Fen, the Sawyers
 - [x] Illusions the enemy's game cannot tell from the true one, with one Claimant who has them; bots play it
 - [ ] The owner has played one of each harder kind (two keys and two bodies on 2026-12-28; illusions are there since 2026-12-29: `play.cmd sidony`)
-- [ ] Ninety more Claimants in groups of five, one of each role, at least three races and three sizes in every group: kit, tests, bot matches, model, clips, sounds (five done: group 9)
+- [ ] Ninety more Claimants in groups of five, one of each role, at least three races and three sizes in every group: kit, tests, bot matches, model, clips, sounds (ten done: groups 9 and 10)
 
 ## M8: Performance (needs D3)
 
@@ -530,3 +556,4 @@ What the forty shall draw on between them (the owner, 2026-12-24): poison, burn,
 - 2026-12-29: Why collecting all memory at once is over its budget in some runs: the computer, not the game. Fifteen runs took 1.7 to 3.5 ms with the game that took 8.4 to 11.1 the day before. Provoked on purpose: with the game's pages taken away 4.6 ms, with other processors streaming memory 3.8 to 6.9, with both 11 to 12.6, with six other programs doing so 9.6 in the middle; busy processors alone do nothing. Which program it was on the 28th cannot be known any more. The measurement now collects nine times, holds the middle one to the budget, and reads 32 MB beside each: when that is slow too, it says that the computer was busy. A table in docs/PERFORMANCE.md. Nine faults planted, none unnoticed. Seen meanwhile, and a box of its own: the first run after a build has one frame of 29 ms.
 - 2026-12-29: No hitch in the first match after an install. The first run of a fresh build had five frames of 13 to 30 ms as the match began, each with a model made ready in it: 5 to 27 ms for one, waiting for the disk, against 1 to 3 in the second run. The game now reads its data files through on a thread of its own from the moment it starts (ReadAhead). The first runs of three fresh builds had 7.5, 7.7 and 7.3 ms as their longest frame of the beginning; a trial build before them had one frame of 100 ms that was not a model, not seen again. The measurement names the slow frames.
 - 2026-12-29: The first five of the ninety, 58 Claimants in all: Ingram the Night Watchman (giant, solo), Tibb the Letter Carrier (hare, jungle), Gerta the Founder (dwarf, middle, two keys), Alard the Fisherman (heron, carry), Barnaby the Ferryman (otter, support). New race: Beastfolk, three of them. New rules: a post held (less hurt), a round (abilities sooner), a tide (reach or speed), a ferry (a friend comes along); told over the wire as four new marks (protocol 35). With all five in each of 144 bot matches they won 45 to 52 %; at the first numbers 39 to 65 %. Models of 3,636 to 4,462 triangles, 48 sounds. Of 58 deliberate faults in the new code 52 are caught, the other six make no difference (one only at exactly 2 m from the post). Golden replays recorded again, for the content's hash and what is hashed have changed. One PlayMode test failed once and passed the next five times: the player had greeted the server and got no answer for 15 s; not explained.
+- 2026-12-29: Five more, 63 Claimants in all, and a new race, the Goblins: Florian the Dancing Master (made, solo), who does more on the beat; the Duke, Lord of Nowhere (three goblins in one coat, jungle), the first with three bodies to lead; Mags the Bird-catcher (goblin, mid), whose magpie says her abilities again from where it sits; Fitch the Firework-maker (goblin, carry), four rockets and then loading; and Capel the Scapegoat (goat, support), who takes what holds a friend and butts it into an enemy. Protocol 36. Seven models (3,448 to 4,836 triangles), 49 sounds. 5,087 rules tests and 21 whole matches; one of these, 5v5 over UDP, failed once beside the others and passed three times alone. 59 faults planted, 58 caught by the tests, one had no effect and its line is gone. Unity: all EditMode tests, PlayMode 16. The project's own polishing skill is in `.claude/skills/grill-me`.

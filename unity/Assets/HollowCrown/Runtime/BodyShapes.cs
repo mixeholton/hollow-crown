@@ -52,6 +52,7 @@ namespace HollowCrown.View
                 case "summon.loaf": Loaf(mesh, side); break;
                 case "summon.doll": Doll(mesh, side); break;
                 case "summon.snare": Snare(mesh, side); break;
+                case "summon.magpie": Magpie(mesh, side); break;
                 default: Person(mesh, Wool, Wool * 0.8f, 0.32f, 0.27f, side); break;
             }
             mesh.Still();

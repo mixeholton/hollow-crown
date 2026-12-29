@@ -68,7 +68,7 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Body);
                 WriteFloat(unit.BodyReach);
                 WriteFloat(unit.BlowShare);
-                WriteInt(unit.IsLikeness ? unit.IsAway ? 2 : 1 : 0);
+                WriteInt((unit.IsLikeness ? 1 : 0) + (unit.IsAway ? 2 : 0));
                 WriteLong(unit.FadesAtTick);
                 WriteInt(unit.Guise.Index);
                 WriteInt(unit.Guise.Generation);
@@ -382,7 +382,7 @@ namespace HollowCrown.Sim
                 WriteInt(p.Target.Generation);
                 WriteInt((int)p.DamageType);
                 WriteFloat(p.Amount);
-                WriteInt(p.Springs * 2 + (p.HasSprung ? 1 : 0));
+                WriteInt(p.Springs * 4 + (p.Bursts ? 2 : 0) + (p.HasSprung ? 1 : 0));
                 WriteVec2(p.Direction);
                 WriteFloat(p.RangeLeft);
                 WriteFloat(p.Width);
@@ -391,6 +391,7 @@ namespace HollowCrown.Sim
                 WriteInt(p.HitsLeft);
                 WriteInt((int)p.Affects);
                 WriteInt(p.Rank);
+                WriteFloat(p.Strength);
                 WriteInt(p.OnHit.Length);
                 WriteInt(p.HitCount);
                 for (int i = 0; i < p.HitCount; i++)

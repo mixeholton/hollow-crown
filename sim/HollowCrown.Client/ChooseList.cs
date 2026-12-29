@@ -215,6 +215,7 @@ namespace HollowCrown.Client
             ClaimantRace.Dwarf => "Short and stubborn. What they made still works.",
             ClaimantRace.Giant => "Of the blood that carried the palace's stones up the hill.",
             ClaimantRace.Beastfolk => "Out of the margins of old books, where they did what people do.",
+            ClaimantRace.Goblin => "From under the stairs. They keep whatever everybody else has lost.",
             _ => "Somebody's hands put them together. Then they got up.",
         };
 

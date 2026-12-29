@@ -30,12 +30,12 @@ namespace HollowCrown.Sim.Abilities
 
         public void Apply(in EffectContext ctx)
         {
-            Vec2 toPoint = ctx.Point - ctx.Caster.Position;
-            Vec2 direction = toPoint.LengthSquared > 0f ? toPoint.Normalized : ctx.Caster.Facing;
+            Vec2 toPoint = ctx.Point - ctx.From.Position;
+            Vec2 direction = toPoint.LengthSquared > 0f ? toPoint.Normalized : ctx.From.Facing;
             var across = new Vec2(-direction.Y, direction.X);
             for (int i = 0; i < Count; i++)
                 ctx.World.Projectiles.SpawnLine(ctx.Caster, direction + across * ((i - (Count - 1) * 0.5f) * Fan), Speed.At(ctx.Rank), Range.At(ctx.Rank),
-                    Width.At(ctx.Rank), MaxHits, Affects, ctx.Rank, OnHit, Ability, Leap.At(ctx.Rank), Returns);
+                    Width.At(ctx.Rank), MaxHits, Affects, ctx.Rank, OnHit, Ability, Leap.At(ctx.Rank), Returns, ctx.From.Position, ctx.Strength);
         }
 
         public static SpawnProjectileEffect Read(ObjectReader r, EffectRegistry registry)

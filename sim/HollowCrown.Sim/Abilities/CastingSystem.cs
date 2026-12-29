@@ -99,11 +99,12 @@ namespace HollowCrown.Sim.Abilities
                 unit.Act = UnitAct.Cast(order.Slot, tick, windup);
             }
             if (ability.Together) ShowAll(unit, tick);
+            unit.Beat.Begin(order.Slot <= AbilitySlots.Ultimate, tick);
             world.Casts.Begin(unit, ability, slot.Rank, point, target, tick, windup);
             if (order.Slot <= AbilitySlots.Ultimate && !ability.Secret) Likenesses.CastToo(world, unit, order.Slot, ability, slot.Rank, point, target, windup);
             if (windup <= 0)
             {
-                Release(world, unit, slot, ability, point, target, tick);
+                Release(world, unit, order.Slot, ability, point, target, tick);
                 return;
             }
             unit.Casting.Start(order.Slot, point, target?.Id ?? UnitId.None, windup);
@@ -143,11 +144,12 @@ namespace HollowCrown.Sim.Abilities
 
             // A unit target is hit where it stands now; a ground point stays where it was aimed.
             Vec2 point = target != null ? target.Position : cast.Point;
-            Release(world, unit, slot, ability, point, target, tick);
+            Release(world, unit, cast.Slot, ability, point, target, tick);
         }
 
-        private static void Release(World world, Unit unit, AbilitySlot slot, AbilityDefinition ability, Vec2 point, Unit? target, long tick)
+        private static void Release(World world, Unit unit, int key, AbilityDefinition ability, Vec2 point, Unit? target, long tick)
         {
+            AbilitySlot slot = unit.Abilities[key];
             int rank = slot.Rank;
             GoOn(unit);
             if (unit.IsLikeness)
@@ -167,6 +169,20 @@ namespace HollowCrown.Sim.Abilities
             unit.Regalia.Trades?.Forget(); // it was cast with what was bought
             slot.ReadyAtTick = tick + CastRules.CooldownTicks(ability, rank, unit.Stats);
             Do(world, unit, rank, ability, point, target);
+            unit.Echo.Hear(key, ability, rank, point, tick);
+            if (unit.Beat.Rule != null && key <= AbilitySlots.Ultimate) Dance(world, unit, slot, key, tick);
+        }
+
+        /// <summary>What Florian began on the beat is ready sooner and does more, and enough of it in a row is a flourish.</summary>
+        private static void Dance(World world, Unit unit, AbilitySlot slot, int key, long tick)
+        {
+            Measure measure = unit.Beat.Rule!;
+            bool inStep = unit.Beat.InStep, flourish = unit.Beat.Land(tick);
+            if (!inStep) return;
+            if (key < AbilitySlots.Ultimate) slot.ReadyAtTick -= (long)((slot.ReadyAtTick - tick) * measure.Sooner);
+            AbilityDefinition more = flourish ? measure.Flourish : measure.Step;
+            var ctx = new EffectContext(world, unit, Combat.BlowRota.RankAt(more, unit.Stats.Level), unit.Position, null);
+            for (int i = 0; i < more.Effects.Count; i++) more.Effects[i].Apply(ctx);
         }
 
         private static void Do(World world, Unit unit, int rank, AbilityDefinition ability, Vec2 point, Unit? target)

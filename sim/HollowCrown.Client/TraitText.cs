@@ -36,6 +36,11 @@ namespace HollowCrown.Client
             if (c.Post.IsAny) return "trait.post";
             if (c.RoundTicks > 0) return "trait.round";
             if (c.Tide.IsAny) return "trait.tide";
+            if (c.Measure != null) return "trait.beat";
+            if (c.Loading != null) return "trait.loading";
+            if (c.Echo.IsAny) return "trait.magpie";
+            if (c.Burden.IsAny) return "trait.burden";
+            if (c.Gang.IsAny) return "trait.gang";
             if (c.Snares != null) return c.Snares.Caught.Id;
             if (c.Backs > 0f) return "trait.backs";
             if (c.Blows != null)

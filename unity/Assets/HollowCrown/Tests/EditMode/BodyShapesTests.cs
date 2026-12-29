@@ -120,7 +120,7 @@ namespace HollowCrown.Tests
                 }
                 bool walks = look.Id != "levy.mangonel" && look.Id != "monster.raven" && look.Kind != UnitKind.Device;
                 Assert.That((one, other), Is.EqualTo((walks, walks)), look.Id);
-                Assert.That((throws, flaps), Is.EqualTo((look.Id == "levy.mangonel", Flies(look.Id))), look.Id);
+                Assert.That((throws, flaps), Is.EqualTo((look.Id == "levy.mangonel", Flies(look.Id) || look.Id == "summon.magpie")), look.Id); // it ruffles its wings where it sits
                 Object.DestroyImmediate(mesh);
             }
         }

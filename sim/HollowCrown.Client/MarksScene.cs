@@ -86,6 +86,14 @@ namespace HollowCrown.Client
             MarkKind.Visited => "tibb.bad_news",
             MarkKind.Flood => "alard.spring_tide",
             MarkKind.Ebb => "alard.wade",
+            MarkKind.Shots => "fitch.squib",
+            MarkKind.Loading => "fitch.fresh_fuses",
+            MarkKind.Fireworks => "fitch.grand_finale",
+            MarkKind.Steps => "florian.in_step",
+            MarkKind.Music => "florian.the_last_waltz",
+            MarkKind.Scared => "mags.off_you_go",
+            MarkKind.Burden => "capel.lay_it_on_me",
+            MarkKind.Coat => "duke.the_whole_duke",
             _ => "linnet.stiletto",
         };
 
@@ -113,6 +121,18 @@ namespace HollowCrown.Client
                     case MarkKind.HighNotes:
                         (m.Lit, m.Pips) = (v.Amount, v.Of);
                         m.Ripe = v.Amount >= (v.Kind == MarkKind.Blows ? v.Of - 1 : v.Of);
+                        break;
+                    case MarkKind.Steps:
+                        (m.Lit, m.Pips) = (v.Amount, v.Of);
+                        m.Ripe = v.Amount == v.Of - 1; // the next is a flourish
+                        break;
+                    case MarkKind.Shots:
+                        (m.Lit, m.Pips) = (v.Amount, v.Of);
+                        m.Ripe = v.Amount == 1; // it bursts, and then he loads
+                        break;
+                    case MarkKind.Burden:
+                        (m.Lit, m.Pips) = (v.Amount, v.Of);
+                        m.Ripe = left <= RipeSeconds; // he drops it
                         break;
                     case MarkKind.Plates:
                         (m.Lit, m.Pips) = (v.Amount, v.Of);

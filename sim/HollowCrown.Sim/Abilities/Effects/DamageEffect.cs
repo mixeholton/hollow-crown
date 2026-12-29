@@ -20,7 +20,7 @@ namespace HollowCrown.Sim.Abilities
 
         public void Apply(in EffectContext ctx)
         {
-            float amount = Amount.At(ctx.Rank) + Scaling.From(ctx.Caster.Stats);
+            float amount = (Amount.At(ctx.Rank) + Scaling.From(ctx.Caster.Stats)) * ctx.Strength;
             var targets = ctx.World.TargetBuffer;
             EffectTargets.Collect(ctx, Area, Affects, targets);
             foreach (Unit target in targets)

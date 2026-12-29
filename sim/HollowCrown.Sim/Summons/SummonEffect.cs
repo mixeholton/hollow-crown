@@ -84,6 +84,7 @@ namespace HollowCrown.Sim.Summons
                 unit.GoldBounty = RatBounty;
             }
             unit.SightRange = Sight;
+            if (Kind == SummonKind.Magpie) owner.Echo.Send(unit.Id, unit.Summon.EndTick);
             unit.RestoreFullHealth();
         }
 
@@ -130,7 +131,7 @@ namespace HollowCrown.Sim.Summons
                 effect.Snap = r.RequireFloat("snap");
                 if (effect.Felt.Min <= 0f || effect.Felt.Max > 1f || !(effect.Snap > AtHand)) r.Error("felt must be above 0 and at most 1 and snap more than the doll is set down from its maker");
             }
-            else if (effect.Kind == SummonKind.None) r.Error("summons must be Rat, Glass, Rod, Grave, Hawk, Loaf, Doll or Snare");
+            else if (effect.Kind == SummonKind.None) r.Error("summons must be Rat, Glass, Rod, Grave, Hawk, Loaf, Doll, Snare or Magpie");
             if (effect.Seconds.Min <= 0f || effect.Health.Min <= 0f) r.Error("seconds and health must be positive");
             if (effect.Count.Min < 1f || effect.Count.Max > effect.Most) r.Error("count must be from 1 to most");
             return effect;

@@ -43,6 +43,16 @@ namespace HollowCrown.Client
             ["trait.backs"] = (0xA6805A, "own @cloak 40 52 96 0|deep3 M40 22 L40 84|fire @burst 52 48 34 0|pale @knife 76 32 66 235"),
             // Sidony: who is she, and who is paint?
             ["trait.likenesses"] = (0xB296A6, "own O 28 26 13|own M6 90 Q6 44 28 44 Q50 44 50 90 Z|own O 72 26 13|own M50 90 Q50 44 72 44 Q94 44 94 90 Z|pale6 M42 12 Q50 0 58 12 Q60 22 50 28|pale O 50 40 4"),
+            // Florian: the key in his back turns, and it ticks
+            ["trait.beat"] = (0xE0C68A, "deep M28 96 L38 14 L62 14 L72 96 Z|own M34 82 L66 82 L69 94 L31 94 Z|pale5 M50 82 L76 10|fire O 68 32 7|own4 M8 34 Q0 50 8 66|own4 M92 34 Q100 50 92 66"),
+            // The Duke: one coat, three pairs of eyes
+            ["trait.gang"] = (0x98946A, "own @cloak 50 54 98 0|dark M34 18 L66 18 L66 30 L34 30 Z|dark M34 44 L66 44 L66 56 L34 56 Z|dark M34 70 L66 70 L66 82 L34 82 Z|fire O 43 24 3|fire O 57 24 3|fire O 43 50 3|fire O 57 50 3|fire O 43 76 3|fire O 57 76 3"),
+            // Mags: what she says it says
+            ["trait.magpie"] = (0xA2AEBA, "deep M22 40 Q34 22 52 32 Q72 44 70 66 L94 92 L62 84 Q30 84 26 58 Z|pale M40 54 Q56 50 62 72 Q46 78 36 66 Z|own M24 40 L2 46 L24 52 Z|dark O 36 40 3|pale4 M8 24 Q14 12 28 10|pale4 M-2 14 Q8 -4 28 -2"),
+            // Fitch: rockets on their sticks, and the last is another colour
+            ["trait.loading"] = (0xDC9058, "deep4 M16 66 L16 98|own M7 26 L16 4 L25 26 L25 68 L7 68 Z|deep4 M50 66 L50 98|own M41 26 L50 4 L59 26 L59 68 L41 68 Z|deep4 M84 66 L84 98|fire M75 26 L84 4 L93 26 L93 68 L75 68 Z|deep4 M7 40 L25 40|deep4 M41 40 L59 40|deep4 M75 40 L93 40"),
+            // Capel: bundles tied to his back
+            ["trait.burden"] = (0xBCA684, "own O 30 40 21|own O 66 34 24|deep O 50 66 27|pale4 M14 34 Q30 46 48 32|pale4 M46 26 Q66 44 88 28|pale4 M24 66 Q50 78 76 64|pale4 M50 40 L50 92|deep4 M8 98 L92 98"),
             // The Sawyers: a tall one and a short one, and one saw
             ["trait.bodies"] = (0xB9A27A, "own O 20 20 12|own M6 78 Q4 34 20 34 Q36 34 34 78 Z|deep O 82 42 10|deep M70 84 Q68 54 82 54 Q96 54 94 84 Z|pale M14 58 L88 64 L88 72 L82 80 L76 71 L69 79 L62 70 L55 78 L48 69 L41 77 L34 68 L27 76 L20 67 L14 70 Z"),
             // Ursel: two that make a third

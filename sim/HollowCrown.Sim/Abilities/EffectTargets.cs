@@ -99,9 +99,9 @@ namespace HollowCrown.Sim.Abilities
                 return;
             }
 
-            Vec2 origin = caster.Position;
+            Vec2 origin = ctx.From.Position;
             Vec2 direction = (ctx.Point - origin).Normalized;
-            if (direction == Vec2.Zero) direction = caster.Facing;
+            if (direction == Vec2.Zero) direction = ctx.From.Facing;
 
             // Broad phase from the spatial index (slot order), then the exact shape test, compacting in place.
             if (area.Shape == AreaShape.Circle) ctx.World.Spatial.QueryCircle(ctx.Point, area.Radius, results);

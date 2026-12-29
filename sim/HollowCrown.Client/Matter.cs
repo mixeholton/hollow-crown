@@ -97,6 +97,8 @@ namespace HollowCrown.Client
                 "emeric.rod" => Matter.Iron,
                 "gerta.break_the_mould" => Matter.Ember,
                 "gerta.copper" => Matter.Ember,
+                "duke.loose_buttons" => Matter.Iron,
+                "mags.lime_twig" => Matter.Splinter,
                 "kesh.knife_flurry" => Matter.Iron,
                 _ => ability.Substring(0, Math.Max(0, ability.IndexOf('.'))) switch
                 {
@@ -158,6 +160,11 @@ namespace HollowCrown.Client
                     "alard" => Matter.Light,
                     "barnaby" => Matter.Light,
                     "sidony" => Matter.Petal,
+                    "florian" => Matter.Light,
+                    "duke" => Matter.Petal,
+                    "mags" => Matter.Petal,
+                    "fitch" => Matter.Ember,
+                    "capel" => Matter.Splinter,
                     "device" => Matter.Iron,
                     "spell" => Matter.Light,
                     _ => null,

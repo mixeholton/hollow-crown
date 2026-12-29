@@ -21,6 +21,9 @@ namespace HollowCrown.Client
     /// </summary>
     public sealed class ClientPerception
     {
+        /// <summary>What Capel can take upon himself, of what is shown: poison and wounds are not, nor who has laid it on.</summary>
+        private static readonly int Burdens = BurdensShown();
+
         private readonly WireContent _wire;
         private readonly BrainKind[] _brain;
         private readonly float[] _radius;
@@ -51,6 +54,13 @@ namespace HollowCrown.Client
 
         public TeamPerception Perception { get; }
 
+        private static int BurdensShown()
+        {
+            int bits = 0;
+            foreach (Sim.Statuses.StatusKind kind in Snapshot.ShownStatuses) if (Sim.Abilities.TakeOnEffect.Goes(kind)) bits |= Snapshot.StatusBit(kind);
+            return bits;
+        }
+
         /// <summary>Refills <see cref="Perception"/> from <paramref name="view"/> as it is now.</summary>
         public void Fill(ClientMatchView view) => Fill(view, Perception);
 
@@ -77,7 +87,7 @@ namespace HollowCrown.Client
                 (int body, int bodies, bool likeness) = Body(view, i: _at[slot]);
                 perception.Append(new Sighting(v.Id, v.Team, v.Role, _brain[v.Archetype], _wire.LaneAt(v.Lane), v.Position,
                     _radius[v.Archetype], v.Health, v.MaxHealth, AttackRange(v.Archetype, v.Level), v.Invulnerable,
-                    v.Role == UnitRole.Claimant ? v.Level : 1, k.Visible, k.SeenAtTick, _device[v.Archetype], _summon[v.Archetype], body, bodies, likeness));
+                    v.Role == UnitRole.Claimant ? v.Level : 1, k.Visible, k.SeenAtTick, _device[v.Archetype], _summon[v.Archetype], body, bodies, likeness, v.Role == UnitRole.Claimant && (v.Statuses & Burdens) != 0));
             }
         }
 

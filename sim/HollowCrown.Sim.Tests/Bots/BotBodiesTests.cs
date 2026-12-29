@@ -49,6 +49,34 @@ public class BotBodiesTests
         if (told == OrderType.Move) Assert.That(Vec2.Distance(fen.Order.Point, foe.Position + new Vec2(foe.Radius + BotBodies.Behind, 0f)), Is.LessThan(0.1f), "beyond the foe");
     }
 
+    [TestCase(1f)]
+    [TestCase(-1f)]
+    public void The_Dukes_other_two_go_to_either_side_each_to_its_own(float side)
+    {
+        MatchConfig config = MatchConfig.Standard(1, 4);
+        (config.Team1, config.Team2) = (new[] { "claimant.duke" }, new[] { "claimant.grael" });
+        MatchSession s = MatchFactory.Create(MatchFactoryTests.Content(), config);
+        Unit head = s.Team1[0], belly = head.BodyAt(1)!, boots = head.BodyAt(2)!, foe = s.Team2[0];
+        head.Position = MatchFactoryTests.Content().Map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position;
+        (belly.Position, boots.Position) = (head.Position + new Vec2(0f, side), head.Position + new Vec2(0f, -side));
+        foe.Position = head.Position + new Vec2(3f, 0f);
+        var driver = new BotDriver(s.World, new IBot[] { new Surrounds(head.Id, foe.Id) });
+        for (int i = 0; i < 12 && boots.Order.Type == OrderType.None; i++)
+        {
+            driver.Think();
+            s.Match.Step();
+        }
+        float off = foe.Radius + BotBodies.Behind;
+        Assert.That(Vec2.Distance(belly.Order.Point, foe.Position + new Vec2(0.5f, 0.8660254f * side) * off), Is.LessThan(0.1f));
+        Assert.That(Vec2.Distance(boots.Order.Point, foe.Position + new Vec2(0.5f, -0.8660254f * side) * off), Is.LessThan(0.1f));
+        for (int i = 0; i < 90; i++)
+        {
+            driver.Think();
+            s.Match.Step();
+        }
+        Assert.That((belly.Order.Type, boots.Order.Type, belly.Order.Target), Is.EqualTo((OrderType.Attack, OrderType.Attack, foe.Id)));
+    }
+
     [TestCase(3f, 0f, true)]
     [TestCase(3f, 0.4f, true)]
     [TestCase(3f, 0.6f, false)]

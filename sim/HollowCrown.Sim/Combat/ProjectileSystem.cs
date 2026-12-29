@@ -54,7 +54,7 @@ namespace HollowCrown.Sim.Combat
                 world.Units.TryGet(p.Source, out Unit? source);
                 bool struck = target.Role != UnitRole.Device && target.Role != UnitRole.Structure; // from stone nothing springs
                 if (p.HasSprung) world.Combat.Deal(source, target, p.DamageType, p.Amount);
-                else AttackSystem.Hit(world, source, target, p.Amount); // homing projectiles are auto-attacks
+                else AttackSystem.Hit(world, source, target, p.Amount, p.Bursts); // homing projectiles are auto-attacks
                 world.Projectiles.Despawn(p);
                 if (p.Springs > 0 && struck && source != null) SpringOn(world, source, target, p.Speed, p.Amount, p.Springs - 1, nearby);
                 return;
@@ -113,7 +113,7 @@ namespace HollowCrown.Sim.Combat
 
                 p.RecordHit(next.Id);
                 p.HitsLeft--;
-                var ctx = new EffectContext(world, caster, p.Rank, next.Position, next);
+                var ctx = new EffectContext(world, caster, p.Rank, next.Position, next, strength: p.Strength);
                 IEffect[] effects = p.OnHit;
                 for (int i = 0; i < effects.Length; i++) effects[i].Apply(ctx);
 

@@ -108,7 +108,7 @@ namespace HollowCrown.View
         /// <summary>How high over the ground a unit's bar stands: over what is drawn there.</summary>
         public static float Height(in SceneUnit u, UnitLooks looks)
         {
-            if (u.Kind == UnitKind.Claimant) return UnitViews.ClaimantHeight * looks[u.Archetype].Size + ClaimantLift;
+            if (u.Kind == UnitKind.Claimant) return UnitViews.ClaimantHeight * looks[u.Archetype].Size * (1f + u.Swollen) + ClaimantLift;
             float top = u.Kind != UnitKind.Structure ? BodyShapes.Height(looks[u.Archetype].Id)
                 : looks[u.Archetype].Id == "throne" ? MapGreybox.ThroneHeight : MapGreybox.BulwarkHeight;
             return top + u.Radius * RimRise + Lift;

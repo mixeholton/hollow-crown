@@ -23,6 +23,7 @@ namespace HollowCrown.Sim.Units
         {
             foreach (Unit unit in world.Units)
             {
+                if (unit.CoatUntil > 0 && world.Tick >= unit.CoatUntil) unit.TakeOffCoat();
                 if (!unit.IsOther || unit.IsDead) continue;
                 Unit first = unit.Whole;
                 if (unit.IsLikeness && world.Tick >= unit.FadesAtTick)

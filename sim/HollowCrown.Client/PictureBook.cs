@@ -322,6 +322,34 @@ namespace HollowCrown.Client
             ["sidony.spatter"] = "deep7 M4 96 L40 60|own M36 52 L48 64 L58 54 Q62 44 54 42 Q46 38 36 52 Z|pale O 68 30 15|pale O 88 48 8|pale O 86 14 6|own O 62 8 5|own O 94 30 4|pale O 50 24 5|fire3 M70 58 L82 70",
             ["sidony.the_other_one"] = "own O 28 24 14|own M6 88 Q6 42 28 42 Q50 42 50 88 Z|dark O 72 24 14|dark M50 88 Q50 42 72 42 Q94 42 94 88 Z|pale4 O 72 24 14|pale4 M50 88 Q50 42 72 42 Q94 42 94 88|fire4 M50 2 L50 98",
             ["sidony.full_gallery"] = "deep M2 24 L30 24 L30 78 L2 78 Z|deep M70 24 L98 24 L98 78 L70 78 Z|own M32 6 L68 6 L68 92 L32 92 Z|dark M39 14 L61 14 L61 84 L39 84 Z|pale O 50 34 8|pale M40 84 Q40 48 50 48 Q60 48 60 84 Z|pale O 16 40 6|pale M8 78 Q8 52 16 52 Q24 52 24 78 Z|pale O 84 40 6|pale M76 78 Q76 52 84 52 Q92 52 92 78 Z",
+            // Florian, the Dancing Master: a figure off a music box
+            ["florian.glissade"] = "pale @boot 70 46 62 14|own5 M2 88 Q38 92 60 70|own5 M2 72 Q28 76 46 60|deep5 M8 56 L32 50|fire4 M84 82 L98 92|fire4 M92 70 L104 74",
+            ["florian.pirouette"] = "own M50 4 L56 34 Q92 48 96 68 Q74 84 50 84 Q26 84 4 68 Q8 48 44 34 Z|deep4 M50 36 L28 78|deep4 M50 36 L50 84|deep4 M50 36 L72 78|pale5 M84 92 Q50 104 16 92|pale M20 82 L6 92 L22 100 Z",
+            ["florian.deep_bow"] = "own M86 96 L70 96 L70 60 Q70 40 50 42 L30 50 L24 34 Q60 14 80 36 Q88 46 86 96 Z|pale O 20 54 12|deep M2 74 L38 66 L40 74 L30 78 L30 90 L14 94 L12 82 L4 84 Z|deep5 M70 70 L46 96|fire3 M8 20 L20 28",
+            ["florian.the_last_waltz"] = "deep M12 62 L88 62 L94 96 L6 96 Z|own6 M94 78 L104 78 L104 60|pale O 42 14 9|own M42 24 L68 60 L20 60 Z|pale O 62 18 8|deep M62 28 L82 60 L50 60 Z|fire O 24 78 4|fire O 42 82 4|fire O 60 76 4|fire O 78 82 4|fire4 M8 40 Q0 28 10 16|fire4 M90 40 Q100 28 90 16",
+            ["florian.in_step"] = "pale @foot 34 62 56 -8|pale @foot 68 40 56 10|deep4 M10 96 L90 96|fire4 M50 6 L50 20",
+            ["florian.flourish"] = "deep @burst 50 50 100 0|own M50 12 L58 38 L84 40 L64 56 L72 82 L50 68 L28 82 L36 56 L16 40 L42 38 Z|pale @foot 50 52 40 0",
+            // The Duke of Nowhere: three goblins in one coat
+            ["duke.ankle_biters"] = "deep @boot 54 40 84 0|own M4 60 Q24 50 44 60 L40 72 L34 62 L29 74 L23 62 L17 74 L12 63 Z|own M4 98 L12 86 L18 98 L24 86 L30 98 L36 86 L44 98 Q24 108 4 98 Z|pale M58 72 L64 60 L70 72 L76 60 L82 72 L88 60 L94 72 Q76 80 58 72 Z|fire4 M30 40 L20 30|fire4 M80 48 L92 40",
+            ["duke.between_your_legs"] = "deep M20 0 L46 0 L40 96 L18 96 Z|deep M80 0 L54 0 L60 96 L82 96 Z|pale6 M50 100 L50 40|pale M36 48 L50 24 L64 48 Z|own4 M10 86 Q-4 50 8 26|own4 M90 86 Q104 50 92 26",
+            ["duke.loose_buttons"] = "own O 28 34 22|dark O 22 30 4|dark O 34 30 4|dark O 22 41 4|dark O 34 41 4|pale O 72 58 20|dark O 66 54 4|dark O 78 54 4|dark O 66 65 4|dark O 78 65 4|own O 32 82 14|dark O 28 82 3|dark O 36 82 3|pale4 M56 16 L70 10|pale4 M60 28 L78 26",
+            ["duke.the_whole_duke"] = "own @cloak 50 60 100 0|deep M34 2 L66 2 L64 18 L36 18 Z|deep5 M24 20 L76 20|pale O 50 28 9|dark M42 44 L58 44 L58 54 L42 54 Z|fire O 46 49 2|fire O 54 49 2|dark M42 68 L58 68 L58 78 L42 78 Z|fire O 46 73 2|fire O 54 73 2",
+            // Mags, the Bird-catcher
+            ["mags.lime_twig"] = "deep7 M6 94 L90 14|deep5 M38 64 L30 38|deep5 M58 44 L86 50|own @drop 28 82 24 0|own @drop 56 62 26 0|own @drop 82 40 22 0|pale @leaf 88 12 26 40",
+            ["mags.rattle"] = "deep M44 56 L56 56 L60 100 L40 100 Z|own M22 10 L78 10 L78 52 L22 52 Z|deep4 M22 24 L78 24|deep4 M22 38 L78 38|pale5 O 50 52 8|fire5 M10 14 Q0 30 10 48|fire5 M90 14 Q100 30 90 48",
+            ["mags.off_you_go"] = "deep @hawk 50 42 92 14|pale M44 30 L58 32 L54 56 L46 56 Z|deep M48 62 L56 62 L62 100 L44 100 Z|own4 M4 66 Q12 78 26 82|own4 M96 60 Q88 76 78 82",
+            ["mags.every_cage_open"] = "own4 M10 96 L10 50 Q10 24 34 24 Q58 24 58 50 L58 96 Z|own4 M22 96 L22 30|own4 M46 96 L46 30|own4 M10 72 L58 72|deep5 M58 50 L78 62 L78 98|pale @hawk 76 20 40 30|pale @hawk 88 46 26 50|pale @hawk 52 8 26 0",
+            // Fitch, the Firework-maker
+            ["fitch.squib"] = "own M58 20 L80 42 L44 78 L22 56 Z|deep M58 20 L88 12 L80 42 Z|deep4 M46 34 L68 56|fire @burst 22 80 44 0|pale3 M8 58 L18 64|pale3 M42 92 L36 82",
+            ["fitch.fresh_fuses"] = "own M14 40 L32 40 L32 94 L14 94 Z|own M40 40 L58 40 L58 94 L40 94 Z|own M66 40 L84 40 L84 94 L66 94 Z|deep5 M12 66 L86 66|pale4 M23 40 Q18 22 30 14|pale4 M49 40 Q44 22 56 14|pale4 M75 40 Q70 22 82 14|fire @star 32 10 20 0|fire @star 58 10 20 0|fire @star 84 10 20 0",
+            ["fitch.jumping_jack"] = "own9 M10 80 L34 62 L22 44 L48 34 L42 14 L70 10|deep5 M4 96 L40 96|fire @burst 74 18 38 0|pale @boot 74 62 46 -16|pale4 M50 84 L66 92",
+            ["fitch.grand_finale"] = "deep M38 78 L62 78 L66 100 L34 100 Z|pale4 M50 78 L50 52|pale4 M44 78 L24 58|pale4 M56 78 L76 58|fire @burst 50 28 66 0|own @burst 18 46 40 20|own @burst 82 46 40 -20",
+            ["fitch.starburst"] = "own @burst 50 50 104 0|fire @burst 50 50 66 22|pale O 50 50 10",
+            // Capel, the Scapegoat
+            ["capel.butt"] = "own M38 52 Q50 44 62 52 L60 84 Q50 100 40 84 Z|deep8 M40 52 Q12 48 14 22 Q18 6 32 12|deep8 M60 52 Q88 48 86 22 Q82 6 68 12|dark O 44 66 3|dark O 56 66 3|fire @burst 50 24 34 0",
+            ["capel.lay_it_on_me"] = "deep M24 34 L76 34 Q90 64 80 92 L20 92 Q10 64 24 34 Z|own5 M30 34 Q50 48 70 34|own5 M18 60 L82 60|pale5 M50 28 L50 8|pale M36 14 L50 -4 L64 14 Z|fire @drop 50 76 22 0",
+            ["capel.thorn_patch"] = "deep7 M4 92 Q24 40 50 74 Q76 104 96 50|deep7 M8 54 Q34 14 60 44 Q80 64 92 26|own @thorn 22 60 30 -30|own @thorn 46 28 30 0|own @thorn 74 44 30 30|own @thorn 48 66 28 16|own @thorn 78 84 28 60|pale @leaf 32 86 24 70",
+            ["capel.into_the_wilderness"] = "deep M0 96 L26 52 L44 76 L66 34 L100 96 Z|own O 72 20 13|pale4 M46 96 Q40 84 52 78 Q62 72 52 62|own M20 92 L22 78 L36 76 L42 68 L44 78 L40 92 L36 92 L36 84 L26 84 L24 92 Z|fire3 M72 0 L72 4|fire3 M90 8 L87 11|fire3 M54 8 L57 11",
             // Odo and Fen, the Sawyers: one long saw
             ["odo.crosscut"] = "deep O 21 66 26|deep3 O 21 66 15|pale M10 34 L92 14 L95 28 L84 40 L80 32 L70 44 L66 36 L56 48 L52 40 L42 51 L38 43 L28 55 L24 47 L13 48 Z|own M88 4 L98 2 L102 26 L92 28 Z|own M2 28 L12 26 L16 50 L6 52 Z|fire4 M46 66 L58 84|fire4 M62 60 L78 76|fire4 M34 74 L38 94",
             ["odo.wedge"] = "own O 50 72 30|deep3 O 50 72 20|deep3 O 50 72 9|pale M34 6 L66 6 L52 70 L48 70 Z|deep M30 2 L70 2 L70 14 L30 14 Z|dark3 M50 68 L42 84 L50 96|fire4 M18 44 L8 34|fire4 M82 44 L92 34",

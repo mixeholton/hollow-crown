@@ -75,7 +75,7 @@ namespace HollowCrown.Client
             "levy.footman" => 0.95f, "levy.bowman" => 0.95f, "levy.mangonel" => 1.1f,
             "monster.wolf" => 0.95f, "monster.wolf_alpha" => 1.3f, "monster.stone_golem" => 2f, "monster.raven" => 1.35f, "monster.bog_boar" => 1.35f, "monster.gaoler_of_rams" => 3.3f, "monster.gaoler_of_lashes" => 3.3f, "monster.gaoler_of_keys" => 3.3f,
             "monster.ember_hound" => 2.2f, "monster.barrow_hound" => 2.2f, "monster.thorn_hound" => 2.2f, "monster.gale_hound" => 2.2f, "monster.moor_hound" => 2.2f,
-            "device.watch_candle" => 0.8f, "device.rusty_shackle" => 0.3f, SummonKinds.Rat => 0.45f, SummonKinds.Glass => 1.5f, SummonKinds.Rod => 2.4f, SummonKinds.Grave => 0.6f, SummonKinds.Hawk => 2.6f, SummonKinds.Loaf => 0.35f, SummonKinds.Doll => 0.8f, SummonKinds.Snare => 0.35f,
+            "device.watch_candle" => 0.8f, "device.rusty_shackle" => 0.3f, SummonKinds.Rat => 0.45f, SummonKinds.Glass => 1.5f, SummonKinds.Rod => 2.4f, SummonKinds.Grave => 0.6f, SummonKinds.Hawk => 2.6f, SummonKinds.Loaf => 0.35f, SummonKinds.Doll => 0.8f, SummonKinds.Snare => 0.35f, SummonKinds.Magpie => 1.3f,
             "throne" => ThroneHeight,
             _ => id.StartsWith("claimant.", StringComparison.Ordinal) || id.StartsWith(Bodies.IdPrefix, StringComparison.Ordinal) ? ClaimantHeight : id.StartsWith("bulwark.", StringComparison.Ordinal) ? BulwarkHeight : 1.4f,
         };
@@ -138,6 +138,8 @@ namespace HollowCrown.Client
         public TeamId Team;
         /// <summary>Metres, from <see cref="UnitLooks"/>.</summary>
         public float Radius, Height;
+        /// <summary>By how much it is bigger than its look for now, 0 for nearly all: the Duke, with all three in one coat.</summary>
+        public float Swollen;
         public Vec2 Position;
         /// <summary>Radians in [0, 2π), counter-clockwise from +X.</summary>
         public float Facing;
@@ -268,6 +270,7 @@ namespace HollowCrown.Client
                 u.Team = v.Team;
                 u.Radius = look.Radius;
                 u.Height = look.Height;
+                u.Swollen = 0f;
                 u.Position = i.Position;
                 u.Facing = i.Facing;
                 u.Health = v.MaxHealth > 0 ? (float)v.Health / v.MaxHealth : 0f;
@@ -301,6 +304,7 @@ namespace HollowCrown.Client
                 _appeared[AppearedCount++] = i.Id;
             }
             Join();
+            if (from != null) Swell(from, interpolator.RenderTick);
             _anew = false;
             for (int slot = 0; slot < _shown.Length; slot++)
             {
@@ -313,6 +317,24 @@ namespace HollowCrown.Client
             }
             for (int i = 0; i < GoneCount; i++) _fell[i] = from != null && from.Fell(_gone[i], _drawnFrom);
             _drawnFrom = from?.Tick ?? 0;
+        }
+
+        /// <summary>Three goblins on each other's shoulders are taller than any of them, and it takes a moment to climb up and down.</summary>
+        public const float InOneCoat = 0.6f, ClimbTicks = 8f;
+
+        private void Swell(Snapshot from, double tick)
+        {
+            for (int i = 0; i < from.MarkCount; i++)
+            {
+                ref readonly MarkView mark = ref from.Mark(i);
+                int at = mark.Kind == MarkKind.Coat ? Find(mark.Unit) : -1;
+                if (at < 0) continue;
+                double left = mark.Until - tick, up = Math.Min(Math.Min(mark.Of - left, left) / ClimbTicks, 1);
+                float share = (float)Math.Max(0, up);
+                ref SceneUnit u = ref _units[at];
+                u.Swollen = InOneCoat * share * share * (3f - 2f * share);
+                u.Height *= 1f + u.Swollen;
+            }
         }
 
         /// <summary>Whose the other bodies are: the wire does not say, but the first was set up just before them.</summary>

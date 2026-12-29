@@ -52,7 +52,7 @@ namespace HollowCrown.Sim.Combat
 
                 if (!timer.IsWindingUp)
                 {
-                    if (timer.CooldownLeft > Epsilon) continue;
+                    if (timer.CooldownLeft > Epsilon || unit.Load.IsLoading(world.Tick)) continue;
                     StartAttack(unit, target, world.Tick);
                 }
 
@@ -76,13 +76,14 @@ namespace HollowCrown.Sim.Combat
         /// <summary>Melee hits instantly; ranged launches a homing projectile with damage fixed now.</summary>
         private static void LandAttack(World world, Unit unit, Unit target)
         {
+            bool bursts = unit.Load.Shoot(world.Tick);
             if (unit.Statuses.Has(StatusKind.Blind, world.Tick)) return; // it struck beside it
-            float damage = unit.Stats.Get(StatId.AttackDamage) * unit.LongShot.Multiplier(unit.EdgeDistanceTo(target)) * unit.Blade.Strike(world.Tick) * Opening(world, unit, target) * unit.BlowShare;
+            float damage = unit.Stats.Get(StatId.AttackDamage) * unit.LongShot.Multiplier(unit.EdgeDistanceTo(target)) * unit.Blade.Strike(world.Tick) * Opening(world, unit, target) * (unit.CoatUntil > 0 ? 1f : unit.BlowShare);
             float projectileSpeed = unit.AutoAttack.ProjectileSpeed;
             if (projectileSpeed > 0f)
-                world.Projectiles.SpawnHoming(unit, target, projectileSpeed, DamageType.Physical, damage, unit.Spring.Springs(world.Tick));
+                world.Projectiles.SpawnHoming(unit, target, projectileSpeed, DamageType.Physical, damage, unit.Spring.Springs(world.Tick), bursts);
             else
-                Hit(world, unit, target, damage);
+                Hit(world, unit, target, damage, bursts);
         }
 
         /// <summary>What Hugh's way, Nell's snares and Osmund's whip make of the moment: how many times the damage.</summary>
@@ -92,6 +93,7 @@ namespace HollowCrown.Sim.Combat
             float more = unit.Roll.Rule.PerMetre * unit.Roll.Spend(world.Tick);
             if (unit.Snares != null && !target.CanMove(world.Tick)) more += unit.Snares.Held;
             if (unit.Backs > 0f && TurnsItsBack(unit, target)) more += unit.Backs;
+            if (unit.Whole.Gang.IsAny) more += unit.Whole.Gang.Each * unit.Others(target);
             return 1f + more;
         }
 
@@ -106,7 +108,7 @@ namespace HollowCrown.Sim.Combat
         /// An auto-attack landing (melee at the end of its wind-up, ranged when its projectile arrives). Besides the
         /// damage, an attacker with Ilse's Tether passive threads a tether to the enemy it hit (not to a Levy it denies; death cuts tethers).
         /// </summary>
-        internal static void Hit(World world, Unit? source, Unit target, float damage)
+        internal static void Hit(World world, Unit? source, Unit target, float damage, bool bursts = false)
         {
             if (target.Role == UnitRole.Device)
             {
@@ -115,6 +117,7 @@ namespace HollowCrown.Sim.Combat
                 return;
             }
             if (source != null && source.Role == UnitRole.Claimant) damage += target.ClaimantAttackBonus;
+            if (bursts && source?.Load.Rule is Loading load) Burst(world, source, target, load.Last);
             // A creature's bite is its owner's doing: theirs the gold, and theirs the quarrel.
             string ability = "";
             if (source != null && source.Summon.IsActive && world.Units.TryGet(source.Summon.Owner, out Unit? owner)) (source, ability) = (owner, source.Summon.Ability);
@@ -129,6 +132,13 @@ namespace HollowCrown.Sim.Combat
             if (source.Round.Sooner > 0 && source.Round.Visit(target.Id, world.Tick)) Hasten(source, source.Round.Sooner);
             target.Debt.Lend(source, damage * source.Usury.Share, world.Tick);
             if (source.Talons != null && Summons.SummonSystem.HawkOf(world, source)?.Summon.Quarry == target.Id) Strike(world, source, target, source.Talons);
+        }
+
+        /// <summary>Fitch's last shot goes off round whom it strikes, whether they live or not.</summary>
+        private static void Burst(World world, Unit source, Unit target, AbilityDefinition last)
+        {
+            var ctx = new EffectContext(world, source, BlowRota.RankAt(last, source.Stats.Level), target.Position, target, isBlow: true);
+            for (int i = 0; i < last.Effects.Count; i++) last.Effects[i].Apply(ctx);
         }
 
         /// <summary>Its basic abilities are ready so much sooner.</summary>

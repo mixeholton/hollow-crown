@@ -233,6 +233,28 @@ public class AbilityTextTests
     [TestCase("odo.timber", "Every enemy between your bodies, within 1.1 m of the line from the one to the other, is struck once: it takes 150 (150 + 80% attack damage) physical damage and is thrown into the air for 1 s. A felled trunk lies in the way from the one of your bodies to the other for 3 s.")]
     public void What_the_last_five_and_the_cook_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
 
+    [TestCase("florian.glissade", "Enemies on a line of 4.5 m take 40 (40 + 50% attack damage) physical damage. You dash up to 4 m.")]
+    [TestCase("florian.pirouette", "Enemies within 2.5 m take 42 (42 + 50% attack damage) physical damage.")]
+    [TestCase("florian.deep_bow", "You gain a shield of 50 (50 + 5% max health) for 2 s. Enemies within 2.5 m are slowed by 25% for 1.25 s.")]
+    [TestCase("florian.the_last_waltz", "There is music for 6 s: every ability you begin is on the beat. Enemies within 3 m take 90 (90 + 60% attack damage) physical damage. You have +15% move speed and +20% attack speed for 6 s.")]
+    [TestCase("duke.ankle_biters", "Each of your bodies does this where it stands: enemies within 1.9 m take 28 (28 + 30% attack damage) physical damage.")]
+    [TestCase("duke.between_your_legs", "The target takes 45 (45 + 40% attack damage) physical damage. Your first body runs through between the legs of the target and comes out behind it, the others that are within 9 m run to either side, and all of them strike at it. The target is slowed by 25% for 1.5 s.")]
+    [TestCase("duke.loose_buttons", "Each of your bodies does this where it stands: a circle of 1.4 m around you lasts for 2.5 s: enemies in it take 16 physical damage a second and are slowed by 30%. You have +16% move speed for 2.5 s.")]
+    [TestCase("duke.the_whole_duke", "Your other bodies climb back into the coat for 8 s: you are one, and strike with the whole of your attack damage. Then they tumble out again. Enemies within 3 m take 120 (120 + 60% attack damage) physical damage. You gain a shield of 180 (180 + 8% max health), have +30% attack damage and +0.6 m attack range for 8 s.")]
+    [TestCase("mags.lime_twig", "The first 3 enemies it hits take 60 (60 + 60% ability power) magic damage.")]
+    [TestCase("mags.rattle", "Enemies within 3 m take 55 (55 + 50% ability power) magic damage and are slowed by 30% for 1.25 s.")]
+    [TestCase("mags.off_you_go", "Your magpie flies there and sits for 20 s, or until struck 2 times: your side sees 4 m around it, and it says your abilities after you from there.")]
+    [TestCase("mags.every_cage_open", "Enemies it hits take 150 (150 + 65% ability power) magic damage and cannot use abilities for 1 s.")]
+    [TestCase("fitch.squib", "The first enemy it hits takes 55 (55 + 65% attack damage) physical damage and is slowed by 30% for 1.25 s.")]
+    [TestCase("fitch.fresh_fuses", "All your tubes are full again at once, also while you load. You have +20% attack speed for 4 s.")]
+    [TestCase("fitch.jumping_jack", "After 0.4 s, enemies within 1.8 m of the spot take 40 (40 + 30% attack damage) physical damage. You dash up to 4.5 m.")]
+    [TestCase("fitch.grand_finale", "Your tubes are full, and for 5 s you need not load and every shot bursts as your last one does. You have +20% attack speed for 5 s.")]
+    [TestCase("capel.butt", "Enemies on a line of 4.5 m take 55 (55 + 45% ability power) magic damage, are pushed 1.5 m away and get every burden you bear, for as long as was left of it, and you are rid of them. You dash 3.5 m.")]
+    [TestCase("capel.lay_it_on_me", "The ally is rid of what enemies have laid on it, but for stuns and throws, and you bear it for a share of the time (up to 6 burdens) and gains a shield of 45 (45 + 45% ability power) for 2.5 s.")]
+    [TestCase("capel.thorn_patch", "A circle of 2 m lasts for 2.5 s: enemies in it take 24 (24 + 16% ability power) magic damage a second and are slowed by 22%.")]
+    [TestCase("capel.into_the_wilderness", "You and allies within 7 m are rid of what enemies have laid on them, but for stuns and throws, and you bear it for a share of the time (up to 6 burdens), gain a shield of 110 (110 + 45% ability power) and have +25% move speed for 3 s.")]
+    public void What_the_tenth_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
+
     [Test]
     public void Every_ability_at_every_rank_has_a_text_in_whole_sentences()
     {
@@ -273,12 +295,14 @@ public class AbilityTextTests
                     for (int r = 0; r < rank; r++) me.Abilities.Learn(slot);
                     string text = AbilityText.Of(ability, rank, me.Stats.Get).Split("\n\n")[1];
                     System.Text.RegularExpressions.Match hurts = Regex.Match(text, @"takes? (\d+(?:\.\d)?) ");
-                    if (!hurts.Success || Regex.IsMatch(text, "a second|times|If |if |With|glyph|damage every|side by side|swings back|each plate|is struck once|whoever hurts|you have tied|in it: you gain|come up|skins of all four|owe you anything")) continue;
+                    if (!hurts.Success || Regex.IsMatch(text, "a second|times|If |if |With|glyph|damage every|side by side|swings back|each plate|is struck once|whoever hurts|you have tied|in it: you gain|come up|skins of all four|owe you anything|Each of your bodies|all of them strike")) continue;
                     me.Position = new Vec2(108f, 64f);
                     foe.Position = new Vec2(109.6f, 64f);
                     session.Match.Step();
+                    while (me.Beat.Rule?.IsOn(session.World.Tick + 1) == true) session.Match.Step(); // in step he does more, and says so elsewhere
                     session.World.Commands.Enqueue(Command.Cast(me.Id, slot, foe.Position, ability.Targeting.Type == TargetingType.Unit ? foe.Id : UnitId.None));
-                    for (int t = 0; t < 100; t++) session.Match.Step();
+                    long until = me.Echo.Rule.IsAny ? 28 : 100; // before her magpie says it again
+                    for (int t = 0; t < until; t++) session.Match.Step();
                     float said = float.Parse(hurts.Groups[1].Value, CultureInfo.InvariantCulture), lost = foe.Stats.Get(StatId.MaxHealth) - foe.Health;
                     if (Math.Abs(said - lost) > 0.51f) wrong.Add($"{ability.Id} {rank}: says {said}, did {lost}");
                     tried++;

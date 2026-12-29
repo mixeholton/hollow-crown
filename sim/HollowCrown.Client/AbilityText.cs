@@ -326,6 +326,7 @@ namespace HollowCrown.Client
                     return $"sets your ballista up in {Plain(e.SetupSeconds, "lasts", " s")}: +{Plain(e.Range, "reach", " m")} attack range and +{Share(e.Damage, "attack damage")} attack damage, but you cannot walk. " +
                            $"Cast again to pack it up in {Plain(e.PackSeconds, "lasts", " s")}";
                 case IEffect e when OfTheNinth(e) is { Length: > 0 } words: return words;
+                case IEffect e when OfTheTenth(e, at) is { Length: > 0 } words: return words;
                 default: throw new NotSupportedException($"no words for {effect.GetType().Name} (AbilityText)");
             }
         }
@@ -387,6 +388,8 @@ namespace HollowCrown.Client
             if (e.Kind == SummonKind.Loaf)
                 return (e.Count.At(_rank) > 1f ? $"{Plain(e.Count, "loaves", "")} fresh loaves lie in a ring {Number(e.Across)} m from you" : "a fresh loaf lies there") +
                        $" for {stays}. Once it has cooled for {Number(LoafSystem.CoolTicks / (float)Sim.SimInfo.TicksPerSecond)} s, the first hurt Claimant of your side to step on one eats it; an enemy who gets there first spoils it. Of more than {e.Most} the oldest goes";
+            if (e.Kind == SummonKind.Magpie)
+                return $"your magpie flies there and sits for {stays}, or until struck {Number(e.Health.At(_rank))} times: your side sees {Number(e.Sight)} m around it, and it says your abilities after you from there";
             string count = Plain(e.Count, "rats", ""), bite = Amount(e.Damage, e.Scaling, "bite", new Place("", true, ""));
             return $"{count} rats run at what you strike for {stays}, with {Plain(e.Health, "their health", "")} health and a bite of {bite} physical damage. Of more than {e.Most} the oldest go";
         }

@@ -48,8 +48,8 @@ internal sealed class ClaimantRig
         World = new World(64, seed: 7) { Navigation = NavGrid.Build(map), Vision = VisionGrid.Build(map) };
         Match = new Match(World, new ISimSystem[]
         {
-            new StatusSystem(), new CommandSystem(), new global::HollowCrown.Sim.Summons.SummonSystem(), new BodySystem(), new CastingSystem(), new MovementSystem(), new AttackSystem(), new ProjectileSystem(),
-            new AreaSystem(), new HourSystem(), new WoundSystem(), new TradeSystem(), new ThreadSystem(), new SwarmSystem(), new global::HollowCrown.Sim.Summons.GraveSystem(), new global::HollowCrown.Sim.Summons.LoafSystem(), new CaskSystem(), new VisionSystem(), new TerrainSystem(), new ChainSystem(), new global::HollowCrown.Sim.Summons.DollSystem(), new DebtSystem(), new global::HollowCrown.Sim.Summons.PeltSystem(), new RollSystem(), new PostSystem(), new TideSystem(), new TaperSystem(), new global::HollowCrown.Sim.Summons.SnareSystem(), new DeathSystem(),
+            new StatusSystem(), new CommandSystem(), new global::HollowCrown.Sim.Summons.SummonSystem(), new BodySystem(), new CastingSystem(), new EchoSystem(), new MovementSystem(), new AttackSystem(), new ProjectileSystem(),
+            new AreaSystem(), new HourSystem(), new WoundSystem(), new TradeSystem(), new ThreadSystem(), new SwarmSystem(), new global::HollowCrown.Sim.Summons.GraveSystem(), new global::HollowCrown.Sim.Summons.LoafSystem(), new CaskSystem(), new VisionSystem(), new TerrainSystem(), new ChainSystem(), new global::HollowCrown.Sim.Summons.DollSystem(), new DebtSystem(), new global::HollowCrown.Sim.Summons.PeltSystem(), new RollSystem(), new PostSystem(), new TideSystem(), new LoadSystem(), new BurdenSystem(), new TaperSystem(), new global::HollowCrown.Sim.Summons.SnareSystem(), new DeathSystem(),
         });
         Me = ClaimantSetup.Spawn(World, who, TeamId.Team1, V(0));
         EconomySystem.GrantExperience(Me, Progression.TotalExperienceFor(6));

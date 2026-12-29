@@ -31,6 +31,8 @@ namespace HollowCrown.View
         internal ClipSet? Clips { get; set; }
         /// <summary>How big it is drawn (<see cref="UnitLook.Size"/>).</summary>
         public float Size { get; internal set; } = 1f;
+        /// <summary>How big it is drawn now (<see cref="SceneUnit.Swollen"/>).</summary>
+        internal float Drawn;
         /// <summary>Drawn lighter now, because it was just hurt.</summary>
         public bool Flashing { get; internal set; }
         /// <summary>The frame's time it fell at; NaN while it stands, long ago for one that fell before anybody looked.</summary>
@@ -268,8 +270,7 @@ namespace HollowCrown.View
         private void Dress(UnitObject view, in SceneUnit u, in UnitLook look)
         {
             string id = look.Id;
-            view.Size = look.Size;
-            view.Root.transform.localScale = new Vector3(look.Size, look.Size, look.Size);
+            (view.Size, view.Drawn) = (look.Size, 0f); // Place makes it so
             if (u.Kind == UnitKind.Structure) return;
             if (u.Kind == UnitKind.Claimant && ClipSet.ByUnit.TryGetValue(id, out ClipSet clips))
             {
@@ -284,6 +285,12 @@ namespace HollowCrown.View
             bool fresh = view.Kind == UnitKind.Unknown;
             view.Kind = u.Kind;
             Transform t = view.Root.transform;
+            float size = view.Size * (1f + u.Swollen);
+            if (view.Drawn != size)
+            {
+                view.Drawn = size;
+                t.localScale = new Vector3(size, size, size);
+            }
             t.localPosition = MapSpace.ToWorld(u.Position);
             // Facing is counter-clockwise from +X in the sim's plane; in the world that plane is x, z, so the direction
             // is (cos, 0, sin) and the rotation about +Y that turns +Z there.
@@ -293,7 +300,7 @@ namespace HollowCrown.View
             if (view.Model != null)
             {
                 view.Body.enabled = false;
-                ref readonly ClipPose pose = ref _clips.Pose(in u, view.Clips!, view.Size);
+                ref readonly ClipPose pose = ref _clips.Pose(in u, view.Clips!, size);
                 view.Model.Apply(in pose, Material(u));
                 view.Model.Root.transform.localPosition = new Vector3(0f, -SinksBy * pose.Sunk, 0f);
                 return;

@@ -169,6 +169,12 @@ namespace HollowCrown.Sim.Units
         public RoundState Round { get; } = new RoundState();
         public TideState Tide { get; } = new TideState();
 
+        /// <summary>Fitch's tubes, Florian's beat, Mags's magpie and Capel's burden: empty for everyone else.</summary>
+        public LoadState Load { get; } = new LoadState();
+        public BeatState Beat { get; } = new BeatState();
+        public EchoState Echo { get; } = new EchoState();
+        public BurdenState Burden { get; } = new BurdenState();
+
         /// <summary>Mabel's candle on this unit.</summary>
         public TaperState Taper { get; } = new TaperState();
 
@@ -492,6 +498,11 @@ namespace HollowCrown.Sim.Units
             Post.Clear();
             Round.Clear();
             Tide.Clear();
+            Load.Clear();
+            Beat.Clear();
+            Echo.Clear();
+            Burden.Clear();
+            Gang = default;
             Taper.Clear();
             Snares = null;
             Backs = 0f;
@@ -550,6 +561,10 @@ namespace HollowCrown.Sim.Units
             LeansRight = false;
             Roll.Rest();
             Round.Rest();
+            Load.Rest();
+            Beat.Rest();
+            Echo.Rest();
+            Burden.Drop();
             Taper.Clear();
             Thread.Clear();
             Swarm.Clear();

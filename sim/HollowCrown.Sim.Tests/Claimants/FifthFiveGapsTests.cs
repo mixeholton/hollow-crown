@@ -205,7 +205,7 @@ public class FifthFiveGapsTests
         float Struck(Unit by, Unit on)
         {
             float before = on.Health;
-            typeof(AttackSystem).GetMethod("Hit", Any | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { _rig.World, by, on, 50f });
+            typeof(AttackSystem).GetMethod("Hit", Any | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { _rig.World, by, on, 50f, false });
             return before - on.Health;
         }
         Assert.That(Struck(_rig.Me, prey), Is.GreaterThan(Struck(_rig.Me, second) + 5f), "talons too, though the other's hawk was there first");

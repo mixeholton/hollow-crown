@@ -64,6 +64,14 @@ namespace HollowCrown.Sim.Claimants
         Tidal,
         /// <summary>Takes a friend along.</summary>
         Carrier,
+        /// <summary>Is worth the more the better they keep time.</summary>
+        Dancer,
+        /// <summary>Has so many shots, and then has to load.</summary>
+        Loader,
+        /// <summary>Does everything twice, the second time from elsewhere.</summary>
+        Echoer,
+        /// <summary>Takes upon themselves what others suffer, and hands it on.</summary>
+        Bearer,
         /// <summary>Lays what the enemy does not see.</summary>
         Trapper,
         /// <summary>Changes who stands where.</summary>
@@ -88,6 +96,8 @@ namespace HollowCrown.Sim.Claimants
         Made,
         /// <summary>Out of the margins of old books: a hare with a satchel, an otter with a pole.</summary>
         Beastfolk,
+        /// <summary>Lived behind the skirting boards all along, and moved up when the palace emptied.</summary>
+        Goblin,
     }
 
     /// <summary>How much a player has to keep in mind. A judgement by hand; says nothing to the sim, nor to the bots.</summary>
@@ -165,6 +175,13 @@ namespace HollowCrown.Sim.Claimants
         public long RoundTicks;
         /// <summary>Alard's passive: how his tides go; the default is none.</summary>
         public Units.Tides Tide;
+        /// <summary>Fitch's passive and Florian's; null for the others.</summary>
+        public Units.Loading? Loading;
+        public Units.Measure? Measure;
+        /// <summary>Mags's passive, Capel's and the Duke's; the default is none.</summary>
+        public Units.Echoing Echo;
+        public Units.Bearing Burden;
+        public Units.Ganging Gang;
         /// <summary>Nell's passive; null for the others.</summary>
         public Units.Snaring? Snares;
         /// <summary>Osmund's passive: so much more, as a share, to one whose back is to him; 0 for the others.</summary>
@@ -268,10 +285,11 @@ namespace HollowCrown.Sim.Claimants
         private static void ReadBodies(ObjectReader c, ClaimantDefinition d, HashSet<string> ids)
         {
             ObjectReader? block = c.OptionalObject("bodies");
+            if (block == null && d.Gang.IsAny) c.Error("Gang is for whoever has several bodies");
             if (block != null)
             {
                 d.Bodies = Bodies.Read(block);
-                if (c.Has("passive")) c.Error("whoever has several bodies has no passive beside them"); // it would work in the first alone
+                if (c.Has("passive") && !d.Gang.IsAny) c.Error("whoever has several bodies has no passive beside them but Gang"); // it would work in the first alone
                 if (d.Bodies.Likeness != null)
                     foreach (BodyDefinition other in d.Bodies.Others) if (other.Radius != d.Radius || other.Size != d.Size) c.Error($"{other.Id} must be as large as whom it is a likeness of");
                 foreach (BodyDefinition other in d.Bodies.Others) if (!ids.Add(other.Id)) c.Error($"duplicate body id '{other.Id}'");

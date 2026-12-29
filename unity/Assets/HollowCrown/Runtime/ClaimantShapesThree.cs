@@ -90,6 +90,45 @@ namespace HollowCrown.View
             Shine(mesh, side, () => mesh.Quad(V(-0.16f, 0.43f, -0.5f), V(0.16f, 0.43f, -0.5f), V(0.15f, 0.22f, -0.3f), V(-0.13f, 0.25f, -0.32f)));
         }
 
+        /// <summary>Mags's magpie on the perch it has found: black and white, with a tail as long as itself, and a rag of its side's colour under its feet.</summary>
+        private static void Magpie(PaintedMesh mesh, Color side)
+        {
+            Color black = PalaceProps.Hex(0x2C3038), white = PalaceProps.Hex(0xE6E0D0), pole = PalaceProps.Hex(0x6E5638);
+            mesh.Colour = pole;
+            mesh.Bar(V(0f, 0f, 0f), V(0f, 0.84f, 0f), 0.05f, 0.04f, 6);
+            mesh.Bar(V(-0.3f, 0.86f, 0f), V(0.3f, 0.86f, 0f), 0.035f, 0.035f, 6);
+            mesh.Colour = side;
+            mesh.Box(V(0f, 0.88f, 0f), 0.46f, 0.03f, 0.3f);
+            mesh.Moving(PaintedMotion.Wind, 0.1f, 1f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                mesh.Quad(V(-0.2f, 0.9f, 0.15f * s), V(0.2f, 0.9f, 0.15f * s), V(0.16f, 0.6f, 0.2f * s), V(-0.16f, 0.6f, 0.2f * s));
+                mesh.Quad(V(-0.16f, 0.6f, 0.2f * s), V(0.16f, 0.6f, 0.2f * s), V(0.2f, 0.9f, 0.15f * s), V(-0.2f, 0.9f, 0.15f * s));
+            }
+            mesh.Still();
+            mesh.Colour = white;
+            mesh.Bar(V(0f, 0.98f, -0.1f), V(0f, 1.08f, 0.08f), 0.09f, 0.1f, 8);
+            mesh.Colour = black;
+            mesh.Bar(V(0f, 1.07f, 0.06f), V(0f, 1.18f, 0.12f), 0.095f, 0.075f, 8);
+            mesh.Bar(V(0f, 1.18f, 0.12f), V(0f, 1.27f, 0.14f), 0.075f, 0.03f, 8);
+            mesh.Bar(V(0f, 1.18f, 0.18f), V(0f, 1.15f, 0.31f), 0.028f, 0f, 5);
+            Eyes(mesh, 0.04f, 1.2f, 0.19f, 0.016f);
+            mesh.Quad(V(-0.05f, 1.02f, -0.12f), V(0.05f, 1.02f, -0.12f), V(0.07f, 0.96f, -0.5f), V(-0.07f, 0.96f, -0.5f));
+            mesh.Quad(V(-0.07f, 0.96f, -0.5f), V(0.07f, 0.96f, -0.5f), V(0.05f, 1.02f, -0.12f), V(-0.05f, 1.02f, -0.12f));
+            mesh.Moving(PaintedMotion.Flap, 0.12f, 0.1f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector3 shoulder = V(0.09f * s, 1.12f, 0.06f), back = V(0.13f * s, 1.02f, -0.22f), low = V(0.13f * s, 0.98f, 0f);
+                mesh.Colour = black * 1.2f;
+                mesh.Triangle(shoulder, back, low);
+                mesh.Triangle(low, back, shoulder);
+                mesh.Colour = white;
+                mesh.Triangle(shoulder + V(0.012f * s, 0.01f, 0f), Vector3.Lerp(shoulder, back, 0.6f) + V(0.012f * s, 0.01f, 0f), Vector3.Lerp(shoulder, low, 0.6f) + V(0.012f * s, 0f, 0f));
+                mesh.Triangle(Vector3.Lerp(shoulder, low, 0.6f) + V(0.012f * s, 0f, 0f), Vector3.Lerp(shoulder, back, 0.6f) + V(0.012f * s, 0.01f, 0f), shoulder + V(0.012f * s, 0.01f, 0f));
+            }
+            mesh.Still();
+        }
+
         /// <summary>Fulk's hawk, as it hangs over a shoulder with its wings spread; a feather in each dyed his side's colour, and the rings on its legs.</summary>
         private static void Hawk(PaintedMesh mesh, Color side)
         {

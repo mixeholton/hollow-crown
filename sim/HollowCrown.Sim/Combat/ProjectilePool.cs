@@ -31,7 +31,7 @@ namespace HollowCrown.Sim.Combat
         public long Dropped { get; private set; }
 
         /// <summary>Launches a shot that chases <paramref name="target"/>. Returns false if the pool is full.</summary>
-        public bool SpawnHoming(Unit source, Unit target, float speed, DamageType type, float amount, int springs = 0)
+        public bool SpawnHoming(Unit source, Unit target, float speed, DamageType type, float amount, int springs = 0, bool bursts = false)
         {
             Projectile? p = Launch(source, speed);
             if (p == null) return false;
@@ -40,6 +40,7 @@ namespace HollowCrown.Sim.Combat
             p.DamageType = type;
             p.Amount = amount;
             p.Springs = springs;
+            p.Bursts = bursts;
             return true;
         }
 
@@ -63,7 +64,7 @@ namespace HollowCrown.Sim.Combat
         /// full or the values cannot fly.
         /// </summary>
         public bool SpawnLine(Unit source, Vec2 direction, float speed, float range, float width, int maxHits,
-            Affects affects, int rank, IEffect[] onHit, string ability = "", float leap = 0f, bool returns = false)
+            Affects affects, int rank, IEffect[] onHit, string ability = "", float leap = 0f, bool returns = false, Vec2? from = null, float strength = 1f)
         {
             if (!(speed > 0f) || !(range > 0f) || width < 0f || maxHits < 1 || direction.LengthSquared <= 0f) return false;
             Projectile? p = Launch(source, speed);
@@ -79,6 +80,8 @@ namespace HollowCrown.Sim.Combat
             p.Rank = rank;
             p.OnHit = onHit;
             p.Ability = ability;
+            if (from != null) p.Position = from.Value;
+            p.Strength = strength;
             return true;
         }
 

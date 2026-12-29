@@ -28,7 +28,7 @@ namespace HollowCrown.View
         public void Frame(ClientConnection connection, Vec2 focus)
         {
             ClientLink link = connection.Link;
-            _sounds.Update(link.Interpolator, connection.Scene, connection.Session.Latest, connection.Hits, link.Hud, link.Events, focus, link.Pings);
+            _sounds.Update(link.Interpolator, connection.Scene, connection.Session.Latest, connection.Hits, link.Hud, link.Events, focus, link.Pings, link.Beat);
             float seconds = Mathf.Min(0.1f, Time.unscaledDeltaTime);
             _music.Update(seconds, link.Hud.IsShown, link.Hud.IsDead, link.Hud.MatchSeconds, _sounds.Fight, Wearer(link));
             View.Apply(_sounds, _music, seconds);

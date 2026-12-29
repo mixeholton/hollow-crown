@@ -1567,6 +1567,19 @@ margins of old books, where hares carry letters and otters keep a ferry. Nobody 
 | **Alard, the Fisherman** | Ranged carry, a heron, medium | His tide turns every six seconds: at the flood he reaches 1.25 m further, at the ebb he strikes quicker (`Units/TideState`). He may turn it himself, casts a net that roots, and the Spring Tide is a wide wave and both tides at once. Counter-play: the tide is shown over him; go in at the ebb. |
 | **Barnaby, the Ferryman** | Support, an otter, medium | Takes the nearest friend along when he crosses, 5 m, both shielded; one who is rooted or casting stays (`FerryEffect`). A bow wave slows, an oilskin shields, and at last everyone near is aboard for 8 m. Counter-play: hold the friend, and he crosses alone. |
 
+**Group 10** (2026-12-29; with all five in each of 144 bot matches Florian won 64 %, Capel 53, the Duke 50, Fitch 49 and Mags 44; good bots wait for
+Florian's beat to the tick, which people cannot, and his shield was made smaller after that). A new race, the *Goblins*: they lived behind the
+skirting boards all along and moved up when the palace emptied. Small, 0.7 to 0.75, and three of them at once. Every one of
+the five asks something of the player that nobody before did.
+
+| Claimant | Role | Signature mechanic |
+|---|---|---|
+| **Florian, the Dancing Master** | Solo fighter, made (a clockwork dancer), medium | *Timing.* A beat runs over him, one each 1.5 s, drawn as a ring that closes. An ability cast on it (within 0.2 s, by the server's clock) is in step: it does more and comes back sooner; three in step in a row are a flourish. Out of step he is an ordinary fighter. Counter-play: push him, stun him, break his count. |
+| **The Duke, Lord of Nowhere** | Jungle fighter, three goblins in one coat, hard | *Three bodies.* The first with three to lead (`"bodies"` with two others). They strike hardest round one enemy from three sides, and run through each other's legs; the great ability puts the coat back on: one large body for a while (drawn 1.6 times as big, `UnitScene.InOneCoat`; what hits it is judged by the first one's radius as before). One health for all. Counter-play: circles, that hit all three. |
+| **Mags, the Bird-catcher** | Mid mage, a goblin, medium | *An echo.* Her magpie sits where she sends it and says every ability of hers again, 1 s later, from there, weaker. So each cast is aimed twice. Counter-play: the bird is seen; stay out of the line between it and you, or chase it off with a blow. |
+| **Fitch, the Firework-maker** | Ranged carry, a goblin, easy | *Loading.* Four rockets, then he loads for a moment; the fourth bursts on all around whom it hits. Counter-play: go in while he loads, it is shown over him. |
+| **Capel, the Scapegoat** | Support, a goat, medium | *Taking and passing on.* Takes what holds a friend (slow, root, silence, burning) on itself, shorter, and gives it to the next enemy it butts. Counter-play: hold nobody beside it with your best, and stay out of its reach when it carries something. |
+
 ### Earlier name candidates (kept for the record)
 
 Spireborn (dropped: "Spire" is strongly tied to *Slay the Spire*; *Spirebound* exists), Lanternfall, Sundergrove,

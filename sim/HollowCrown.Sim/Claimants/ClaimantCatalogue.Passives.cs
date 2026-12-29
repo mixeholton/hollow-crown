@@ -103,6 +103,13 @@ namespace HollowCrown.Sim.Claimants
                     d.Tide = new Units.Tides(SimInfo.SecondsToTicks(passive.RequireFloat("seconds")), passive.RequireFloat("range"), passive.RequireFloat("speed"), passive.RequireFloat("perLevel"));
                     if (d.Tide.Ticks < 1 || !(d.Tide.Range > 0f) || !(d.Tide.Speed > 0f) || d.Tide.PerLevel < 0f) passive.Error("seconds, range and speed must be positive and perLevel not negative");
                     break;
+                case "Loading":
+                case "Beat":
+                case "Echo":
+                case "Burden":
+                case "Gang":
+                    ReadTenth(type, passive, d, abilities);
+                    break;
                 case "Snares":
                     AbilityDefinition? caught = ReadAbility(passive, "caught", abilities);
                     float held = passive.RequireFloat("held");
@@ -114,10 +121,46 @@ namespace HollowCrown.Sim.Claimants
                     if (!(d.Backs > 0f)) passive.Error("share must be positive");
                     break;
                 default:
-                    passive.Error($"unknown passive '{type}' (known: Sentence, Tether, Peal, LongShot, Hide, Leech, Blows, Plates, Edge, Heat, Graves, Talons, Cask, Spring, Bread, Pelts, Usury, Roll, Post, Round, Tide, Snares, Backs)");
+                    passive.Error($"unknown passive '{type}' (known: Sentence, Tether, Peal, LongShot, Hide, Leech, Blows, Plates, Edge, Heat, Graves, Talons, Cask, Spring, Bread, Pelts, Usury, Roll, Post, Round, Tide, Loading, Beat, Echo, Burden, Gang, Snares, Backs)");
                     break;
             }
             passive.ReportUnknownProperties();
+        }
+
+        private static void ReadTenth(string type, ObjectReader passive, ClaimantDefinition d, AbilityLibrary abilities)
+        {
+            long Ticks(string key) => SimInfo.SecondsToTicks(passive.RequireFloat(key));
+            switch (type)
+            {
+                case "Loading":
+                    int shots = passive.OptionalInt("shots", 0);
+                    long loads = Ticks("seconds"), idle = Ticks("idle");
+                    AbilityDefinition? last = ReadAbility(passive, "last", abilities);
+                    if (shots < 2 || loads < 1 || idle < 1) passive.Error("shots must be a whole number from 2 and seconds and idle positive");
+                    if (last != null) d.Loading = new Units.Loading(shots, loads, idle, last);
+                    break;
+                case "Beat":
+                    long every = Ticks("every"), within = Ticks("within");
+                    int row = passive.OptionalInt("row", 0);
+                    float sooner = passive.RequireFloat("sooner");
+                    AbilityDefinition? step = ReadAbility(passive, "step", abilities), flourish = ReadAbility(passive, "flourish", abilities);
+                    if (within < 1 || every <= 2 * within + 1 || row < 2 || !(sooner >= 0f && sooner < 1f)) passive.Error("within must be positive and less than half of every, row a whole number from 2 and sooner from 0 to below 1");
+                    if (step != null && flourish != null) d.Measure = new Units.Measure(every, within, row, sooner, step, flourish);
+                    break;
+                case "Echo":
+                    d.Echo = new Units.Echoing(Ticks("delay"), passive.RequireFloat("share"), passive.RequireFloat("leash"), Ticks("scared"));
+                    if (d.Echo.DelayTicks < 1 || d.Echo.ScaredTicks < 1 || !(d.Echo.Share > 0f) || !(d.Echo.Leash > 0f)) passive.Error("delay, share, leash and scared must be positive");
+                    break;
+                case "Burden":
+                    d.Burden = new Units.Bearing(passive.RequireFloat("share"), Ticks("keeps"), Ticks("least"));
+                    if (!(d.Burden.Share > 0f && d.Burden.Share <= 1f) || d.Burden.KeepsTicks < 1 || d.Burden.LeastTicks < 1) passive.Error("share must be above 0 and at most 1, keeps and least positive");
+                    break;
+                default:
+                    var gang = new Units.Ganging(passive.RequireFloat("each"), passive.RequireFloat("within"));
+                    if (!(gang.Each > 0f) || !(gang.Within > 0f)) passive.Error("each and within must be positive");
+                    else d.Gang = gang;
+                    break;
+            }
         }
 
         /// <summary>One ability for each pelt, under its name.</summary>

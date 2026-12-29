@@ -74,10 +74,10 @@ public class ClaimantStrengthTests
         ClaimantStrength.Siege => Reach(d) > BulwarkRange(),
         ClaimantStrength.Leech => d.Leech > 0f,
         ClaimantStrength.Sunder => Any(d, e => Says(e, "type", "Corrode")),
-        ClaimantStrength.Swarm => Any(d, e => Says(e, "summons", "Rat") || Says(e, "type", "Swarm")),
+        ClaimantStrength.Swarm => Any(d, e => Says(e, "summons", "Rat") || Says(e, "type", "Swarm")) || d.Gang.IsAny,
         ClaimantStrength.Builder => Any(d, e => Says(e, "summons", "Rod", "Glass", "Grave", "Loaf", "Doll") || Says(e, "type", "Plough")),
         ClaimantStrength.Burst => d.Edge.IsAny || d.Heat.Most > 0,
-        ClaimantStrength.Sweep => d.SpringShare > 0f,
+        ClaimantStrength.Sweep => d.SpringShare > 0f || d.Loading != null,
         ClaimantStrength.Binder => Any(d, e => Says(e, "type", "Tie", "Chain")),
         ClaimantStrength.Patience => d.Usury.IsAny,
         ClaimantStrength.Muddle => Any(d, e => Says(e, "status", "Tipsy")),
@@ -85,6 +85,10 @@ public class ClaimantStrengthTests
         ClaimantStrength.Steadfast => d.Post.IsAny,
         ClaimantStrength.Restless => d.RoundTicks > 0,
         ClaimantStrength.Tidal => d.Tide.IsAny,
+        ClaimantStrength.Dancer => d.Measure != null,
+        ClaimantStrength.Loader => d.Loading != null,
+        ClaimantStrength.Echoer => d.Echo.IsAny,
+        ClaimantStrength.Bearer => d.Burden.IsAny,
         ClaimantStrength.Carrier => Any(d, e => Says(e, "type", "Ferry")),
         ClaimantStrength.Trapper => Any(d, e => Says(e, "summons", "Snare")),
         ClaimantStrength.Trickster => Any(d, e => Says(e, "type", "Swap", "Shuffle", "Trade")),
@@ -112,7 +116,7 @@ public class ClaimantStrengthTests
     [Test]
     public void Nobody_else_heals_scouts_or_besieges_without_it_being_said()
     {
-        foreach (ClaimantStrength rare in new[] { ClaimantStrength.Healer, ClaimantStrength.Scout, ClaimantStrength.Siege, ClaimantStrength.Leech, ClaimantStrength.Sunder, ClaimantStrength.Swarm, ClaimantStrength.Shadow, ClaimantStrength.Builder, ClaimantStrength.Burst, ClaimantStrength.Cleanser, ClaimantStrength.Binder, ClaimantStrength.Sweep, ClaimantStrength.Patience, ClaimantStrength.Muddle, ClaimantStrength.Trophies, ClaimantStrength.Momentum, ClaimantStrength.Trapper, ClaimantStrength.Trickster, ClaimantStrength.Pursuit, ClaimantStrength.Kindling, ClaimantStrength.Combiner, ClaimantStrength.Band, ClaimantStrength.Steadfast, ClaimantStrength.Restless, ClaimantStrength.Tidal, ClaimantStrength.Carrier })
+        foreach (ClaimantStrength rare in new[] { ClaimantStrength.Healer, ClaimantStrength.Scout, ClaimantStrength.Siege, ClaimantStrength.Leech, ClaimantStrength.Sunder, ClaimantStrength.Swarm, ClaimantStrength.Shadow, ClaimantStrength.Builder, ClaimantStrength.Burst, ClaimantStrength.Cleanser, ClaimantStrength.Binder, ClaimantStrength.Sweep, ClaimantStrength.Patience, ClaimantStrength.Muddle, ClaimantStrength.Trophies, ClaimantStrength.Momentum, ClaimantStrength.Trapper, ClaimantStrength.Trickster, ClaimantStrength.Pursuit, ClaimantStrength.Kindling, ClaimantStrength.Combiner, ClaimantStrength.Band, ClaimantStrength.Steadfast, ClaimantStrength.Restless, ClaimantStrength.Tidal, ClaimantStrength.Carrier, ClaimantStrength.Dancer, ClaimantStrength.Loader, ClaimantStrength.Echoer, ClaimantStrength.Bearer })
             foreach (ClaimantDefinition d in All)
                 Assert.That(d.Strengths.Contains(rare), Is.EqualTo(BorneOut(d, rare)), $"{d.Name}: {rare}");
     }

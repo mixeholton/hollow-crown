@@ -68,7 +68,7 @@ public class ChooseListTests
     public void Of_one_kind_any_will_do_and_every_kind_has_to_be_met()
     {
         Ask("Support");
-        Assert.That(List.Count, Is.EqualTo(11));
+        Assert.That(List.Count, Is.EqualTo(12));
         Ask("Easy");
         Assert.That(Names, Is.EqualTo("Agnes Beatrice Mabel Sorrel"));
         Assert.That((List.IsNarrowed, List.Says, List.Groups.Count), Is.EqualTo((true, $"4 of {_page.Count}", 1)));
@@ -104,7 +104,8 @@ public class ChooseListTests
     [TestCase("easy healer", "Agnes Beatrice Mabel Sorrel")]
     [TestCase("hunter dwarf", "")]
     [TestCase("giant tank", "Brakka Ingram Tobias Wilmot")]
-    [TestCase("beastfolk", "Tibb Alard Barnaby")]
+    [TestCase("beastfolk", "Tibb Alard Barnaby Capel")]
+    [TestCase("goblin", "The Duke Mags Fitch")]
     [TestCase("half", "")]
     public void Typing_finds_by_name_title_craft_race_and_all_that_can_be_asked_for(string typed, string found)
     {

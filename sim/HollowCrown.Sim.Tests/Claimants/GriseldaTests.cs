@@ -77,7 +77,7 @@ public class GriseldaTests
         Assert.That(foe.Health, Is.LessThan(health), "further off than her needle flies");
         health = foe.Health;
         AttackSystem.InRange(friend, doll);
-        typeof(AttackSystem).GetMethod("Hit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.Invoke(null, new object[] { _rig.World, friend, doll, 50f });
+        typeof(AttackSystem).GetMethod("Hit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.Invoke(null, new object[] { _rig.World, friend, doll, 50f, false });
         Assert.That(health - foe.Health, Is.EqualTo(30f).Within(0.01f));
         Assert.That((EffectTargets.Matches(TeamId.Team1, doll, Affects.Enemies), EffectTargets.Matches(TeamId.Team2, doll, Affects.Allies), EffectTargets.Matches(TeamId.Team2, doll, Affects.All), EffectTargets.Matches(TeamId.Team2, doll, Affects.Enemies)),
             Is.EqualTo((true, false, false, false)));

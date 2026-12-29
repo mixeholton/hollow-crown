@@ -1,3 +1,4 @@
+using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Summons;
 using System;
 using System.Collections.Generic;
@@ -10,6 +11,7 @@ using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Stats;
 using HollowCrown.Sim.Statuses;
+using HollowCrown.Sim.Tests.Claimants;
 using HollowCrown.Sim.Tests.Setup;
 using HollowCrown.Sim.Units;
 using NUnit.Framework;
@@ -35,11 +37,11 @@ public class UnitSceneTests
         Assert.That(looks[wire.ArchetypeCount].Kind, Is.EqualTo(UnitKind.Unknown));
 
         var kinds = Enumerable.Range(1, wire.ArchetypeCount - 1).GroupBy(i => looks[i].Kind).ToDictionary(g => g.Key, g => g.Count());
-        Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.EqualTo(content.Claimants.Count + 3), "and Odo's other half, and Sidony's likenesses");
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.EqualTo(content.Claimants.Count + 5), "and Odo's other half, Sidony's likenesses, and the rest of the Duke");
         Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.EqualTo(content.Levies.Ids.Count + 1), "Maud's rat is as small a thing");
         Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.EqualTo(content.Structures.Ids.Count));
         Assert.That(kinds.GetValueOrDefault(UnitKind.Monster), Is.EqualTo(content.Monsters.MonsterIds.Count));
-        Assert.That(kinds.GetValueOrDefault(UnitKind.Device), Is.EqualTo(content.Devices.Count + 7), "Perrin's looking glass, Emeric's rod, Wilmot's grave, Beatrice's loaf, Griselda's doll and Nell's snare stand like one, and Fulk's hawk is struck like one");
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Device), Is.EqualTo(content.Devices.Count + 8), "Perrin's looking glass, Emeric's rod, Wilmot's grave, Beatrice's loaf, Griselda's doll and Nell's snare stand like one, and Fulk's hawk and Mags's magpie are struck like one");
         Assert.That(kinds.ContainsKey(UnitKind.Unknown), Is.False);
 
         for (int i = 1; i < wire.ArchetypeCount; i++)
@@ -102,6 +104,39 @@ public class UnitSceneTests
         Assert.That(interpolator.Update(history, (uint)world.Tick, world.Tick), Is.True);
         scene.Update(interpolator);
         Assert.That((scene.Count, scene[0].Stunned), Is.EqualTo((1, stunned)));
+    }
+
+    /// <summary>The Duke's great ability: he grows as the others climb into the coat, stands large in it, and is small again as it ends.</summary>
+    [Test]
+    public void Three_in_one_coat_are_taller_than_one_and_climb_up_and_down()
+    {
+        var rig = new ClaimantRig("claimant.duke");
+        rig.Cast(AbilitySlots.Ultimate, rig.Me.Position);
+        while (rig.Me.CoatUntil == 0) rig.Run(1);
+        long ends = rig.Me.CoatUntil, begins = ends - rig.Me.CoatLasts, climb = (long)UnitScene.ClimbTicks;
+        var wire = new WireContent(Content);
+        var history = new SnapshotHistory();
+        var interpolator = new SnapshotInterpolator();
+        var scene = new UnitScene(new UnitLooks(Content, wire));
+        float At(long tick)
+        {
+            while (rig.World.Tick < tick) rig.Run(1);
+            history.Capture(rig.World, rig.Me.Team, wire);
+            Assert.That(interpolator.Update(history, (uint)rig.World.Tick, rig.World.Tick), Is.True);
+            scene.Update(interpolator);
+            SceneUnit he = scene[scene.Find(rig.Me.Id)];
+            Assert.That(he.Height, Is.EqualTo(scene.Looks[he.Archetype].Height * (1f + he.Swollen)).Within(1e-4f));
+            return he.Swollen;
+        }
+
+        Assert.That((rig.World.Tick, At(begins)), Is.EqualTo((begins, 0f)));
+        Assert.That(At(begins + climb / 2), Is.EqualTo(UnitScene.InOneCoat / 2).Within(1e-3f));
+        Assert.That((At(begins + climb), At((begins + ends) / 2), At(ends - climb)), Is.EqualTo((UnitScene.InOneCoat, UnitScene.InOneCoat, UnitScene.InOneCoat)));
+        Assert.That(At(ends - climb / 2), Is.EqualTo(UnitScene.InOneCoat / 2).Within(1e-3f));
+        Assert.That((At(ends), At(ends + 1)), Is.EqualTo((0f, 0f)));
+        Assert.That(scene.Count, Is.EqualTo(3), "all three stand there again");
+        for (int i = 0; i < scene.Count; i++)
+            if (scene[i].Id != rig.Me.Id) Assert.That(scene[i].Swollen, Is.Zero);
     }
 
     /// <summary>

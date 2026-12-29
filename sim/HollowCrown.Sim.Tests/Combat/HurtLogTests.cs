@@ -98,6 +98,7 @@ public class HurtLogTests
                 {
                     if (log[i].Target != foe.Id || log[i].Source != roster[c].Id) continue;
                     if (log[i].Ability != ability && log[i].Ability.StartsWith(name, StringComparison.Ordinal)) continue; // what is worn or springs is an ability of its own
+                    if (log[i].Ability.Length == 0 && ability == "duke.between_your_legs") continue; // once round it they strike it
                     Assert.That(log[i].Ability, Is.EqualTo(ability), $"{log[i].Amount} {log[i].Type}");
                     hurt.Add(ability);
                 }

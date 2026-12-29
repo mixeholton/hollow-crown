@@ -98,6 +98,15 @@ namespace HollowCrown.Client
             }
         }
 
+        private int _beats;
+
+        /// <summary>He taps the beat while there is somebody to dance with: all match long it would drive anybody mad.</summary>
+        private void Beat(BeatPulse beat, bool heard)
+        {
+            if (heard && beat.IsShown && beat.Fallen != _beats) Flat(Cue.Beat, SoundRank.Mine, beat.HasMusic ? 1f : 0.7f);
+            _beats = beat.Fallen;
+        }
+
         /// <summary>The newest ping heard.</summary>
         private uint _pinged;
 

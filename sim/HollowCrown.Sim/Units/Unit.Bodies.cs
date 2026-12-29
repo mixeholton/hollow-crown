@@ -97,6 +97,7 @@ namespace HollowCrown.Sim.Units
                 Vanish();
                 return;
             }
+            _whole.LoseCoat();
             IsDead = true;
             Killer = killer;
             for (int b = 0; NextFlesh(ref b) is Unit body;) body.Health = 0f;
@@ -146,6 +147,7 @@ namespace HollowCrown.Sim.Units
             HasOwnHealth = false;
             HealthShare = 1f;
             IsLikeness = _isAway = false;
+            CoatUntil = 0;
             Frailty = 1f;
             FadesAtTick = 0;
             _guise = UnitId.None;

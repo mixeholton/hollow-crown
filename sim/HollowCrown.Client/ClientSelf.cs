@@ -2,6 +2,7 @@ using System;
 using HollowCrown.Net;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
@@ -23,6 +24,7 @@ namespace HollowCrown.Client
         private readonly WireContent _wire;
         private readonly int _blocking;
         private readonly int _reach;
+        private readonly int _magpie;
 
         public ClientSelf(GameContent content, WireContent wire)
         {
@@ -30,6 +32,7 @@ namespace HollowCrown.Client
             if (wire == null) throw new ArgumentNullException(nameof(wire));
             _regalia = content.Regalia;
             _wire = wire;
+            _magpie = wire.ArchetypeIndex(Sim.Summons.SummonKinds.Magpie);
             _kits = new ClaimantKits(content, wire);
             // The statuses that stop a cast, as Unit.CanCast reads them, by their bit in the snapshot.
             _blocking = Snapshot.StatusBit(StatusKind.Stun) | Snapshot.StatusBit(StatusKind.Silence) | Snapshot.StatusBit(StatusKind.KnockUp);
@@ -50,7 +53,11 @@ namespace HollowCrown.Client
                 ref readonly UnitView v = ref snapshot[p.View];
                 if (v.Id != claimant) continue;
                 Fill(self, in v, p, snapshot.Tick);
-                Marks(self, snapshot, _kits.Claimant(v.Archetype)?.RoundTicks > 0);
+                ClaimantDefinition? of = _kits.Claimant(v.Archetype);
+                self.Beat = of?.Measure;
+                Marks(self, snapshot, of?.RoundTicks > 0);
+                if (self.Shots < 0) self.Shots = of?.Loading?.Shots ?? 0;
+                Bird(self, snapshot, of != null && of.Echo.IsAny);
                 Others(self, snapshot, in v);
                 return true;
             }
@@ -111,6 +118,7 @@ namespace HollowCrown.Client
         private static void Marks(BotSelf self, Snapshot snapshot, bool visits)
         {
             (self.Cask, self.Notes, self.LentOut, self.Visited, self.IsFlood) = (0f, 0, 0f, UnitId.None, false);
+            (self.HasMusic, self.Shots) = (false, 0);
             for (int i = 0; i < snapshot.MarkCount; i++)
             {
                 ref readonly MarkView m = ref snapshot.Mark(i);
@@ -118,8 +126,23 @@ namespace HollowCrown.Client
                 if (m.Unit != self.Id) continue;
                 if (m.Kind == MarkKind.Cask) self.Cask = m.Amount * 0.01f * Snapshot.CaskFull * self.MaxHealth;
                 else if (m.Kind == MarkKind.Flood) self.IsFlood = true;
+                else if (m.Kind == MarkKind.Music) self.HasMusic = true;
+                else if (m.Kind == MarkKind.Shots) self.Shots = m.Amount;
+                else if (m.Kind == MarkKind.Fireworks) self.Shots = -1; // as many as he likes
                 else if (m.Kind == MarkKind.Ledger) self.LentOut = m.Amount * 0.01f;
                 else if (m.Kind >= MarkKind.LowNotes && m.Kind <= MarkKind.HighNotes) self.Notes += m.Amount;
+            }
+        }
+
+        /// <summary>Her side has one Mags, so a magpie of that side is hers.</summary>
+        private void Bird(BotSelf self, Snapshot snapshot, bool has)
+        {
+            self.HasBird = false;
+            for (int i = 0; has && i < snapshot.Count; i++)
+            {
+                ref readonly UnitView v = ref snapshot[i];
+                if (v.Archetype != _magpie || v.Team != self.Team || v.IsDead) continue;
+                (self.HasBird, self.BirdAt) = (true, v.Position);
             }
         }
 

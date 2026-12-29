@@ -46,7 +46,7 @@ public class TraitTextTests
     public void No_two_have_the_same()
     {
         var with = Everybody().Select(Content.Claimants.Get).Where(c => TraitText.PictureOf(c).Length > 0).ToList();
-        Assert.That(with, Has.Count.EqualTo(28));
+        Assert.That(with, Has.Count.EqualTo(33));
         Assert.That(with.Count(c => c.HasPairs), Is.EqualTo(2), "that is the same for whoever has it");
         with.RemoveAt(with.FindLastIndex(c => c.HasPairs));
         Assert.That(with.Select(TraitText.PictureOf), Is.Unique);

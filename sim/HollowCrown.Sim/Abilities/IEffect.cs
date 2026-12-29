@@ -45,8 +45,14 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>It comes with an attack that landed, not with an ability cast.</summary>
         public readonly bool IsBlow;
 
-        public EffectContext(World world, Unit caster, int rank, Vec2 point, Unit? target, bool isBlow = false)
+        /// <summary>Where it comes from: the caster, or whoever says it after them (<see cref="EchoSystem"/>), and how strong it is then.</summary>
+        public readonly Unit From;
+        public readonly float Strength;
+
+        public EffectContext(World world, Unit caster, int rank, Vec2 point, Unit? target, bool isBlow = false, Unit? from = null, float strength = 1f)
         {
+            From = from ?? caster;
+            Strength = strength;
             IsBlow = isBlow;
             World = world;
             Caster = caster;

@@ -29,6 +29,7 @@ public class FreeFeetTests
         "piers.side_step", "rolf.after_them", "wilmot.up_again", "fulk.lure", "dunstan.put_to_the_plough", "tamsin.pack_up", "hedda.down_the_run",
         "ambrose.out_of_the_back", "nell.through_the_hedge", "osmund.head_them_off", "odo.change_ends",
         "tibb.short_cut", "tibb.the_last_post", "alard.wade", "barnaby.ferry_over", "barnaby.everyone_aboard",
+        "florian.glissade", "duke.between_your_legs", "fitch.jumping_jack", "capel.butt",
     };
 
     private World _world = null!;

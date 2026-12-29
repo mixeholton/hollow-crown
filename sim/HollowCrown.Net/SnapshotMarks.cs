@@ -80,6 +80,21 @@ namespace HollowCrown.Net
         /// <summary>Alard's own, until it turns: he reaches further, or he strikes quicker.</summary>
         Flood,
         Ebb,
+        /// <summary>Fitch's own: shots left in his tubes, of as many as they hold; the last bursts.</summary>
+        Shots,
+        /// <summary>Fitch's own, until he has loaded; and until he must count his shots again.</summary>
+        Loading,
+        Fireworks,
+        /// <summary>Florian's own: danced in step in a row, of as many as make a flourish; not told before the first.</summary>
+        Steps,
+        /// <summary>Florian's own, until the music stops.</summary>
+        Music,
+        /// <summary>Mags's own, until her magpie talks again.</summary>
+        Scared,
+        /// <summary>Capel's own: what he bears, of as much as he can, until he drops it.</summary>
+        Burden,
+        /// <summary>The Duke's own, until all three tumble out of it.</summary>
+        Coat,
     }
 
     /// <summary>One mark on one unit of the snapshot.</summary>
@@ -104,7 +119,7 @@ namespace HollowCrown.Net
     public sealed partial class Snapshot
     {
         public const int MaxMarks = 63;
-        private const int LastMark = (int)MarkKind.Ebb;
+        private const int LastMark = (int)MarkKind.Coat;
         /// <summary>So much of his max health in the cask counts as full.</summary>
         public const float CaskFull = 0.3f;
 
@@ -171,12 +186,30 @@ namespace HollowCrown.Net
             if (u.Roll.Metres >= 1f) Mark(u, MarkKind.Roll, (int)u.Roll.Metres, (long)u.Roll.Rule.Most, 0);
             if (u.Post.Watches > 0) Mark(u, MarkKind.Post, u.Post.Watches, u.Post.Rule.Most, 0);
             if (u.Tide.TurnsAt > 0) Mark(u, u.Tide.IsFlood ? MarkKind.Flood : MarkKind.Ebb, 0, u.Tide.Rule.Ticks, u.Tide.TurnsAt);
+            BorneOfTheTenth(world, u);
             if (u.Taper.IsLit) Mark(u, u.Taper.Effect!.Windproof ? MarkKind.WindproofTaper : MarkKind.Taper, 0, u.Taper.Until - u.Taper.LitAt, u.Taper.Until);
             if (u.Cask.Pool > 0f) Mark(u, MarkKind.Cask, Percent(u.Cask.Pool, CaskFull * u.MaxHealth), 100, 0);
             for (OrganNote note = OrganNote.Low; note <= OrganNote.High; note++)
                 if (u.Chord.Of(note) > 0) Mark(u, MarkKind.LowNotes + (note - OrganNote.Low), u.Chord.Of(note), ChordState.Room, 0);
             if (u.Swarm.IsActive) Mark(u, MarkKind.Bees, 0, u.Swarm.Lasts, u.Swarm.Until);
             if (u.Team == team && u.Role == UnitRole.Claimant && LurksUnseen(world, u)) Mark(u, MarkKind.Unseen, 0, 0, 0);
+        }
+
+        private void BorneOfTheTenth(World world, Unit u)
+        {
+            LoadState load = u.Load;
+            if (load.Rule != null)
+            {
+                if (load.FreeUntil > world.Tick) Mark(u, MarkKind.Fireworks, 0, load.FreeLasts, load.FreeUntil);
+                else if (load.IsLoading(world.Tick)) Mark(u, MarkKind.Loading, 0, load.Rule.Ticks, load.LoadedAt);
+                else Mark(u, MarkKind.Shots, load.Left, load.Rule.Shots, 0);
+            }
+            BeatState beat = u.Beat;
+            if (beat.Rule != null && beat.Row > 0 && !beat.IsForgotten(world.Tick)) Mark(u, MarkKind.Steps, beat.Row, beat.Rule.Row, beat.ForgottenAt);
+            if (beat.MusicUntil > world.Tick) Mark(u, MarkKind.Music, 0, beat.MusicLasts, beat.MusicUntil);
+            if (u.Echo.ScaredUntil > world.Tick) Mark(u, MarkKind.Scared, 0, u.Echo.Rule.ScaredTicks, u.Echo.ScaredUntil);
+            if (u.Burden.Count > 0) Mark(u, MarkKind.Burden, u.Burden.Count, BurdenState.Room, u.Burden.DroppedAt);
+            if (u.CoatUntil > world.Tick) Mark(u, MarkKind.Coat, 0, u.CoatLasts, u.CoatUntil);
         }
 
         private void Lead(World world, TeamId team, Unit u, MarkKind kind, long lasts, long until, Unit? other)

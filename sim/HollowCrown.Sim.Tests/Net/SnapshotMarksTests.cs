@@ -425,6 +425,96 @@ public class SnapshotMarksTests
         }
     }
 
+    /// <summary>What Fitch has in his tubes, how Florian dances, what Capel bears, how long the coat holds and the bird sulks; each one's bot reads its own.</summary>
+    [Test]
+    public void Shots_steps_burdens_a_coat_and_a_sulking_bird_are_told()
+    {
+        var bot = new global::HollowCrown.Sim.Bots.BotSelf();
+        var scene = new MarksScene();
+        SceneMark Drawn(MarkKind kind, double tick)
+        {
+            Only(kind, _me);
+            scene.Update(Sent(TeamId.Team2), tick);
+            return Enumerable.Range(0, scene.Count).Select(i => scene[i]).Single(m => m.Kind == kind);
+        }
+        global::HollowCrown.Sim.Bots.BotSelf Bot()
+        {
+            Assert.That(new ClientSelf(Content, Wire).Fill(bot, Sent(_me.Team), _me.Id), Is.True);
+            return bot;
+        }
+
+        Stand("claimant.fitch");
+        MethodInfo shoot = typeof(LoadState).GetMethod("Shoot", Any)!;
+        for (int left = 4; left > 0; left--)
+        {
+            SceneMark shots = Drawn(MarkKind.Shots, _world.Tick);
+            Assert.That((shots.Lit, shots.Pips, shots.Ripe, shots.Picture, Bot().Shots), Is.EqualTo((left, 4, left == 1, "fitch.squib", left)));
+            shoot.Invoke(_me.Load, new object[] { _world.Tick });
+        }
+        MarkView loading = Only(MarkKind.Loading, _me);
+        Assert.That((loading.Of, loading.Until, Marks(Sent(TeamId.Team2)).Length, Bot().Shots), Is.EqualTo(((int)_me.Load.Rule!.Ticks, (uint)_me.Load.LoadedAt, 1, 0)));
+        Assert.That(Drawn(MarkKind.Loading, _me.Load.LoadedAt - _me.Load.Rule.Ticks / 2.0).Share, Is.EqualTo(0.5f).Within(0.001f));
+        Do("fitch.grand_finale", _me);
+        MarkView works = Only(MarkKind.Fireworks, _me);
+        Assert.That((works.Of, works.Until, Marks(Sent(TeamId.Team2)).Length, Bot().Shots), Is.EqualTo((150, (uint)_world.Tick + 150, 1, 4)));
+
+        Stand("claimant.florian");
+        Assert.That((Marks(Sent(TeamId.Team2)).Length, Bot().Beat, Bot().HasMusic), Is.EqualTo((0, _me.Beat.Rule, false)));
+        MethodInfo begin = typeof(BeatState).GetMethod("Begin", Any)!, land = typeof(BeatState).GetMethod("Land", Any)!;
+        for (int row = 1; row < 3; row++)
+        {
+            begin.Invoke(_me.Beat, new object[] { true, 0L });
+            land.Invoke(_me.Beat, new object[] { _world.Tick });
+            SceneMark steps = Drawn(MarkKind.Steps, _world.Tick);
+            Assert.That((steps.Lit, steps.Pips, steps.Ripe, steps.Picture), Is.EqualTo((row, 3, row == 2, "florian.in_step")));
+        }
+        Assert.That(Only(MarkKind.Steps, _me).Until, Is.EqualTo(_world.Tick + 4 * 45 + 1));
+        Do("florian.the_last_waltz", _me);
+        MarkView music = Only(MarkKind.Music, _me);
+        Assert.That((music.Of, music.Until, Bot().HasMusic), Is.EqualTo((180, (uint)_world.Tick + 180, true)));
+        _me.Position = _mate.Position + new Vec2(-3f, 0f);
+        Step(181);
+        Assert.That((Marks(Sent(TeamId.Team1)).Length, Bot().HasMusic), Is.EqualTo((0, false)), "the row is forgotten and the music over");
+
+        Stand("claimant.mags");
+        Assert.That(Bot().HasBird, Is.False);
+        Do("mags.off_you_go", _me);
+        Step(1);
+        Assert.That(_me.TryMagpie(out Vec2 at), Is.True);
+        Assert.That((Bot().HasBird, Vec2.Distance(Bot().BirdAt, at) < 0.05f), Is.EqualTo((true, true)));
+        Assert.That(new ClientSelf(Content, Wire).Fill(bot, Sent(_mate.Team), _mate.Id), Is.True);
+        Assert.That(bot.HasBird, Is.False, "a friend's");
+        typeof(EchoState).GetProperty("ScaredUntil", Any)!.SetValue(_me.Echo, _world.Tick + 90);
+        Assert.That(Drawn(MarkKind.Scared, _world.Tick).Share, Is.EqualTo(0.5f));
+
+        bool Burdened(Unit u)
+        {
+            var view = new ClientMatchView(Content, Wire, TeamId.Team1);
+            view.Update(Sent(TeamId.Team1));
+            var client = new ClientPerception(Content, Wire, TeamId.Team1);
+            client.Fill(view);
+            var server = new global::HollowCrown.Sim.Bots.TeamPerception(TeamId.Team1, 256);
+            server.Update(_world);
+            bool known = Enumerable.Range(0, client.Perception.Count).Select(i => client.Perception[i]).Single(s => s.Id == u.Id).IsBurdened;
+            Assert.That(Enumerable.Range(0, server.Count).Select(i => server[i]).Single(s => s.Id == u.Id).IsBurdened, Is.EqualTo(known), "as the server has it");
+            return known;
+        }
+        Stand("claimant.capel");
+        _mate.ApplyStatus(global::HollowCrown.Sim.Statuses.StatusKind.Slow, _world.NewModifierSource(), _foe.Id, _world.Tick, 60, 0.3f);
+        _mate.ApplyStatus(global::HollowCrown.Sim.Statuses.StatusKind.Blind, _world.NewModifierSource(), _foe.Id, _world.Tick, 60, 1f);
+        Assert.That((Burdened(_mate), Burdened(_me)), Is.EqualTo((true, false)));
+        Do("capel.lay_it_on_me", _mate);
+        Assert.That(Burdened(_mate), Is.False);
+        SceneMark burden = Drawn(MarkKind.Burden, _world.Tick);
+        Assert.That((burden.Lit, burden.Pips, burden.Ripe, Only(MarkKind.Burden, _me).Until), Is.EqualTo((2, 6, false, (uint)_world.Tick + 240)));
+        Assert.That(Drawn(MarkKind.Burden, _world.Tick + 215).Ripe, Is.True, "he drops them soon");
+
+        Stand("claimant.duke");
+        Do("duke.the_whole_duke", _me);
+        MarkView coat = Only(MarkKind.Coat, _me);
+        Assert.That((coat.Of, coat.Until), Is.EqualTo((240, (uint)_me.CoatUntil)));
+    }
+
     /// <summary>Ingram's watches and Alard's tide are told on themselves, and on whom Tibb has been to, that; each one's bot reads its own there.</summary>
     [Test]
     public void A_post_a_tide_and_a_round_are_told()
@@ -576,7 +666,7 @@ public class SnapshotMarksTests
         }
     }
 
-    private const int Last = (int)MarkKind.Ebb;
+    private const int Last = (int)MarkKind.Coat;
 
     private static bool Forged(int kind, uint amount, uint of, uint left, int count = 1)
     {

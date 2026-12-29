@@ -189,11 +189,63 @@ namespace HollowCrown.Sim
                 WriteLong(unit.Round.ForgottenAt);
                 WriteLong(unit.Round.ExpressUntil);
             }
+            WriteTricks(unit);
             WriteLong(unit.Tide.Rule.Ticks);
             if (!unit.Tide.Rule.IsAny) return;
             WriteInt(unit.Tide.IsFlood ? 1 : 0);
             WriteLong(unit.Tide.TurnsAt);
             WriteInt(unit.Tide.Source.Value);
+        }
+
+        /// <summary>What Fitch, Florian, Mags, Capel and the Duke brought with them.</summary>
+        private void WriteTricks(Unit unit)
+        {
+            WriteInt((unit.Load.Rule != null ? 1 : 0) + (unit.Beat.Rule != null ? 2 : 0) + (unit.Echo.Rule.IsAny ? 4 : 0) + (unit.Burden.Rule.IsAny ? 8 : 0) + (unit.Gang.IsAny ? 16 : 0));
+            WriteLong(unit.CoatUntil);
+            if (unit.Load.Rule != null)
+            {
+                WriteInt(unit.Load.Left);
+                WriteLong(unit.Load.LoadedAt);
+                WriteLong(unit.Load.LastShotAt);
+                WriteLong(unit.Load.FreeUntil);
+            }
+            if (unit.Beat.Rule != null)
+            {
+                WriteInt(unit.Beat.Row * 2 + (unit.Beat.InStep ? 1 : 0));
+                WriteLong(unit.Beat.LastAt);
+                WriteLong(unit.Beat.MusicUntil);
+            }
+            if (unit.Echo.Rule.IsAny) WriteEcho(unit.Echo);
+            if (!unit.Burden.Rule.IsAny) return;
+            WriteInt(unit.Burden.Count);
+            WriteLong(unit.Burden.DroppedAt);
+            for (int i = 0; i < unit.Burden.Count; i++)
+            {
+                BurdenState.Load load = unit.Burden.At(i);
+                WriteInt((int)load.Kind);
+                WriteFloat(load.Magnitude);
+                WriteLong(load.Ticks);
+                WriteLong(load.Interval);
+                WriteInt((int)load.DamageType);
+                WriteInt(load.OnHim.Value);
+            }
+        }
+
+        private void WriteEcho(EchoState echo)
+        {
+            WriteInt(echo.Bird.Index);
+            WriteInt(echo.Bird.Generation);
+            WriteLong(echo.BirdUntil);
+            WriteLong(echo.ScaredUntil);
+            for (int slot = 0; slot < EchoState.Room; slot++)
+            {
+                EchoState.Heard heard = echo.At(slot);
+                WriteLong(heard.At);
+                if (heard.At == 0) continue;
+                WriteInt(heard.Rank);
+                WriteFloat(heard.Point.X);
+                WriteFloat(heard.Point.Y);
+            }
         }
 
         /// <summary>What Hugh, Nell, Osmund and Mabel brought with them.</summary>

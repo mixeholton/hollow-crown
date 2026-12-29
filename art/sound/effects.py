@@ -235,6 +235,10 @@ def _(rg): return mix((0, 0.6, thud(rg, rg.uniform(105, 135), 0.09, 0.8)), (0.01
 def _(rg): return mix(*[(i * 0.16, 1 - 0.15 * i, mix((0, 1, string(rg, 415.3, 0.5, 1.0, 0.1, 3)), (0, 0.8, wood(rg, 620, 0.04)))) for i in range(3)])
 
 
+@sound("beat", 1, -24)
+def _(rg): return mix((0, 1, wood(rg, 540, 0.05)), (0, 0.35, wood(rg, 1080, 0.03)), (0.004, 0.3, thud(rg, 150, 0.06, 0.1)))  # the ferrule of a cane
+
+
 @sound("danger.heart", 1, -16, 0.05)
 def _(rg): return mix((0, 1, thud(rg, 58, 0.25, 0.15)), (0.19, 0.7, thud(rg, 50, 0.25, 0.1)), (0, 0.2, wood(rg, 150, 0.03)))
 
@@ -1241,6 +1245,101 @@ def _(rg): return mix((0, 1, cloth(rg, 0.35)), (0.1, 0.8, grains(rg, 0.4, 70, ti
 def _(rg): return mix((0, 1, bell(rg, A3, 1.4, 0.2)), (0.2, 0.9, bell(rg, A3, 1.4, 0.2)), (0.1, 0.9, creak(rg)), (0.32, 1.2, wave(rg, 1.4)), (0.36, 1, thud(rg, 54, 0.6, 0.6)), (0.42, 0.8, splash(rg, 0.8)), (0.6, 0.7, creak(rg)))
 @sound("cast.barnaby", 2, -23)
 def _(rg): return mix((0, 0.8, creak(rg)[:9000]), (0.04, 0.5, bubbles(rg, 0.2, 300)))
+
+# ---------------------------------------------------------------- Florian, the Dancing Master: a musical clock, a cane on boards, wheels
+
+def musical(rg, *notes, gap=0.11, seconds=0.9):
+    """The comb of a musical clock, a tooth at a time."""
+    return mix(*[(i * gap, 0.9, rung(rg, f, seconds, (1, 2.0, 5.4), 0.22, 0.3)) for i, f in enumerate(notes)], *[(i * gap, 0.25, tick(rg, 3000, 0.006)) for i in range(len(notes))])
+
+
+@ability("florian.glissade", loud=-17)
+def _(rg): return mix((0, 0.9, slash(rg, 1300, 0.22)), (0, 0.6, scrape(rg, 0.24, 900)), (0.04, 0.6, musical(rg, A4, D5, gap=0.07, seconds=0.5)))
+@ability("florian.pirouette", loud=-17)
+def _(rg): return mix((0, 0.7, slash(rg, 700, 0.3)), (0.08, 0.7, slash(rg, 1100, 0.3)), (0, 0.8, ratchet(rg, 7, 0.03)), (0.1, 0.5, cloth(rg, 0.3)))
+@ability("florian.deep_bow", loud=-19, wet=0.3, hall=1.4)
+def _(rg): return mix((0, 0.9, cloth(rg, 0.35)), (0.02, 0.6, creak(rg)), (0.12, 0.8, musical(rg, D5, A4, D4, gap=0.12, seconds=0.8)))
+@ability("florian.the_last_waltz", loud=-12, wet=0.4, hall=2.0)
+def _(rg): return mix((0, 1.2, wood(rg, 300, 0.09)), (0.13, 1.2, wood(rg, 300, 0.09)), (0.26, 1.3, thud(rg, 70, 0.4, 0.5)), (0.26, 0.9, ratchet(rg, 9, 0.028)),
+                      *[(0.3 + 0.3 * bar, 1, musical(rg, low, high, high, gap=0.1, seconds=0.8)) for bar, (low, high) in enumerate(((D4, A4), (A3, D5), (D4, D5)))], (0.3, 0.5, hum(rg, D3, 1.6, 0.2, 0.9, 4)))
+@ability("florian.in_step", loud=-23)
+def _(rg): return mix((0, 1, musical(rg, D5, seconds=0.5)), (0, 0.6, wood(rg, 620, 0.04)))
+@ability("florian.flourish", loud=-15, wet=0.3, hall=1.4)
+def _(rg): return mix((0, 1, musical(rg, D4, A4, D5, gap=0.05)), (0.02, 0.9, slash(rg, 600, 0.3)), (0.1, 0.9, thud(rg, 90, 0.25, 0.4)))
+@sound("cast.florian", 2, -24)
+def _(rg): return mix((0, 0.8, ratchet(rg, 4, 0.03)), (0.05, 0.4, tick(rg, 1500, 0.01)))
+
+# ---------------------------------------------------------------- the Duke of Nowhere: three throats, buttons, velvet, somebody's teeth
+
+def yap(rg, f=520, seconds=0.13):
+    """A goblin's word, the wrong half of it: they never do sing."""
+    return sung(rg, f * rg.uniform(0.94, 1.06), seconds, 0.015, 0.06, lambda x: 0.12 + np.exp(-((x - 620) / 220) ** 2) + 0.8 * np.exp(-((x - 1900) / 420) ** 2), 1, 0.02, 0.15)
+
+
+def three(rg, gap=0.05, seconds=0.13):
+    return mix(*[(i * gap + rg.uniform(0, 0.02), 0.8, yap(rg, f, seconds)) for i, f in enumerate((560, 390, 680))])
+
+
+@ability("duke.ankle_biters")
+def _(rg): return mix(*[(0.02 + 0.045 * i, 0.9, slash(rg, 900 + 260 * i, 0.14)) for i in range(3)], *[(0.06 + 0.05 * i, 0.9, clunk(rg, 300 + 60 * i)) for i in range(3)], (0, 0.5, three(rg)))
+@ability("duke.between_your_legs", loud=-17)
+def _(rg): return mix((0, 1, feet(rg, 0.4)), (0.02, 0.7, cloth(rg, 0.25)), (0.1, 0.5, yap(rg, 700, 0.16)), (0.2, 0.8, thud(rg, 130, 0.14, 0.4)))
+@ability("duke.loose_buttons", loud=-18)
+def _(rg): return mix((0, 0.8, cloth(rg, 0.14)), *[(0.03 + 0.045 * i + rg.uniform(0, 0.02), rg.uniform(0.5, 1), rung(rg, rg.uniform(1500, 2600), 0.14, (1, 1.7, 2.9), 0.035, 0.5)) for i in range(11)])
+@ability("duke.the_whole_duke", loud=-12, wet=0.35, hall=1.7)
+def _(rg): return mix((0, 0.9, three(rg, 0.09, 0.18)), (0.08, 1, cloth(rg, 0.45)), *[(0.12 + 0.09 * i, 0.9, thud(rg, 130 - 22 * i, 0.2, 0.4)) for i in range(3)], (0.42, 1.4, thud(rg, 54, 0.7, 0.7)), (0.42, 0.8, cloth(rg, 0.4)), (0.46, 0.8, chord(rg, lambda r, f, s: gurdy(r, f, s, 0.08, 0.6), (D3, A3, D4), 0.0, 0.9)))
+@sound("cast.duke", 2, -24)
+def _(rg): return mix((0, 0.7, yap(rg, rg.uniform(420, 620), 0.1)), (0.03, 0.4, cloth(rg, 0.12)))
+
+# ---------------------------------------------------------------- Mags, the Bird-catcher: lime, a rattle, wings, and a bird that repeats
+
+@ability("mags.lime_twig")
+def _(rg): return mix((0, 0.9, slash(rg, 1500, 0.2)), (0.06, 0.8, splash(rg, 0.16)), (0.08, 0.6, wings(rg, 2, 0.06)), (0.02, 0.4, wood(rg, 700, 0.03)))
+@ability("mags.rattle")
+def _(rg): return mix((0, 1, ratchet(rg, 11, 0.026)), (0.02, 0.9, ratchet(rg, 9, 0.031)), (0.12, 0.6, wings(rg, 3, 0.08)))
+@ability("mags.off_you_go", loud=-19)
+def _(rg): return mix((0, 1, wings(rg, 5, 0.085)), *[(0.08 + 0.055 * i, 0.6, scrape(rg, 0.035, 2300 - 120 * (i % 2))) for i in range(6)])
+@ability("mags.every_cage_open", loud=-12, wet=0.35, hall=1.8)
+def _(rg): return mix(*[(0.03 * i, 0.7, wood(rg, rg.uniform(480, 900), 0.04)) for i in range(9)], (0.24, 0.7, creak(rg)), *[(0.34 + 0.05 * i, 0.9, wings(rg, 6, rg.uniform(0.07, 0.11))) for i in range(6)], (0.36, 0.9, slash(rg, 380, 0.7)), *[(0.42 + 0.12 * i, 0.4, scrape(rg, 0.05, rg.uniform(1800, 3000))) for i in range(6)], (0.38, 0.9, thud(rg, 66, 0.5, 0.5)))
+@sound("cast.mags", 2, -24)
+def _(rg): return mix((0, 0.8, wood(rg, rg.uniform(560, 700), 0.03)), (0.03, 0.6, wings(rg, 1, 0.08)))
+
+# ---------------------------------------------------------------- Fitch, the Firework-maker: fuses, paper, and what is in it
+
+def rocket(rg, seconds=0.5):
+    """It goes: a rush that climbs and thins out."""
+    return mix((0, 0.9, sweep(rg, seconds, 900, 3600, 0.6, curve(seconds, (0, 0), (0.03, 1), (seconds, 0)))), (0, 0.5, embers(rg, seconds, 90)))
+
+
+def burst(rg, f=90):
+    return mix((0, 1, crack(rg)), (0, 1, thud(rg, f, 0.35, 0.6)), (0.05, 0.6, embers(rg, 0.6, 110)))
+
+
+@ability("fitch.squib")
+def _(rg): return mix((0, 1, rocket(rg, 0.35)), (0.05, 0.6, crackle(rg, 0.3)), *[(0.06 + 0.06 * i, 0.5, tick(rg, 900 + 200 * i, 0.012)) for i in range(4)])
+@ability("fitch.fresh_fuses", loud=-19)
+def _(rg): return mix((0, 0.8, paper(rg, 0.2)), (0.1, 0.6, shears(rg)), (0.22, 0.8, hiss(rg, 0.4)), (0.24, 0.5, embers(rg, 0.4, 70)))
+@ability("fitch.jumping_jack")
+def _(rg): return mix((0, 0.6, hiss(rg, 0.4)), (0, 0.5, slash(rg, 700, 0.25)), (0.4, 1, burst(rg, 100)), *[(0.44 + 0.05 * i, 0.6, crack(rg)) for i in range(3)])
+@ability("fitch.grand_finale", loud=-11, wet=0.35, hall=1.9)
+def _(rg): return mix((0, 0.8, hiss(rg, 0.3)), (0.18, 1, rocket(rg, 0.6)), (0.26, 0.9, rocket(rg, 0.5)), (0.34, 0.9, rocket(rg, 0.55)), *[(0.6 + 0.13 * i, 1 - 0.1 * i, burst(rg, 62 + 14 * i)) for i in range(4)], (0.7, 0.6, embers(rg, 1.2, 120)))
+@ability("fitch.starburst", loud=-18)
+def _(rg): return mix((0, 1, burst(rg, 120)), (0.04, 0.6, crackle(rg, 0.3)))
+@sound("cast.fitch", 2, -24)
+def _(rg): return mix((0, 0.9, hiss(rg, 0.2)), (0, 0.5, tick(rg, 2400, 0.01)))
+
+# ---------------------------------------------------------------- Capel, the Scapegoat: a bell, hooves, paper, dry thorns
+
+@ability("capel.butt")
+def _(rg): return mix((0, 0.8, feet(rg, 0.25)), (0.02, 0.6, slash(rg, 380, 0.24)), (0.13, 1.2, wood(rg, 190, 0.1)), (0.13, 1, thud(rg, 80, 0.3, 0.5)), (0.15, 0.7, rung(rg, 640, 0.5, BELL, 0.14)))
+@ability("capel.lay_it_on_me", loud=-19, wet=0.3, hall=1.3)
+def _(rg): return mix((0, 0.8, paper(rg, 0.3)), (0.08, 0.9, rung(rg, 590, 0.9, BELL, 0.25)), (0.1, 0.7, hum(rg, A3, 0.8, 0.12, 0.5, 3)), (0.16, 0.6, thud(rg, 100, 0.2, 0.3)))
+@ability("capel.thorn_patch")
+def _(rg): return mix((0, 0.9, thud(rg, 85, 0.25, 0.5)), (0.03, 1, leaves(rg, 0.6, 220)), (0.06, 0.8, crackle(rg, 0.4)), (0.05, 0.5, creak(rg)))
+@ability("capel.into_the_wilderness", loud=-12, wet=0.4, hall=2.0)
+def _(rg): return mix((0, 0.9, paper(rg, 0.6)), (0.05, 1, bell(rg, D4, 2.0, 0.35)), (0.35, 0.9, bell(rg, A3, 1.8, 0.35)), (0.1, 0.8, slash(rg, 260, 0.8)), (0.2, 1, thud(rg, 56, 0.7, 0.5)), (0.25, 0.7, chord(rg, lambda r, f, s: hum(r, f, s, 0.3, 0.9, 5), (D3, A3, D4), 0.08, 1.6)))
+@sound("cast.capel", 2, -24)
+def _(rg): return mix((0, 0.8, rung(rg, rg.uniform(610, 660), 0.4, BELL, 0.12)), (0.02, 0.4, paper(rg, 0.12)))
 
 # ---------------------------------------------------------------- what comes of itself: a third blow, an arrow's head, a skin put on
 

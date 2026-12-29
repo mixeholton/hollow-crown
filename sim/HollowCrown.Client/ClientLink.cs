@@ -54,6 +54,8 @@ namespace HollowCrown.Client
         public InterpolationClock Clock { get; }
         /// <summary>When a frame sent now applies on the server, and the tick the own Claimant is predicted for.</summary>
         public PredictionClock Prediction { get; }
+        /// <summary>For whoever plays Florian; nobody dances in a film.</summary>
+        public BeatPulse Beat { get; } = new BeatPulse();
         /// <summary>Where the player's own Claimant is drawn: predicted, not interpolated.</summary>
         public OwnMotion Own { get; }
         /// <summary>The player's own panel, as of the newest snapshot.</summary>
@@ -147,6 +149,7 @@ namespace HollowCrown.Client
             }
             if (Snapshots == 0) return false;
             Own.Draw(now);
+            if (!_watches) Beat.Update(Hud.IsShown && !Hud.IsDead ? Hud.Claimant?.Measure : null, Hud.HasMusic, Prediction.PredictTick(now), Prediction.ApplyTick(now));
             RenderTick = Clock.RenderTick(now);
             Drawn = Interpolator.Update(Session.History, LatestTick, RenderTick);
             return Drawn;

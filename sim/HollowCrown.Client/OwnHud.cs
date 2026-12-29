@@ -198,6 +198,8 @@ namespace HollowCrown.Client
         public RegaliaDefinition? Draught { get; private set; }
         /// <summary>How long that still works.</summary>
         public float DraughtSeconds { get; private set; }
+        /// <summary>Florian's, while there is music.</summary>
+        public bool HasMusic { get; private set; }
         public OwnShop Shop { get; }
         /// <summary>The two spells of its choice, and the shelf they come from.</summary>
         public OwnSpells Spells { get; }
@@ -267,6 +269,8 @@ namespace HollowCrown.Client
             Claimant = _kits.Claimant(v.Archetype);
             HudBar feet = Barred != HudBar.None || p.CanMove ? Barred : (v.Statuses & Snapshot.StatusBit(StatusKind.Root)) != 0 ? HudBar.Root : HudBar.Ballista;
             TakeBodies(snapshot, in v);
+            HasMusic = false;
+            for (int i = 0; i < snapshot.MarkCount; i++) HasMusic |= snapshot.Mark(i).Kind == MarkKind.Music && snapshot.Mark(i).Unit == v.Id;
             TakeStats(p);
             for (int s = 0; s < _abilities.Length; s++)
             {

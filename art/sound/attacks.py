@@ -42,6 +42,8 @@ attack("hugh", lambda rg: swung(rg, 640, 0.22, (0, 1, wood(rg, rg.uniform(240, 2
 attack("ingram", lambda rg: swung(rg, 520, 0.25, (0, 1, wood(rg, rg.uniform(180, 215), 0.09)), (0, 0.6, thud(rg, 88, 0.18, 0.4))), -22)
 attack("tibb", lambda rg: swung(rg, 1050, 0.17, (0, 0.8, thud(rg, 140, 0.12, 0.4)), (0, 0.7, paper(rg, 0.14))), -23.5)
 attack("nell", lambda rg: swung(rg, 1250, 0.17, (0, 0.7, steel(rg, rg.uniform(1900, 2200), 0.07)), (0, 0.6, leaves(rg, 0.14, 120))))
+attack("florian", lambda rg: swung(rg, 1250, 0.18, (0, 1, wood(rg, rg.uniform(400, 450), 0.05)), (0, 0.4, steel(rg, 2300, 0.06))), -24)
+attack("duke", lambda rg: swung(rg, 980, 0.16, (0, 1, clunk(rg, rg.uniform(280, 380))), (0, 0.6, thud(rg, 140, 0.1, 0.4))), -25)
 
 # ---------------------------------------------------------------- from afar
 
@@ -81,3 +83,6 @@ attack("ursel", lambda rg: flung(rg, 520, (0, 0.8, pan(rg, rg.uniform(560, 640),
 attack("odo", lambda rg: mix((0, 0.5, slash(rg, 620, 0.2)), (0.05, 1, sawn(rg, 0.16, 70, True)), (0.06, 0.8, thud(rg, 92, 0.18, 0.5))), -23)
 attack("sidony", lambda rg: flung(rg, 1300, (0, 0.7, cloth(rg, 0.12)), (0.01, 1, splash(rg, 0.14))), -25)
 attack("mabel", lambda rg: flung(rg, 900, (0, 0.9, flame(rg, 0.16, 1300, curve(0.16, (0, 0), (0.02, 1), (0.16, 0)))), (0, 0.7, bubbles(rg, 0.06, 300))), -24)
+attack("mags", lambda rg: flung(rg, 1700, (0, 0.8, wood(rg, rg.uniform(620, 720), 0.03)), (0.02, 0.7, splash(rg, 0.1)), (0.03, 0.4, wings(rg, 1, 0.07))), -24.5)
+attack("fitch", lambda rg: mix((0, 0.8, rocket(rg, rg.uniform(0.22, 0.28))), (0, 0.6, crack(rg)), (0.02, 0.4, paper(rg, 0.08))), -23.5)
+attack("capel", lambda rg: flung(rg, 900, (0, 0.7, paper(rg, 0.12)), (0.01, 0.6, rung(rg, rg.uniform(680, 740), 0.35, BELL, 0.1)), (0, 0.5, wood(rg, 300, 0.05))), -24.5)

@@ -65,6 +65,11 @@ namespace HollowCrown.Client
             ["claimant.gerta"] = ("Melts copper, tin and lead: any two of them make a metal that does something else.", "She needs two presses for each, and bronze takes a moment to pour: step out of its line."),
             ["claimant.alard"] = ("His tide turns every six seconds: at the flood he reaches further, at the ebb he strikes quicker.", "See over him which it is, and go in at the ebb."),
             ["claimant.barnaby"] = ("Takes a friend along when he crosses, and in the end everyone who is near.", "Hold the friend: whoever cannot move stays behind."),
+            ["claimant.florian"] = ("Dances to a beat that never stops: what he begins on it does more, and the third in a row is a flourish.", "Hold him or silence him as the beat falls, and stand off while there is music."),
+            ["claimant.duke"] = ("Three goblins in one coat. Apart they set on you from three sides, and each strikes harder for the others.", "Back against a wall: from one side they are worth little. They share one health, so strike whichever is nearest."),
+            ["claimant.mags"] = ("Her magpie sits where she sends it, and a second later says every ability of hers after her from there.", "Two blows chase the bird off, and for six seconds it says nothing."),
+            ["claimant.fitch"] = ("Four rockets, the last of which bursts, and then he must load.", "Count his shots and go in while he loads."),
+            ["claimant.capel"] = ("Takes what enemies laid on a friend upon himself, and butts all of it back into them.", "Do not slow or silence his friends while he is near and his horns are ready."),
             ["claimant.odo"] = ("A giant and a dwarf at the two ends of one saw: whatever stands between them is cut.", "Do not stand between them, and strike Fen: he has less health, and if one falls both do."),
         };
 

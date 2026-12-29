@@ -107,14 +107,14 @@ namespace HollowCrown.Sim.Bots
                 AbilityDefinition? def = ability.Definition;
                 if (def == null || !me.IsAble(slot, tick)) continue;
                 if (def.CostsHealth && me.Health - def.Cost.At(ability.Rank) < BloodKept * me.MaxHealth) continue;
-                if (IsStance(def) || IsTrade(def) || !IsRipe(me, def, tick) || !SuitsTheTide(me, def, target) || !me.HasHands(def.Body)) continue;
+                if (IsStance(def) || IsTrade(def) || !IsRipe(me, def, tick) || !SuitsTheTide(me, def, target) || !IsTimely(context, me, slot, def, target, lead) || !me.HasHands(def.Body)) continue;
                 Vec2 from = me.PlaceOf(def.Body);
                 float distance = Vec2.Distance(from, target.Position);
 
                 switch (def.Targeting.Type)
                 {
                     case TargetingType.Self:
-                        if ((distance > SelfReach(def, ability.Rank) && !Baits(context, me, slot, target)) || !OnTheLine(context, me, def, ability.Rank, target) || !HasTied(me, def, tick)) continue;
+                        if ((Nearer(me, distance, target) > SelfReach(def, ability.Rank) && !Baits(context, me, slot, target)) || !OnTheLine(context, me, def, ability.Rank, target) || !HasTied(me, def, tick)) continue;
                         commands.Enqueue(Command.Cast(me.Id, slot, me.Position, me.Id));
                         return true;
                     case TargetingType.Unit:
@@ -127,7 +127,7 @@ namespace HollowCrown.Sim.Bots
                         }
                         if (def.Targeting.Filter == TargetFilter.Ally || def.Targeting.Filter == TargetFilter.Companion)
                         {
-                            int friend = Mends(def) ? NeediestAlly(context.Perception, me, def.Targeting.Range) : NearestAlliedClaimant(context.Perception, me, def.Targeting.Range);
+                            int friend = TakesOn(def) ? BurdenedAlly(context.Perception, me, def.Targeting.Range) : Mends(def) ? NeediestAlly(context.Perception, me, def.Targeting.Range) : NearestAlliedClaimant(context.Perception, me, def.Targeting.Range);
                             if (friend < 0) continue;
                             Sighting f = context.Perception[friend];
                             commands.Enqueue(Command.Cast(me.Id, slot, f.Position, f.Id));
@@ -196,6 +196,7 @@ namespace HollowCrown.Sim.Bots
                     TakePostEffect _ => PeltReach, // the watch is for those who are at him
                     LikenessEffect _ => FightRange,
                     QuenchEffect e => Around(e.On),
+                    EachBodyEffect e => Around(e.Do),
                     SpawnAreaEffect e when e.Affects != Affects.Allies => e.Radius.At(rank),
                     ArcEffect { Between: ArcEnds.Bodies } e => e.Reach.At(rank), // where exactly the line itself will say
                     _ => 0f,
@@ -210,6 +211,7 @@ namespace HollowCrown.Sim.Bots
             float reach = 0f;
             for (int i = 0; i < effects.Length; i++)
                 if (effects[i] is DamageEffect { Area: { Shape: AreaShape.Circle } } e) reach = Math.Max(reach, e.Area.Radius);
+                else if (effects[i] is SpawnAreaEffect a) reach = Math.Max(reach, a.Radius.Min);
             return reach;
         }
 

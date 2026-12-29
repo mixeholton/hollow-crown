@@ -74,6 +74,14 @@ namespace HollowCrown.Sim.Bots
         public UnitId Visited;
         /// <summary>Whether Alard's tide is in.</summary>
         public bool IsFlood;
+        /// <summary>Florian's beat, null for the others, and whether everything is on it now.</summary>
+        public Measure? Beat;
+        public bool HasMusic;
+        /// <summary>What Fitch has left in his tubes.</summary>
+        public int Shots;
+        /// <summary>Whether Mags's magpie sits somewhere, and where.</summary>
+        public bool HasBird;
+        public Vec2 BirdAt;
 
         /// <summary>Its other bodies, the second first.</summary>
         public BotBody[] Others { get; } = new BotBody[Unit.MaxBodies - 1];
@@ -149,6 +157,10 @@ namespace HollowCrown.Sim.Bots
             LentOut = unit.Usury.IsAny ? unit.LentOut / unit.Usury.Limit(unit.Stats.Level) : 0f;
             Visited = tick >= unit.Round.ExpressUntil && tick < unit.Round.ForgottenAt ? unit.Round.Last : UnitId.None;
             IsFlood = unit.Tide.IsFlood;
+            Beat = unit.Beat.Rule;
+            HasMusic = tick < unit.Beat.MusicUntil;
+            Shots = unit.Load.Left;
+            HasBird = unit.TryMagpie(out BirdAt);
             for (int slot = 0; slot < AbilitySlots.Count; slot++)
             {
                 AbilitySlot a = unit.Abilities[slot];
@@ -165,7 +177,7 @@ namespace HollowCrown.Sim.Bots
                 Feel(other.Health, other.MaxHealth);
                 Others[b - 1].Id = other.Id;
                 Others[b - 1].Position = other.Position;
-                Others[b - 1].HasHands = other.CanCast(tick) && !other.Casting.IsActive && !(other.Act.Kind == UnitActKind.Cast && tick < other.Act.BeganAtTick + other.Act.WindupTicks); // drawing the saw with the other is work too
+                Others[b - 1].HasHands = !other.IsAway && other.CanCast(tick) && !other.Casting.IsActive && !(other.Act.Kind == UnitActKind.Cast && tick < other.Act.BeganAtTick + other.Act.WindupTicks); // drawing the saw with the other is work too
             }
         }
     }

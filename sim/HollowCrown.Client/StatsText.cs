@@ -123,6 +123,20 @@ namespace HollowCrown.Client
                        $"After {N(Sim.Units.RoundState.ForgetsTicks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s without an attack anybody will do.";
             if (c.Tide.IsAny)
                 return $"The tide: it turns every {N(c.Tide.Ticks / (float)Sim.SimInfo.TicksPerSecond, "0.#")} s. At the flood your attacks reach {N(c.Tide.Range, "0.##")} m further, at the ebb you attack {Percent(c.Tide.Speed)} faster, and {Percent(c.Tide.PerLevel)} more for each level.";
+            if (c.Measure is Sim.Units.Measure measure)
+                return $"The beat: it falls every {Seconds(measure.Ticks)} s, for you and for everybody. An ability of yours begun within {Seconds(measure.Within)} s of it is in step: {Short(measure.Step)}, and your first three are ready {Percent(measure.Sooner)} sooner. " +
+                       $"The {Ordinal(measure.Row)} in step in a row is a flourish instead: {Short(measure.Flourish)}. Both grow at levels 6, 11 and 16.";
+            if (c.Loading is Sim.Units.Loading loading)
+                return $"Four in the tubes: after {loading.Shots} shots you load for {Seconds(loading.Ticks)} s and cannot attack. The last one bursts: {Short(loading.Last)}. That grows at levels 6, 11 and 16. " +
+                       $"After {Seconds(loading.IdleTicks)} s without a shot you fill up what is missing.";
+            if (c.Echo.IsAny)
+                return $"Says it after you: while your magpie sits somewhere it does each of your abilities again from there, {Seconds(c.Echo.DelayTicks)} s later and with {Percent(c.Echo.Share)} of the damage. " +
+                       $"Further than {N(c.Echo.Leash, "0.#")} m from you it comes back. Chased off, it says nothing for {Seconds(c.Echo.ScaredTicks)} s.";
+            if (c.Burden.IsAny)
+                return $"The scapegoat: what you take off a friend lies on you for {Percent(c.Burden.Share)} of the time it had left. You bear it for {Seconds(c.Burden.KeepsTicks)} s to butt it into an enemy, who has it for {Seconds(c.Burden.LeastTicks)} s at least.";
+            if (c.Gang.IsAny && c.Bodies != null)
+                return $"Three in a coat: {c.Bodies.First} and {string.Join(" and ", c.Bodies.Others.Select(o => o.Name))} each go where you send them and strike by themselves with {Percent(c.Bodies.Share)} of your attack damage, " +
+                       $"{Percent(c.Gang.Each)} harder for each of the others that is at the same enemy from another side. They never part by more than {N(c.Bodies.Reach, "0.#")} m. They have one health: what strikes two of them strikes you twice.";
             if (c.Snares != null)
                 return $"Wire: who treads in a snare of yours is caught: {Short(c.Snares.Caught)}. It grows at levels 6, 11 and 16. Your attacks deal {Percent(c.Snares.Held)} more to whoever cannot move.";
             if (c.Backs > 0f)
@@ -141,6 +155,8 @@ namespace HollowCrown.Client
                        "What two make together is as good as the two of them: its rank lies halfway between theirs, rounded down.";
             return "";
         }
+
+        private static string Seconds(long ticks) => N(ticks / (float)Sim.SimInfo.TicksPerSecond, "0.#");
 
         private static string PeltName(Pelt pelt) => pelt switch
         {

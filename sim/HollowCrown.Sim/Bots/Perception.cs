@@ -45,6 +45,9 @@ namespace HollowCrown.Sim.Bots
         /// <summary>One of its own side that only looks like a Claimant.</summary>
         public readonly bool IsLikeness;
 
+        /// <summary>One of its own side with something on it that Capel could take upon himself.</summary>
+        public readonly bool IsBurdened;
+
         /// <summary>A Claimant, counted once however many bodies it has.</summary>
         public bool IsPerson => Role == UnitRole.Claimant && Body == 0;
 
@@ -68,8 +71,9 @@ namespace HollowCrown.Sim.Bots
         /// <summary>A sighting from what a client was shown (<c>ClientPerception</c>), field by field.</summary>
         public Sighting(UnitId id, TeamId team, UnitRole role, BrainKind brain, Lane? lane, Vec2 position, float radius,
             float health, float maxHealth, float attackRange, bool isInvulnerable, int level, bool visible, long seenAtTick, Devices.DeviceDefinition? device = null,
-            Summons.SummonKind summon = Summons.SummonKind.None, int body = 0, int bodies = 1, bool likeness = false)
+            Summons.SummonKind summon = Summons.SummonKind.None, int body = 0, int bodies = 1, bool likeness = false, bool burdened = false)
         {
+            IsBurdened = burdened;
             IsLikeness = likeness;
             Body = body;
             Bodies = bodies;
@@ -103,6 +107,7 @@ namespace HollowCrown.Sim.Bots
             Body = u.Body;
             Bodies = u.HasLikenesses && !u.IsLikeness ? 1 : u.BodyCount;
             IsLikeness = u.IsLikeness;
+            IsBurdened = Bears(u, seenAtTick);
             Summon = u.Summon.Kind;
             Id = u.Id;
             Team = u.Team;
@@ -120,6 +125,17 @@ namespace HollowCrown.Sim.Bots
             Visible = visible;
             SeenAtTick = seenAtTick;
             Moved = Vec2.Zero;
+        }
+
+        private static bool Bears(Unit u, long tick)
+        {
+            if (u.Role != UnitRole.Claimant) return false;
+            for (int i = 0; i < u.Statuses.Count; i++)
+            {
+                Statuses.StatusInstance s = u.Statuses.At(i);
+                if (s.ExpiresAt > tick && Abilities.TakeOnEffect.Goes(s.Kind) && !u.BodyWith(s.Caster)) return true;
+            }
+            return false;
         }
     }
 

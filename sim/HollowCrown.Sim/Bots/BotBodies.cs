@@ -6,8 +6,9 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Bots
 {
     /// <summary>
-    /// What a bot does with a second body of its own in a fight: sends it behind whom the first strikes at, so that they have
-    /// that one between them, and there it strikes too. Everywhere else its bodies are ordered as one.
+    /// What a bot does with the other bodies of its own in a fight: sends a second behind whom the first strikes at, so that they
+    /// have that one between them, and two to either side, a third of the way round. There they strike too. Everywhere else its
+    /// bodies are ordered as one.
     /// </summary>
     public static class BotBodies
     {
@@ -21,14 +22,37 @@ namespace HollowCrown.Sim.Bots
         public static void Surround(BotContext context, BotSelf me, in Sighting target)
         {
             if (me.OtherCount == 0) return;
-            ref BotBody second = ref me.Others[0];
             Vec2 way = target.Position - me.Position;
             float apart = way.Length;
-            if (apart > Begins || !(apart > 0f) || !second.HasHands) return;
-            Vec2 stand = target.Position + way * ((target.Radius + Behind) / apart);
-            bool there = IsBetween(me.Position, second.Position, in target);
-            bool goes = !there && !BotSkills.Covered(context.Perception, me.Team, stand, drawsFire: target.Role == UnitRole.Claimant);
-            Tell(context, me, ref second, goes ? UnitOrder.MoveTo(stand) : UnitOrder.AttackUnit(target.Id));
+            if (apart > Begins || !(apart > 0f)) return;
+            way *= (target.Radius + Behind) / apart;
+            for (int b = 0; b < me.OtherCount; b++)
+            {
+                ref BotBody body = ref me.Others[b];
+                if (!body.HasHands) continue;
+                Vec2 stand = target.Position + (me.OtherCount == 1 ? way : ToTheSide(way, b == LeftOf(me, target, way)));
+                bool there = me.OtherCount == 1 ? IsBetween(me.Position, body.Position, in target) : Vec2.Distance(body.Position, stand) <= AtItsPlace;
+                bool goes = !there && !BotSkills.Covered(context.Perception, me.Team, stand, drawsFire: target.Role == UnitRole.Claimant);
+                Tell(context, me, ref body, b + 2, goes ? UnitOrder.MoveTo(stand) : UnitOrder.AttackUnit(target.Id)); // as Command.Body counts them
+            }
+        }
+
+        /// <summary>So near to where it is to stand it stands there.</summary>
+        private const float AtItsPlace = 0.9f;
+
+        /// <summary>A sixth of a circle off the way through the target: with the first on this side of it, each a third from the next.</summary>
+        private static Vec2 ToTheSide(Vec2 way, bool left)
+        {
+            const float Cos = 0.5f, Sin = 0.8660254f;
+            float sin = left ? Sin : -Sin;
+            return new Vec2(way.X * Cos - way.Y * sin, way.X * sin + way.Y * Cos);
+        }
+
+        /// <summary>Which of the two others goes left: whichever stands further to that side.</summary>
+        private static int LeftOf(BotSelf me, in Sighting target, Vec2 way)
+        {
+            Vec2 a = me.Others[0].Position - target.Position, b = me.Others[1].Position - target.Position;
+            return way.X * a.Y - way.Y * a.X >= way.X * b.Y - way.Y * b.X ? 0 : 1;
         }
 
         /// <summary>Whether the straight line from one body to the other runs through the target.</summary>
@@ -41,13 +65,12 @@ namespace HollowCrown.Sim.Bots
             return along > 0f && along < 1f && Vec2.DistanceSquared(from + line * along, target.Position) <= target.Radius * target.Radius;
         }
 
-        private static void Tell(BotContext context, BotSelf me, ref BotBody body, UnitOrder order)
+        private static void Tell(BotContext context, BotSelf me, ref BotBody body, int number, UnitOrder order)
         {
             bool same = body.Told.Type == order.Type && body.Told.Target == order.Target && Vec2.DistanceSquared(body.Told.Point, order.Point) <= 1f;
             if (same && context.Tick - body.ToldAtTick < AgainTicks) return;
             (body.Told, body.ToldAtTick) = (order, context.Tick);
-            const int Second = 2; // as Command.Body counts them
-            context.Commands.Enqueue(order.Type == OrderType.Attack ? Command.Attack(me.Id, order.Target, Second) : Command.Move(me.Id, order.Point, Second));
+            context.Commands.Enqueue(order.Type == OrderType.Attack ? Command.Attack(me.Id, order.Target, number) : Command.Move(me.Id, order.Point, number));
         }
     }
 }

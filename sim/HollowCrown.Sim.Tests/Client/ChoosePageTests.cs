@@ -157,9 +157,10 @@ public class ChoosePageTests
         var r = new Rig(wait: 2);
         r.Other(TeamId.Team2, 1, "nell", ready: true);
         var seen = new HashSet<int>();
-        for (uint n = 0; n < 600; n++)
+        var random = new global::HollowCrown.Sim.Core.Pcg32(5, 1);
+        for (int n = 0; n < 1000; n++)
         {
-            r.Page.Surprise(n * 2654435761u, r.Me);
+            r.Page.Surprise(random.NextUInt(), r.Me);
             r.Settle();
             seen.Add(r.Page.Looked);
         }

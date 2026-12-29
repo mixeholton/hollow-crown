@@ -25,8 +25,7 @@ namespace HollowCrown.Client
                              (e.Windproof ? ". Nothing puts it out" : ". Any hit by an enemy Claimant puts it out");
                     return true;
                 default:
-                    who = clause = "";
-                    return false;
+                    return ClauseOfTheTenth(effect, at, out who, out clause);
             }
         }
     }
