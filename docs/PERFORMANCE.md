@@ -79,6 +79,27 @@ The scene's first frame is still long. It comes while the game loads, before any
 of the match in the baseline's reports was at least in part the measuring's own, which made its textures there; it now
 starts with the scene.
 
+## When collecting memory is slow
+
+On 28 December collecting all memory at once took 8.4 to 11.1 ms in most runs, over its budget, and 2.2 in the others. On the
+29th it took 1.7 to 3.5 in fifteen runs with the same game. What makes the difference is the computer, tried on purpose:
+
+| Meanwhile | A collection | Reading 32 MB once |
+|---|---|---|
+| nothing | 1.7 to 3.5 ms | 1.2 to 1.8 ms |
+| the other processors do sums | 2.2 to 2.6 ms | not measured |
+| Windows took the game's memory pages away | 4.5 to 4.7 ms | 6.4 ms, 1.2 the second time |
+| the other processors stream memory | 3.8 to 6.9 ms, once 45.7 | 25 to 39 ms |
+| both | 11.0 to 12.6 ms, twice more | 41 to 78 ms |
+| six other programs stream memory, for the whole run | 7.7 to 18.0 ms | 11 ms |
+
+A collection walks through 30 MB of memory, so it waits for whoever else is at it. Which program it was on the 28th cannot be
+known any more. This computer is short of memory: 2.3 GB of 16 free, 5.2 GB pressed together, when it was looked at.
+
+So the measurement collects nine times and holds the middle one to the budget, and reads 32 MB beside each. Under 8 GB a second
+the report says `THE COMPUTER WAS BUSY`: then no number of that run is worth much, for the main thread was over as well.
+A collection that is slow while the reading is fast is the game's own doing.
+
 ## Not measured
 
 - **Integrated graphics**, the 60 frames a second at 1080p on low. There is no such machine here, and no low setting yet.

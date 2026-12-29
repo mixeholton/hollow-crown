@@ -29,6 +29,8 @@ namespace HollowCrown.View
         private const int WaitEvery = 16;
         public const int DefaultWidth = 2560, DefaultHeight = 1440;
         private const int Room = 60_000, Named = 12;
+        /// <summary>All memory is collected so often, some frames apart, beside a read of so many megabytes.</summary>
+        private const int Collections = 9, FramesApart = 10, ReadMegabytes = 32;
 
         private static readonly (ProfilerCategory Category, string Name)[] Counters =
         {
@@ -44,6 +46,7 @@ namespace HollowCrown.View
         private readonly ProfilerRecorder[] _recorders = new ProfilerRecorder[Counters.Length];
         private readonly StringBuilder _text = new StringBuilder();
         private readonly Budgets _budgets = new Budgets();
+        private readonly MemoryPauses _pauses = new MemoryPauses();
         private FrameCosts _costs = null!; // of what was measured last, and each counter's average
         private readonly double[] _average = new double[Counters.Length];
         private int _cameras;
@@ -84,8 +87,9 @@ namespace HollowCrown.View
                 measure.HoldFight();
                 yield return measure.Frames("the fight for its memory (the times are not a frame's)", MemorySeconds, WaitEvery);
                 measure._budgets.Add("memory the game's scripts take", Scripts.Sum(measure._costs.Bytes), 64, "bytes a frame");
-                measure.Collect();
+                yield return measure.Collect();
                 measure.Say("\n== docs/BLUEPRINT.md §4; times are what 99 of 100 frames stay within");
+                measure.Say("  " + measure._pauses);
                 measure._text.Append(measure._budgets.Report());
                 File.WriteAllText(options.Measure!, measure._text.ToString());
             }
@@ -142,18 +146,35 @@ namespace HollowCrown.View
         }
 
         /// <summary>How long it takes to give back all memory that is no longer used, at once: the longest a collection could hold a frame.</summary>
-        private void Collect()
+        private IEnumerator Collect()
         {
-            double longest = 0;
-            for (int i = 0; i < 3; i++)
+            var piece = new int[ReadMegabytes << 18];
+            for (int i = 0; i < piece.Length; i += Line) piece[i] = i; // the memory is given only when it is written to
+            for (int i = 0; i < Collections; i++)
             {
+                for (int wait = 0; wait < FramesApart; wait++) yield return null;
+                Read(piece); // brings back what Windows may have taken away
+                double read = Read(piece);
                 long held = GC.GetTotalMemory(false), start = Stopwatch.GetTimestamp();
                 GC.Collect();
                 double took = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-                longest = Math.Max(longest, took);
+                _pauses.Add(took, read, ReadMegabytes);
                 Say(FormattableString.Invariant($"{(i == 0 ? "\n" : "")}collecting all at once: {took:0.0} ms, {held / 1048576.0:0.0} MB before and {GC.GetTotalMemory(false) / 1048576.0:0.0} after; in slices: {UnityEngine.Scripting.GarbageCollector.isIncremental}"));
             }
-            _budgets.Add("collecting all memory at once", longest, 1000.0 / 144, "ms");
+            _budgets.Add("collecting all memory at once", _pauses.Middle, 1000.0 / 144, "ms");
+        }
+
+        /// <summary>A number for each of the processor's lines of 64 bytes: reading one brings the whole line.</summary>
+        private const int Line = 16;
+        private static int _sum; // kept, or the reading could be left out
+
+        private static double Read(int[] piece)
+        {
+            long start = Stopwatch.GetTimestamp();
+            int sum = 0;
+            for (int i = 0; i < piece.Length; i += Line) sum += piece[i];
+            _sum = sum;
+            return (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
         }
 
         /// <summary>What has been made so far because somebody or something was seen.</summary>
