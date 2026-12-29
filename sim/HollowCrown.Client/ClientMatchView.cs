@@ -144,6 +144,7 @@ namespace HollowCrown.Client
                 else if (v.Role == UnitRole.Structure) Remember(slot, in v, tick); // rubble included
             }
 
+            Forget(snapshot);
             for (int i = 0; i < _claimantCount; i++)
             {
                 int slot = _claimantSlots[i];
@@ -189,6 +190,34 @@ namespace HollowCrown.Client
             // Not yet up, the Crown is at its dais (the snapshot sends no place for it then); worn, it moves with the
             // Crowned one, whom both teams see.
             News.SetCrown(status, status == CrownStatus.Absent ? _dais : snapshot.CrownPosition, n.CrownHolder, snapshot.CrownCarrier);
+        }
+
+        /// <summary>
+        /// A likeness is forgotten when it was seen to come apart, and when it is long out of sight and one that looks the same
+        /// has been seen since, as the bots on the server do it (<see cref="TeamPerception"/>).
+        /// </summary>
+        private void Forget(Snapshot snapshot)
+        {
+            foreach (bool fell in stackalloc[] { true, false }) // whoever fell is not one seen since
+                for (int i = 0; i < _claimantCount; i++)
+                {
+                    int slot = _claimantSlots[i];
+                    ref UnitView v = ref _memory[slot];
+                    if (v.Id.IsNone || _shownAt[slot] == _update || !_wire.HasLikenesses(v.Archetype)) continue;
+                    if (fell ? v.Team == Team || snapshot.Fell(v.Id, (uint)_memoryTick[slot]) : Tick - _memoryTick[slot] > TeamPerception.LikenessMemoryTicks && SeenSince(slot)) v.Id = UnitId.None;
+                }
+        }
+
+        private bool SeenSince(int slot)
+        {
+            for (int i = 0; i < _claimantCount; i++)
+            {
+                int other = _claimantSlots[i];
+                ref readonly UnitView v = ref _memory[other];
+                if (other == slot || v.Id.IsNone || v.Team == Team || v.Archetype != _memory[slot].Archetype) continue;
+                if (_memoryTick[other] > _memoryTick[slot] || (_memoryTick[other] == _memoryTick[slot] && other < slot)) return true;
+            }
+            return false;
         }
 
         private void Remember(int slot, in UnitView v, long tick)

@@ -13,6 +13,9 @@ namespace HollowCrown.Sim.Areas
         private readonly GroundArea[] _slots;
         private int _searchStart;
 
+        /// <summary>The match's own stream (<see cref="TakeFreeSlot"/>).</summary>
+        internal Pcg32? Rng { get; set; }
+
         public AreaPool(int capacity)
         {
             _slots = new GroundArea[capacity];
@@ -38,9 +41,10 @@ namespace HollowCrown.Sim.Areas
                 return false;
             }
 
-            GroundArea a = TakeFreeSlot();
+            GroundArea a = TakeFreeSlot(source);
             a.IsAlive = true;
             a.Source = source.Id;
+            a.Guise = source.Guise;
             a.Team = source.Team;
             a.Center = center;
             a.Radius = radius;
@@ -69,11 +73,13 @@ namespace HollowCrown.Sim.Areas
             Count--;
         }
 
-        private GroundArea TakeFreeSlot()
+        /// <summary>As <see cref="Combat.ProjectilePool"/> does it.</summary>
+        private GroundArea TakeFreeSlot(Unit source)
         {
+            int start = source.HasLikenesses && Rng != null ? Rng.NextInt(_slots.Length) : _searchStart;
             for (int n = 0; n < _slots.Length; n++)
             {
-                int i = (_searchStart + n) % _slots.Length;
+                int i = (start + n) % _slots.Length;
                 if (_slots[i].IsAlive) continue;
                 _searchStart = (i + 1) % _slots.Length;
                 return _slots[i];

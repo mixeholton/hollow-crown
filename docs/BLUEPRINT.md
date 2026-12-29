@@ -1541,9 +1541,17 @@ In this order, because each step carries the next:
    | **Odo and Fen, the Sawyers** | Solo fighter, a giant and a dwarf, hard | One long saw with a man at each end, up to 13 m apart, a health of his own each and one mana. Drawn, it cuts whoever stands on the line from the one to the other (`Arc` between bodies). The dwarf splits a wedge into the ground, they change ends in a blink, and at last the tree comes down along the line and lies there as a wall. Counter-play is not to stand between them, and to strike Fen: he has less health, and if one falls both do. |
 
    Bots light her stove once half of what she has learned is still to wait for, more than 1.5 s each (`Bots/BotSkills.Crafts`).
-4. *Several bodies under one player.* All sixteen values of the command's four bits are in use, so an order to one body needs
-   a wider command and a new protocol number. Bots have to be able to play them too.
-5. *Illusions.* The server must not tell the enemy's game which body is the true one: whatever is sent can be read.
+5. *Illusions* (as built, `Units/Likenesses`, `Units/Unit.Likeness`). The server must not tell the enemy's game which body is
+   the true one: whatever is sent can be read. So for the enemy each body goes by a *guise*, an id dealt out anew by lot whenever
+   a likeness is called, and everything he is sent (units, targets, shots, areas, casts, blows, marks, falls), in the order of
+   those ids, is in terms of it. What is over already keeps the id it was told by. His commands and his bots mean whom he sees
+   under the id. A trade swaps all that can be seen, guise included, so his game is sent the same, byte for byte, whether she
+   traded or not; two matches alike but for that are compared in `SidonyTests`. What clings to her (a slow, a burn, a mark) stays
+   on her. An ability may be `"secret"`: free, at once, and not told to the other side.
+
+   | Claimant | Role | Signature mechanic |
+   |---|---|---|
+   | **Sidony, the Court Painter** | Ranged carry, a human or the first of her own portraits, hard | Her self-portrait steps out of its frame: a likeness that walks, shoots and casts as she does, deals 25 % and takes double. Q one likeness, W Spatter (paint thrown by all of them, a slow), E The Other One (she *is* the likeness, and it is she; nobody sees it), R Full Gallery (paint all round, and two likenesses at once). Counter-play: slow her or burn her, that shows on her alone; a likeness breaks at half her health. |
 6. *One Claimant of each harder kind*, played by the owner before more are made of that kind.
 7. *The rest, in groups of five*, one of each role, as with the forty: kit, tests, bot matches until none wins far more than
    half, model, clips, sounds.

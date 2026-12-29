@@ -229,6 +229,42 @@ namespace HollowCrown.Tests
             Assert.That(_bars.LevelCount, Is.EqualTo(1));
         }
 
+        /// <summary>Her enemy sees two bars that are one like the other, level and all; she sees which is her own.</summary>
+        [Test]
+        public void A_likeness_has_the_bar_of_a_Claimant_to_her_enemies_and_a_smaller_one_to_her()
+        {
+            MatchConfig config = MatchConfig.Standard(1, 5);
+            (config.Team1, config.Team2) = (new[] { "claimant.sidony" }, new[] { "claimant.grael" });
+            _session = MatchFactory.Create(Content, config);
+            _driver = new BotDriver(_session.World, new IBot[0]);
+            _history = new SnapshotHistory();
+            Unit her = _me = _session.Team1[0], foe = _session.Team2[0];
+            foe.Position = her.Position + new Vec2(4f, 0f);
+            Play(1);
+            Likenesses.Call(_session.World, her, 1, 600);
+            her.BodyAt(1)!.Position = her.Position + new Vec2(-3f, 0f);
+            Play(2);
+            PlayerCamera.Look(_camera, her.Position);
+            Draw();
+            Assert.That((_bars.FrameAt(BarOf(her.Id)).width, _bars.FrameAt(BarOf(her.BodyAt(1)!.Id)).width), Is.EqualTo((UnitBarsView.FrameSize(UnitKind.Claimant).x, UnitBarsView.OtherSize.x)));
+
+            var theirs = new Snapshot();
+            theirs.Capture(_session.World, TeamId.Team2, Wire);
+            var history = new SnapshotHistory();
+            history.Capture(_session.World, TeamId.Team2, Wire);
+            var now = new SnapshotInterpolator();
+            now.Update(history, (uint)_session.World.Tick, _session.World.Tick);
+            var scene = new UnitScene(new UnitLooks(Content, Wire));
+            scene.Update(now);
+            _bars.Apply(scene, _camera, foe.Id, TeamId.Team2);
+            foreach (UnitId id in new[] { her.Guise, her.BodyAt(1)!.Guise })
+            {
+                Rect frame = _bars.FrameAt(BarOf(id));
+                Assert.That((frame.width, frame.height), Is.EqualTo((UnitBarsView.FrameSize(UnitKind.Claimant).x, UnitBarsView.FrameSize(UnitKind.Claimant).y)));
+            }
+            Assert.That(_bars.LevelCount, Is.EqualTo(3));
+        }
+
         /// <summary>The first of two keys shows by the player's own bar what it took in hand, until the second.</summary>
         [Test]
         public void What_the_Cook_has_in_hand_stands_by_her_bar()

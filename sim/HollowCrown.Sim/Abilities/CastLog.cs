@@ -14,6 +14,8 @@ namespace HollowCrown.Sim.Abilities
         public int Rank;
         public TeamId Team;
         public UnitId Caster, Target;
+        /// <summary>What the caster's enemies, and what the target's, knew them by then (<see cref="Unit.Guise"/>).</summary>
+        public UnitId CasterGuise, TargetGuise;
         /// <summary>
         /// Where it lands: the ground aimed at, or the target's place; the caster's own for one cast on itself or in a
         /// direction. As it went off, once it has.
@@ -58,7 +60,8 @@ namespace HollowCrown.Sim.Abilities
             _casts[(_first + Count - 1) % Capacity] = new LoggedCast
             {
                 BeganAtTick = tick, WindupTicks = (int)Math.Min(int.MaxValue, Math.Max(0, windup)), Ability = ability, Rank = rank,
-                Team = caster.Team, Caster = caster.Id, Target = target?.Id ?? UnitId.None, At = Place(caster, ability, point),
+                Team = caster.Team, Caster = caster.Id, Target = target?.Id ?? UnitId.None,
+                CasterGuise = caster.Guise, TargetGuise = target?.Guise ?? UnitId.None, At = Place(caster, ability, point),
             };
         }
 

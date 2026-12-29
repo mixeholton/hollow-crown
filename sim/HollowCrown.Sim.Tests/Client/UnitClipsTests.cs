@@ -342,7 +342,7 @@ public class UnitClipsTests
         for (int i = 0; i < all.Count; i++)
         {
             yield return (all[i].Id, all[i]);
-            if (all[i].Bodies is { } bodies) foreach (var other in bodies.Others) yield return (other.Id, all[i]);
+            if (all[i].Bodies is { Likeness: null } bodies) foreach (var other in bodies.Others) yield return (other.Id, all[i]); // a likeness is drawn as she is
         }
     }
 

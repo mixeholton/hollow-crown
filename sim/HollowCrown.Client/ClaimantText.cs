@@ -59,6 +59,7 @@ namespace HollowCrown.Client
             ["claimant.osmund"] = ("Hurts more whoever has their back to him, and his whip turns them round.", "Go at him, or leave sideways."),
             ["claimant.mabel"] = ("Lights a candle for a friend that mends more the longer it burns.", "Strike that friend: any Claimant's blow puts it out."),
             ["claimant.ursel"] = ("Cooks with fire, fat and salt: any two of them make a dish, and each of the six does something else.", "She needs two presses for each: be on her before she has put them together."),
+            ["claimant.sidony"] = ("Paints likenesses that nobody can tell from her, and is any of them when she likes.", "Slow her or burn her: that shows on her alone. A likeness breaks at half her health."),
             ["claimant.odo"] = ("A giant and a dwarf at the two ends of one saw: whatever stands between them is cut.", "Do not stand between them, and strike Fen: he has less health, and if one falls both do."),
         };
 

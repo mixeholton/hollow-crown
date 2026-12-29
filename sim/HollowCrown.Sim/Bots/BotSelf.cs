@@ -75,6 +75,19 @@ namespace HollowCrown.Sim.Bots
         public BotBody[] Others { get; } = new BotBody[Unit.MaxBodies - 1];
         public int OtherCount;
 
+        /// <summary>Whether a likeness of its own is there, and of the most whole of them the place and the share of health.</summary>
+        public bool HasLikeness;
+        public Vec2 LikenessAt;
+        public float LikenessShare;
+
+        /// <summary>One more likeness that is there.</summary>
+        public void Knows(Vec2 at, float health, float most)
+        {
+            float share = most > 0f ? health / most : 0f;
+            if (HasLikeness && share <= LikenessShare) return;
+            (HasLikeness, LikenessAt, LikenessShare) = (true, at, share);
+        }
+
         /// <summary>Whether that is itself, in whichever body.</summary>
         public bool Is(UnitId id)
         {
@@ -121,7 +134,7 @@ namespace HollowCrown.Sim.Bots
             SkillPoints = unit.SkillPoints;
             Gold = unit.Gold;
             LastAttackedAtTick = unit.LastAttackedAtTick;
-            Order = unit.Order;
+            Order = unit.OrderAsTold;
             Casting = unit.Casting.IsActive;
             CanCast = unit.CanCast(tick);
             CanMove = unit.CanMove(tick);
@@ -136,7 +149,10 @@ namespace HollowCrown.Sim.Bots
                 _abilities[slot] = new BotAbility { Definition = a.Definition, Rank = a.Rank, ReadyAtTick = a.ReadyAtTick };
             }
             for (int s = 0; s < Inventory.Slots; s++) _regalia[s] = unit.Regalia[s];
-            OtherCount = unit.BodyCount - 1;
+            OtherCount = unit.HasLikenesses ? 0 : unit.BodyCount - 1;
+            HasLikeness = false;
+            for (int b = 1; unit.HasLikenesses && b < unit.BodyCount; b++)
+                if (unit.BodyAt(b) is { IsAway: false } likeness) Knows(likeness.Position, likeness.Health, likeness.MaxHealth);
             for (int b = 1; b <= OtherCount; b++)
             {
                 Unit other = unit.BodyAt(b)!;

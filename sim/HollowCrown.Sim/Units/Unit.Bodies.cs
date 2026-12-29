@@ -16,7 +16,7 @@ namespace HollowCrown.Sim.Units
         public const int MaxBodies = 3;
 
         private readonly UnitStats _stats = new UnitStats(MaxModifiers);
-        private readonly ShieldList _shields = new ShieldList();
+        private ShieldList _shields = new ShieldList();
         private readonly AbilitySlots _abilities = new AbilitySlots();
         private readonly Items.Inventory _regalia = new Items.Inventory();
         private Unit _whole;
@@ -70,7 +70,7 @@ namespace HollowCrown.Sim.Units
         private Unit? NextFlesh(ref int b)
         {
             for (; b < MaxBodies; b++)
-                if (BodyAt(b) is Unit body && (b == 0 || body.HasOwnHealth)) { b++; return body; }
+                if (BodyAt(b) is Unit body && !body._isAway && (b == 0 || body.HasOwnHealth)) { b++; return body; }
             return null;
         }
 
@@ -89,19 +89,25 @@ namespace HollowCrown.Sim.Units
                 if (body.Health > 0f) body.Health = System.Math.Min(body.MaxHealth, body.Health + amount * body.HealthShare);
         }
 
-        /// <summary>One of its bodies has lost all its health: they fall together.</summary>
+        /// <summary>One of its bodies has lost all its health: they fall together. A likeness breaks alone.</summary>
         internal void Fall(UnitId killer)
         {
+            if (IsLikeness)
+            {
+                Vanish();
+                return;
+            }
             IsDead = true;
             Killer = killer;
             for (int b = 0; NextFlesh(ref b) is Unit body;) body.Health = 0f;
+            for (int b = 1; b < MaxBodies; b++) BodyAt(b)?.Vanish();
         }
 
         /// <summary>Whether any of its bodies is so near.</summary>
         public bool IsNear(Vec2 at, float range)
         {
             for (int b = 0; b < MaxBodies; b++)
-                if (BodyAt(b) is Unit body && Vec2.DistanceSquared(body.Position, at) <= range * range) return true;
+                if (BodyAt(b) is Unit body && !body.IsLikeness && Vec2.DistanceSquared(body.Position, at) <= range * range) return true;
             return false;
         }
 
@@ -111,7 +117,7 @@ namespace HollowCrown.Sim.Units
             get
             {
                 long last = 0;
-                for (int b = 0; b < MaxBodies; b++) if (BodyAt(b) is Unit body && body.LastAttackedAtTick > last) last = body.LastAttackedAtTick;
+                for (int b = 0; b < MaxBodies; b++) if (BodyAt(b) is Unit body && !body.IsLikeness && body.LastAttackedAtTick > last) last = body.LastAttackedAtTick;
                 return last;
             }
         }
@@ -139,6 +145,10 @@ namespace HollowCrown.Sim.Units
             BlowShare = 1f;
             HasOwnHealth = false;
             HealthShare = 1f;
+            IsLikeness = _isAway = false;
+            Frailty = 1f;
+            FadesAtTick = 0;
+            _guise = UnitId.None;
         }
     }
 }

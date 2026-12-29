@@ -260,6 +260,10 @@ def _throat(g): return 0.4 + 1.2 * np.exp(-0.5 * (np.log2(g / 380) / 0.6) ** 2)
 def _(rg): return mix((0, 0.8, steel(rg, 700, 0.3)), (0.05, 0.7, breath(rg, 0.35, False)), (0.4, 1, thud(rg, 70, 0.4, 0.6)), (0.42, 0.5, keys(rg, 6)))
 
 
+@sound("fall.likeness", 3, -19, 0.2)
+def _(rg): return mix((0, 1.1, scrape(rg, 0.32, 1500, curve(0.32, (0, 0.3), (0.06, 1), (0.32, 0)))), (0.02, 0.9, grains(rg, 0.4, 130, cloth(rg, 0.05), curve(0.4, (0, 1), (0.4, 0)))), (0.05, 0.5, wood(rg, 340, 0.05)), (0.22, 0.4, breath(rg, 0.3, False)))
+
+
 @sound("fall.bulwark", 1, -13, 0.4, 2.0)
 def _(rg): return mix((0, 1, scrape(rg, 1.6, 180)), (0.3, 1.2, thud(rg, 48, 0.8, 0.8)), (0.75, 1, thud(rg, 55, 0.7, 0.8)), (1.1, 1.3, thud(rg, 42, 1.0, 0.9)),
                       (0.2, 0.9, grains(rg, 2.0, 60, stone(rg, 300, 0.03), curve(2.0, (0, 0.4), (0.8, 1), (2.0, 0)))))
@@ -1138,6 +1142,19 @@ def _(rg): return mix((0, 0.8, slash(rg, 700, 0.22)), (0.07, 0.7, slash(rg, 1100
 def _(rg): return mix((0, 0.9, sawn(rg, 0.4, 52)), (0.3, 1.1, crackle(rg, 0.5)), (0.34, 0.8, wood(rg, 140, 0.16)), (0.42, 0.8, slash(rg, 240, 0.45)), (0.62, 1.7, thud(rg, 44, 1.0, 1.0)), (0.62, 0.9, wood(rg, 95, 0.2)), (0.66, 0.6, grains(rg, 0.9, 60, tick(rg, 1100, 0.01), curve(0.9, (0, 1), (0.9, 0)))))
 @sound("cast.odo", 2, -22)
 def _(rg): return mix((0, 0.8, wood(rg, rg.uniform(180, 230), 0.05)), (0.03, 0.5, rung(rg, rg.uniform(560, 640), 0.4, STEEL, 0.14)), (0, 0.5, cloth(rg, 0.2)))
+
+# ---------------------------------------------------------------- Sidony, the Court Painter: canvas, a brush, wet paint, a frame
+
+@ability("sidony.self_portrait", loud=-17, wet=0.3, hall=1.4)
+def _(rg): return mix((0, 0.7, cloth(rg, 0.25)), (0.05, 0.6, scrape(rg, 0.22, 1900)), (0.16, 0.7, wood(rg, 380, 0.06)), (0.18, 0.7, chord(rg, lambda r, f, s: hum(r, f, s, 0.2, 0.7, 3), (A4, D5), 0.1, 1.0)), (0.2, 0.7, thud(rg, 125, 0.16, 0.4)))
+@ability("sidony.spatter", loud=-17)
+def _(rg): return mix((0, 0.8, slash(rg, 900, 0.2)), (0.05, 1.1, splash(rg, 0.32)), (0.1, 0.8, grains(rg, 0.35, 90, tick(rg, 1500, 0.01), curve(0.35, (0, 1), (0.35, 0)))))
+@ability("sidony.the_other_one", loud=-20, wet=0.35, hall=1.4)
+def _(rg): return mix((0, 0.8, breath(rg, 0.18, True)), (0.14, 0.6, bell(rg, D5, 0.9, 0.05)), (0.2, 0.5, bell(rg, A5, 0.9, 0.05)), (0.12, 0.6, cloth(rg, 0.15)))
+@ability("sidony.full_gallery", loud=-12, wet=0.4, hall=2.0)
+def _(rg): return mix(*[(0.05 * i, 0.8, wood(rg, 300 + 45 * i, 0.07)) for i in range(4)], (0.1, 1.2, splash(rg, 0.6)), (0.1, 1.1, thud(rg, 62, 0.5, 0.5)), (0.08, 0.7, slash(rg, 380, 0.4)), (0.2, 0.9, chord(rg, lambda r, f, s: hum(r, f, s, 0.3, 1.0, 5), (D4, A4, D5), 0.12, 1.7)), (0.25, 0.5, cloth(rg, 0.35)))
+@sound("cast.sidony", 2, -23)
+def _(rg): return mix((0, 0.8, cloth(rg, 0.18)), (0.03, 0.6, wood(rg, rg.uniform(620, 720), 0.03)))
 
 # ---------------------------------------------------------------- what comes of itself: a third blow, an arrow's head, a skin put on
 

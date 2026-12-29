@@ -99,6 +99,7 @@ namespace HollowCrown.Sim.Scoring
         /// </summary>
         internal void Acted(Unit? by, Unit on, long tick)
         {
+            if (on.IsLikeness) return; // it was not she
             if (by == null || by.Seat < 0 || on.Seat < 0 || by.Seat == on.Seat) return;
             _acted[by.Seat, on.Seat] = tick;
         }

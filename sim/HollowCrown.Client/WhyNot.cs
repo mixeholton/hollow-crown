@@ -129,6 +129,7 @@ namespace HollowCrown.Client
             HudBar.Root => "You are rooted: nothing that moves you",
             HudBar.Ballista => "Not until your ballista is packed up",
             HudBar.Grave => "No grave within reach to come up from",
+            HudBar.Likeness => "No likeness of yours is there to be",
             _ => "",
         };
 

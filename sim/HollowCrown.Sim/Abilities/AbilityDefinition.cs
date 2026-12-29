@@ -55,6 +55,9 @@ namespace HollowCrown.Sim.Abilities
         /// <summary>What that other body is called; "" for what the first does.</summary>
         public string BodyName { get; internal set; } = "";
 
+        /// <summary>The other side is not told of it, and does not see it cast.</summary>
+        public bool Secret { get; internal set; }
+
         /// <summary>The cost is the caster's health, not its resource (Lenore's cuts); it can never be the last of it.</summary>
         public bool CostsHealth { get; internal set; }
 

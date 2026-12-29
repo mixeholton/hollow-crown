@@ -117,8 +117,9 @@ namespace HollowCrown.Net
         private void CaptureMarks(World world, TeamId team)
         {
             MarkCount = 0;
-            foreach (Unit u in world.Units)
+            foreach (Unit slot in world.Units)
             {
+                Unit u = slot.AsMeantBy(team); // in the order of the ids it is told
                 if (u.IsDead) continue;
                 if (Told(world, team, u)) Borne(world, team, u);
                 if (u.Oath.IsActive && world.Units.TryGet(u.Oath.SwornTo, out Unit? sworn) && Told(world, team, sworn))
@@ -170,7 +171,7 @@ namespace HollowCrown.Net
         {
             int before = MarkCount;
             Mark(u, kind, 0, lasts, until);
-            if (MarkCount > before && other != null && Told(world, team, other)) _marks[before].Other = other.Id;
+            if (MarkCount > before && other != null && Told(world, team, other)) _marks[before].Other = other.IdFor(team);
         }
 
         /// <summary>The tick from which it aims straight again; 0 if it does already.</summary>
@@ -199,7 +200,7 @@ namespace HollowCrown.Net
         private void Mark(Unit u, MarkKind kind, int amount, long of, long until)
         {
             if (MarkCount == MaxMarks || (until != 0 && until <= Tick)) return; // over already, only not cleared yet
-            _marks[MarkCount++] = new MarkView { Unit = u.Id, Kind = kind, Amount = amount, Of = (int)of, Until = (uint)until };
+            _marks[MarkCount++] = new MarkView { Unit = u.IdFor(Team), Kind = kind, Amount = amount, Of = (int)of, Until = (uint)until };
         }
 
         private void WriteMarks(BitWriter w)

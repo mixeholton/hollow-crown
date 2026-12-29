@@ -17,7 +17,7 @@ namespace HollowCrown.View
 
         private readonly Label[] _names = new Label[Unit.MaxBodies];
         private ClaimantDefinition? _who;
-        private int _led = -1;
+        private int _led = -1, _there = -1;
 
         internal BodiesRow(VisualElement parent, InputActionMap keys)
         {
@@ -57,13 +57,11 @@ namespace HollowCrown.View
             {
                 _who = hud.Claimant;
                 Bodies? bodies = _who?.Bodies;
-                Root.style.display = bodies == null ? DisplayStyle.None : DisplayStyle.Flex;
-                for (int b = 0; bodies != null && b < _names.Length; b++)
-                {
-                    _names[b].style.display = b <= bodies.Others.Length ? DisplayStyle.Flex : DisplayStyle.None;
-                    if (b <= bodies.Others.Length) _names[b].text = b == 0 ? bodies.First : bodies.Others[b - 1].Name;
-                }
+                _there = -1;
+                if (bodies == null) Root.style.display = DisplayStyle.None;
+                for (int b = 0; bodies != null && b <= bodies.Others.Length; b++) _names[b].text = b == 0 ? bodies.First : bodies.Others[b - 1].Name;
             }
+            if (_who?.Bodies != null) Show(hud, _who.Bodies);
             if (_who?.Bodies == null || hud.Led == _led) return;
             _led = hud.Led;
             for (int b = 0; b < _names.Length; b++)
@@ -71,6 +69,17 @@ namespace HollowCrown.View
                 _names[b].style.color = IsLit(b) ? OwnHudView.Gold : Unlit;
                 OwnHudView.Border(_names[b], IsLit(b) ? OwnHudView.Gold : OwnHudView.Trim);
             }
+        }
+
+        /// <summary>Those that are there: likenesses come and go, and without one there is nothing to choose.</summary>
+        private void Show(OwnHud hud, Bodies bodies)
+        {
+            int there = 0;
+            for (int b = 0; b <= bodies.Others.Length; b++) if (bodies.Likeness == null || hud.IsThere(b)) there |= 1 << b;
+            if (there == _there) return;
+            _there = there;
+            Root.style.display = there > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            for (int b = 0; b < _names.Length; b++) _names[b].style.display = (there & 1 << b) != 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private static string Name(InputActionMap keys, string action) => KeyPress.NameOf(keys.FindAction(action, true));

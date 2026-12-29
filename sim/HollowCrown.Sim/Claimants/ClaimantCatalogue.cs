@@ -256,6 +256,8 @@ namespace HollowCrown.Sim.Claimants
             {
                 d.Bodies = Bodies.Read(block);
                 if (c.Has("passive")) c.Error("whoever has several bodies has no passive beside them"); // it would work in the first alone
+                if (d.Bodies.Likeness != null)
+                    foreach (BodyDefinition other in d.Bodies.Others) if (other.Radius != d.Radius || other.Size != d.Size) c.Error($"{other.Id} must be as large as whom it is a likeness of");
                 foreach (BodyDefinition other in d.Bodies.Others) if (!ids.Add(other.Id)) c.Error($"duplicate body id '{other.Id}'");
             }
             int most = d.Bodies?.Others.Length ?? 0;
@@ -263,6 +265,7 @@ namespace HollowCrown.Sim.Claimants
             {
                 int body = d.Kit(i).Body;
                 if (body > most) c.Error($"{d.Kit(i).Id} is cast by body {body}, and there is none");
+                else if (body > 0 && d.Bodies!.Likeness != null) c.Error($"{d.Kit(i).Id} is cast by a likeness, which does what its original does and no more");
                 else if (body > 0) d.Kit(i).BodyName = d.Bodies!.Others[body - 1].Name;
             }
         }

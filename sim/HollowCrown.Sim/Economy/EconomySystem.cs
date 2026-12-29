@@ -42,7 +42,7 @@ namespace HollowCrown.Sim.Economy
             {
                 if (unit.IsOther)
                 {
-                    if (Shown(world, unit)) world.Score.Show(unit);
+                    if (!unit.IsAway && Shown(world, unit)) world.Score.Show(unit);
                     continue; // paid, mended and grown in the first body
                 }
                 if (unit.Role == UnitRole.Claimant)

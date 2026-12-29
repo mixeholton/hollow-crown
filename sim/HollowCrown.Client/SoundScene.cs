@@ -133,7 +133,9 @@ namespace HollowCrown.Client
         {
             ref Known k = ref _known[id.Index];
             if (k.Id != id) return;
-            if (fell && !quiet) At(k.Kind == UnitKind.Monster ? Cue.FallMonster : Cue.FallLevy, SoundRank.Levy, k.Position);
+            // A Claimant who falls lies there: one that is gone was a likeness.
+            if (fell && !quiet && k.Kind == UnitKind.Claimant) At(Cue.FallLikeness, SoundRank.Ally, k.Position);
+            else if (fell && !quiet) At(k.Kind == UnitKind.Monster ? Cue.FallMonster : Cue.FallLevy, SoundRank.Levy, k.Position);
             k = default;
         }
 

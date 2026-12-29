@@ -4,7 +4,7 @@ using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Net
 {
-    /// <summary>One Levy or monster that was killed where the team saw it (<see cref="FallenLog"/>).</summary>
+    /// <summary>One Levy, monster or likeness that came to its end where the team saw it (<see cref="FallenLog"/>).</summary>
     public struct FallenView
     {
         /// <summary>The first snapshot tick without it.</summary>
@@ -34,10 +34,13 @@ namespace HollowCrown.Net
             return ref _fallen[index];
         }
 
-        /// <summary>Whether <paramref name="id"/> is among them.</summary>
-        public bool Fell(UnitId id)
+        /// <summary>
+        /// Whether <paramref name="id"/>, last seen at <paramref name="seenAt"/>, is among them. One that was seen after its fall
+        /// did not fall: a likeness called soon after another broke may go by that one's id.
+        /// </summary>
+        public bool Fell(UnitId id, uint seenAt)
         {
-            for (int i = 0; i < FallenCount; i++) if (_fallen[i].Id == id) return true;
+            for (int i = 0; i < FallenCount; i++) if (_fallen[i].Id == id && _fallen[i].Tick > seenAt) return true;
             return false;
         }
 
@@ -48,7 +51,7 @@ namespace HollowCrown.Net
                 if (log[--first].SeenBy(team)) count++;
             FallenCount = 0;
             for (int i = first; i < log.Count; i++)
-                if (log[i].SeenBy(team)) _fallen[FallenCount++] = new FallenView { Tick = (uint)log[i].Tick, Id = log[i].Id };
+                if (log[i].SeenBy(team)) _fallen[FallenCount++] = new FallenView { Tick = (uint)log[i].Tick, Id = log[i].IdFor(team) };
         }
 
         private void WriteFallen(BitWriter w, int first)

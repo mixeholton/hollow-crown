@@ -36,7 +36,7 @@ namespace HollowCrown.Sim
             TargetBuffer = new List<Unit>(unitCapacity);
             ArcBuffer = new List<Unit>(unitCapacity);
             StruckBuffer = new List<Unit>(unitCapacity);
-            Rng = new Pcg32(seed, RngStream);
+            Rng = Projectiles.Rng = Areas.Rng = new Pcg32(seed, RngStream);
             Commands = new CommandQueue(commandCapacity);
             Combat = new CombatService(_siegeUntilTick, Score, Tally) { Sees = CanSee };
         }
@@ -102,7 +102,10 @@ namespace HollowCrown.Sim
         /// True if <paramref name="team"/> can see <paramref name="unit"/>: always for its own units, for neutral
         /// observers and without fog; otherwise as of the last vision update.
         /// </summary>
-        public bool CanSee(TeamId team, Unit unit)
+        public bool CanSee(TeamId team, Unit unit) => !unit.IsAway && SawLast(team, unit);
+
+        /// <summary>The same of one that may just have come apart (a likeness): whether the team saw it then.</summary>
+        internal bool SawLast(TeamId team, Unit unit)
         {
             if (Vision == null || unit.Team == team) return true;
             if (team == TeamId.Team1) return (unit.VisibleMask & Unit.VisibleToTeam1) != 0;

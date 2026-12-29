@@ -12,6 +12,8 @@ namespace HollowCrown.Sim.Areas
     {
         public bool IsAlive { get; internal set; }
         public UnitId Source { get; internal set; }
+        /// <summary>What the other side knew its source by when it was laid (<see cref="Unit.Guise"/>): only told, so not hashed.</summary>
+        public UnitId Guise { get; internal set; }
         public TeamId Team { get; internal set; }
         public Vec2 Center { get; internal set; }
         public float Radius { get; internal set; }

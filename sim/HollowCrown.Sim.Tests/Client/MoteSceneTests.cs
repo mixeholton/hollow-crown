@@ -371,6 +371,23 @@ public class MoteSceneTests
         Assert.That(all.Count(m => m.Colour == MoteScene.Dust && m.Shape == MoteShape.Smoke), Is.EqualTo(14));
     }
 
+    /// <summary>It lies nowhere, as she would: what was a likeness comes down in scraps of canvas and paint.</summary>
+    [Test]
+    public void A_broken_likeness_comes_apart_in_scraps()
+    {
+        var rig = new Rig("claimant.sidony");
+        rig.Cast(Q, Rig.Home);
+        rig.Over(20);
+        Unit one = rig.Me.BodyAt(1)!;
+        Assert.That(one.IsAway, Is.False);
+        Vec2 at = one.Position;
+        rig.World.Combat.Deal(null, one, DamageType.True, 1e6f);
+        List<SceneMote> all = rig.Over(6);
+        Assert.That((all.Count(m => m.Colour == MoteScene.Canvas), all.Count(m => m.Colour == MoteScene.Paint), all.Count(m => m.Colour == MoteScene.Dust), all.Count(m => m.Colour == MoteScene.Smoulder)), Is.EqualTo((22, 12, 4, 0)));
+        Assert.That(all.Where(m => m.Colour == MoteScene.Canvas).All(m => Vec2.Distance(m.Position, at) < 1f), Is.True);
+        Assert.That(rig.Over(6), Is.Empty, "once");
+    }
+
     [Test]
     public void The_fallen_the_raised_and_the_mended()
     {

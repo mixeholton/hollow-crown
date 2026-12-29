@@ -49,6 +49,8 @@ namespace HollowCrown.Client
         Ballista,
         /// <summary>No grave in reach to come up out of (<see cref="CastNeeds"/>).</summary>
         Grave,
+        /// <summary>No likeness of her own to be.</summary>
+        Likeness,
     }
 
     /// <summary>What a Claimant stands still for, with a bar to watch.</summary>
@@ -366,8 +368,10 @@ namespace HollowCrown.Client
         private void Lack(ref HudAbility a, Snapshot snapshot, in UnitView v)
         {
             a.Alone = CastNeeds.LacksCompany(snapshot, in v, a.Definition!, a.Rank);
-            if (a.Barred != HudBar.None || !_needs.LacksGrave(snapshot, in v, a.Definition!, a.Rank)) return;
-            a.Barred = HudBar.Grave;
+            if (a.Barred != HudBar.None) return;
+            if (a.Definition!.Need is TradeEffect && !HasLikeness) a.Barred = HudBar.Likeness;
+            else if (_needs.LacksGrave(snapshot, in v, a.Definition!, a.Rank)) a.Barred = HudBar.Grave;
+            else return;
             if (a.State == AbilityState.Ready || a.State == AbilityState.NoResource) a.State = AbilityState.Blocked;
         }
 

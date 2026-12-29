@@ -13,6 +13,9 @@ namespace HollowCrown.Sim.Combat
         private readonly Projectile[] _slots;
         private int _searchStart;
 
+        /// <summary>The match's own stream (<see cref="TakeFreeSlot"/>).</summary>
+        internal Pcg32? Rng { get; set; }
+
         public ProjectilePool(int capacity)
         {
             _slots = new Projectile[capacity];
@@ -87,11 +90,12 @@ namespace HollowCrown.Sim.Combat
                 return null;
             }
 
-            Projectile p = TakeFreeSlot();
+            Projectile p = TakeFreeSlot(source);
             p.Reset();
             p.IsAlive = true;
             p.JustSpawned = true;
             p.Source = source.Id;
+            p.Guise = source.Guise;
             p.Team = source.Team;
             p.Position = source.Position;
             p.Speed = speed;
@@ -106,12 +110,16 @@ namespace HollowCrown.Sim.Combat
             Count--;
         }
 
-        /// <summary>Lowest free slot from the search start, so slot use is deterministic.</summary>
-        private Projectile TakeFreeSlot()
+        /// <summary>
+        /// Lowest free slot from the search start, so slot use is deterministic. For one with likenesses from anywhere: the slot
+        /// is told, and in turn she would have the one before theirs.
+        /// </summary>
+        private Projectile TakeFreeSlot(Unit source)
         {
+            int start = source.HasLikenesses && Rng != null ? Rng.NextInt(_slots.Length) : _searchStart;
             for (int n = 0; n < _slots.Length; n++)
             {
-                int i = (_searchStart + n) % _slots.Length;
+                int i = (start + n) % _slots.Length;
                 if (_slots[i].IsAlive) continue;
                 _searchStart = (i + 1) % _slots.Length;
                 return _slots[i];

@@ -124,6 +124,7 @@ namespace HollowCrown.Client
             int archetype = me >= 0 ? scene[me].Archetype : _archetype;
             Vec2 self = me >= 0 ? scene[me].Position : _self;
             Frame(archetype, self, onGround, ground, Pointed.None, crown);
+            Look(scene);
             if (!_onGround) return;
             _foe = Under(TargetFilter.Enemy);
             _friend = Under(TargetFilter.Ally);

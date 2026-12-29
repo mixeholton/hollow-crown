@@ -185,7 +185,7 @@ public class AimPictureTests
         foreach (var (_, _, ability) in Aimed().Where(a => a.Ability.Targeting.Type != TargetingType.Unit))
         {
             AimPicture p = AimPicture.At(ability, 0, Here, 0.35f, Here + new Vec2(2, 1));
-            Assert.That(p.Radius > 0f || p.BarWidth > 0f, Is.EqualTo(ability.Id != "wilmot.up_again"), ability.Id + ": of his graves the nearest, wherever that is");
+            Assert.That(p.Radius > 0f || p.BarWidth > 0f, Is.EqualTo(ability.Id != "wilmot.up_again" && ability.Id != "sidony.the_other_one"), ability.Id + ": of his graves, or her likenesses, the nearest, wherever that is");
             Assert.That(p.Reach > 0f, Is.EqualTo(ability.Targeting.Type == TargetingType.Point), ability.Id);
             Assert.That(p.From, Is.EqualTo(Here));
         }

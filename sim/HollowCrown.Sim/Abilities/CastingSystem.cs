@@ -92,12 +92,15 @@ namespace HollowCrown.Sim.Abilities
 
             point = Drink.Aim(unit, ability, point, tick);
             Vec2 toAim = point - unit.Position;
-            if (toAim.LengthSquared > 0f) unit.Facing = toAim.Normalized;
-
             long windup = SimInfo.SecondsToTicks(ability.CastTime);
-            unit.Act = UnitAct.Cast(order.Slot, tick, windup);
+            if (!ability.Secret)
+            {
+                if (toAim.LengthSquared > 0f) unit.Facing = toAim.Normalized;
+                unit.Act = UnitAct.Cast(order.Slot, tick, windup);
+            }
             if (ability.Together) ShowAll(unit, tick);
             world.Casts.Begin(unit, ability, slot.Rank, point, target, tick, windup);
+            if (order.Slot <= AbilitySlots.Ultimate && !ability.Secret) Likenesses.CastToo(world, unit, order.Slot, ability, slot.Rank, point, target, windup);
             if (windup <= 0)
             {
                 Release(world, unit, slot, ability, point, target, tick);
@@ -147,6 +150,11 @@ namespace HollowCrown.Sim.Abilities
         {
             int rank = slot.Rank;
             GoOn(unit);
+            if (unit.IsLikeness)
+            {
+                Do(world, unit, rank, ability, point, target); // she pays
+                return;
+            }
             // Drained during the wind-up, or what it needs is gone: fizzles, costs nothing.
             if (!ability.CanPay(rank, unit.Resource, unit.Health) || !IsMet(world, unit, rank, ability, point, target))
             {
@@ -156,10 +164,14 @@ namespace HollowCrown.Sim.Abilities
 
             if (ability.CostsHealth) unit.Health -= ability.Cost.At(rank); // no blow: nobody dealt it, and no shield takes it
             else unit.Resource -= ability.Cost.At(rank);
-            world.Casts.GoOff(unit, ability, point);
             unit.Regalia.Trades?.Forget(); // it was cast with what was bought
             slot.ReadyAtTick = tick + CastRules.CooldownTicks(ability, rank, unit.Stats);
+            Do(world, unit, rank, ability, point, target);
+        }
 
+        private static void Do(World world, Unit unit, int rank, AbilityDefinition ability, Vec2 point, Unit? target)
+        {
+            world.Casts.GoOff(unit, ability, point);
             var ctx = new EffectContext(world, unit, rank, point, target);
             var effects = ability.Effects;
             for (int i = 0; i < effects.Count; i++) effects[i].Apply(ctx);

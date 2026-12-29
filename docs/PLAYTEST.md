@@ -3,7 +3,7 @@
 ## Start
 
 Double-click **`play.cmd`** in this folder's root. The first time, and after every change, it builds the game first (two to
-four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all fifty-two stand there by role. Type to search
+four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all fifty-three stand there by role. Type to search
 (a name, "healer", "giant"), or click what to sort and ask by over the pictures; one to three squares on a picture say how hard they are.
 Click one to read what only they do, what an enemy does about it, and what their four abilities are; the large button
 starts the match with them, and easy bots, drawn from all of them, take the other nine seats.
@@ -14,7 +14,7 @@ starts the match with them, and easy bots, drawn from all of them, take the othe
 | `play.cmd --two` | two windows, one on each side; you choose in both before the match begins |
 | `play.cmd vesper` | straight into the match as her, without choosing; the other nine are then always the same |
 | `play.cmd ilse` | another Claimant: brakka, mordaunt, vesper, ilse, sorrel (one side); grael, kesh, quill, rook, wren (the other). Your own side is always blue |
-| `play.cmd nell` | any of the fifty-two, by first name: the list is below. Who is not in the standard ten takes the seat of their role |
+| `play.cmd nell` | any of the fifty-three, by first name: the list is below. Who is not in the standard ten takes the seat of their role |
 | `play.cmd --bots medium` | better bots: `easy`, `medium`, `hard` |
 | `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
 | `play.cmd --practice` | alone against dummies, to try somebody: any level, gold and no cooldowns for the asking. `play.cmd --practice vesper` goes straight in |
@@ -77,21 +77,22 @@ one. The buttons are over your own panel, and these keys do the same:
 
 A match from before a change to the Claimants' or the map's numbers stays in the list but can no longer be shown.
 
-## The fifty-two
+## The fifty-three
 
 | Role | Names |
 |---|---|
 | Solo lane | brakka, grael, tobias, bram, wat, hob, osric, cuthbert, godwin, hugh, odo |
 | Hunter | kesh, mordaunt, linnet, maud, corvin, rolf, wilmot, dunstan, hedda, nell |
 | Middle | quill, vesper, ysolt, aldous, lambert, emeric, isolde, cecily, griselda, pell, ursel |
-| Carry | ilse, rook, gawen, lenore, piers, rafe, fulk, tamsin, ambrose, osmund |
+| Carry | ilse, rook, gawen, lenore, piers, rafe, fulk, tamsin, ambrose, osmund, sidony |
 | Support | sorrel, wren, blaise, perrin, edith, joan, agnes, beatrice, gisela, mabel |
 
-No time for all? These eight use most of the words you asked for:
+No time for all? These nine use most of the words you asked for:
 
 | | What to try |
 |---|---|
 | `play.cmd odo` | **two bodies**: a giant and a dwarf at the two ends of a saw. Clicks move both at first. **C** gives them to the other alone, C again to the first, **X** to both: a pale ring lies round the one you lead, and his name is lit under your keys. Walk one to the far side of an enemy, then Q: the saw cuts whoever stands between them. W is the dwarf's, thrown from where he stands; E changes their places; R lets the tree fall along the line. They are never more than 13 m apart: who strays comes back, and while you lead both the camera looks at the middle between them. Each has a health of his own, Fen less than Odo; the mana is one, and **if one falls, both do** |
+| `play.cmd sidony` | **illusions**: Q sets a likeness of you beside you that walks, shoots and casts as you do. Your enemies cannot tell which is you, and neither can their game. **C** sends one of you another way, **X** calls all together again: you see your own by the smaller bar. E is the trick: you *are* the likeness, and it is you, and nobody sees it. So send it off as if you fled, or flee as if you were it. R paints all round you and sets two at once. A slow or a burn stays on you alone, so that gives you away |
 | `play.cmd ursel` | two keys in turn: Q is fire, W fat, E salt. Q and Q, or Q and W, or W and E: six dishes from three keys. The first press only begins: the picture of what you took stands in a gold frame beside the bar over her head until the second, and the keys show what each would finish. Escape drops it |
 | `play.cmd aldous` | acid (Q) and fire (W): the longer somebody stands in the acid, the harder the fire burns them |
 | `play.cmd emeric` | lightning: set two or three rods (Q), then let it run (W) along the lines between them |
@@ -110,7 +111,7 @@ The rest of the match is bots of the first ten. All of them have their finished 
 | Q W E R | aim an ability, then the **left mouse button** casts it there; right button calls it off. Drawn on the ground while you aim: the thin ring is how far it reaches, the filled shape what it hits. White: it goes off. Orange: too far, you walk there first. Grey: not now |
 | D, F | set down a Watch Candle (sight) or a Rusty Shackle (a hidden trap); buy them in the shop first |
 | 1, 2 | the two **spells** you chose in the shop, aimed and cast like an ability. The Servant's Door reaches the whole map: press its key, then click on the **minimap** |
-| mouse on a picture of your panel | what it does, in words. The small one on your level's ring is what your Claimant can **by nature**, without a key: 23 of the 52 have such a thing |
+| mouse on a picture of your panel | what it does, in words. The small one on your level's ring is what your Claimant can **by nature**, without a key: 24 of the 53 have such a thing |
 | Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
 | A, then left button | walk there and attack what you meet |
 | Right button on a Levy of **your own** whose bar has a white rim | deny it: the enemy gets no gold for it and half the experience. A, then left button, does it from half its health down |
@@ -164,6 +165,7 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
    last hit without thinking of it? Or are the lanes empty and dull now?
 2. **Ursel:** do you see what you have in hand without looking down?
 3. **Odo and Fen:** can you still see both when they are 13 m apart? How often did you fall because of Fen, and did it feel fair?
+4. **Sidony:** do you always know which one is you? When a bot of the other side has her: do you hit the wrong one, and is that funny or only annoying?
 
 ## The second round: what to look at
 

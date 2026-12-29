@@ -127,7 +127,7 @@ namespace HollowCrown.Sim.Setup
             if (tick - place.ChangedAt >= CalmTicks)
             {
                 for (int b = 0; b < unit.BodyCount; b++)
-                    if (unit.BodyAt(b) is Unit body) body.Health = body.MaxHealth * (wounded ? Wounded : 1f);
+                    if (unit.BodyAt(b) is Unit body && !body.IsLikeness) body.Health = body.MaxHealth * (wounded ? Wounded : 1f);
                 if (unit.Position != place.Spot) Put(unit, ref place, place.Spot);
             }
             place.Health = Flesh(unit);
@@ -138,7 +138,7 @@ namespace HollowCrown.Sim.Setup
         {
             float all = unit.Health;
             for (int b = 1; b < unit.BodyCount; b++)
-                if (unit.BodyAt(b) is Unit body && body.HasOwnHealth) all += body.Health;
+                if (unit.BodyAt(b) is Unit body && body.HasOwnHealth && !body.IsLikeness) all += body.Health;
             return all;
         }
 

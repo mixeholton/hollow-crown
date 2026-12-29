@@ -86,11 +86,19 @@ namespace HollowCrown.Client
         private void Others(BotSelf self, Snapshot snapshot, in UnitView first)
         {
             self.OtherCount = 0;
+            self.HasLikeness = false;
+            bool likenesses = _kits.Claimant(first.Archetype)?.Bodies?.Likeness != null;
             for (int b = 1; b < _wire.BodyCount(first.Archetype); b++)
             {
                 int at = OtherBodies.Find(snapshot, _wire, in first, b);
-                if (at < 0) return;
+                if (at < 0 && !likenesses) return;
+                if (at < 0) continue;
                 ref readonly UnitView v = ref snapshot[at];
+                if (likenesses)
+                {
+                    self.Knows(v.Position, v.Health, v.MaxHealth);
+                    continue;
+                }
                 self.Feel(v.Health, v.MaxHealth);
                 self.Others[b - 1].Id = v.Id;
                 self.Others[b - 1].Position = v.Position;

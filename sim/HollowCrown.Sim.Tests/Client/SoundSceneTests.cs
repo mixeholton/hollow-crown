@@ -541,6 +541,19 @@ public class SoundSceneTests
         Assert.That(heard[Of(Cue.Level)], Is.EqualTo(hud.Level - 1));
     }
 
+    /// <summary>A Claimant falls and lies there; a likeness is gone, with a sound of its own.</summary>
+    [Test]
+    public void A_likeness_tears_and_no_Claimant_does()
+    {
+        var rig = new Rig();
+        Unit her = Sim.Claimants.ClaimantSetup.Spawn(rig.World, Content.Claimants.Get("claimant.sidony"), TeamId.Team2, new Vec2(13f, 10f));
+        Likenesses.Call(rig.World, her, 1, 600);
+        rig.Asleep(VisionSystem.UpdateTicks, () => { });
+        rig.Frame();
+        Assert.That(rig.Frame(() => rig.Hit(rig.Me, her.BodyAt(1)!, 1e6f)).Keys, Does.Contain("fall.likeness").And.Not.Contain("fall.levy").And.Not.Contain("fall.claimant"));
+        Assert.That(rig.Frame(() => rig.Hit(rig.Me, her, 1e6f)).Keys, Does.Contain("fall.claimant").And.Not.Contain("fall.likeness"));
+    }
+
     [Test]
     public void After_a_long_pause_nothing_is_made_up_for()
     {

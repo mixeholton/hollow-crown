@@ -3,14 +3,18 @@ using HollowCrown.Sim.Core;
 
 namespace HollowCrown.Sim.Units
 {
-    /// <summary>One Levy or monster that was killed, and which teams saw it go.</summary>
+    /// <summary>One Levy, monster or likeness that is no more, and which teams saw it go.</summary>
     public struct LoggedFall
     {
         public long Tick;
         public UnitId Id;
+        /// <summary>What the other side knew it by (<see cref="Unit.Guise"/>).</summary>
+        public UnitId Guise;
+        public TeamId Team;
         public bool SeenByTeam1, SeenByTeam2;
 
         public readonly bool SeenBy(TeamId team) => team == TeamId.Team1 ? SeenByTeam1 : team == TeamId.Team2 && SeenByTeam2;
+        public readonly UnitId IdFor(TeamId team) => team == Team ? Id : Guise;
     }
 
     /// <summary>
@@ -44,8 +48,8 @@ namespace HollowCrown.Sim.Units
             else Count++;
             _falls[(_first + Count - 1) % Capacity] = new LoggedFall
             {
-                Tick = world.Tick, Id = unit.Id,
-                SeenByTeam1 = world.CanSee(TeamId.Team1, unit), SeenByTeam2 = world.CanSee(TeamId.Team2, unit),
+                Tick = world.Tick, Id = unit.Id, Guise = unit.Guise, Team = unit.Team,
+                SeenByTeam1 = world.SawLast(TeamId.Team1, unit), SeenByTeam2 = world.SawLast(TeamId.Team2, unit),
             };
         }
     }

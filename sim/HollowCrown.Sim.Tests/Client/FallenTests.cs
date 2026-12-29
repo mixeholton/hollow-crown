@@ -92,11 +92,11 @@ public class FallenTests
         {
             s.Capture(world, TeamId.Team1, Wire);
             Assert.That(Told(s), Is.EqualTo(new[] { a }), $"{age} ticks after");
-            Assert.That(((long)s.Fallen(0).Tick, s.Fell(a), s.Fell(b)), Is.EqualTo((fell, true, false)));
+            Assert.That(((long)s.Fallen(0).Tick, s.Fell(a, 0), s.Fell(b, 0)), Is.EqualTo((fell, true, false)));
             match.Step();
         }
         s.Capture(world, TeamId.Team1, Wire);
-        Assert.That((s.FallenCount, s.Fell(a)), Is.EqualTo((0, false)));
+        Assert.That((s.FallenCount, s.Fell(a, 0)), Is.EqualTo((0, false)));
         Assert.That(() => s.Fallen(0), Throws.InstanceOf<ArgumentOutOfRangeException>());
 
         var hidden = new LoggedFall { SeenByTeam2 = true };
@@ -130,7 +130,7 @@ public class FallenTests
                 {
                     if (last[i].Role != UnitRole.Expendable || Holds(now, last[i].Id)) continue;
                     bool lives = match.World.Units.TryGet(last[i].Id, out _);
-                    Assert.That(now.Fell(last[i].Id), Is.EqualTo(!lives), $"tick {tick}: {last[i].Id}");
+                    Assert.That(now.Fell(last[i].Id, 0), Is.EqualTo(!lives), $"tick {tick}: {last[i].Id}");
                     if (lives) hid++;
                     else fell++;
                 }
@@ -139,7 +139,7 @@ public class FallenTests
                     if (match.World.Fallen[i].Tick == tick && !match.World.Fallen[i].SeenBy(teams[t]))
                     {
                         unseen++;
-                        Assert.That(now.Fell(match.World.Fallen[i].Id), Is.False, "who did not see it is not told");
+                        Assert.That(now.Fell(match.World.Fallen[i].Id, 0), Is.False, "who did not see it is not told");
                     }
 
                 var w = new BitWriter(Buffer);

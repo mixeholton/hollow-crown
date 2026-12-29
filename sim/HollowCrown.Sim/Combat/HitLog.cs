@@ -8,7 +8,9 @@ namespace HollowCrown.Sim.Combat
     {
         public long Tick;
         public TeamId Team;
-        public UnitId Source, Target;
+        public UnitId Source;
+        /// <summary>By the id its own side knew it by then (<see cref="Unit.Guise"/>).</summary>
+        public UnitId Target;
         /// <summary>What shields and health lost by it.</summary>
         public float Amount;
         public bool Killed;
@@ -47,7 +49,7 @@ namespace HollowCrown.Sim.Combat
             {
                 ref LoggedHit h = ref _hits[(_first + i) % Capacity];
                 if (h.Tick != tick) break;
-                if (h.Source != source.Id || h.Target != target.Id) continue;
+                if (h.Source != source.Id || h.Target != target.IdFor(source.Team)) continue;
                 h.Amount += amount;
                 Mark(ref h, target, killed);
                 return;
@@ -55,7 +57,7 @@ namespace HollowCrown.Sim.Combat
             if (Count == Capacity) _first = (_first + 1) % Capacity;
             else Count++;
             ref LoggedHit last = ref _hits[(_first + Count - 1) % Capacity];
-            last = new LoggedHit { Tick = tick, Team = source.Team, Source = source.Id, Target = target.Id, Amount = amount };
+            last = new LoggedHit { Tick = tick, Team = source.Team, Source = source.Id, Target = target.IdFor(source.Team), Amount = amount };
             Mark(ref last, target, killed);
         }
 

@@ -407,6 +407,42 @@ public class BodiesTests
         Assert.That((next.HasOwnHealth, next.HealthShare, next.MaxHealth), Is.EqualTo((false, 1f, next.Stats.Get(StatId.MaxHealth))));
     }
 
+    private const string Alike = """{ "first": "A", "share": 1, "reach": 5, "health": 1, "likeness": { "blows": 0.5, "hurts": 2 }, "others": [ { "id": "body.b", "name": "B", "radius": 0.5, "health": 1 } ] }""";
+
+    [TestCase("\"blows\": 0.5", "\"blows\": 1.1", "blows must be")]
+    [TestCase("\"blows\": 0.5", "\"blows\": -0.1", "blows must be")]
+    [TestCase("\"hurts\": 2", "\"hurts\": 0.9", "hurts must be")]
+    [TestCase("\"share\": 1", "\"share\": 0.9", "share and health are 1")]
+    [TestCase("\"health\": 1, \"likeness\"", "\"health\": 0.9, \"likeness\"", "share and health are 1")]
+    [TestCase("\"radius\": 0.5, \"health\": 1", "\"radius\": 0.5, \"health\": 0.9", "health is 1")]
+    [TestCase("\"radius\": 0.5", "\"radius\": 0.4", "as large as whom")]
+    [TestCase("\"radius\": 0.5", "\"radius\": 0.5, \"size\": 1.1", "as large as whom")]
+    [TestCase("\"hurts\": 2", "\"hurts\": 2, \"lasts\": 3", "lasts")]
+    public void A_likeness_that_could_be_told_or_makes_no_sense_is_refused(string was, string now, string error)
+    {
+        Assert.That(Load(Json(Alike, "\"t.first\"")).Get("claimant.three").Bodies!.Likeness!.Hurts, Is.EqualTo(2f));
+        string changed = Alike.Replace(was, now);
+        Assert.That(changed, Is.Not.EqualTo(Alike));
+        Assert.That(string.Join("\n", Assert.Throws<ContentException>(() => Load(Json(changed, "\"t.first\"")))!.Errors), Does.Contain(error));
+    }
+
+    [Test]
+    public void No_ability_is_a_likeness_s_own() =>
+        Assert.That(string.Join("\n", Assert.Throws<ContentException>(() => Load(Json(Alike, "\"t.second\"")))!.Errors), Does.Contain("is cast by a likeness"));
+
+    [TestCase("""{ "type": "Likeness", "count": 0, "duration": 3 }""", "count must be 1 to 2")]
+    [TestCase("""{ "type": "Likeness", "count": 3, "duration": 3 }""", "count must be 1 to 2")]
+    [TestCase("""{ "type": "Likeness", "duration": 0 }""", "duration must be positive")]
+    [TestCase("""{ "type": "Trade" }""", "costs nothing", ", \"secret\": true, \"cost\": 5")]
+    [TestCase("""{ "type": "Trade" }""", "takes no time", ", \"secret\": true, \"castTime\": 0.1")]
+    public void An_ability_that_would_give_her_away_is_refused(string effect, string error, string more = "")
+    {
+        var registry = new EffectRegistry();
+        StandardEffects.Register(registry);
+        string json = $$"""{ "schema": 1, "abilities": [ { "id": "t.x", "targeting": { "type": "Self" }, "cooldown": 1{{more}}, "effects": [ {{effect}} ] } ] }""";
+        Assert.That(string.Join("\n", Assert.Throws<ContentException>(() => AbilityLibrary.Load(json, registry))!.Errors), Does.Contain(error));
+    }
+
     [TestCase("\"health\": 0.8,", "")]
     [TestCase("\"health\": 0.6", "\"size\": 1")]
     [TestCase("\"health\": 0.6", "\"health\": 1.2")]

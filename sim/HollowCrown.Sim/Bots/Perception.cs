@@ -36,8 +36,14 @@ namespace HollowCrown.Sim.Bots
         public readonly long SeenAtTick;
         /// <summary>Metres a tick it was seen to walk; none for one that is thrown or dashes, or has only just come to sight.</summary>
         public readonly Vec2 Moved;
-        /// <summary>Which body of a Claimant it is, 0 the first, and how many there are.</summary>
+        /// <summary>
+        /// Which body of a Claimant it is, 0 the first, and how many there are. An enemy who has likenesses is as many as are in
+        /// sight, the first of them by number counted for the person: which of them she is, nobody on this side knows.
+        /// </summary>
         public readonly int Body, Bodies;
+
+        /// <summary>One of its own side that only looks like a Claimant.</summary>
+        public readonly bool IsLikeness;
 
         /// <summary>A Claimant, counted once however many bodies it has.</summary>
         public bool IsPerson => Role == UnitRole.Claimant && Body == 0;
@@ -49,11 +55,22 @@ namespace HollowCrown.Sim.Bots
             Moved = moved;
         }
 
+        /// <summary>The same one of several that look alike, by the id it is shown under.</summary>
+        internal Sighting(in Sighting seen, UnitId id, int body, int bodies)
+        {
+            this = seen;
+            Id = id;
+            Body = body;
+            Bodies = bodies;
+            IsLikeness = false;
+        }
+
         /// <summary>A sighting from what a client was shown (<c>ClientPerception</c>), field by field.</summary>
         public Sighting(UnitId id, TeamId team, UnitRole role, BrainKind brain, Lane? lane, Vec2 position, float radius,
             float health, float maxHealth, float attackRange, bool isInvulnerable, int level, bool visible, long seenAtTick, Devices.DeviceDefinition? device = null,
-            Summons.SummonKind summon = Summons.SummonKind.None, int body = 0, int bodies = 1)
+            Summons.SummonKind summon = Summons.SummonKind.None, int body = 0, int bodies = 1, bool likeness = false)
         {
+            IsLikeness = likeness;
             Body = body;
             Bodies = bodies;
             Summon = summon;
@@ -84,7 +101,8 @@ namespace HollowCrown.Sim.Bots
         internal Sighting(Unit u, bool visible, long seenAtTick, Vec2 position, float health, float maxHealth, int level, bool isInvulnerable)
         {
             Body = u.Body;
-            Bodies = u.BodyCount;
+            Bodies = u.HasLikenesses && !u.IsLikeness ? 1 : u.BodyCount;
+            IsLikeness = u.IsLikeness;
             Summon = u.Summon.Kind;
             Id = u.Id;
             Team = u.Team;
@@ -168,9 +186,10 @@ namespace HollowCrown.Sim.Bots
             long tick = world.Tick;
             Tick = tick;
             Count = 0;
-            foreach (Unit u in world.Units)
+            foreach (Unit under in world.Units)
             {
-                int slot = u.Id.Index;
+                Unit u = under.AsMeantBy(Team); // whom this side knows by that id
+                int slot = under.Id.Index;
                 bool own = u.Team == Team;
                 if (own)
                 {
@@ -179,20 +198,26 @@ namespace HollowCrown.Sim.Bots
                 }
 
                 bool seen = world.CanSee(Team, u); // the vision system never shows a unit hidden in a Levy
-                bool remembered = _memoryGeneration[slot] == u.Id.Generation;
+                bool remembered = _memoryGeneration[slot] == under.Id.Generation;
+                if (u.HasLikenesses)
+                {
+                    if (!seen && remembered && IsOver(world, u, slot, tick)) (_memoryGeneration[slot], remembered) = (0, false);
+                    if (!seen && !remembered) continue;
+                }
                 if (seen)
                 {
                     if (u.IsDead)
                     {
                         // Seen to fall: a Claimant is forgotten; a structure is known to be rubble.
-                        _memoryGeneration[slot] = u.Role == UnitRole.Structure ? u.Id.Generation : 0;
+                        _memoryGeneration[slot] = u.Role == UnitRole.Structure ? under.Id.Generation : 0;
                         _memoryFallen[slot] = u.Role == UnitRole.Structure;
                         continue;
                     }
-                    Add(new Sighting(u, true, tick, u.Position, u.Health));
+                    Sighting now = new Sighting(u, true, tick, u.Position, u.Health);
+                    Add(u.HasLikenesses ? AsOneOf(now, under, world) : now);
                     if (u.Role == UnitRole.Claimant || u.Role == UnitRole.Structure)
                     {
-                        _memoryGeneration[slot] = u.Id.Generation;
+                        _memoryGeneration[slot] = under.Id.Generation;
                         _memoryFallen[slot] = false;
                         _memoryPosition[slot] = u.Position;
                         _memoryTick[slot] = tick;
@@ -213,9 +238,42 @@ namespace HollowCrown.Sim.Bots
                 }
                 else if (u.Role == UnitRole.Claimant && remembered)
                 {
-                    Add(new Sighting(u, false, _memoryTick[slot], _memoryPosition[slot], _memoryHealth[slot], _memoryMaxHealth[slot], _memoryLevel[slot], _memoryInvulnerable[slot]));
+                    Sighting then = new Sighting(u, false, _memoryTick[slot], _memoryPosition[slot], _memoryHealth[slot], _memoryMaxHealth[slot], _memoryLevel[slot], _memoryInvulnerable[slot]);
+                    Add(u.HasLikenesses ? AsOneOf(then, under, world) : then);
                 }
             }
+        }
+
+        /// <summary>After this long one that looked like somebody seen again since is taken to have been a likeness.</summary>
+        public const long LikenessMemoryTicks = 12 * SimInfo.TicksPerSecond;
+
+        /// <summary>One of several that look alike is forgotten when it was seen to come apart, or when it is long ago and another was seen since.</summary>
+        private bool IsOver(World world, Unit u, int slot, long tick)
+        {
+            if (u.IsAway && _memoryTick[slot] >= tick - 1) return true;
+            if (tick - _memoryTick[slot] <= LikenessMemoryTicks) return false;
+            for (int b = 0; b < Unit.MaxBodies; b++)
+                if (u.Whole.BodyAt(b) is Unit other && other.Id.Index != slot && LastSeen(world, other, tick) is long then &&
+                    (then > _memoryTick[slot] || (then == _memoryTick[slot] && other.Id.Index < slot))) return true;
+            return false;
+        }
+
+        /// <summary>When the one that goes by this unit's id was last seen, now included, whether its turn has come yet or not; -1 if there is none.</summary>
+        private long LastSeen(World world, Unit under, long tick)
+        {
+            Unit u = under.AsMeantBy(Team);
+            int slot = under.Id.Index;
+            if (world.CanSee(Team, u)) return u.IsDead ? -1 : tick;
+            return _memoryGeneration[slot] != under.Id.Generation || (u.IsAway && _memoryTick[slot] >= tick - 1) ? -1 : _memoryTick[slot];
+        }
+
+        /// <summary>An enemy who has likenesses, by the id shown: the how-manieth it is of how many in sight, and nothing of who is she.</summary>
+        private Sighting AsOneOf(in Sighting seen, Unit under, World world)
+        {
+            int before = 0, all = 0;
+            for (int i = 0; i < Count; i++) if (_now[i].Role == UnitRole.Claimant && under.Whole.BodyWith(_now[i].Id)) before++;
+            for (int b = 0; b < Unit.MaxBodies; b++) if (under.Whole.BodyAt(b) is Unit other && world.CanSee(Team, other)) all++;
+            return new Sighting(in seen, under.Id, before, Math.Max(1, all));
         }
 
         /// <summary>Nobody walks farther in a tick: who does is thrown, dashes or comes out of a passage.</summary>

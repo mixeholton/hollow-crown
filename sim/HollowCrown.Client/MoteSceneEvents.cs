@@ -8,7 +8,7 @@ namespace HollowCrown.Client
     /// <summary>What throws motes about, and how many.</summary>
     public sealed partial class MoteScene
     {
-        public const int Wax = 0xE8DCC0, Bone = 0xD8CFB8, Rubble = 0xA39A86, Dust = 0x6E685C, Candle = 0xFFB454, Mending = 0xDDE8A8, Smoulder = 0x4A4650;
+        public const int Wax = 0xE8DCC0, Bone = 0xD8CFB8, Rubble = 0xA39A86, Dust = 0x6E685C, Candle = 0xFFB454, Mending = 0xDDE8A8, Smoulder = 0x4A4650, Canvas = 0xD9CDB2, Paint = 0xAE6490;
         /// <summary>Health that comes back in one frame shows from this share of the whole.</summary>
         public const float MendShare = 0.04f;
         /// <summary>A burst has at most so many, however wide.</summary>
@@ -44,7 +44,11 @@ namespace HollowCrown.Client
             {
                 ref Known k = ref _known[units.Gone(i).Index];
                 if (k.Id != units.Gone(i)) continue;
-                if (units.GoneFell(i) && !quiet && IsNear(k.Position)) Falls(in k);
+                if (units.GoneFell(i) && !quiet && IsNear(k.Position))
+                {
+                    if (k.Kind == UnitKind.Claimant) Tears(in k);
+                    else Falls(in k);
+                }
                 k = default;
             }
             for (int i = 0; i < units.Count; i++)
@@ -98,6 +102,18 @@ namespace HollowCrown.Client
             if (!claimant) return;
             // The candle goes out: what light was in him leaves upwards.
             for (int i = 0; i < 18; i++) Throw(Matter.Light, EffectLooks.AttackColour, k.Position + Way() * (0.5f * Chance()), Between(0.3f, 1.6f), Way(), 0.6f, 1f, 1.4f);
+        }
+
+        /// <summary>A likeness that is gone, where a Claimant would lie: it was canvas, and comes apart in scraps of it, from head to foot.</summary>
+        private void Tears(in Known k)
+        {
+            for (int i = 0; i < 34; i++)
+            {
+                Vec2 way = Way();
+                bool flakes = i % 3 == 0;
+                Throw(flakes ? Matter.Petal : Matter.Splinter, flakes ? Paint : Canvas, k.Position + way * (k.Radius * Chance()), k.Height * Between(0.1f, 0.95f), way, Between(0.3f, 0.8f), 0.75f, 1.3f);
+            }
+            for (int i = 0; i < 4; i++) Cloud(Dust, k.Position + Way() * (k.Radius * Chance()), Between(0.3f, 0.7f * k.Height), 0.8f, 0.8f);
         }
 
         /// <summary>Back from the dead, or a level higher: a ring of light goes up round him.</summary>

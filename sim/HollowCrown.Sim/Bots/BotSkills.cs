@@ -79,7 +79,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < seen.Count; i++)
             {
                 Sighting u = seen[i];
-                if (me.Is(u.Id) || u.Team != me.Team || u.Role != UnitRole.Claimant) continue;
+                if (me.Is(u.Id) || u.IsLikeness || u.Team != me.Team || u.Role != UnitRole.Claimant) continue;
                 float d = Vec2.DistanceSquared(me.Position, u.Position);
                 if (d <= bestDistance)
                 {
@@ -107,7 +107,7 @@ namespace HollowCrown.Sim.Bots
                 AbilityDefinition? def = ability.Definition;
                 if (def == null || !me.IsAble(slot, tick)) continue;
                 if (def.CostsHealth && me.Health - def.Cost.At(ability.Rank) < BloodKept * me.MaxHealth) continue;
-                if (IsStance(def) || !IsRipe(me, def, tick) || !me.HasHands(def.Body)) continue;
+                if (IsStance(def) || IsTrade(def) || !IsRipe(me, def, tick) || !me.HasHands(def.Body)) continue;
                 Vec2 from = me.PlaceOf(def.Body);
                 float distance = Vec2.Distance(from, target.Position);
 
@@ -192,6 +192,7 @@ namespace HollowCrown.Sim.Bots
                     CollectEffect e => e.Area.Radius,
                     ChainEffect { Area: { Shape: AreaShape.Circle } } e => e.Area.Radius,
                     DonEffect _ => PeltReach,
+                    LikenessEffect _ => FightRange,
                     QuenchEffect e => Around(e.On),
                     SpawnAreaEffect e when e.Affects != Affects.Allies => e.Radius.At(rank),
                     ArcEffect { Between: ArcEnds.Bodies } e => e.Reach.At(rank), // where exactly the line itself will say

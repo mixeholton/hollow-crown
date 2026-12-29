@@ -74,4 +74,5 @@ attack("pell", lambda rg: flung(rg, 1500, (0, 1, jingle(rg, 2)), (0, 0.4, wood(r
 attack("osmund", lambda rg: mix((0, 0.5, slash(rg, 1100, 0.16)), (0.1, 1, crack(rg))), -22.5)
 attack("ursel", lambda rg: flung(rg, 520, (0, 0.8, pan(rg, rg.uniform(560, 640), 0.14)), (0.02, 0.8, flame(rg, 0.2, 800, curve(0.2, (0, 0), (0.03, 1), (0.2, 0))))), -23)
 attack("odo", lambda rg: mix((0, 0.5, slash(rg, 620, 0.2)), (0.05, 1, sawn(rg, 0.16, 70, True)), (0.06, 0.8, thud(rg, 92, 0.18, 0.5))), -23)
+attack("sidony", lambda rg: flung(rg, 1300, (0, 0.7, cloth(rg, 0.12)), (0.01, 1, splash(rg, 0.14))), -25)
 attack("mabel", lambda rg: flung(rg, 900, (0, 0.9, flame(rg, 0.16, 1300, curve(0.16, (0, 0), (0.02, 1), (0.16, 0)))), (0, 0.7, bubbles(rg, 0.06, 300))), -24)

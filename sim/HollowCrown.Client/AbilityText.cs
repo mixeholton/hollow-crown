@@ -264,6 +264,9 @@ namespace HollowCrown.Client
                     return $"marks where {at.Who} stands. {Plain(e.Seconds, "until", " s")} later it is thrown back there, {Plain(e.Most, "throw", " m")} at most, and {All(e.OnStrike, new Place("it", false, " of it"))}";
                 case RaiseWallEffect e when e.Between:
                     return $"a felled trunk lies in the way from the one of your bodies to the other for {Plain(e.Duration, "lasts", " s")}";
+                case LikenessEffect e:
+                    return $"{(e.Count == 1 ? "a likeness of you steps" : e.Count + " likenesses of you step")} out for {Plain(e.Duration, "lasts", " s")}, as whole as you are, and your enemies cannot see which is you";
+                case TradeEffect _: return "you are your likeness nearest to where you point, and it is you: you trade places, health and all you were doing. Your enemies see nothing of it";
                 case ChangeEndsEffect _: return "your bodies change places, each at once to where the other stood";
                 case RaiseWallEffect e:
                     return $"a wall {Plain(e.Length, "wall", " m")} long stands across the way for {Plain(e.Duration, "lasts", " s")}";

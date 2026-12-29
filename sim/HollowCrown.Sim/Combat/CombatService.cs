@@ -55,6 +55,7 @@ namespace HollowCrown.Sim.Combat
                 return DamageResult.None;
             if (target.Summon.Kind == Summons.SummonKind.Doll) return Feel(source, target, type, amount, ability);
 
+            if (source is { IsLikeness: true } && ability.Length > 0) amount *= source.BlowShare; // of its blows the share is off already
             var damage = new DamageInfo { Source = source, Target = target, Type = type, Amount = amount };
 
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].BeforeMitigation(ref damage);
@@ -98,6 +99,7 @@ namespace HollowCrown.Sim.Combat
         private DamageResult Land(Unit? source, Unit target, float mitigated, DamageType type, string ability)
         {
             if (!target.IsAlive || target.Health <= 0f || target.IsInvulnerable) return DamageResult.None;
+            mitigated *= target.Frailty;
             if (source != null && source.Team != target.Team && mitigated > 0f)
             {
                 // Remembered even if a shield took it all: brains react to being attacked, not to health lost.
@@ -135,6 +137,7 @@ namespace HollowCrown.Sim.Combat
             if (source != null && source.Role == UnitRole.Claimant && source.Team != target.Team && absorbed + healthLost > 0f &&
                 (Sees == null || Sees(source.Team, target)))
                 Hits.Add(source.Whole, target, Tick, absorbed + healthLost, killed);
+            if (target.IsLikeness) return new DamageResult(mitigated, absorbed, healthLost, false); // nobody has harmed her by it
             if (source?.Team != target.Team) _tally.Harmed(source, target, absorbed + healthLost);
             if (target.Role == UnitRole.Claimant && source?.Team != target.Team && absorbed + healthLost > 0f)
                 Hurts.Add(source?.Whole, target.Whole, Tick, absorbed + healthLost, type, ability, killed);

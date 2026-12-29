@@ -51,6 +51,10 @@ namespace HollowCrown.Sim.Units
         public static UnitOrder RecallHome() => new UnitOrder(OrderType.Recall, Vec2.Zero, UnitId.None);
         public static UnitOrder CastAbility(int slot, Vec2 point, UnitId target) => new UnitOrder(OrderType.Cast, point, target, slot);
 
+        internal UnitOrder WithTarget(UnitId target) => new UnitOrder(Type, Point, target, Slot);
+        /// <summary>A walk to somewhere so far beside; anything else as it is.</summary>
+        internal UnitOrder Beside(Vec2 by) => Type == OrderType.Move || Type == OrderType.AttackMove ? new UnitOrder(Type, Point + by, Target, Slot) : this;
+
         public override string ToString() => Type switch
         {
             OrderType.Move => $"Move {Point}",

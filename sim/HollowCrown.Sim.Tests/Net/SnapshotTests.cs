@@ -95,7 +95,7 @@ public class SnapshotTests
         Assert.That(Wire.ArchetypeIndex("claimant.nobody"), Is.Zero);
         var ids = Enumerable.Range(1, Wire.ArchetypeCount - 1).Select(Wire.Archetype).ToList();
         Assert.That(ids, Is.EqualTo(ids.OrderBy(x => x, StringComparer.Ordinal).ToList()));
-        Assert.That(ids, Has.Count.EqualTo(Content.Claimants.Count + Content.Levies.Ids.Count + Content.Structures.Ids.Count + Content.Monsters.MonsterIds.Count + Content.Devices.Count + 9), "and Fen, the rat, the looking glass, the rod, the grave, the hawk, the loaf, the doll and the snare");
+        Assert.That(ids, Has.Count.EqualTo(Content.Claimants.Count + Content.Levies.Ids.Count + Content.Structures.Ids.Count + Content.Monsters.MonsterIds.Count + Content.Devices.Count + 11), "and Fen, Sidony's two likenesses, the rat, the looking glass, the rod, the grave, the hawk, the loaf, the doll and the snare");
         for (int i = 0; i < Wire.ArchetypeCount; i++)
         {
             Assert.That(again.Archetype(i), Is.EqualTo(Wire.Archetype(i)));

@@ -120,6 +120,9 @@ namespace HollowCrown.Client
             if (c.Backs > 0f)
                 return $"From behind: your attacks deal {Percent(c.Backs)} more to whoever has their back to you.";
             if (c.Blows != null) return Blows(c.Blows);
+            if (c.Bodies?.Likeness is Sim.Claimants.LikenessRule likeness)
+                return $"Likenesses: to your enemies each looks like you in everything. One deals {Percent(likeness.Blows)} of your damage and takes {N(likeness.Hurts, "0.#")} times as much, and does whatever you do; " +
+                       $"you can send it another way. It is gone when it breaks, when its time is up, when you fall, or more than {N(c.Bodies.Reach, "0.#")} m from you. Slows, burns and marks show on you alone.";
             if (c.Bodies != null)
                 return $"{(c.Bodies.Others.Length == 1 ? "Two" : "Three")} bodies: {c.Bodies.First} and {string.Join(" and ", c.Bodies.Others.Select(o => o.Name))} each go where you send them, strike by themselves with {Percent(c.Bodies.Share)} of your attack damage. " +
                        $"They never part by more than {N(c.Bodies.Reach, "0.#")} m. " +

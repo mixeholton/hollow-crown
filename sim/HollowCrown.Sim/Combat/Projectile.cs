@@ -29,6 +29,8 @@ namespace HollowCrown.Sim.Combat
         /// <summary>The ability that launched it, or "" for an auto-attack. For clients to draw it: not hashed.</summary>
         public string Ability { get; internal set; } = "";
         public UnitId Source { get; internal set; }
+        /// <summary>What the other side knew its source by when it was launched (<see cref="Unit.Guise"/>): only told, so not hashed.</summary>
+        public UnitId Guise { get; internal set; }
         public TeamId Team { get; internal set; }
         public Vec2 Position { get; internal set; }
 
@@ -93,7 +95,7 @@ namespace HollowCrown.Sim.Combat
             JustSpawned = false;
             Kind = ProjectileKind.Homing;
             Ability = "";
-            Source = UnitId.None;
+            Source = Guise = UnitId.None;
             Team = TeamId.Neutral;
             Position = Vec2.Zero;
             Speed = 0f;

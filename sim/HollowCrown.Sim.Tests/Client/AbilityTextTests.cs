@@ -218,6 +218,10 @@ public class AbilityTextTests
     [TestCase("ursel.spitting_pan", "Enemies within 3 m take 50 (50 + 40% ability power) magic damage and are pushed 2.5 m away.")]
     [TestCase("ursel.broth", "You and allies within 4 m are healed for 40 (40 + 25% ability power).")]
     [TestCase("ursel.everything_on_the_stove", "Enemies within 3.4 m of the spot take 150 (150 + 65% ability power) magic damage. All your other abilities are ready again.")]
+    [TestCase("sidony.self_portrait", "A likeness of you steps out for 7 s, as whole as you are, and your enemies cannot see which is you.")]
+    [TestCase("sidony.spatter", "The first 2 enemies it hits take 55 (55 + 60% attack damage) physical damage and are slowed by 25% for 1.5 s.")]
+    [TestCase("sidony.the_other_one", "You are your likeness nearest to where you point, and it is you: you trade places, health and all you were doing. Your enemies see nothing of it.")]
+    [TestCase("sidony.full_gallery", "Enemies within 3.2 m take 100 (100 + 60% attack damage) physical damage. 2 likenesses of you step out for 8 s, as whole as you are, and your enemies cannot see which is you.")]
     [TestCase("odo.crosscut", "Every enemy between your bodies, within 0.7 m of the line from the one to the other, is struck once: it takes 70 (70 + 70% attack damage) physical damage.")]
     [TestCase("odo.wedge", "From where Fen stands: enemies within 1.5 m of the spot take 50 (50 + 40% attack damage) physical damage and are slowed by 35% for 1.5 s.")]
     [TestCase("odo.change_ends", "Your bodies change places, each at once to where the other stood. You gain a shield of 60 (60 + 4% max health) for 2.5 s.")]
@@ -312,6 +316,7 @@ public class AbilityTextTests
     [TestCase("claimant.osmund", "Strengths: Marksman, Pursuit, Control\n\nFrom behind: your attacks deal 30% more to whoever has their back to you.")]
     [TestCase("claimant.beatrice", "Strengths: Healer, Builder\n\nFresh bread: a hurt friend, or you, who steps on a loaf of yours eats it: it is healed for 60 (60 + 35% ability power) and has +12% move speed for 1.5 s. It grows at levels 6, 11 and 16.")]
     [TestCase("claimant.gawen", "Strengths: Marksman\n\nLong shot: attacks hit 6% harder for each metre beyond 3, up to 24%.")]
+    [TestCase("claimant.sidony", "Strengths: Marksman, Trickster\n\nLikenesses: to your enemies each looks like you in everything. One deals 25% of your damage and takes 2 times as much, and does whatever you do; you can send it another way. It is gone when it breaks, when its time is up, when you fall, or more than 14 m from you. Slows, burns and marks show on you alone.")]
     [TestCase("claimant.odo", "Strengths: Fighter, Band, Control\n\nTwo bodies: Odo and Fen each go where you send them, strike by themselves with 52% of your attack damage. They never part by more than 13 m. Each has a health of its own, Odo 75% of yours and Fen 62%; if one falls, you fall. What you heal or shield yourself with goes to each.")]
     public void What_a_Claimant_can_by_nature(string id, string text) => Assert.That(StatsText.Nature(Content.Claimants.Get(id)), Is.EqualTo(text));
 }

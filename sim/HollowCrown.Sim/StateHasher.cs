@@ -68,6 +68,10 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Body);
                 WriteFloat(unit.BodyReach);
                 WriteFloat(unit.BlowShare);
+                WriteInt(unit.IsLikeness ? unit.IsAway ? 2 : 1 : 0);
+                WriteLong(unit.FadesAtTick);
+                WriteInt(unit.Guise.Index);
+                WriteInt(unit.Guise.Generation);
                 WriteInt(unit.LastAttacker.Index);
                 WriteInt(unit.LastAttacker.Generation);
                 WriteLong(unit.LastAttackedAtTick);

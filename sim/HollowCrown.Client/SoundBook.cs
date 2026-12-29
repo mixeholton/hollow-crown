@@ -25,7 +25,7 @@ namespace HollowCrown.Client
         HitLevy, HitClaimant, HitStone, HitMonster, HitBig, HurtMe,
         SwingBulwark, Step,
         DangerAimed, DangerHeart, DangerSpell,
-        FallLevy, FallMonster, FallClaimant, FallBulwark,
+        FallLevy, FallMonster, FallClaimant, FallBulwark, FallLikeness,
         Gold, Level, Learn, Ready, Buy, Sell, Drink, Recall, Home, Return, Claim,
         KillMine, KillOurs, KillTheirs, Death, Event, EventOurs, EventTheirs, Ping, PingDanger,
     }
@@ -42,7 +42,7 @@ namespace HollowCrown.Client
             ("hit.levy", 0.08f, 0.08f), ("hit.claimant", 0.06f, 0.05f), ("hit.stone", 0.08f, 0.06f), ("hit.monster", 0.08f, 0.06f), ("hit.big", 0.1f, 0.04f), ("hurt.me", 0.1f, 0.05f),
             ("swing.bulwark", 0.1f, 0.04f), ("step", 0.05f, 0.08f),
             ("danger.aimed", 1f, 0f), ("danger.heart", 0.4f, 0f), ("danger.spell", 0.25f, 0.03f),
-            ("fall.levy", 0.07f, 0.08f), ("fall.monster", 0.07f, 0.06f), ("fall.claimant", 0.1f, 0.03f), ("fall.bulwark", 0.3f, 0.02f),
+            ("fall.levy", 0.07f, 0.08f), ("fall.monster", 0.07f, 0.06f), ("fall.claimant", 0.1f, 0.03f), ("fall.bulwark", 0.3f, 0.02f), ("fall.likeness", 0.1f, 0.04f),
             ("gold", 0.04f, 0.04f), ("level", 0.2f, 0f), ("learn", 0.1f, 0.02f), ("ready", 0.2f, 0f), ("buy", 0.1f, 0.03f), ("sell", 0.1f, 0.02f), ("drink", 0.2f, 0.02f),
             ("recall", 0.3f, 0f), ("home", 0.3f, 0f), ("return", 0.3f, 0f), ("claim", 0.3f, 0f),
             ("kill.mine", 0.1f, 0f), ("kill.ours", 0.1f, 0f), ("kill.theirs", 0.1f, 0f), ("death", 0.3f, 0f), ("event", 0.3f, 0f), ("event.ours", 0.3f, 0f), ("event.theirs", 0.3f, 0f),

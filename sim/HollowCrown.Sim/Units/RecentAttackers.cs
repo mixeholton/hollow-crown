@@ -32,6 +32,8 @@ namespace HollowCrown.Sim.Units
             _when[at] = tick;
         }
 
+        internal void Rename(int index, UnitId who) => _who[index] = who;
+
         internal void Clear() => Count = 0;
     }
 }

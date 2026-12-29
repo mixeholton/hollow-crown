@@ -157,11 +157,11 @@ namespace HollowCrown.Tests
                 _world.Combat.Deal(_me, _foe, DamageType.True, 300f);
             });
             Assert.That(_numbers.Count, Is.EqualTo(2));
-            Assert.That((_numbers.Amount(0).text, _numbers.Gold(0).text, On(_numbers.Gold(0))), Is.EqualTo(("1000", "+21", true)));
-            Assert.That(At(_numbers.Gold(0)).y, Is.GreaterThan(At(_numbers.Amount(0)).y + 10f), "below");
-            Assert.That((_numbers.Amount(1).text, On(_numbers.Gold(1))), Is.EqualTo(("300", false)));
-            Assert.That(_numbers.Amount(0).style.fontSize.value.value, Is.EqualTo(HitNumbersView.Size), "a Levy's is no big hit");
-            Assert.That(_numbers.Amount(1).style.fontSize.value.value, Is.EqualTo(HitNumbersView.BigSize));
+            Assert.That((_numbers.Amount(1).text, _numbers.Gold(1).text, On(_numbers.Gold(1))), Is.EqualTo(("1000", "+21", true)), "those of one moment come by their ids");
+            Assert.That(At(_numbers.Gold(1)).y, Is.GreaterThan(At(_numbers.Amount(1)).y + 10f), "below");
+            Assert.That((_numbers.Amount(0).text, On(_numbers.Gold(0))), Is.EqualTo(("300", false)));
+            Assert.That(_numbers.Amount(1).style.fontSize.value.value, Is.EqualTo(HitNumbersView.Size), "a Levy's is no big hit");
+            Assert.That(_numbers.Amount(0).style.fontSize.value.value, Is.EqualTo(HitNumbersView.BigSize));
             Play(null, 20);
             Play(() => _world.Combat.Deal(_me, _foe, DamageType.True, 12f), 10);
             Assert.That((_numbers.Amount(0).text, _numbers.Amount(0).style.fontSize.value.value, On(_numbers.Gold(0))), Is.EqualTo(("12", (float)HitNumbersView.Size, false)), "the label used again");

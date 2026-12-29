@@ -150,6 +150,7 @@ namespace HollowCrown.Editor
             CastShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             WallShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             SawShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
+            LikenessShot.Draw(content, camera, view.Materials, (width, height, name, over) => Shot(camera, width, height, name, over));
             PracticeShot.Draw(content, camera, view.Materials, (name, over) => Shot(camera, 1920, 1080, name, over));
             MoteShot.Draw(content, camera, view.Materials, (width, height, name) => Shot(camera, width, height, name));
             PlayerCamera.Look(camera, new Vec2(110f, 64f));
@@ -173,6 +174,9 @@ namespace HollowCrown.Editor
 
         /// <summary>The Sawyers alone (tools/unity.sh shot saw).</summary>
         public static void ShotSaw() => Alone((content, camera, materials) => SawShot.Draw(content, camera, materials, (width, height, name) => Shot(camera, width, height, name)));
+
+        /// <summary>The Court Painter and her likenesses alone (tools/unity.sh shot likeness).</summary>
+        public static void ShotLikeness() => Alone((content, camera, materials) => LikenessShot.Draw(content, camera, materials, (width, height, name, over) => Shot(camera, width, height, name, over)));
 
         /// <summary>A practice match alone (tools/unity.sh shot practice).</summary>
         public static void ShotPractice() => Alone((content, camera, materials) => PracticeShot.Draw(content, camera, materials, (name, over) => Shot(camera, 1920, 1080, name, over)));

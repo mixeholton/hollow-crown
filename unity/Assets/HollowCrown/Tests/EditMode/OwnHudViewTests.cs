@@ -614,6 +614,34 @@ namespace HollowCrown.Tests
             Assert.That(() => _view.Apply(_hud), Is.Not.AllocatingGCMemory());
         }
 
+        /// <summary>Sidony's row is there only while a likeness is: the names of those that are, and herself.</summary>
+        [TestCase(1920, 1080)]
+        [TestCase(1024, 768)]
+        public void The_row_comes_and_goes_with_the_likenesses(int width, int height)
+        {
+            Size(width, height);
+            As("claimant.sidony");
+            Show();
+            BodiesRow row = _view.Bodies;
+            Assert.That(Displayed(row.Root), Is.False, "nobody but her");
+            Likenesses.Call(_session.World, _me, 1, 600);
+            Show();
+            RuntimePanels.Layout();
+            Assert.That((Displayed(row.Root), row.Body(0).text, row.Body(1).text, Displayed(row.Body(2))), Is.EqualTo((true, "Sidony", "her likeness", false)));
+            Likenesses.Call(_session.World, _me, 1, 600);
+            Show();
+            RuntimePanels.Layout();
+            Assert.That((Displayed(row.Body(2)), row.Body(2).text), Is.EqualTo((true, "her second likeness")));
+            Rect panel = _view.Panel.worldBound, box = row.Root.worldBound;
+            Assert.That(box.xMin >= panel.xMin && box.xMax <= panel.xMax, Is.True, $"{box} in {panel}");
+            Assert.That(Displayed(_view.Healths[1].Root), Is.False, "one health in the panel: her own");
+            foreach (int body in new[] { 1, 2 }) _session.World.Combat.Deal(null, _me.BodyAt(body)!, HollowCrown.Sim.Combat.DamageType.True, 1e6f);
+            _session.Match.Step();
+            Show();
+            Assert.That(Displayed(row.Root), Is.False);
+            Assert.That(() => _view.Apply(_hud), Is.Not.AllocatingGCMemory());
+        }
+
         [Test]
         public void A_frame_without_news_allocates_nothing()
         {

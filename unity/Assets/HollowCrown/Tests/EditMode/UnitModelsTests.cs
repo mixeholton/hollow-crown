@@ -162,7 +162,7 @@ namespace HollowCrown.Tests
             for (int i = 0; i < content.Claimants.Count; i++)
             {
                 all.Add(content.Claimants[i].Id);
-                if (content.Claimants[i].Bodies != null) foreach (HollowCrown.Sim.Claimants.BodyDefinition other in content.Claimants[i].Bodies!.Others) all.Add(other.Id);
+                if (content.Claimants[i].Bodies is { Likeness: null }) foreach (HollowCrown.Sim.Claimants.BodyDefinition other in content.Claimants[i].Bodies!.Others) all.Add(other.Id);
             }
             Assert.That(Ids, Is.EquivalentTo(all), "each of its bodies too");
         }

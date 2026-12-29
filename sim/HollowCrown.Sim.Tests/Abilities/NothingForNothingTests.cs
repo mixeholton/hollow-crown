@@ -121,7 +121,7 @@ public class NothingForNothingTests
     public void These_need_something_there_and_no_others()
     {
         var found = Enumerable.Range(0, Content.Claimants.Count).SelectMany(i => Content.Claimants[i].Abilities).Where(a => a.Need != null).Select(a => a.Id);
-        Assert.That(found, Is.EquivalentTo(new[] { "wren.vow", "wilmot.up_again" }));
+        Assert.That(found, Is.EquivalentTo(new[] { "wren.vow", "wilmot.up_again", "sidony.the_other_one" }));
         for (int i = 0; i < Content.Spells.Count; i++) Assert.That(Content.Spells[i].Need, Is.Null);
     }
 

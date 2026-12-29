@@ -19,6 +19,7 @@ namespace HollowCrown.Net
         private readonly Lane[] _lanes;
         private readonly int[] _growsMost, _lasts;
         private readonly int[] _body, _first, _bodies;
+        private readonly bool[] _likenesses;
         private readonly Sim.Spells.SpellCatalogue _spells;
 
         public WireContent(GameContent content)
@@ -36,6 +37,7 @@ namespace HollowCrown.Net
             for (int i = 0; i < content.Devices.Count; i++) ids.Add(content.Devices[i].Id);
             ids.AddRange(Sim.Summons.SummonKinds.Ids);
             (_archetypes, _archetypeIndex) = Number(ids, "archetype");
+            _likenesses = new bool[_archetypes.Length];
             (_body, _first, _bodies) = (new int[_archetypes.Length], new int[_archetypes.Length], new int[_archetypes.Length]);
             NumberBodies(content);
             (_abilities, _abilityIndex) = Number(new List<string>(content.Abilities.Ids), "ability");
@@ -62,9 +64,11 @@ namespace HollowCrown.Net
                 if (bodies == null) continue;
                 int first = _archetypeIndex[content.Claimants[i].Id];
                 _bodies[first] = bodies.Others.Length + 1;
+                _likenesses[first] = bodies.Likeness != null;
                 for (int b = 0; b < bodies.Others.Length; b++)
                 {
                     int other = _archetypeIndex[bodies.Others[b].Id];
+                    _likenesses[other] = _likenesses[first];
                     (_body[other], _first[other], _bodies[other]) = (b + 1, first, bodies.Others.Length + 1);
                 }
             }
@@ -76,6 +80,8 @@ namespace HollowCrown.Net
         public int FirstBody(int archetype) => _first[archetype];
         /// <summary>How many bodies they are.</summary>
         public int BodyCount(int archetype) => _bodies[archetype];
+        /// <summary>Whether the others are only likenesses of the first (<see cref="Likenesses"/>), which its enemies are told as the first.</summary>
+        public bool HasLikenesses(int archetype) => _likenesses[archetype];
 
         public ulong Fingerprint { get; }
 

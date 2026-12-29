@@ -21,6 +21,7 @@ namespace HollowCrown.Sim.Units
                 if (!unit.IsDead) continue;
                 if (unit.IsOther)
                 {
+                    if (!unit.DeathProcessed && unit.IsLikeness) world.Fallen.Add(world, unit);
                     if (!unit.DeathProcessed) unit.ClearCombatState();
                     unit.DeathProcessed = true; // the first body dies and rises for all of them
                     continue;
@@ -57,6 +58,7 @@ namespace HollowCrown.Sim.Units
             for (int b = 1; b < unit.BodyCount; b++)
             {
                 Unit other = unit.BodyAt(b)!;
+                if (other.IsLikeness) continue;
                 other.DeathProcessed = false;
                 BodySystem.Bring(other);
             }

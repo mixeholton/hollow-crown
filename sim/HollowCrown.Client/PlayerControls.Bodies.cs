@@ -13,6 +13,7 @@ namespace HollowCrown.Client
     public sealed partial class PlayerControls
     {
         private float _share = 1f;
+        private readonly bool[] _there = { true, true, true };
 
         /// <summary>1 for nearly everybody.</summary>
         public int BodyCount { get; private set; } = 1;
@@ -21,13 +22,35 @@ namespace HollowCrown.Client
         public int Led { get; private set; }
 
         /// <summary>Whether an order now is for this body (0 the first); never for whoever has only one.</summary>
-        public bool Leads(int body) => BodyCount > 1 && body < BodyCount && (Led == 0 || Led == body + 1);
+        public bool Leads(int body) => IsSplit && body < BodyCount && _there[body] && (Led == 0 || Led == body + 1);
 
-        /// <summary>From all to the second alone, for the first is where the eye is; then on, from body to body.</summary>
+        /// <summary>Whether there is more than one to lead: with likenesses, only while one of them is there.</summary>
+        public bool IsSplit
+        {
+            get
+            {
+                for (int b = 1; b < BodyCount; b++) if (_there[b]) return true;
+                return false;
+            }
+        }
+
+        /// <summary>From all to the second alone, for the first is where the eye is; then on, from body to body, past those that are not there.</summary>
         public void LeadOther()
         {
-            if (BodyCount > 1) Led = Led == 0 ? 2 : Led % BodyCount + 1;
+            if (!IsSplit) return;
+            int next = Led == 0 ? 1 : Led;
+            do next = next % BodyCount + 1; while (!_there[next - 1]);
+            Led = next;
         }
+
+        /// <summary>Which are there; a likeness that is gone while it was led leaves the clicks to all.</summary>
+        private void Look(UnitScene scene)
+        {
+            for (int b = 1; b < _there.Length; b++) _there[b] = !_comeAndGo || OtherBodies.Find(scene, Me, b) >= 0;
+            if (Led > 1 && !_there[Led - 1]) Led = 0;
+        }
+
+        private bool _comeAndGo;
 
         public void LeadAll() => Led = 0;
 
@@ -54,6 +77,7 @@ namespace HollowCrown.Client
         private void Count(ClaimantDefinition? who)
         {
             BodyCount = who?.Bodies == null ? 1 : who.Bodies.Others.Length + 1;
+            _comeAndGo = who?.Bodies?.Likeness != null;
             _share = who?.Bodies?.Share ?? 1f;
             if (BodyCount == 1) Led = 0;
         }

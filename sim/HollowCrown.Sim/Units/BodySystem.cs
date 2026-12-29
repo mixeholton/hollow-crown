@@ -4,7 +4,8 @@ namespace HollowCrown.Sim.Units
 {
     /// <summary>
     /// Keeps a Claimant's other bodies by the first (<see cref="Unit.BodyReach"/>): one that is further off than it may be comes
-    /// back whatever it was told, and one left behind by a recall, a passage or the like is there with it at once.
+    /// back whatever it was told, and one left behind by a recall, a passage or the like is there with it at once. A likeness left
+    /// behind is gone, as it is when its time is up.
     /// </summary>
     public sealed class BodySystem : ISimSystem
     {
@@ -24,10 +25,16 @@ namespace HollowCrown.Sim.Units
             {
                 if (!unit.IsOther || unit.IsDead) continue;
                 Unit first = unit.Whole;
+                if (unit.IsLikeness && world.Tick >= unit.FadesAtTick)
+                {
+                    unit.Vanish();
+                    continue;
+                }
                 Vec2 out_ = unit.Position - first.Position;
                 float reach = first.BodyReach, away = out_.Length;
                 if (away <= reach) continue;
-                if (away > LeftBehind * reach) Bring(unit);
+                if (away > LeftBehind * reach && unit.IsLikeness) unit.Vanish();
+                else if (away > LeftBehind * reach) Bring(unit);
                 else if (!unit.Casting.IsActive) unit.Order = UnitOrder.MoveTo(first.Position + out_ * (Back * reach / away));
             }
         }

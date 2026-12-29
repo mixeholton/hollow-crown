@@ -1,7 +1,10 @@
+using System.Linq;
 using HollowCrown.Sim.Bots;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Bots;
+using HollowCrown.Sim.Tests.Setup;
 
 namespace HollowCrown.Sim.Tests.Net;
 
@@ -13,9 +16,16 @@ internal sealed class LiveMatch
 {
     private readonly BotDriver _driver;
 
-    public LiveMatch(ulong seed = 4)
+    /// <param name="carry">Who is the carry of both sides; as drawn without one.</param>
+    public LiveMatch(ulong seed = 4, string? carry = null)
     {
-        var (session, bots) = BotMatchTests.Seat(5, seed, BotMatchTests.Utility);
+        MatchConfig config = Lineups.Draw(5, seed);
+        for (int i = 0; carry != null && i < 5; i++)
+        {
+            if (MatchFactoryTests.Content().Claimants.Get(config.Team1[i]).Role == ClaimantRole.Carry) config.Team1 = config.Team1.Select((id, k) => k == i ? carry : id).ToArray();
+            if (MatchFactoryTests.Content().Claimants.Get(config.Team2[i]).Role == ClaimantRole.Carry) config.Team2 = config.Team2.Select((id, k) => k == i ? carry : id).ToArray();
+        }
+        var (session, bots) = BotMatchTests.Seat(config, BotMatchTests.Utility);
         Session = session;
         _driver = new BotDriver(session.World, bots);
     }

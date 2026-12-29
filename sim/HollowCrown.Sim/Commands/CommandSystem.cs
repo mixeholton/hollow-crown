@@ -68,6 +68,7 @@ namespace HollowCrown.Sim.Commands
 
                 case CommandType.Attack:
                     if (!world.Units.TryGet(command.Target, out Unit? target)) return false;
+                    target = target.AsMeantBy(unit.Team);
                     if (target == unit || (target.Team == unit.Team && !Economy.Denying.May(unit, target)) || target.IsDead || target.Hidden.IsActive) return false;
                     if (!world.CanSee(unit.Team, target)) return false; // no clicking into the fog
                     return GiveBodies(unit, command.Body, UnitOrder.AttackUnit(target.Id));
@@ -78,7 +79,8 @@ namespace HollowCrown.Sim.Commands
                     if (!AbilitySlots.IsValidSlot(command.Slot) || !command.Point.IsFinite) return false;
                     Abilities.AbilityDefinition? ability = unit.Abilities[command.Slot].Definition;
                     if (ability == null || unit.BodyAt(ability.Body) is not Unit caster) return false;
-                    caster.HeldCast = new HeldCast(UnitOrder.CastAbility(command.Slot, command.Point, command.Target), world.Tick + HeldCast.WaitTicks);
+                    UnitId at = world.Units.TryGet(command.Target, out Unit? aimed) ? aimed.AsMeantBy(unit.Team).Id : command.Target;
+                    caster.HeldCast = new HeldCast(UnitOrder.CastAbility(command.Slot, command.Point, at), world.Tick + HeldCast.WaitTicks);
                     return true;
                 case CommandType.Claim:
                     if (unit.Role != UnitRole.Claimant || world.Crown == null || world.Crown.Status != Objectives.CrownStatus.OnGround) return false;
@@ -110,6 +112,7 @@ namespace HollowCrown.Sim.Commands
             {
                 if (body != 0 && body != b + 1) continue;
                 Unit one = unit.BodyAt(b)!;
+                if (one.IsAway) continue;
                 if (order.Type == OrderType.None) one.StopOrders();
                 else if (b == 0 || body != 0 || order.Type == OrderType.Attack) one.Give(order);
                 else one.Give(order.Type == OrderType.Move ? UnitOrder.MoveTo(order.Point + Side(unit, one)) : UnitOrder.AttackMoveTo(order.Point + Side(unit, one)));

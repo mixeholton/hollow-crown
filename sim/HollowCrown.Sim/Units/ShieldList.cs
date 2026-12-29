@@ -101,5 +101,13 @@ namespace HollowCrown.Sim.Units
         }
 
         internal void Clear() => Count = 0;
+
+        internal void CopyFrom(ShieldList other)
+        {
+            Count = other.Count;
+            System.Array.Copy(other._sources, _sources, Count);
+            System.Array.Copy(other._amounts, _amounts, Count);
+            System.Array.Copy(other._expiresAt, _expiresAt, Count);
+        }
     }
 }

@@ -360,12 +360,13 @@ namespace HollowCrown.Net
             Result = world.Result;
             Count = 0;
             PrivateCount = 0;
-            foreach (Unit u in world.Units)
+            foreach (Unit slot in world.Units)
             {
-                if (u.Team != team && !world.CanSee(team, u)) continue;
+                Unit u = slot.AsMeantBy(team); // in the order of the ids it is told
+                if (!world.CanSee(team, u)) continue;
                 ref UnitView v = ref _units[Count];
-                v.Id = u.Id;
-                v.Archetype = content.ArchetypeIndex(u.Archetype);
+                v.Id = slot.Id;
+                v.Archetype = content.ArchetypeIndex(u.LooksLike(team));
                 v.Team = u.Team;
                 v.Role = u.Role;
                 v.Position = Quantize.Point(u.Position);
@@ -397,9 +398,9 @@ namespace HollowCrown.Net
                     p.RespawnTicks = u.IsDead ? (int)Math.Min(int.MaxValue, Math.Max(0, u.RespawnAtTick - tick)) : 0;
                     for (int a = 0; a < AbilitySlots.Count; a++)
                     {
-                        AbilitySlot slot = u.Abilities[a];
-                        p.Ranks[a] = Math.Min(MaxRank, slot.Rank);
-                        p.CooldownTicks[a] = (int)Math.Min(int.MaxValue, Math.Max(0, slot.ReadyAtTick - tick));
+                        AbilitySlot ability = u.Abilities[a];
+                        p.Ranks[a] = Math.Min(MaxRank, ability.Rank);
+                        p.CooldownTicks[a] = (int)Math.Min(int.MaxValue, Math.Max(0, ability.ReadyAtTick - tick));
                     }
                     p.Calling = u.Calling;
                     for (int s = 0; s < p.Spells.Length; s++) p.Spells[s] = content.SpellIndex(u.Abilities[SpellCatalogue.FirstSlot + s].Definition);
@@ -415,7 +416,7 @@ namespace HollowCrown.Net
                     p.Draught = p.DraughtTicks == 0 ? 0 : u.Regalia.Draught!.Index + 1;
                     p.Order = u.Order.Type;
                     p.OrderSlot = u.Order.Slot; // 0 for any order but a cast
-                    p.OrderTarget = u.Order.Target;
+                    p.OrderTarget = u.OrderAsTold.Target;
                     p.OrderPoint = Quantize.Point(u.Order.Point);
                     p.HitTicksAgo = u.LastAttackedAtTick > 0 ? (int)Math.Min(int.MaxValue, Math.Max(0, tick - u.LastAttackedAtTick)) : -1;
                     p.MoveSpeedMm = SpeedMm(u.MoveSpeed(tick));
@@ -457,7 +458,7 @@ namespace HollowCrown.Net
                 CrownSeen = seen;
                 if (seen)
                 {
-                    CrownCarrier = crown.Carrier;
+                    CrownCarrier = wearer!.IdFor(team);
                     CrownPosition = Quantize.Point(crown.Position);
                 }
             }
@@ -469,7 +470,7 @@ namespace HollowCrown.Net
             for (int i = 0; i < PrivateCount; i++) _private[i].AimedAtBy = UnitId.None;
             foreach (Unit u in world.Units)
             {
-                if (u.Brain.Kind != BrainKind.Bulwark || u.IsDead || u.Team == team || u.Order.Type != OrderType.Attack || !world.Units.TryGet(u.Order.Target, out Unit? aimed)) continue;
+                if (u.Brain.Kind != BrainKind.Bulwark || u.IsDead || u.Team == team || u.Order.Type != OrderType.Attack || !world.Units.TryGet(u.Order.Target, out Unit? aimed) || aimed.IsLikeness) continue;
                 for (int i = 0; i < PrivateCount; i++)
                 {
                     ClaimantPrivate p = _private[i];
@@ -492,7 +493,7 @@ namespace HollowCrown.Net
                 v.Team = p.Team;
                 v.Ability = content.AbilityIndex(p.Ability);
                 v.Rank = Math.Max(0, Math.Min(MaxAbilityRank, p.Rank));
-                v.Source = Shown(world, team, p.Source);
+                v.Source = Shown(world, team, p.Team, p.Source, p.Guise);
                 v.Position = Quantize.Point(p.Position);
                 v.Heading = p.Kind == ProjectileKind.Line ? Quantize.ToAngle(p.Direction) : 0;
                 v.Target = p.Kind == ProjectileKind.Homing ? Shown(world, team, p.Target) : UnitId.None;
@@ -527,7 +528,7 @@ namespace HollowCrown.Net
                 v.Team = a.Team;
                 v.Ability = content.AbilityIndex(a.Ability);
                 v.Rank = Math.Max(0, Math.Min(MaxAbilityRank, a.Rank));
-                v.Source = Shown(world, team, a.Source);
+                v.Source = Shown(world, team, a.Team, a.Source, a.Guise);
                 v.Center = Quantize.Point(a.Center);
                 v.RadiusCm = (int)Math.Min(int.MaxValue, Math.Ceiling(a.Radius * Quantize.CoordinateScale));
                 v.TicksLeft = (int)Math.Min(int.MaxValue, Math.Max(0, a.EndTick - tick));
@@ -583,6 +584,7 @@ namespace HollowCrown.Net
                 v.Amount = Quantize.ToWhole(h.Amount); // rounded up: never a hit for nothing
                 v.Killed = h.Killed;
                 v.Gold = h.Gold;
+                for (int k = StrikeCount - 1; k > 0 && Before(in _strikes[k], in _strikes[k - 1]); k--) (_strikes[k], _strikes[k - 1]) = (_strikes[k - 1], _strikes[k]);
             }
         }
 
@@ -605,11 +607,19 @@ namespace HollowCrown.Net
                 v.Team = c.Team;
                 v.Ability = ability;
                 v.Rank = c.Rank;
-                v.Source = Shown(world, team, c.Caster);
-                v.Target = Shown(world, team, c.Target);
+                v.Source = Shown(world, team, c.Team, c.Caster, c.CasterGuise);
+                v.Target = world.Units.TryGet(c.Target, out Unit? target) ? Shown(world, team, target.Team, c.Target, c.TargetGuise) : UnitId.None;
                 v.At = Quantize.Point(c.At);
+                for (int k = CastCount - 1; k > 0 && Before(in _casts[k], in _casts[k - 1]); k--) (_casts[k], _casts[k - 1]) = (_casts[k - 1], _casts[k]);
             }
         }
+
+        /// <summary>
+        /// What one with likenesses does or suffers in one tick with all of them stands in the logs in the order of her bodies, she
+        /// before them. It is told in the order of the ids it is told by.
+        /// </summary>
+        private static bool Before(in StrikeView a, in StrikeView b) => a.Tick == b.Tick && a.Source == b.Source && a.Target.Index < b.Target.Index;
+        private static bool Before(in CastView a, in CastView b) => a.Tick == b.Tick && a.Team == b.Team && a.Ability == b.Ability && a.Source.Index < b.Source.Index;
 
         /// <summary>
         /// Whether a cast is told to <paramref name="team"/>. Its own always. The enemy's: on ground this team sees, whoever
@@ -620,13 +630,15 @@ namespace HollowCrown.Net
         {
             long since = tick - c.BeganAtTick - Math.Min(MaxActWindup, c.WindupTicks);
             if (since >= CastTicks) return false;
-            bool known = world.Units.TryGet(c.Caster, out Unit? caster);
+            if (c.Team != team && c.Ability.Secret) return false;
+            bool known = world.Units.TryGet(c.Team == team ? c.Caster : c.CasterGuise, out Unit? caster);
+            caster = caster?.AsMeantBy(team);
             // Called off: it has not gone off, and nobody is casting it.
             if (!c.WentOff && (c.Dropped || !known || caster!.IsDead || !caster.Casting.IsActive)) return false;
             if (c.Team == team) return true;
             if (c.Ability.Targeting.Type == TargetingType.Point && SeesPoint(world, team, c.At)) return true;
             if (c.Target.IsNone) return known && world.CanSee(team, caster!);
-            return world.Units.TryGet(c.Target, out Unit? target) && (target.Team == team || known && world.CanSee(team, caster!) && world.CanSee(team, target));
+            return world.Units.TryGet(c.TargetGuise, out Unit? target) && ((target = target.AsMeantBy(team)).Team == team || known && world.CanSee(team, caster!) && world.CanSee(team, target));
         }
 
         /// <summary>Whether a team sees the line anywhere: looked at every quarter of it, two metres at most.</summary>
@@ -641,7 +653,17 @@ namespace HollowCrown.Net
 
         /// <summary><paramref name="id"/> if that unit is alive and <paramref name="team"/> can see it, else none.</summary>
         private static UnitId Shown(World world, TeamId team, UnitId id) =>
-            world.Units.TryGet(id, out Unit? u) && world.CanSee(team, u) ? id : UnitId.None;
+            world.Units.TryGet(id, out Unit? u) && world.CanSee(team, u) ? u.IdFor(team) : UnitId.None;
+
+        /// <summary>
+        /// The same of what is over already: an enemy is still called what this team knew it by then, for told by its new name
+        /// it would show who had worn the old one (<see cref="Unit.Guise"/>).
+        /// </summary>
+        private static UnitId Shown(World world, TeamId team, TeamId its, UnitId id, UnitId guise)
+        {
+            if (its == team) return Shown(world, team, id);
+            return world.Units.TryGet(guise, out Unit? u) && world.CanSee(team, u.AsMeantBy(team)) ? guise : UnitId.None;
+        }
 
         /// <summary>Encodes the whole snapshot; false if it did not fit the writer's buffer.</summary>
         public bool Write(BitWriter w)

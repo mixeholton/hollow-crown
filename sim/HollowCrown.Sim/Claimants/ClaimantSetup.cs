@@ -67,9 +67,10 @@ namespace HollowCrown.Sim.Claimants
                 other.Archetype = bodies.Others[b].Id;
                 other.AutoAttack.ProjectileSpeed = definition.ProjectileSpeed;
                 other.SightRange = definition.Sight;
-                other.ShareBlows(bodies.Share, 0f);
+                other.ShareBlows(bodies.Likeness?.Blows ?? bodies.Share, 0f);
                 if (bodies.Apart) other.OwnHealth(bodies.Others[b].Health);
                 BodySystem.Bring(other);
+                if (bodies.Likeness != null) other.BeLikeness(bodies.Likeness.Hurts);
             }
             first.RestoreFullHealth();
         }

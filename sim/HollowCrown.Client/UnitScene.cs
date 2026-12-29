@@ -101,7 +101,7 @@ namespace HollowCrown.Client
                 if (wire.Body(i) > 0)
                 {
                     BodyDefinition body = of!.Bodies!.Others[wire.Body(i) - 1];
-                    _looks[i] = new UnitLook(UnitKind.Claimant, body.Radius, id, of.Sight, size: body.Size);
+                    _looks[i] = new UnitLook(UnitKind.Claimant, body.Radius, of.Bodies.Likeness != null ? of.Id : id, of.Sight, size: body.Size); // a likeness is drawn as she is
                 }
                 else if (claimants.TryGetValue(id, out ClaimantDefinition? claimant)) _looks[i] = new UnitLook(UnitKind.Claimant, claimant!.Radius, id, claimant.Sight, size: claimant.Size);
                 else if (levies.Contains(id)) _looks[i] = LevyLook(content.Levies.Get(id));
@@ -190,6 +190,7 @@ namespace HollowCrown.Client
         private readonly UnitId[] _gone = new UnitId[2 * Snapshot.MaxUnits];
         private readonly bool[] _fell = new bool[2 * Snapshot.MaxUnits];
         private bool _anew;
+        private uint _drawnFrom; // the tick of the snapshot the last update drew
 
         public UnitScene(UnitLooks looks)
         {
@@ -310,7 +311,8 @@ namespace HollowCrown.Client
                     _shown[slot] = UnitId.None;
                 }
             }
-            for (int i = 0; i < GoneCount; i++) _fell[i] = from != null && from.Fell(_gone[i]);
+            for (int i = 0; i < GoneCount; i++) _fell[i] = from != null && from.Fell(_gone[i], _drawnFrom);
+            _drawnFrom = from?.Tick ?? 0;
         }
 
         /// <summary>Whose the other bodies are: the wire does not say, but the first was set up just before them.</summary>

@@ -241,6 +241,8 @@ public class CastSceneTests
         if (a.Body > 0) caster.Position = Rig.Home + new Vec2(0f, 1.2f); // set down in the middle of the map without it
         Vec2 home = caster.Position;
         if (ability == "wilmot.up_again") foreach (IEffect dig in Content.Abilities.Get("wilmot.dig").Effects) dig.Apply(new EffectContext(rig.World, rig.Me, 1, Rig.Home + new Vec2(3f, 1f), null));
+        if (a.Need is TradeEffect) foreach (IEffect paint in Content.Abilities.Get("sidony.self_portrait").Effects) paint.Apply(new EffectContext(rig.World, rig.Me, 1, Rig.Home, null));
+        if (a.Need is TradeEffect) home = caster.Position;
         if (a.Targeting.Type == TargetingType.Unit)
             rig.Cast(slot, ability == "kesh.turncloak" ? rig.Levy : a.Targeting.Filter == TargetFilter.Ally || a.Targeting.Filter == TargetFilter.Companion ? rig.Mate : rig.Foe);
         else rig.Cast(slot, ground: Rig.Home + new Vec2(3f, 1f));
@@ -250,6 +252,11 @@ public class CastSceneTests
         foreach (bool mine in new[] { true, false })
         {
             Snapshot s = rig.Newest(mine);
+            if (a.Secret && !mine)
+            {
+                Assert.That(s.CastCount, Is.Zero, "nobody else hears of it");
+                continue;
+            }
             CastView v = Enumerable.Range(0, s.CastCount).Select(i => s.Cast(i)).Single();
             Assert.That((v.Tick, v.Windup, v.Team, Wire.Ability(v.Ability), v.Rank, v.Source), Is.EqualTo(((uint)began, (int)windup, TeamId.Team1, ability, 1, caster.Id)));
             Assert.That(Vec2.Distance(v.At, a.Targeting.Type switch

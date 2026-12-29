@@ -67,7 +67,11 @@ namespace HollowCrown.Sim.Abilities
             for (int i = 0; i < targets.Count; i++)
             {
                 bool told = false;
-                for (int j = 0; j < kept && !told; j++) told = targets[j].Whole == targets[i].Whole && !(health && targets[i].HasOwnHealth);
+                for (int j = 0; j < kept && !told; j++)
+                {
+                    told = targets[j].Whole == targets[i].Whole && !(health && targets[i].HasOwnHealth);
+                    if (told && targets[j].IsLikeness) targets[j] = targets[i]; // her rather than what only looks like her
+                }
                 if (!told) targets[kept++] = targets[i];
             }
             targets.RemoveRange(kept, targets.Count - kept);
@@ -80,7 +84,7 @@ namespace HollowCrown.Sim.Abilities
             Once(results, health: true);
             if (area.Shape != AreaShape.None || !ctx.Caster.HasOwnHealth || results.Count != 1 || results[0] != ctx.Caster) return;
             for (int b = 0; b < Unit.MaxBodies; b++)
-                if (ctx.Caster.BodyAt(b) is Unit body && body != ctx.Caster) results.Add(body);
+                if (ctx.Caster.BodyAt(b) is Unit body && body != ctx.Caster && !body.IsAway) results.Add(body);
         }
 
         public static void Collect(in EffectContext ctx, in Area area, Affects affects, List<Unit> results)

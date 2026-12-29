@@ -118,6 +118,7 @@ namespace HollowCrown.Client
             ["claimant.osmund"] = Made(2.05f, idle: 3f, run: 18f / 30f, q: 26, qBlow: 6, w: 24, e: 21, r: 41, rBlow: 12),
             ["claimant.ursel"] = Made(2f, idle: 3f, run: 20f / 30f, q: 25, qBlow: 6, w: 26, wBlow: 5, e: 24, r: 39, rBlow: 11),
             ["claimant.odo"] = Made(2f, idle: 3.2f, run: 21f / 30f, q: 26, qBlow: 6, w: 24, wBlow: 6, e: 24, r: 42, rBlow: 15),
+            ["claimant.sidony"] = Made(2f, idle: 2.8f, run: 17f / 30f, q: 24, w: 24, wBlow: 6, e: 20, r: 40, rBlow: 9),
             ["body.fen"] = Made(1.95f, idle: 2.4f, run: 16f / 30f, q: 26, qBlow: 6, w: 27, wBlow: 6, e: 24, r: 42, rBlow: 15),
             ["claimant.mabel"] = Made(1.8f, idle: 3f, run: 17f / 30f, q: 25, qBlow: 5, w: 26, e: 24, eBlow: 6, r: 39, rBlow: 8),
         };

@@ -23,7 +23,7 @@ namespace HollowCrown.Sim.Units
         public bool IsAlive { get; private set; }
 
         /// <summary>Killed and not yet respawned. Dead units cannot act and cannot be targeted.</summary>
-        public bool IsDead { get => _whole._isDead; internal set => _whole._isDead = value; }
+        public bool IsDead { get => _whole._isDead || _isAway; internal set => _whole._isDead = value; }
 
         /// <summary>Who dealt the killing blow (None for no one); kept until respawn.</summary>
         public UnitId Killer { get => _whole._killer; internal set => _whole._killer = value; }
@@ -303,7 +303,7 @@ namespace HollowCrown.Sim.Units
         public ShieldList Shields => Flesh._shields;
 
         /// <summary>Auto-attack wind-up and cooldown.</summary>
-        public AutoAttack AutoAttack { get; } = new AutoAttack();
+        public AutoAttack AutoAttack { get; private set; } = new AutoAttack();
 
         /// <summary>Mana or energy for ability costs; between 0 and the MaxResource stat.</summary>
         public float Resource { get => _whole._resource; internal set => _whole._resource = value; }
@@ -312,16 +312,16 @@ namespace HollowCrown.Sim.Units
         public AbilitySlots Abilities => _whole._abilities;
 
         /// <summary>Ability wind-up in progress, if any.</summary>
-        public CastState Casting { get; } = new CastState();
+        public CastState Casting { get; private set; } = new CastState();
 
         /// <summary>Crowd control and timed conditions; see <see cref="StatusKind"/>.</summary>
         public StatusList Statuses { get; } = new StatusList();
 
         /// <summary>Dash or knockback in progress, if any.</summary>
-        public Displacement Displacement { get; } = new Displacement();
+        public Displacement Displacement { get; private set; } = new Displacement();
 
         /// <summary>The route being walked when the map has navigation; see <see cref="UnitPath"/>.</summary>
-        public UnitPath Path { get; } = new UnitPath();
+        public UnitPath Path { get; private set; } = new UnitPath();
 
         /// <summary>What the unit is currently trying to do.</summary>
         public UnitOrder Order { get; set; }
@@ -630,11 +630,12 @@ namespace HollowCrown.Sim.Units
 
         /// <summary>
         /// Adds timed stat modifiers: <paramref name="modifier"/> (its source names the application) until
-        /// <paramref name="durationTicks"/> from now. Returns false if either list is full; then nothing is added.
+        /// <paramref name="durationTicks"/> from now. Returns false if either list is full; then nothing is added. Nor is it
+        /// to a likeness, whose stats are its original's: nothing would show there that did not happen to her.
         /// </summary>
         public bool AddTimedModifier(in StatModifier modifier, UnitId caster, long nowTick, long durationTicks)
         {
-            if (durationTicks <= 0 || Statuses.Count == StatusList.Capacity) return false;
+            if (IsLikeness || durationTicks <= 0 || Statuses.Count == StatusList.Capacity) return false;
             if (!Stats.AddModifier(modifier)) return false;
             Statuses.Add(StatusKind.StatModifier, modifier.Source, caster, nowTick, durationTicks);
             ClampHealth(); // a max-health or max-resource debuff takes effect at once

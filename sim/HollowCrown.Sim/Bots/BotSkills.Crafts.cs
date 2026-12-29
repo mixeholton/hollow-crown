@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Summons;
 using HollowCrown.Sim.Units;
@@ -142,7 +143,30 @@ namespace HollowCrown.Sim.Bots
         private const float WorthChanging = 0.6f;
 
         private static bool WantsOut(BotSelf me, long tick) =>
-            HealthShare(me) < WorthChanging && me.LastAttackedAtTick > 0 && tick - me.LastAttackedAtTick <= SimInfo.TicksPerSecond;
+            HealthShare(me) < WorthChanging && WasStruck(me, tick);
+
+        private static bool WasStruck(BotSelf me, long tick) => me.LastAttackedAtTick > 0 && tick - me.LastAttackedAtTick <= SimInfo.TicksPerSecond;
+
+        /// <summary>
+        /// With less of her health than this, and struck just now, Sidony is somebody else, if the likeness is no more than so much
+        /// worse off than she: whoever is after her goes on after what he took for her.
+        /// </summary>
+        private const float TradesBelow = 0.75f, WorseByAtMost = 0.1f;
+
+        private static bool IsTrade(AbilityDefinition def) => def.Effects.Count > 0 && def.Effects[0] is TradeEffect;
+
+        /// <summary>Whoever strikes at Sidony, in a fight or as she runs, has a likeness before him when she has had enough. True if she did.</summary>
+        public static bool TryTrade(BotContext context, BotSelf me)
+        {
+            if (!me.HasLikeness || me.Casting || HealthShare(me) >= TradesBelow || !WasStruck(me, context.Tick) || me.LikenessShare < HealthShare(me) - WorseByAtMost) return false;
+            for (int slot = 0; slot < AbilitySlots.Count; slot++)
+            {
+                if (!me.IsAble(slot, context.Tick) || !IsTrade(me.Abilities[slot].Definition!)) continue;
+                context.Commands.Enqueue(Command.Cast(me.Id, slot, me.LikenessAt, UnitId.None));
+                return true;
+            }
+            return false;
+        }
 
         private static bool HasCooked(BotSelf me, long tick)
         {
@@ -173,7 +197,7 @@ namespace HollowCrown.Sim.Bots
             for (int i = 0; i < seen.Count; i++)
             {
                 Sighting u = seen[i];
-                if (me.Is(u.Id) || u.Team != me.Team || u.Role != UnitRole.Claimant || Vec2.DistanceSquared(me.Position, u.Position) > range * range) continue;
+                if (me.Is(u.Id) || u.IsLikeness || u.Team != me.Team || u.Role != UnitRole.Claimant || Vec2.DistanceSquared(me.Position, u.Position) > range * range) continue;
                 if (HealthShare(u) >= least) continue;
                 least = HealthShare(u);
                 best = i;

@@ -22,6 +22,8 @@ namespace HollowCrown.Sim.Units
             TicksLeft = ticks;
         }
 
+        internal void Follow(UnitId target) => Target = target;
+
         internal void Clear()
         {
             IsActive = false;
