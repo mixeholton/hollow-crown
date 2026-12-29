@@ -11,8 +11,10 @@ namespace HollowCrown.Server
         private readonly LiteNetTransport _transport;
         private volatile bool _retire;
 
-        public LobbyHost(Lobby lobby, LiteNetTransport transport)
+        /// <param name="log">Told when the server stood still, and why.</param>
+        public LobbyHost(Lobby lobby, LiteNetTransport transport, Action<string>? log = null)
         {
+            Stalls = StallWatch.ForHost(log);
             _lobby = lobby ?? throw new ArgumentNullException(nameof(lobby));
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         }
@@ -21,6 +23,8 @@ namespace HollowCrown.Server
         public TickTimes Times { get; } = new TickTimes();
         /// <summary>Ticks dropped because the host fell too far behind.</summary>
         public long DroppedTicks { get; private set; }
+        /// <summary>When it stood still, and why.</summary>
+        public StallWatch Stalls { get; }
 
         /// <summary>From any thread: it takes in no more matches and stops when those it has are over (<see cref="Lobby.Retire"/>).</summary>
         public void Retire() => _retire = true;
@@ -37,13 +41,17 @@ namespace HollowCrown.Server
             {
                 if (_retire) _lobby.Retire();
                 _transport.Poll();
-                for (int due = pacer.Due(clock.ElapsedTicks); due > 0; due--)
+                long now = clock.ElapsedTicks;
+                int due = pacer.Due(now);
+                if (due > 0) Stalls.Look(now, pacer.Dropped);
+                for (; due > 0; due--)
                 {
                     long start = Stopwatch.GetTimestamp();
                     _lobby.Tick();
                     _transport.Flush();
                     Times.Add((Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency);
                     afterTick?.Invoke();
+                    Stalls.Worked(Stopwatch.GetTimestamp() - start);
                     _transport.Poll();
                 }
                 DroppedTicks = pacer.Dropped;

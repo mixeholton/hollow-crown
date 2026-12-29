@@ -60,3 +60,16 @@ most: so long the command waits, and for so long nobody can open a match. In a h
 the provider's own protection helps there. And who may play is not asked: anybody with the game and the address can open a match.
 
 `--per-address 0` lifts the limits, for a school or a party behind one address.
+
+## When a match stutters
+
+A server that falls more than five ticks (a sixth of a second) behind leaves the rest out, and says so in its log: for how long it stood still, and why.
+
+| the line says | what it means | what to do |
+|---|---|---|
+| `its own work took so long` | too many matches for this machine | fewer at once (`--lobby`), or a faster processor |
+| `it was clearing its memory` | the program's own doing | tell the developers; the line has the numbers |
+| `the computer did not let it run` | something else had the processor, or the provider shares it among too many | end what runs beside it; with a rented machine, one with a processor of its own |
+| `held up within a tick` | a full or slow disk, or on Windows a click into the server's window, which stops it until a key is pressed | look at the disk; press Escape in the window |
+
+More of them within ten seconds are told together in the next line, and the line of figures (`--stats-every`) has how many there were in all. If players see the match stand still and the server says nothing, it was the way between them.

@@ -117,7 +117,7 @@ public class LiteNetServerTests
         return false;
     }
 
-    private static (MatchServer Server, LiteNetTransport Transport) Listen(int size = 1, ServerOptions? options = null)
+    internal static (MatchServer Server, LiteNetTransport Transport) Listen(int size = 1, ServerOptions? options = null)
     {
         var transport = new LiteNetTransport(maxConnections: 2 * size + 2);
         var server = new MatchServer(Content, MatchConfig.Standard(size, 3), transport, options ?? new ServerOptions { Bots = null });

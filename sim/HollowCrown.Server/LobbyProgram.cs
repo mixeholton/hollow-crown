@@ -27,7 +27,7 @@ namespace HollowCrown.Server
             Console.WriteLine($"server: private {o.Size}v{o.Size} matches, {o.Lobby} at once, listening on UDP {proxy?.Port ?? transport.Port}, key {LiteNetTransport.Key}" + Program.Says(proxy, o));
             using var cancel = new CancellationTokenSource();
             Program.CancelWith(cancel, o);
-            var host = new LobbyHost(lobby, transport);
+            var host = new LobbyHost(lobby, transport, Console.WriteLine);
             using PosixSignalRegistration term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, signal => signal.Cancel = Stop(host, cancel));
             long every = (long)o.StatsEvery * ServerHost.TicksPerSecond;
             host.Run(cancel.Token, () =>
@@ -47,7 +47,7 @@ namespace HollowCrown.Server
         }
 
         private static string Line(Lobby lobby, LobbyHost host, Crowd crowd) => FormattableString.Invariant(
-            $"lobby: {lobby.Rooms.Count} rooms, {lobby.Rooms.Count(r => r.Match != null)} begun, {lobby.Rooms.Sum(r => r.Players)} players; tick p50 {host.Times.Within(0.5):F2} ms, p99 {host.Times.Within(0.99):F2}, worst {host.Times.Worst:F2}; {host.DroppedTicks} ticks dropped, {lobby.Refused} refused, {crowd.TurnedAway} turned away");
+            $"lobby: {lobby.Rooms.Count} rooms, {lobby.Rooms.Count(r => r.Match != null)} begun, {lobby.Rooms.Sum(r => r.Players)} players; tick p50 {host.Times.Within(0.5):F2} ms, p99 {host.Times.Within(0.99):F2}, worst {host.Times.Worst:F2}; {host.DroppedTicks} ticks dropped, {host.Stalls}, {lobby.Refused} refused, {crowd.TurnedAway} turned away");
     }
 }
 #endif

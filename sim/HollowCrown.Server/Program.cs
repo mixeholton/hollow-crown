@@ -111,7 +111,7 @@ namespace HollowCrown.Server
                 choosing.HandOver(server);
                 Console.WriteLine(Seats(config));
             }
-            var host = new ServerHost(server!, transport);
+            var host = new ServerHost(server!, transport, Console.WriteLine);
             var bandwidth = new BandwidthLog(server!, transport);
             long every = (long)o.StatsEvery * ServerHost.TicksPerSecond;
             try
@@ -189,7 +189,7 @@ namespace HollowCrown.Server
         {
             var w = new StringWriter(CultureInfo.InvariantCulture);
             w.Write($"match: {server.World.Result} at tick {server.World.Tick} ({server.World.Tick / 1800.0:F1} min); " +
-                    $"tick p50 {host.Times.Within(0.5):F2} ms, p99 {host.Times.Within(0.99):F2}, worst {host.Times.Worst:F2} (the {host.Times.WorstAt}.); {host.DroppedTicks} ticks dropped, {server.Refused} messages refused");
+                    $"tick p50 {host.Times.Within(0.5):F2} ms, p99 {host.Times.Within(0.99):F2}, worst {host.Times.Worst:F2} (the {host.Times.WorstAt}.); {host.DroppedTicks} ticks dropped, {host.Stalls}, {server.Refused} messages refused");
             return w.ToString();
         }
 

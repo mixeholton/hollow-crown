@@ -39,6 +39,8 @@ namespace HollowCrown.Server
         /// <summary>How long its ticks took; null until it has begun.</summary>
         public TickTimes? Times => _host?.Times;
         public long DroppedTicks => _host?.DroppedTicks ?? 0;
+        /// <summary>When it stood still; null until it has begun.</summary>
+        public StallWatch? Stalls => _host?.Stalls;
         public bool IsRunning => _thread.IsAlive;
 
         private void Run()
@@ -47,7 +49,7 @@ namespace HollowCrown.Server
             {
                 var lobby = new Lobby(_content(), _transport, new LobbyOptions { MaxRooms = 10, Log = _log, Failed = (_, error) => _failed?.Invoke(error) });
                 _transport.Serve(lobby); // whoever has knocked meanwhile is let in now
-                var host = _host = new LobbyHost(lobby, _transport);
+                var host = _host = new LobbyHost(lobby, _transport, _log);
                 host.Run(_cancel.Token);
             }
             catch (Exception e) // the game goes on without it, and says that there is no answer

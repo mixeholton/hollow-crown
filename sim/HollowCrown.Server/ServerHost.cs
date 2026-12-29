@@ -16,8 +16,10 @@ namespace HollowCrown.Server
         private readonly MatchServer _server;
         private readonly LiteNetTransport _transport;
 
-        public ServerHost(MatchServer server, LiteNetTransport transport)
+        /// <param name="log">Told when the server stood still, and why.</param>
+        public ServerHost(MatchServer server, LiteNetTransport transport, Action<string>? log = null)
         {
+            Stalls = StallWatch.ForHost(log);
             _server = server ?? throw new ArgumentNullException(nameof(server));
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         }
@@ -39,6 +41,8 @@ namespace HollowCrown.Server
 
         /// <summary>Ticks dropped because the host fell too far behind (paced runs only).</summary>
         public long DroppedTicks { get; private set; }
+        /// <summary>When it stood still, and why.</summary>
+        public StallWatch Stalls { get; }
 
         /// <summary>How long the ticks took (the server's own work, not the wait).</summary>
         public TickTimes Times { get; } = new TickTimes();
@@ -60,7 +64,9 @@ namespace HollowCrown.Server
                     clock.Restart(); // the match's first tick comes at once when the last player is in
                     continue;
                 }
-                int due = paced ? pacer.Due(clock.ElapsedTicks) : 1;
+                long now = clock.ElapsedTicks;
+                int due = paced ? pacer.Due(now) : 1;
+                if (paced && due > 0) Stalls.Look(now, pacer.Dropped);
                 for (int i = 0; i < due && running; i++)
                 {
                     long start = Stopwatch.GetTimestamp();
@@ -68,6 +74,7 @@ namespace HollowCrown.Server
                     _transport.Flush();
                     Times.Add((Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency);
                     afterTick?.Invoke(_server);
+                    Stalls.Worked(Stopwatch.GetTimestamp() - start);
                     _transport.Poll();
                 }
                 DroppedTicks = pacer.Dropped;
