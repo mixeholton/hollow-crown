@@ -135,7 +135,8 @@ namespace HollowCrown.Sim.Combat
             {
                 target.Fall(source?.Whole.Id ?? UnitId.None);
             }
-            if (source != null && source.Role == UnitRole.Claimant && source.Team != target.Team && absorbed + healthLost > 0f &&
+            if (source != null && source.Role == UnitRole.Claimant && absorbed + healthLost > 0f &&
+                (source.Team != target.Team || target.Brain.Kind == BrainKind.Levy) && // one of its own it may deny
                 (Sees == null || Sees(source.Team, target)))
                 Hits.Add(source.Whole, target, Tick, absorbed + healthLost, killed);
             if (target.IsLikeness) return new DamageResult(mitigated, absorbed, healthLost, false); // nobody has harmed her by it

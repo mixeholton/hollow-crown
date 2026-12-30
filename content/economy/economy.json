@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "startingGold": 500,
-  "passiveGoldPerSecond": 2,
+  "passiveGoldPerSecond": 3,
   "passiveGoldFromSeconds": 90,
-  "killGold": 300,
-  "assistGold": 150,
+  "killGold": 325,
+  "assistGold": 175,
   "killExperiencePerLevel": 40,
   "recallSeconds": 8,
   "passageSeconds": 1.5,

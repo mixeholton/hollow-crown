@@ -85,12 +85,13 @@ public class DenyingTests
     }
 
     [Test]
-    public void It_pays_no_gold_and_the_enemy_half_the_experience()
+    public void It_pays_a_quarter_of_the_gold_and_the_enemy_half_the_experience()
     {
         var (session, levy) = Scene();
         Unit me = session.Team1[0], foe = session.Team2[0];
         Assume.That(levy.GoldBounty, Is.GreaterThan(0));
         float worth = levy.ExperienceBounty;
+        int gold = (int)MathF.Round(levy.GoldBounty * 0.25f);
         Left(levy, 5f);
         var before = (me.Experience, foe.Experience, foe.Gold, me.Gold);
         session.World.Commands.Enqueue(Command.Attack(me.Id, levy.Id));
@@ -98,7 +99,9 @@ public class DenyingTests
         UnitId id = levy.Id; // its place in the pool goes to another once it is gone
         while (session.World.Units.TryGet(id, out _) && ticks++ < 90) session.Match.Step();
         Assert.That(ticks, Is.LessThan(90), "down it goes");
-        Assert.That((me.Experience, foe.Experience, foe.Gold, me.Gold), Is.EqualTo((before.Item1, before.Item2 + worth / 2f, before.Item3, before.Item4)));
+        Assert.That((me.Experience, foe.Experience, foe.Gold, me.Gold), Is.EqualTo((before.Item1, before.Item2 + worth / 2f, before.Item3, before.Item4 + gold)));
+        Assert.That(session.World.Tally[me.Seat].LastHits, Is.Zero, "that is for the enemy's");
+        Assert.That(session.World.Combat.Hits[session.World.Combat.Hits.Count - 1].Gold, Is.EqualTo(gold), "and it is told what it got");
         session.Match.Step();
         Assert.That(me.Order.Type, Is.EqualTo(OrderType.None));
 

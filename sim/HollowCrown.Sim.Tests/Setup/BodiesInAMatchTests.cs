@@ -149,6 +149,6 @@ public class BodiesInAMatchTests
         Assert.That((sawn > 15, around > 300, me.Stats.Level >= 6), Is.EqualTo((true, true, true)), $"sawn {sawn}, around {around}, level {me.Stats.Level}");
         int kills = Enumerable.Range(0, 5).Sum(i => s.World.Score.Kills(i)), fallen = Enumerable.Range(5, 5).Sum(i => s.World.Score.Deaths(i));
         Assert.That(kills, Is.LessThanOrEqualTo(fallen), "no fall is two");
-        Assert.That(s.World.Commands.Rejected, Is.LessThan(s.World.Tick / 20));
+        Assert.That(s.World.Commands.Rejected, Is.LessThan(s.World.Tick / 12), "blows at Levies that fell meanwhile, two a second between ten bots");
     }
 }

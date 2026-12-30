@@ -165,6 +165,21 @@ public class PlayerLikenessTests
         Assert.That((Known(rig, rig.Me.Guise), Heeds(rig, rig.Me.Guise)), Is.EqualTo((true, true)));
     }
 
+    /// <summary>It breaks in the tick in which it is lost from sight: nobody saw that, no player and no bot.</summary>
+    [Test]
+    public void One_that_came_apart_as_it_went_out_of_sight_is_kept_in_mind()
+    {
+        var rig = new Rig();
+        rig.Cast(SelfPortrait, rig.Me.Position);
+        rig.Step(3);
+        while (rig.World.Tick % global::HollowCrown.Sim.Vision.VisionSystem.UpdateTicks != 0) rig.Step(); // the next tick looks round
+        UnitId shown = rig.One.Guise;
+        rig.Foe.Position = new Vec2(30f, 64f);
+        rig.World.Combat.Deal(null, rig.One, DamageType.True, 1e6f);
+        rig.Step();
+        Assert.That((rig.Told.Fell(shown, 0), Known(rig, shown), Heeds(rig, shown)), Is.EqualTo((false, true, true)));
+    }
+
     /// <summary>Called again at once, it may go by the same id: the old fall is no fall of the new one, who only walks into the dark.</summary>
     [Test]
     public void One_called_soon_after_another_broke_did_not_fall()
@@ -289,7 +304,7 @@ public class PlayerLikenessTests
     [Test]
     public void Bots_play_her_and_a_client_perceives_her_as_the_server_does()
     {
-        var match = new LiveMatch(4, Sidony);
+        var match = new LiveMatch(7, Sidony); // in which one breaks as it goes out of sight
         TeamId[] teams = { TeamId.Team1, TeamId.Team2 };
         var views = teams.Select(t => new ClientMatchView(Content, Wire, t)).ToArray();
         var clients = teams.Select(t => new ClientPerception(Content, Wire, t)).ToArray();

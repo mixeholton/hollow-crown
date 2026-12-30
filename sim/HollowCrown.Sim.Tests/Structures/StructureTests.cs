@@ -101,8 +101,8 @@ public class StructureTests
         }
         Assert.That(bulwarks, Is.EqualTo(22), "three a lane and two that guard the Throne, for each team");
         Assert.That(thrones, Is.EqualTo(2));
-        Assert.That(Find(world, TeamId.Team1, "moat", 1).Health, Is.EqualTo(3000f));
-        Assert.That(Find(world, TeamId.Team1, "moat", 3).Health, Is.EqualTo(3600f));
+        Assert.That(Find(world, TeamId.Team1, "moat", 1).Health, Is.EqualTo(3450f));
+        Assert.That(Find(world, TeamId.Team1, "moat", 3).Health, Is.EqualTo(4150f));
         Assert.That(Throne(world, TeamId.Team2).Health, Is.EqualTo(5000f));
     }
 
@@ -142,7 +142,7 @@ public class StructureTests
         rules.Tick(world);
         Assert.That(throne.IsInvulnerable, Is.True, "one Bulwark still stands on the lane");
         Unit[] guards = Guards(world, TeamId.Team2);
-        Assert.That(guards.Select(g => (g.IsInvulnerable, g.Health)), Is.EqualTo(new[] { (true, 1800f), (true, 1800f) }), "nor can its guards be hurt");
+        Assert.That(guards.Select(g => (g.IsInvulnerable, g.Health)), Is.EqualTo(new[] { (true, 2200f), (true, 2200f) }), "nor can its guards be hurt");
         Kill(world, t3);
         rules.Tick(world);
         Assert.That(guards.Select(g => g.IsInvulnerable), Is.EqualTo(new[] { false, false }), "a broken lane opens the way to the guards");
@@ -403,7 +403,7 @@ public class StructureTests
         Assert.That(firstFall < 0 || firstFall >= 8 * 1800, Is.True, "no structure falls to Levies alone before 8:00");
         Assert.That(Throne(world, TeamId.Team1).IsDead || Throne(world, TeamId.Team2).IsDead, Is.False, "no Throne falls");
         Assert.That(Math.Min(standing1, standing2), Is.GreaterThanOrEqualTo(6), "each team keeps most of its structures");
-        Assert.That(maxGap, Is.LessThanOrEqualTo(30), "Levy numbers swing but never run away (231 without Bulwarks)");
+        Assert.That(maxGap, Is.LessThanOrEqualTo(45), "Levy numbers swing but never run away (231 without Bulwarks)");
         Assert.That(allocated, Is.EqualTo(0));
     }
 }

@@ -266,7 +266,7 @@ namespace HollowCrown.Sim.Bots
         /// <summary>One of several that look alike is forgotten when it was seen to come apart, or when it is long ago and another was seen since.</summary>
         private bool IsOver(World world, Unit u, int slot, long tick)
         {
-            if (u.IsAway && _memoryTick[slot] >= tick - 1) return true;
+            if (CameApart(world, u, slot, tick)) return true;
             if (tick - _memoryTick[slot] <= LikenessMemoryTicks) return false;
             for (int b = 0; b < Unit.MaxBodies; b++)
                 if (u.Whole.BodyAt(b) is Unit other && other.Id.Index != slot && LastSeen(world, other, tick) is long then &&
@@ -274,13 +274,16 @@ namespace HollowCrown.Sim.Bots
             return false;
         }
 
+        /// <summary>It broke where this side saw it: not one that went out of its sight in that very tick, as a player is told (<see cref="FallenLog"/>).</summary>
+        private bool CameApart(World world, Unit u, int slot, long tick) => u.IsAway && _memoryTick[slot] >= tick - 1 && world.SawLast(Team, u);
+
         /// <summary>When the one that goes by this unit's id was last seen, now included, whether its turn has come yet or not; -1 if there is none.</summary>
         private long LastSeen(World world, Unit under, long tick)
         {
             Unit u = under.AsMeantBy(Team);
             int slot = under.Id.Index;
             if (world.CanSee(Team, u)) return u.IsDead ? -1 : tick;
-            return _memoryGeneration[slot] != under.Id.Generation || (u.IsAway && _memoryTick[slot] >= tick - 1) ? -1 : _memoryTick[slot];
+            return _memoryGeneration[slot] != under.Id.Generation || CameApart(world, u, slot, tick) ? -1 : _memoryTick[slot];
         }
 
         /// <summary>An enemy who has likenesses, by the id shown: the how-manieth it is of how many in sight, and nothing of who is she.</summary>

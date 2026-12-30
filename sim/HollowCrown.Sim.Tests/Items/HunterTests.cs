@@ -160,10 +160,11 @@ public class HunterTests
         int gold = _me.Gold, bounty = beast.GoldBounty;
         float learned = _me.Experience, worth = beast.ExperienceBounty;
         long tick = World.Tick;
+        Assert.That(global::HollowCrown.Sim.Economy.EconomySystem.GoldFor(_me, beast), Is.EqualTo(bounty * (holds ? 1.5f : 1f)).Within(0.5f), "what it is told");
         World.Combat.Deal(_me, beast, DamageType.True, 1e6f);
         Run(1);
         Assert.That(tick % SimInfo.TicksPerSecond, Is.Not.EqualTo(SimInfo.TicksPerSecond - 1));
-        Assert.That(_me.Gold - gold, Is.EqualTo(holds ? bounty * 1.5f : bounty).Within(2.5f), "and what a moment brings");
+        Assert.That(_me.Gold - gold, Is.EqualTo(holds ? bounty * 1.5f : bounty).Within(3.5f), "and what a moment brings");
         Assert.That(_me.Experience - learned, Is.EqualTo(holds ? worth * 1.5f : worth).Within(0.01f));
         int purse = _me.Gold;
         int levy = 100;
@@ -173,7 +174,7 @@ public class HunterTests
         other.GoldBounty = levy;
         World.Combat.Deal(_me, other, DamageType.True, 10f);
         Run(1);
-        Assert.That(_me.Gold - purse, Is.EqualTo(levy).Within(2.5f), "nothing else is");
+        Assert.That(_me.Gold - purse, Is.EqualTo(levy).Within(3.5f), "nothing else is");
     }
 
     [Test]

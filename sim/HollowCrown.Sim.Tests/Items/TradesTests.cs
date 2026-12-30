@@ -21,7 +21,7 @@ public class TradesTests
 {
     /// <summary>Nobody is paid by the second, so that purses can be counted, and all start rich.</summary>
     private static readonly GameContent Content = GameContent.Load(path => path == "economy/economy.json"
-        ? MatchFactoryTests.Read(path).Replace("\"passiveGoldPerSecond\": 2", "\"passiveGoldPerSecond\": 0").Replace("\"startingGold\": 500", "\"startingGold\": 9000")
+        ? MatchFactoryTests.Read(path).Replace("\"passiveGoldPerSecond\": 3", "\"passiveGoldPerSecond\": 0").Replace("\"startingGold\": 500", "\"startingGold\": 9000")
         : MatchFactoryTests.Read(path));
     private const int Minute = 60 * SimInfo.TicksPerSecond;
 

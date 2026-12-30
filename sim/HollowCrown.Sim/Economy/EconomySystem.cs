@@ -12,7 +12,7 @@ namespace HollowCrown.Sim.Economy
     /// the killer gets the gold bounty if it is a Claimant, and the killer's living Claimants within
     /// <see cref="Progression.ExperienceShareRange"/> of the body, plus a Claimant killer anywhere, split the
     /// experience bounty equally; a siege bounty (the Gaoler) goes to the killer's team, whoever the killer is. A kill
-    /// with no killer pays nothing; a Levy denied by its own side (<see cref="Denying"/>) pays no gold, and the other side
+    /// with no killer pays nothing; a Levy denied by its own side (<see cref="Denying"/>) pays little gold, and the other side
     /// a part of the experience.
     /// <para>A Claimant with a seat has no bounty: its fall pays by the rules (<see cref="EconomyRules.KillGold"/>) and
     /// by the score's judgement, so the gold goes to whoever the kill feed names, a Levy's blow or not. Its experience
@@ -83,16 +83,16 @@ namespace HollowCrown.Sim.Economy
                 return;
             }
             if (killer == null) return;
+            int gold = GoldFor(killer, victim);
+            if (gold > 0) world.Tally.Pay(killer, gold);
             if (killer.Team == victim.Team)
             {
                 TeamId other = victim.Team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1;
                 ShareExperience(world, victim, other, null, victim.ExperienceBounty * Denying.ExperienceShare);
                 return;
             }
-            if (killer.Role == UnitRole.Claimant && victim.GoldBounty > 0)
+            if (gold > 0)
             {
-                bool hunted = victim.Brain.Kind == BrainKind.Monster;
-                world.Tally.Pay(killer, hunted ? (int)MathF.Round(victim.GoldBounty * (1f + Hunting.Bounty(killer))) : victim.GoldBounty);
                 world.Tally.LastHit(killer);
                 if (victim.Role == UnitRole.Expendable) RegaliaGrowth.Count(killer, GrowsWith.Blows);
             }
@@ -102,6 +102,18 @@ namespace HollowCrown.Sim.Economy
             if (!Hunting.EndsCamp(world, victim)) return;
             foreach (Unit unit in world.Units)
                 if (Shares(unit, victim, killer.Team, killer)) RegaliaGrowth.Count(unit, GrowsWith.Camps);
+        }
+
+        /// <summary>
+        /// What <paramref name="killer"/> is paid for the last blow on one without a seat, and what players are told of it: the
+        /// bounty, more of it for whoever hunts, little for a Levy of its own side.
+        /// </summary>
+        public static int GoldFor(Unit killer, Unit victim)
+        {
+            if (killer.Role != UnitRole.Claimant || victim.GoldBounty <= 0) return 0;
+            float share = killer.Team == victim.Team ? victim.Brain.Kind == BrainKind.Levy ? Denying.GoldShare : 0f :
+                victim.Brain.Kind == BrainKind.Monster ? 1f + Hunting.Bounty(killer) : 1f;
+            return (int)MathF.Round(victim.GoldBounty * share);
         }
 
         /// <summary>Pays the kill and the assists as the score will count them this tick; returns who got the kill.</summary>

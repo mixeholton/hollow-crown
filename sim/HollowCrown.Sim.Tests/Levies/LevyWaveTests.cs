@@ -56,9 +56,9 @@ public class LevyWaveTests
 
         Assert.That(roster.Get("levy.footman").ProjectileSpeed, Is.EqualTo(0f), "melee");
         Assert.That(roster.Get("levy.bowman").ProjectileSpeed, Is.GreaterThan(0f), "ranged");
-        Assert.That(roster.Waves.Wave, Has.Length.EqualTo(4));
-        Assert.That(roster.Waves.SiegeWave, Has.Length.EqualTo(5));
-        Assert.That(roster.Waves.SiegeWave[2].Id, Is.EqualTo("levy.mangonel"), "behind the front line, ahead of the bows");
+        Assert.That(roster.Waves.Wave, Has.Length.EqualTo(6));
+        Assert.That(roster.Waves.SiegeWave, Has.Length.EqualTo(7));
+        Assert.That(roster.Waves.SiegeWave[3].Id, Is.EqualTo("levy.mangonel"), "behind the front line, ahead of the bows");
     }
 
     [Test]
@@ -104,8 +104,8 @@ public class LevyWaveTests
         Assert.That(world.Units.Count, Is.EqualTo(12));
 
         while (world.Tick < first + Ticks(29)) match.Step();
-        Assert.That(CountLevies(world, TeamId.Team1, "moat"), Is.EqualTo(4), "a full ordinary wave");
-        Assert.That(CountLevies(world, TeamId.Team2, "moat"), Is.EqualTo(4));
+        Assert.That(CountLevies(world, TeamId.Team1, "moat"), Is.EqualTo(6), "a full ordinary wave");
+        Assert.That(CountLevies(world, TeamId.Team2, "moat"), Is.EqualTo(6));
     }
 
     [Test]
@@ -113,13 +113,13 @@ public class LevyWaveTests
     {
         var (_, _, waves) = SpawnerOnly();
 
-        Assert.That(waves.Composition(0), Has.Length.EqualTo(4));
-        Assert.That(waves.Composition(1), Has.Length.EqualTo(4));
-        Assert.That(waves.Composition(2), Has.Length.EqualTo(5));
-        Assert.That(waves.Composition(5), Has.Length.EqualTo(5));
+        Assert.That(waves.Composition(0), Has.Length.EqualTo(6));
+        Assert.That(waves.Composition(1), Has.Length.EqualTo(6));
+        Assert.That(waves.Composition(2), Has.Length.EqualTo(7));
+        Assert.That(waves.Composition(5), Has.Length.EqualTo(7));
         long lateWave = (Ticks(1500) - Ticks(60)) / Ticks(30);
-        Assert.That(waves.Composition(lateWave + 1), Has.Length.EqualTo(5));
-        Assert.That(waves.Composition(lateWave + 2), Has.Length.EqualTo(5));
+        Assert.That(waves.Composition(lateWave + 1), Has.Length.EqualTo(7));
+        Assert.That(waves.Composition(lateWave + 2), Has.Length.EqualTo(7));
     }
 
     [Test]
@@ -139,8 +139,8 @@ public class LevyWaveTests
         Assert.That(blue.Brain.Reverse, Is.True);
         Assert.That(red.Health, Is.EqualTo(340f + 17f), "minute 1 growth already applies at 1:00");
         Assert.That(red.Stats.Get(StatId.AttackRange), Is.EqualTo(0.6f));
-        Assert.That(red.GoldBounty, Is.EqualTo(30));
-        Assert.That(red.ExperienceBounty, Is.EqualTo(90f));
+        Assert.That(red.GoldBounty, Is.EqualTo(35));
+        Assert.That(red.ExperienceBounty, Is.EqualTo(60f));
         Assert.That(red.Role, Is.EqualTo(UnitRole.Expendable));
     }
 

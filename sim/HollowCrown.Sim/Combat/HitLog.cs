@@ -1,4 +1,5 @@
 using System;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Combat
@@ -14,7 +15,7 @@ namespace HollowCrown.Sim.Combat
         /// <summary>What shields and health lost by it.</summary>
         public float Amount;
         public bool Killed;
-        /// <summary>The bounty the kill pays, 0 for none. What a Claimant with a seat pays is the score's to say, and not here.</summary>
+        /// <summary>What the kill pays (<see cref="EconomySystem.GoldFor"/>), 0 for none. What a Claimant with a seat pays is the score's to say, and not here.</summary>
         public int Gold;
     }
 
@@ -51,21 +52,21 @@ namespace HollowCrown.Sim.Combat
                 if (h.Tick != tick) break;
                 if (h.Source != source.Id || h.Target != target.IdFor(source.Team)) continue;
                 h.Amount += amount;
-                Mark(ref h, target, killed);
+                Mark(ref h, source, target, killed);
                 return;
             }
             if (Count == Capacity) _first = (_first + 1) % Capacity;
             else Count++;
             ref LoggedHit last = ref _hits[(_first + Count - 1) % Capacity];
             last = new LoggedHit { Tick = tick, Team = source.Team, Source = source.Id, Target = target.IdFor(source.Team), Amount = amount };
-            Mark(ref last, target, killed);
+            Mark(ref last, source, target, killed);
         }
 
-        private static void Mark(ref LoggedHit h, Unit target, bool killed)
+        private static void Mark(ref LoggedHit h, Unit source, Unit target, bool killed)
         {
             if (!killed) return;
             h.Killed = true;
-            h.Gold = Math.Max(0, target.GoldBounty);
+            h.Gold = EconomySystem.GoldFor(source, target);
         }
     }
 }

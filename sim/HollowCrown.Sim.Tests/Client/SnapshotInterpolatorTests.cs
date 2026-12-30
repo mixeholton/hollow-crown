@@ -337,13 +337,13 @@ public class SnapshotInterpolatorTests
                     if (!last.TryGetValue(u.Id, out Vec2 before)) continue;
                     float speed = Vec2.Distance(before, u.Position) / (float)frame;
                     topSpeed = Math.Max(topSpeed, speed);
-                    if (speed > 21f) fastest++;
+                    if (speed > 22.5f) fastest++; // a dash is 20, and whoever lands beside a Levy is moved aside by it as well
                 }
                 (last, now) = (now, last);
             }
         }
         TestContext.Out.WriteLine($"{frames} frames, {starved} starved, {uneven} uneven, {snaps} unit-frames snapped, " +
-                                  $"top speed {topSpeed:0.0} m/s, {fastest} over 21 m/s, clock snaps {clock.Snaps}");
+                                  $"top speed {topSpeed:0.0} m/s, {fastest} over 22.5 m/s, clock snaps {clock.Snaps}");
         Assert.That(frames, Is.GreaterThan(Ticks * 2 - 200));
         Assert.That(starved, Is.LessThan(frames / 200), "the 100 ms delay covers the jitter and a lost snapshot");
         Assert.That(uneven, Is.LessThan(frames / 100), "half a tick a frame, evenly");

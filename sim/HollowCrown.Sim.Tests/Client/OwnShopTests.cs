@@ -20,7 +20,7 @@ public class OwnShopTests
 {
     /// <summary>The standard content with gold coming in fast from the start, so every purse comes up.</summary>
     private static readonly GameContent Rich = GameContent.Load(path => path == "economy/economy.json"
-        ? MatchFactoryTests.Read(path).Replace("\"passiveGoldPerSecond\": 2", "\"passiveGoldPerSecond\": 60").Replace("\"passiveGoldFromSeconds\": 90", "\"passiveGoldFromSeconds\": 0")
+        ? MatchFactoryTests.Read(path).Replace("\"passiveGoldPerSecond\": 3", "\"passiveGoldPerSecond\": 60").Replace("\"passiveGoldFromSeconds\": 90", "\"passiveGoldFromSeconds\": 0")
         : MatchFactoryTests.Read(path));
     private static readonly WireContent Wire = new WireContent(Rich);
 

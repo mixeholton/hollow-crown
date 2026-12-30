@@ -173,7 +173,7 @@ public class ServerFogTests
     [Test, Category(BotMatchTests.FullMatch)]
     public void A_whole_match_through_the_server_shows_each_team_only_what_it_sees()
     {
-        Leaks leaks = Play(60 * 1800, BotProfile.Hard, lineup: 5);
+        Leaks leaks = Play(60 * 1800, BotProfile.Hard, lineup: 6); // one that outlasts the 20 minutes until there is a Crown
         Report(leaks);
         Assert.That(leaks.EnemyAreas, Is.GreaterThan(0));
         Assert.That(leaks.CarriedCrowns, Is.GreaterThan(0), "the Crown was worn and its wearer named");

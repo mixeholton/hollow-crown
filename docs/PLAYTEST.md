@@ -128,7 +128,7 @@ The rest of the match is bots of the first ten. All of them have their finished 
 | mouse on a picture of your panel | what it does, in words. The small one on your level's ring is what your Claimant can **by nature**, without a key: 33 of the 63 have such a thing |
 | Ctrl + ability | spend a point on it at a new level (or click its +): do this first, nothing is learned at the start |
 | A, then left button | walk there and attack what you meet |
-| Right button on a Levy of **your own** whose bar has a white rim | deny it: the enemy gets no gold for it and half the experience. A, then left button, does it from half its health down |
+| Right button on a Levy of **your own** whose bar has a white rim | deny it: the enemy gets no gold for it and half the experience, you a quarter of the gold. A, then left button, does it from half its health down |
 | S | stop |
 | C, X | only for whoever has two bodies: C the clicks are for the other one, X for both |
 | Alt + ability | on yourself |
@@ -175,8 +175,8 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 
 ## The next round: what to look at
 
-1. **The lanes' creatures:** two and two now, not three and three, with less health, and they hurt you less than half as much. Can you
-   last hit without thinking of it? Or are the lanes empty and dull now?
+1. **The lanes' creatures and gold:** three and three again, a mangonel in every third wave, each as easy to finish as in the last match. Kills,
+   last hits and camps pay more. Were you full before 25 minutes? Did you go home more often with something worth buying? Are three and three too many to see through?
 2. **Ursel:** do you see what you have in hand without looking down?
 3. **Odo and Fen:** can you still see both when they are 13 m apart? How often did you fall because of Fen, and did it feel fair?
 4. **Sidony:** do you always know which one is you? When a bot of the other side has her: do you hit the wrong one, and is that funny or only annoying?

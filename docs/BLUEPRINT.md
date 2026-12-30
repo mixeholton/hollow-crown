@@ -123,8 +123,8 @@ hollow-crown/
   goes to every teammate of the killer who within 10 s acted on the victim (damage, even into a shield; crowd control;
   a stat change; a push) or helped the killer (a heal that restored health, a shield, a buff, Wren's vow). The last
   eight deaths are kept for the kill feed.
-- **Kill rewards (as built, M7, `EconomySystem`, numbers in `content/economy/economy.json`):** 300 gold to whoever the
-  score names, 150 shared by the assists (rounded down), and 40 experience per level of the fallen, shared by that
+- **Kill rewards (as built, M7, `EconomySystem`, numbers in `content/economy/economy.json`):** 325 gold to whoever the
+  score names (300 until 2026-12-29), 175 shared by the assists (rounded down), and 40 experience per level of the fallen, shared by that
   Claimant's team near the body; with no one named, no gold, and the experience to the team that struck the blow.
   Until then a Claimant's fall paid **nothing to anyone**: no code set a bounty on one, and the tests set it by hand.
   **[Certain]** 48 Medium 5v5s on the same seeds, before and after: gold a minute each 154 to 197, level at 20
@@ -929,8 +929,9 @@ numbers are first guesses for playtests; the order (defend Claimants, fight Levi
 what makes "don't hit a Claimant inside their Levies" a lesson players learn.
 
 **Denying (sim: `Economy/Denying`; the owner's list of 2026-12-24).** A Claimant may strike a Levy of its own side that
-is down to half its health. If it falls to its own side nobody gets gold for it, and the enemy's Claimants near by share
-half the experience. A right click denies only a Levy that the next blow kills (its bar has the same white rim as an
+is down to half its health. If it falls to its own side the enemy gets no gold for it, whoever struck the blow a quarter of
+it (the owner, 2026-12-29: "a minor money when killing your own lane creatures"; `EconomySystem.GoldFor`, by which the player
+is told as well), and the enemy's Claimants near by share half the experience. A right click denies only a Levy that the next blow kills (its bar has the same white rim as an
 enemy's), so whoever flees through the own wave never stops to strike it; an aimed attack (A, then a click) takes any
 that may be denied. Hard bots deny what one blow finishes, when an enemy Claimant is near enough to learn from it, and
 never in reach of an enemy Bulwark, whose blows that Levy may be taking for them. **[Guessing]** Half and half are first
@@ -945,6 +946,18 @@ blow that would kill it and its death by others a footman now leaves 1.7 s (the 
 minutes a match for 27.7), so each strikes structures harder; with 2.4× for footmen and bowmen a Bulwark fell to a wave nobody led before
 8:00, so the mangonel does most of it: 29.3 minutes.
 
+**Three and three again, and more gold (the owner's notes of 2026-12-29).** "3 knights and 3 bowmen as the normal, with the
+sling every 3rd round"; "17 kills and not full build after 25 minutes, which I should be"; "more gold because then the items
+matter more". A wave is three footmen and three bowmen, a mangonel in every third. What made them easy to last hit stays as
+far as three and three allow: each strikes softer (5.5 and 8, not 8 and 12), and between the blow that would kill it and its
+death by others a footman leaves 1.6 s, a bowman 3.2 (1.7 and 4.2 with two and two, 1.0 and 2.2 when they were called too
+strong). A wave teaches as much as before, shared by more. Gold: a footman 35 (30), a bowman 26 (22), a mangonel 75 (60), so an ordinary wave 183 where it was 104;
+camps pay half as much again and have 15 % more health; 3 a second for nothing (2); a kill 325 and its assists 175. Bulwarks have
+15 % more health, or matches had ended after 25 minutes. **[Certain]** 96 matches between Hard bots on the same seeds, before
+and after: whoever had 13 kills or more had earned 12,300 at 25 minutes and 16,700 now; boots and five finished pieces cost
+about 13,200, and none of them was full before, half of them now (a bot shops only when it is home); a Carry 8,550 and 12,400;
+a match 28.5 and 26.3 minutes; the side ahead at 15 minutes won 76 % and 75.
+
 ### Bulwark and Throne rules (sim: `Ai/BulwarkSystem`, `Structures/StructureRulesSystem`)
 
 A Bulwark shoots enemies within 8 m (body to body), a Levy before a Claimant, and keeps its target while it stays
@@ -952,12 +965,12 @@ in range. An enemy Claimant who hurts an allied Claimant inside its range takes 
 neutrals are never targeted; damage grows 4 per minute. Against a Claimant it is ×1.25 at once and ×0.35 more for every
 second without a pause, up to ×3.25 (the owner's second and third playtests); whoever leaves its reach starts over. Bulwarks fall in order, outermost first (an inner one is
 invulnerable while an outer one stands on its lane). Two more, the guards, stand before each Throne on no lane (tier
-4: 1800 health, 150 damage, 100 gold; the map loader wants them within 12 m of it). They are invulnerable until one of
+4: 2200 health, 150 damage, 100 gold; the map loader wants them within 12 m of it). They are invulnerable until one of
 their team's lanes has lost every Bulwark, and the Throne is until then and while a guard stands. Brains never pick invulnerable targets. Structures shut their footprint in the walking
-grid until they fall. Footmen and Bowmen deal 1.2× damage to structures, the Mangonel 5×, so siege
+grid until they fall. Footmen and Bowmen deal 0.85× damage to structures, the Mangonel 4×, so siege
 waves are what take Bulwarks. Acceptance (tested): with no Claimants, Levy-only lanes stay contained for 15
 minutes (no structure falls before 8:00, both Thrones stand, each team keeps ≥ 6 of 10 structures, Levy counts
-never differ by more than 30).
+never differ by more than 45, seven waves).
 
 ### Jungle rules (sim: `Jungle/CampSystem`, `Ai/MonsterSystem`)
 
