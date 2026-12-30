@@ -61,8 +61,9 @@ namespace HollowCrown.Editor
             byte[] message = Message(content, wire, result, most, all);
             MatchReport report = MatchReport.TryRead(new BitReader(message, message.Length), wire) ?? throw new InvalidOperationException("no report");
             var hud = new ReportHud(content, wire);
-            hud.Update(report, Me, TeamId.Team1, 0);
-            hud.Update(report, Me, TeamId.Team1, ReportHud.After);
+            var names = new SeatNames(5) { [TeamId.Team1, 0] = "Søren Æblekind", [TeamId.Team1, 2] = "Ann", [TeamId.Team2, 4] = "WWWWWWWWWWWWWWWW" };
+            hud.Update(report, Me, TeamId.Team1, 0, names);
+            hud.Update(report, Me, TeamId.Team1, ReportHud.After, names);
             return hud;
         }
 

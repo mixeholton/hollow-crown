@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using HollowCrown.Net;
 
 namespace HollowCrown.Client
 {
@@ -16,7 +17,7 @@ namespace HollowCrown.Client
     public sealed class GameSettings
     {
         public const string FileName = "settings.txt";
-        private const string CastPrefix = "cast.", KeyPrefix = "key.";
+        private const string CastPrefix = "cast.", KeyPrefix = "key.", NameLine = "name";
 
         private static readonly string[] Tenths = { "off", "10 %", "20 %", "30 %", "40 %", "50 %", "60 %", "70 %", "80 %", "90 %", "100 %" }, Switch = { "off", "on" };
         private static readonly int[] FrameRates = { 0, 60, 120, 144, 240, -1 };
@@ -55,6 +56,7 @@ namespace HollowCrown.Client
         private readonly CastMode[] _casts = new CastMode[KeyTable.Abilities];
         private readonly string[] _keys = new string[KeyTable.All.Count];
         private int _musicBefore = 10;
+        private string _name = "";
 
         /// <summary>As at first.</summary>
         /// <param name="folder">Where <see cref="Save"/> puts them; nowhere when null.</param>
@@ -64,6 +66,16 @@ namespace HollowCrown.Client
             for (int i = 0; i < Rows.Length; i++) _choices[i] = Rows[i].First;
             for (int i = 0; i < _keys.Length; i++) _keys[i] = KeyTable.All[i].Path;
         }
+
+        /// <summary>What the player wants to be called; "" until they have said it.</summary>
+        public string Name
+        {
+            get => _name;
+            set => _name = PlayerName.Clean(value);
+        }
+
+        /// <summary>What the others are told: a guest without a name of their own.</summary>
+        public string Called => _name.Length > 0 ? _name : PlayerName.Guest;
 
         /// <summary>Counts what changed, for whoever goes by them.</summary>
         public int Version { get; private set; }
@@ -209,6 +221,7 @@ namespace HollowCrown.Client
         {
             var text = new StringBuilder();
             void Line(string name, string value) => text.Append(name).Append(" = ").Append(value).Append('\n');
+            Line(NameLine, _name);
             for (int i = 0; i < _choices.Length; i++) Line(((Setting)i).ToString(), _choices[i].ToString(CultureInfo.InvariantCulture));
             for (int i = 0; i < _casts.Length; i++) Line(CastPrefix + KeyTable.All[i].Action, _casts[i].ToString());
             for (int i = 0; i < _keys.Length; i++) Line(KeyPrefix + KeyTable.All[i].Action, _keys[i]);
@@ -222,7 +235,8 @@ namespace HollowCrown.Client
                 int equals = line.IndexOf('=');
                 if (equals < 0) continue;
                 string name = line.Substring(0, equals).Trim(), value = line.Substring(equals + 1).Trim();
-                if (name.StartsWith(CastPrefix, StringComparison.Ordinal)) ReadCast(KeyTable.IndexOf(name.Substring(CastPrefix.Length)), value);
+                if (name == NameLine) Name = value;
+                else if (name.StartsWith(CastPrefix, StringComparison.Ordinal)) ReadCast(KeyTable.IndexOf(name.Substring(CastPrefix.Length)), value);
                 else if (name.StartsWith(KeyPrefix, StringComparison.Ordinal)) ReadKey(KeyTable.IndexOf(name.Substring(KeyPrefix.Length)), value);
                 else ReadChoice(name, value);
             }

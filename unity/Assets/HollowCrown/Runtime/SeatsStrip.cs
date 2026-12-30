@@ -87,7 +87,8 @@ namespace HollowCrown.View
             Root.style.display = page.Code.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Code.style.display = page.Invites ? DisplayStyle.Flex : DisplayStyle.None;
             if (page.Code.Length == 0) return;
-            Hint.text = page.Invites ? Friends : Alone;
+            string over = hovered >= 0 && hovered < page.Seats ? page.Seat(hovered).Player : "";
+            Hint.text = over.Length > 0 ? over + (hovered < page.Seats / 2 ? ", on your side" : ", on their side") : page.Invites ? Friends : Alone;
             if (CodeText.text != page.Code) (CodeText.text, Over.text) = (page.Code, Ask);
             int size = page.Seats / 2;
             for (int i = 0; i < _seats.Length; i++)

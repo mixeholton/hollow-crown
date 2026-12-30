@@ -30,6 +30,8 @@ namespace HollowCrown.Net
         DeathRecap = 11,
         /// <summary>Server to client, reliable, after the last snapshot: what everybody did (<see cref="Net.MatchReport"/>).</summary>
         MatchReport = 12,
+        /// <summary>Server to client, reliable: what the players in the seats are called (<see cref="Net.SeatNames"/>).</summary>
+        SeatNames = 13,
     }
 
     /// <summary>

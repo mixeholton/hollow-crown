@@ -83,7 +83,7 @@ namespace HollowCrown.View
             _map = ControlBindings.CreateDefault();
             _map.Enable();
             _driver = new ControlsDriver(_map);
-            Page = new HomePage(Memory(), _friends != null);
+            Page = new HomePage(Memory(), _friends != null, Settings.Name);
             Page.Tell(_wrong);
             if (Reports != null) Tell(Reports, Page);
             UIDocument document = OwnHudView.CreateDocument(transform);
@@ -113,6 +113,11 @@ namespace HollowCrown.View
             else if (List != null) Look(List);
             else if (Credits != null) Read(Credits);
             else if (Asked(Page, View) is MatchWish wish) Go(wish);
+            if (!Page.IsNaming && Page.Name != Settings!.Name)
+            {
+                Settings.Name = Page.Name;
+                Settings.Save(); // if it cannot be, it holds until the game is closed
+            }
             View.Apply();
         }
 
@@ -127,8 +132,13 @@ namespace HollowCrown.View
             {
                 if (_keyboard.backspaceKey.wasPressedThisFrame) page.Erase();
                 if (_keyboard.ctrlKey.isPressed && _keyboard.vKey.wasPressedThisFrame) page.Paste(GUIUtility.systemCopyBuffer);
-                if (_keyboard.enterKey.wasPressedThisFrame || _keyboard.numpadEnterKey.wasPressedThisFrame) return page.Join();
+                if (_keyboard.enterKey.wasPressedThisFrame || _keyboard.numpadEnterKey.wasPressedThisFrame)
+                {
+                    if (!page.IsNaming) return page.Join();
+                    page.Named();
+                }
             }
+            if (_driver!.CancelPressed) page.Named();
             Vector2? at = PageParts.Place(view.Screen, _driver!.Pointer, Screen.width, Screen.height);
             view.Point(at);
             if (at == null || !_driver.ConfirmPressed) return null;

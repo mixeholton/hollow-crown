@@ -40,8 +40,9 @@ namespace HollowCrown.Net
         /// 37: Claimants strike and cast on the way, and a client foresees it.
         /// 39: what heals one who is nearly down: when an own Claimant's may again, and the mark on whoever it heals.
         /// 40: life steal among the own stats, and the mark on whoever heals less.
+        /// 41: a hello says what its player is called, and everybody hears it (<see cref="SeatNames"/>); the score tells every Claimant's level.
         /// </summary>
-        public const uint Version = 40;
+        public const uint Version = 41;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;
@@ -82,7 +83,7 @@ namespace HollowCrown.Net
     /// </summary>
     public sealed class Hello
     {
-        public const int MaxBytes = 32;
+        public const int MaxBytes = 32 + PlayerName.MaxBytes;
 
         public uint Version { get; set; } = Protocol.Version;
         public ulong Fingerprint { get; set; }
@@ -101,6 +102,8 @@ namespace HollowCrown.Net
         public BotTier Bots { get; set; } = BotTier.Medium;
         /// <summary>A room this opens is for practice (<see cref="PracticeGround"/>): dummies in the seats left over, no bots.</summary>
         public bool Practice { get; set; }
+        /// <summary>What the player is called; "" for none, as a bot.</summary>
+        public string Name { get; set; } = "";
 
         public bool Write(BitWriter w)
         {
@@ -115,6 +118,7 @@ namespace HollowCrown.Net
             w.WriteRanged((int)Room, 0, (int)RoomCode.Last);
             w.WriteRanged((int)Bots, 0, (int)BotTier.Hard);
             w.WriteBool(Practice);
+            PlayerName.Write(w, PlayerName.Clean(Name));
             return !w.Overflowed;
         }
 
@@ -135,7 +139,9 @@ namespace HollowCrown.Net
             int room = r.ReadRanged(0, (int)RoomCode.Last);
             int bots = r.ReadRanged(0, (int)BotTier.Hard);
             bool practice = r.ReadBool();
-            if (!Handshake.Ends(r)) return false;
+            string? name = PlayerName.Read(r);
+            if (name == null || !Handshake.Ends(r)) return false;
+            Name = name;
             Practice = practice;
             Session = session;
             Room = (uint)room;

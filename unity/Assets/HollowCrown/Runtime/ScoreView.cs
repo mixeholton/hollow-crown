@@ -7,15 +7,15 @@ using UnityEngine.UIElements;
 
 namespace HollowCrown.View
 {
-    /// <summary>One Claimant on the scoreboard: name, kills / deaths / assists, what it carries, seconds until it is back.</summary>
+    /// <summary>One Claimant on the scoreboard: level, name and who plays them, kills / deaths / assists, what it carries, seconds until it is back.</summary>
     public sealed class ScoreRow
     {
         public readonly VisualElement Root = new VisualElement();
-        public readonly Label Name = new Label(), Score = new Label(), Back = new Label();
+        public readonly Label Level = new Label(), Name = new Label(), Player = new Label(), Score = new Label(), Back = new Label();
         public readonly PictureElement[] Pieces = new PictureElement[Inventory.Slots];
         internal readonly RegaliaDefinition?[] ShownPieces = new RegaliaDefinition?[Inventory.Slots];
-        internal string ShownName = "";
-        internal int ShownKills = -1, ShownDeaths = -1, ShownAssists = -1, ShownBack = -1;
+        internal string ShownName = "", ShownPlayer = "";
+        internal int ShownLevel = -1, ShownKills = -1, ShownDeaths = -1, ShownAssists = -1, ShownBack = -1;
         internal BarSide ShownSide = BarSide.Neutral;
     }
 
@@ -36,7 +36,7 @@ namespace HollowCrown.View
     /// </summary>
     public sealed class ScoreView
     {
-        private const float NameWidth = 170f, ScoreWidth = 104f, BackWidth = 48f, Gap = 24f, PieceSize = 26f, PieceStep = 28f;
+        private const float LevelWidth = 30f, RowHeight = 42f, NameWidth = 170f, ScoreWidth = 104f, BackWidth = 48f, Gap = 24f, PieceSize = 26f, PieceStep = 28f;
         /// <summary>Under the kill feed at its longest, which it would reach on a narrow screen.</summary>
         private const float BoardTop = 206f;
         /// <summary>A tally, and how far from the middle of the screen it begins.</summary>
@@ -175,6 +175,12 @@ namespace HollowCrown.View
         private static void Write(ScoreRow row, in ScoreLine line)
         {
             if (!ReferenceEquals(line.Name, row.ShownName)) row.Name.text = row.ShownName = line.Name;
+            if (line.Player != row.ShownPlayer)
+            {
+                row.Player.text = row.ShownPlayer = line.Player;
+                row.Player.style.display = line.Player.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            if (line.Level != row.ShownLevel) row.Level.text = Number(row.ShownLevel = line.Level);
             if (line.Side != row.ShownSide)
             {
                 row.ShownSide = line.Side;
@@ -186,7 +192,7 @@ namespace HollowCrown.View
             if (line.RespawnSeconds == row.ShownBack) return;
             row.ShownBack = line.RespawnSeconds;
             row.Back.text = line.RespawnSeconds == 0 ? "" : string.Format(CultureInfo.InvariantCulture, "{0} s", line.RespawnSeconds);
-            row.Name.style.opacity = line.RespawnSeconds == 0 ? 1f : 0.5f;
+            row.Name.style.opacity = row.Player.style.opacity = line.RespawnSeconds == 0 ? 1f : 0.5f;
         }
 
         private static void Write(ScoreRow row, int slot, RegaliaDefinition? piece)
@@ -242,13 +248,23 @@ namespace HollowCrown.View
         {
             var row = new ScoreRow();
             row.Root.style.flexDirection = FlexDirection.Row;
-            row.Root.style.height = 30;
+            row.Root.style.height = RowHeight;
             row.Root.style.alignItems = Align.Center;
             Cell(row.Name, NameWidth, TextAnchor.MiddleLeft);
             row.Name.style.unityFontStyleAndWeight = FontStyle.Bold;
             Cell(row.Score, ScoreWidth, TextAnchor.MiddleCenter);
             Cell(row.Back, BackWidth, TextAnchor.MiddleRight);
-            row.Root.Add(row.Name);
+            Cell(row.Level, LevelWidth, TextAnchor.MiddleLeft);
+            row.Level.style.color = PageParts.Quiet;
+            row.Root.Add(row.Level);
+            Cell(row.Player, NameWidth, TextAnchor.MiddleLeft);
+            row.Player.style.fontSize = 14;
+            row.Player.style.display = DisplayStyle.None;
+            foreach (Label label in new[] { row.Name, row.Player }) label.style.paddingTop = label.style.paddingBottom = label.style.marginTop = label.style.marginBottom = 0;
+            var who = new VisualElement();
+            who.Add(row.Name);
+            who.Add(row.Player);
+            row.Root.Add(who);
             row.Root.Add(row.Score);
             for (int s = 0; s < row.Pieces.Length; s++)
             {

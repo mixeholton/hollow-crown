@@ -103,6 +103,7 @@ namespace HollowCrown.Tests
             {
                 ReportLineView line = view.Of(i);
                 Assert.That((line.Name.text, line.Level.text, line.Score.text), Is.EqualTo((told[i].Name, told[i].Level, told[i].Score)));
+                Assert.That(line.Player.text, Is.EqualTo(i == 0 ? "Søren Æblekind" : i == 2 ? "Ann" : i == 9 ? "WWWWWWWWWWWWWWWW" : ""));
                 for (int c = 0; c < ReportRow.Columns; c++)
                 {
                     Assert.That(line.Numbers[c].text, Is.EqualTo(told[i][(ReportColumn)c]));

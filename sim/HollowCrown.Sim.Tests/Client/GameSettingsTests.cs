@@ -182,6 +182,29 @@ namespace HollowCrown.Sim.Tests.Client
         }
 
         [Test]
+        public void The_name_is_kept_and_who_has_none_is_a_guest()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "hc-name-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var settings = new GameSettings(folder);
+                Assert.That((settings.Name, settings.Called), Is.EqualTo(("", "Guest")));
+                Assert.That(settings.Save(), Is.True);
+                Assert.That(GameSettings.Load(folder).Name, Is.Empty);
+                settings.Name = " Søren <3 ";
+                Assert.That((settings.Name, settings.Called), Is.EqualTo(("Søren 3", "Søren 3")));
+                settings.Save();
+                Assert.That(GameSettings.Load(folder).Called, Is.EqualTo("Søren 3"));
+                System.IO.File.WriteAllText(System.IO.Path.Combine(folder, GameSettings.FileName), "name =  By  Hand=yes\n");
+                Assert.That(GameSettings.Load(folder).Name, Is.EqualTo("By Handyes"));
+            }
+            finally
+            {
+                System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
         public void A_file_that_makes_no_sense_costs_only_what_makes_none()
         {
             GameSettings s = Written("Music = 3\r\nLoudness = loud\nColours = 7\nShake = -1\nnothing\n = 2\nSharpness=2\n"

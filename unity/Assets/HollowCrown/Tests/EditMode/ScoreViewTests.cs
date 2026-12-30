@@ -85,6 +85,8 @@ namespace HollowCrown.Tests
             base.TearDown();
         }
 
+        private readonly SeatNames _names = new SeatNames(5) { [TeamId.Team1, 0] = "Søren", [TeamId.Team2, 1] = "WWWWWWWWWWWWWWWW" };
+
         private void Step(int ticks = 1)
         {
             for (int t = 0; t < ticks; t++) _session.Match.Step();
@@ -95,7 +97,7 @@ namespace HollowCrown.Tests
         {
             _snapshot.Capture(_session.World, TeamId.Team1, Wire);
             Assert.That(_hud.Update(_snapshot, _me.Id), Is.True);
-            _score.Update(_snapshot, _me.Id);
+            _score.Update(_snapshot, _me.Id, _names);
             _panel.Apply(_hud);
             _shop.Apply(_hud);
             _view.Apply(_score);
@@ -148,12 +150,17 @@ namespace HollowCrown.Tests
                     ScoreLine line = _score[team * 5 + i];
                     Assert.That(row.Name.text, Is.EqualTo(line.Name));
                     Assert.That(row.Score.text, Is.EqualTo($"{line.Kills} / {line.Deaths} / {line.Assists}"));
+                    Assert.That((row.Level.text, row.Player.text, Up(row.Player)), Is.EqualTo((line.Level.ToString(), line.Player, line.Player.Length > 0)));
                     Assert.That(row.Name.style.color.value, Is.EqualTo(Of(line.Side)));
                     Rect r = row.Root.worldBound;
                     Assert.That(r.xMin >= board.xMin && r.xMax <= board.xMax && r.yMin >= board.yMin && r.yMax <= board.yMax, Is.True, line.Name);
                     Vector2 name = row.Name.MeasureTextSize(line.Name, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined);
                     Assert.That(name.x, Is.LessThan(row.Name.contentRect.width), line.Name + " on one line");
                 }
+            Assert.That((_view.Row(0, 0).Player.text, _view.Row(1, 1).Player.text, _view.Row(0, 1).Player.text), Is.EqualTo(("Søren", "WWWWWWWWWWWWWWWW", "")));
+            Rect longest = _view.Row(1, 1).Player.worldBound;
+            Assert.That(_view.Row(1, 1).Player.MeasureTextSize("WWWWWWWWWWWWWWWW", 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, Is.LessThan(longest.width + 40f), "it may lean a little into the next column");
+            Assert.That(longest.yMin, Is.GreaterThanOrEqualTo(_view.Row(1, 1).Name.worldBound.yMax - 0.5f), "under the Claimant's");
             Assert.That((_view.Row(0, 0).Score.text, _view.Row(1, 1).Score.text), Is.EqualTo(("1 / 0 / 0", "0 / 1 / 0")));
             Assert.That((_score[0].Side, _score[1].Side, _score[5].Side), Is.EqualTo((BarSide.Own, BarSide.Ally, BarSide.Enemy)));
             Assert.That(_view.Row(1, 1).Back.text, Is.EqualTo(_score[6].RespawnSeconds + " s"));

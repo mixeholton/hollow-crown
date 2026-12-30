@@ -135,7 +135,8 @@ The rest of the match is bots of the first ten. All of them have their finished 
 | B | go home (eight seconds, standing still) |
 | G, V | point a place out to your team, on the ground or on the minimap: G "come here", V "danger". **The bots listen:** on G the three nearest come and strike what is there, on V they leave. Four in ten seconds at the most |
 | P | shop, at home or dead |
-| Tab | scoreboard, while held, with what everybody carries; the mouse on a piece says what it is. An enemy's are those your team last saw |
+| over a health bar | the character's name, and over it the player's, for people. The number on an enemy's bar is their level: **bright with +2** beside it when they are two levels ahead of you, dull with -2 when they are behind. You type your own name on the start page |
+| Tab | scoreboard, while held, with everybody's level, name and what they carry; the mouse on a piece says what it is. An enemy's are those your team last saw |
 | Space / Y | hold Space: the camera is on you. Y: it stays on you, on and off. Otherwise it is free: the pointer at the screen's edge moves it, and it comes along when you go home or return from the dead |
 | F9, F10, F11 | the music off and on; everything quieter; everything louder. Remembered for the next game. Only the window in front is heard |
 

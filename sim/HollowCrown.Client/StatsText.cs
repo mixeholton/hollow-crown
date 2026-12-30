@@ -65,6 +65,25 @@ namespace HollowCrown.Client
             }
         }
 
+        private static readonly (StatId Stat, string Name)[] Gained = { (StatId.MaxHealth, "health"), (StatId.AttackDamage, "attack"), (StatId.AbilityPower, "power"), (StatId.Armor, "armor"), (StatId.Resist, "resist") };
+
+        /// <summary>How much stronger it has become by its levels: "Level 7: +92 health, +3.2 attack, +4 armor".</summary>
+        public static string Gain(ClaimantDefinition claimant, int from, int to)
+        {
+            if (claimant == null) throw new ArgumentNullException(nameof(claimant));
+            var text = new StringBuilder("Level ").Append(to);
+            char before = ':';
+            foreach ((StatId stat, string name) in Gained)
+            {
+                int at = Array.IndexOf(claimant.Stats, stat);
+                float more = at < 0 ? 0f : claimant.PerLevel[at] * (to - from);
+                if (!(more > 0f)) continue;
+                text.Append(before).Append(" +").Append(N(more, "0.#")).Append(' ').Append(name);
+                before = ',';
+            }
+            return text.ToString();
+        }
+
         private static string N(float value, string format) => HudText.Number(value, format);
 
         /// <summary>What a Claimant is good at and its trait, if it has one.</summary>

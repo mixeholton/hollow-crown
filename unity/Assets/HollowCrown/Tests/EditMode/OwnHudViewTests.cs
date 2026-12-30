@@ -125,6 +125,34 @@ namespace HollowCrown.Tests
             }
         }
 
+        /// <summary>On the panel's edge: whom one plays and what one is called, and for seven seconds what a level gave.</summary>
+        [Test]
+        public void It_says_who_one_is_and_what_a_level_gave()
+        {
+            string me = HudText.ShortName(Content.Claimants.Get(_me.Archetype).Name);
+            Show(now: 1d);
+            Assert.That(_view.Who.text, Is.EqualTo(me));
+            _hud.Player = "WWWWWWWWWWWWWWWW";
+            Show(now: 2d);
+            Assert.That(_view.Who.text, Is.EqualTo(me + "  |  WWWWWWWWWWWWWWWW"));
+            RuntimePanels.Layout();
+            Rect panel = _view.Panel.worldBound, who = _view.Who.worldBound;
+            Assert.That(who.xMin >= panel.xMin && who.xMax <= panel.xMax && who.yMax <= panel.yMin + 3f && who.yMin > panel.yMin - 70f, Is.True, $"{who} on {panel}");
+            Color usual = _view.Who.style.color.value;
+            HollowCrown.Sim.Economy.EconomySystem.GrantExperience(_me, HollowCrown.Sim.Economy.Progression.TotalExperienceFor(3));
+            _session.Match.Step();
+            Show(now: 10d);
+            Assert.That(_view.Who.text, Is.EqualTo(StatsText.Gain(_hud.Claimant!, 1, 3)));
+            Assert.That(_view.Who.style.color.value, Is.Not.EqualTo(usual));
+            RuntimePanels.Layout();
+            Assert.That(_view.Who.worldBound.Overlaps(_view.Ability(0).Level.worldBound), Is.False, "the points to spend come with it");
+            Show(now: 16.9);
+            Assert.That(_view.Who.text, Does.StartWith("Level 3: +"));
+            Show(now: 17d);
+            Assert.That((_view.Who.text, _view.Who.style.color.value), Is.EqualTo((me + "  |  WWWWWWWWWWWWWWWW", usual)));
+            Assert.That(() => _view.Apply(_hud, 18d), Is.Not.AllocatingGCMemory());
+        }
+
         [Test]
         public void The_places_for_spells_stand_empty_until_one_is_chosen_and_say_where_to_get_it()
         {

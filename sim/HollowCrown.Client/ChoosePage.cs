@@ -54,6 +54,8 @@ namespace HollowCrown.Client
         /// <summary>The one chosen there, as the page counts them, or −1.</summary>
         public int Entry;
         public bool Ready;
+        /// <summary>What whoever sits there is called; "" for a bot.</summary>
+        public string Player;
     }
 
     /// <summary>
@@ -128,7 +130,7 @@ namespace HollowCrown.Client
                     if (seat.Held && !own && !seat.Ready) others++;
                     int index = seat.Claimant == 0 ? -1 : Array.FindIndex(_entries, e => e.Archetype == seat.Claimant);
                     Chooser who = own ? Chooser.Own : team == session.Team ? Chooser.Ally : Chooser.Enemy;
-                    _seats[(team == session.Team ? 0 : _size) + pick] = new ChooseSeat { Who = seat.Held ? who : Chooser.Nobody, Entry = index, Ready = seat.Ready };
+                    _seats[(team == session.Team ? 0 : _size) + pick] = new ChooseSeat { Who = seat.Held ? who : Chooser.Nobody, Entry = index, Ready = seat.Ready, Player = session.Names[team, pick] };
                     if (index < 0) continue;
                     _by[index] = who;
                     if (own) (Chosen, Ready) = (index, seat.Ready);

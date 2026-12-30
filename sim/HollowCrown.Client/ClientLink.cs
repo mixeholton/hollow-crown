@@ -102,7 +102,7 @@ namespace HollowCrown.Client
         public bool Frame(double now)
         {
             Drawn = false;
-            Report.Update(Session.Report, Session.Claimant, Session.Team, now); // the server closes soon after the end
+            Report.Update(Session.Report, Session.Claimant, Session.Team, now, Session.Names); // the server closes soon after the end
             if (Session.State != ClientState.Joined) return false;
             if (View.Team != Session.Team) View = new ClientMatchView(_content, Session.Wire, Session.Team);
             if (Session.Stats.Reconnects != _reconnects)
@@ -124,13 +124,14 @@ namespace HollowCrown.Client
                 View.Update(latest);
                 if (!_watches) Own.OnSnapshot(latest, View, Session.Claimant);
                 Hud.Update(latest, Session.Claimant);
+                Hud.Player = Session.Names[Session.Team, Session.Pick];
                 Practice.Update(latest, Session.Claimant);
                 Lessons?.Update(latest, Hud);
                 if (Lessons?.TakeAsk(Practice) is PracticeAsk ask) Session.Queue(Command.Practise(Session.Claimant, ask));
                 Map.Update(View, Session.Claimant);
                 Fog.Update(latest);
                 Returns.Update(latest, View);
-                Score.Update(latest, Session.Claimant);
+                Score.Update(latest, Session.Claimant, Session.Names);
                 Pings.Update(latest, Score);
                 Events.Update(View);
                 Recap.Update(Session.Recap, latest.Tick, Hud.IsShown && Hud.IsDead);

@@ -113,7 +113,7 @@ namespace HollowCrown.View
             for (int i = 0; i < marks.Count; i++)
             {
                 ref readonly SceneMark m = ref marks[i];
-                if (!FrameOf(m.Unit, out Rect frame)) continue;
+                if (!FrameOf(m.Unit, out Rect frame, out float top)) continue;
                 int before = 0, all = 0;
                 for (int j = 0; j < marks.Count; j++)
                 {
@@ -131,21 +131,21 @@ namespace HollowCrown.View
                 Badge badge = _badges[Count++];
                 badge.Say(in m);
                 float row = Mathf.Min(all, MostOverOne) * (Side + Gap) - Gap;
-                badge.style.translate = new Translate(Mathf.Round(frame.center.x - row * 0.5f) + before * (Side + Gap), Mathf.Round(frame.y - Side - Foot - 2f * Rim));
+                badge.style.translate = new Translate(Mathf.Round(frame.center.x - row * 0.5f) + before * (Side + Gap), Mathf.Round(top - Side - Foot - 2f * Rim));
             }
             for (int i = shown; i < Count; i++) _badges[i].style.display = DisplayStyle.Flex;
             for (int i = Count; i < shown; i++) _badges[i].style.display = DisplayStyle.None;
         }
 
-        private bool FrameOf(UnitId unit, out Rect frame)
+        private bool FrameOf(UnitId unit, out Rect frame, out float top)
         {
             for (int i = 0; i < Bars.Count; i++)
                 if (Bars.UnitAt(i) == unit)
                 {
-                    frame = Bars.FrameAt(i);
+                    (frame, top) = (Bars.FrameAt(i), Bars.TopAt(i));
                     return true;
                 }
-            frame = default;
+            (frame, top) = (default, 0f);
             return false;
         }
     }

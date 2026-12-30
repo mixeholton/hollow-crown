@@ -96,6 +96,7 @@ public class SnapshotScoreTests
             w.WriteVarUInt(1);
             w.WriteRanged(change == "team" || i == 0 ? 1 : 2, 1, 2);
             w.WriteVarUInt(b && change == "archetype" ? 3u : b && change == "no such archetype" ? (uint)Wire.ArchetypeCount : 2u);
+            w.WriteRanged(b && change == "level" ? 18 : 11, 0, 18);
             w.WriteRanged(b && change == "kills" ? 8 : 7, 0, PublicScore.MaxCount);
             w.WriteRanged(b && change == "deaths" ? 6 : 5, 0, PublicScore.MaxCount);
             w.WriteRanged(b && change == "assists" ? 4 : 3, 0, PublicScore.MaxCount);
@@ -157,6 +158,7 @@ public class SnapshotScoreTests
             SeatView a = s.Seat(0), b = s.Seat(1);
             Assert.That((s.SeatCount, s.FallCount, s.RecentFalls), Is.EqualTo((2, 9, 8)));
             Assert.That((a.Unit, a.Team, a.RespawnAtTick), Is.EqualTo((new UnitId(0, 1), TeamId.Team1, 0L)));
+            Assert.That((a.Level, b.Level), Is.EqualTo((11, 11)));
             Assert.That((b.Unit, b.Team, b.Archetype, b.Kills, b.Deaths, b.Assists, b.RespawnAtTick),
                 Is.EqualTo((new UnitId(1, 1), TeamId.Team2, 2, 7, 5, 3, 900L)));
             for (int r = 0; r < Inventory.Slots; r++) Assert.That((s.Regalia(0, r), s.Regalia(1, r)), Is.EqualTo((r, r == 5 ? Wire.RegaliaCount : r)));
@@ -166,7 +168,7 @@ public class SnapshotScoreTests
         IsAsForged(was.Score);
 
         var buffer = new byte[256];
-        foreach (string change in new[] { "seats", "unit", "team", "archetype", "kills", "deaths", "assists", "alive", "respawn", "regalia", "falls", "fall tick", "victim", "killer", "assisted" })
+        foreach (string change in new[] { "seats", "unit", "team", "archetype", "level", "kills", "deaths", "assists", "alive", "respawn", "regalia", "falls", "fall tick", "victim", "killer", "assisted" })
         {
             var other = new Snapshot();
             Assert.That(Forged(10, change, other), Is.True, change);

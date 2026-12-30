@@ -106,6 +106,8 @@ namespace HollowCrown.Editor
             public void Send(byte[] data, int count, bool reliable) { }
         }
 
+        private static void Lift(Unit unit, int levels) => EconomySystem.GrantExperience(unit, Progression.TotalExperienceFor(unit.Stats.Level + levels) - unit.Experience);
+
         /// <summary>
         /// A fight as a player sees it: a Medium 5v5 up to the first moment, three minutes in or later, with five living
         /// Claimants or more near one of Team 1's, two of each side at least; the units as drawn and the bars over them.
@@ -150,7 +152,7 @@ namespace HollowCrown.Editor
             var hits = new HitScene();
             var motes = new MoteScene(effects);
             Unit[] others = (me.Team == TeamId.Team1 ? session.Team1 : session.Team2).Where(u => u != me).ToArray();
-            for (int t = 0; t < 600; t++)
+            for (int t = 0, last = 600; t < last; t++)
             {
                 if (!board && t % 60 == 0) Point(session, me, others);
                 snapshot = history.Capture(session.World, me.Team, wire);
@@ -161,7 +163,14 @@ namespace HollowCrown.Editor
                 casts.Update(interpolator, scene, snapshot);
                 hits.Update(interpolator, scene, snapshot, me.Id);
                 motes.Update(interpolator, scene, field, casts, hits, me.Position);
-                if (board || hits.PopCount > 1 && casts.Count > 1 && hits.Pop(hits.PopCount - 1).Age > 0f) break;
+                if (board) break;
+                if (last == 600 && hits.PopCount > 1 && casts.Count > 1 && hits.Pop(hits.PopCount - 1).Age > 0f)
+                {
+                    last = t + 2;
+                    Unit[] near = session.Team2.OrderBy(u => (u.Position - me.Position).LengthSquared).ToArray();
+                    Lift(near[0], 3); // one ahead of the player, and with the player's own level another behind
+                    Lift(me, 1);
+                }
                 driver.Think();
                 session.Match.Step();
             }
@@ -169,7 +178,9 @@ namespace HollowCrown.Editor
             hud.Update(snapshot, me.Id);
             var map = new MiniMap(content.Map, looks);
             map.Update(known, me.Id);
-            score.Update(snapshot, me.Id);
+            var names = new SeatNames(5) { [TeamId.Team1, 0] = "Ann", [TeamId.Team1, 2] = "Søren Æblekind", [TeamId.Team1, 3] = "Wilhelmina of 16", [TeamId.Team2, 1] = "Bo", [TeamId.Team2, 3] = "Old Margaret" };
+            score.Update(snapshot, me.Id, names);
+            hud.Player = names[me.Team, Array.IndexOf(me.Team == TeamId.Team1 ? session.Team1.ToArray() : session.Team2.ToArray(), me)];
             var fog = new TeamFog(content.Map, looks);
             fog.Update(snapshot);
             var returns = new ReturnsClock(content);
@@ -208,7 +219,7 @@ namespace HollowCrown.Editor
                         tally.Apply(score);
                         new EventsView(view.Screen).Apply(events, board);
                         RuntimePanels.Layout();
-                        bars.Apply(scene, camera, id, team);
+                        bars.Apply(scene, camera, id, team, hud, score);
                         numbers.Apply(hits, camera);
                         var pings = new PingsHud();
                         pings.Update(snapshot, score);

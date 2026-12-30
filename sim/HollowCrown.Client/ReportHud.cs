@@ -18,6 +18,8 @@ namespace HollowCrown.Client
         public const int Columns = 6;
 
         public string Name { get; internal set; } = "";
+        /// <summary>What its player is called; "" for a bot.</summary>
+        public string Player { get; internal set; } = "";
         public BarSide Side { get; internal set; }
         public string Level { get; internal set; } = "";
         /// <summary>Kills / deaths / assists.</summary>
@@ -74,19 +76,20 @@ namespace HollowCrown.Client
 
         /// <param name="report">What the server has told; null before the end.</param>
         /// <param name="me">The player's own Claimant.</param>
-        public void Update(MatchReport? report, UnitId me, TeamId team, double now)
+        /// <param name="names">What the players are called; null for nobody known.</param>
+        public void Update(MatchReport? report, UnitId me, TeamId team, double now, SeatNames? names = null)
         {
             if (report == null) return;
             if (!ReferenceEquals(report, _told))
             {
                 _told = report;
                 _since = now;
-                Tell(report, me, team);
+                Tell(report, me, team, names);
             }
             if (!Shown && now - _since >= After) Shown = true;
         }
 
-        private void Tell(MatchReport report, UnitId me, TeamId team)
+        private void Tell(MatchReport report, UnitId me, TeamId team, SeatNames? names)
         {
             ClientNotice how = ClientNotice.Ending(report.Result, team, "");
             Title = how.Title;
@@ -94,12 +97,13 @@ namespace HollowCrown.Client
             Count = OwnCount = 0;
             for (int pass = 0; pass < 2; pass++)
             {
-                int kills = 0, gold = 0;
+                int kills = 0, gold = 0, pick = 0;
                 for (int i = 0; i < report.Count; i++)
                 {
                     ref readonly ReportLine line = ref report[i];
                     if (line.Team == team != (pass == 0)) continue;
                     ReportRow row = _rows[Count++];
+                    row.Player = names?[line.Team, pick++] ?? "";
                     Write(row, in line, line.Unit == me ? BarSide.Own : pass == 0 ? BarSide.Ally : BarSide.Enemy);
                     for (int s = 0; s < Inventory.Slots; s++)
                         row.Pieces[s] = report.Regalia(i, s) is int piece && piece > 0 ? _content.Regalia[piece - 1].Id : "";

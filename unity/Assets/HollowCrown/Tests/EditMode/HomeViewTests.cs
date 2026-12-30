@@ -101,7 +101,7 @@ namespace HollowCrown.Tests
             Assert.That((whole.width, whole.height), Is.EqualTo((1920f, 1080f)));
             var boxes = new[]
             {
-                _view.Open, _view.Practice, _view.Learn, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Settings, _view.Credits, _view.Report, _view.Said, _view.Message, _view.Stop, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
+                _view.Called, _view.Open, _view.Practice, _view.Learn, _view.Join, _view.Return, _view.Quit, _view.Matches, _view.Settings, _view.Credits, _view.Report, _view.Said, _view.Message, _view.Stop, _view.Bots(BotTier.Easy), _view.Bots(BotTier.Medium), _view.Bots(BotTier.Hard),
                 _view.LetterBox(0), _view.LetterBox(1), _view.LetterBox(2), _view.LetterBox(3), _view.LetterBox(4),
             };
             for (int i = 0; i < boxes.Length; i++)
@@ -114,6 +114,24 @@ namespace HollowCrown.Tests
                 Rect parent = label.parent.worldBound;
                 Assert.That(label.worldBound.xMax <= parent.xMax + 0.5f && label.worldBound.yMax <= parent.yMax + 0.5f, Is.True, label.text);
             });
+        }
+
+        [Test]
+        public void The_name_is_typed_after_a_click_and_said_by_a_click_elsewhere()
+        {
+            Assert.That(_view.CalledWords.text, Is.EqualTo("Click to type your name"));
+            Click(_view.Called);
+            foreach (char c in new string('W', 20)) _page.Type(c);
+            Draw();
+            Assert.That(_view.CalledWords.text, Is.EqualTo(new string('W', 16) + "_"));
+            Assert.That(_view.Letter(0).text, Is.Empty);
+            Click(_view.Message);
+            Assert.That((_page.IsNaming, _view.CalledWords.text), Is.EqualTo((false, "Your name: " + new string('W', 16))));
+            Rect box = _view.Called.worldBound, words = _view.CalledWords.worldBound;
+            Assert.That(words.xMin >= box.xMin && words.xMax <= box.xMax, Is.True, "the widest there is");
+            Click(_view.Called);
+            Assert.That(Click(_view.Open), Is.Not.Null, "one click does both");
+            Assert.That(_page.IsNaming, Is.False);
         }
 
         [Test]

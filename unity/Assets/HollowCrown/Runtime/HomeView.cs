@@ -33,6 +33,9 @@ namespace HollowCrown.View
             Screen.Add(Across(Line("Hollow Crown", 116, OwnHudView.Gold, bold: true), 110));
             Screen.Add(Across(Line("The king is dead, and it is the household that goes to war for his throne.", 24, Quiet), 256));
 
+            Screen.Add(Called = At(PageParts.Button(420, 46), 750, 304));
+            Called.Add(CalledWords = Line("", 21, OwnHudView.Text));
+
             VisualElement mine = Plate(400f, "A match of your own", page.HasFriends
                 ? "Against bots, or with friends: a code lets them in, and bots take the seats left over. Practice is you alone, against dummies."
                 : "With bots, on this computer: four on your side and five against you. Practice is you alone, against dummies.");
@@ -78,10 +81,13 @@ namespace HollowCrown.View
             Learn.Add(_learnWords = Line("First time here? Play the tutorial", 21, OwnHudView.Gold, bold: true));
             Screen.Add(Report = At(PageParts.Button(460, 54), 1178, 990));
             Report.Add(Line("Show the report", 19, OwnHudView.Text));
-            _pressed = new[] { Open, Practice, Learn, Join, Quit, Matches, Settings, Credits, _bots[0], _bots[1], _bots[2] };
+            _pressed = new[] { Called, Open, Practice, Learn, Join, Quit, Matches, Settings, Credits, _bots[0], _bots[1], _bots[2] };
         }
 
         public VisualElement Screen { get; }
+        /// <summary>What the others call the player: a click, and it is typed.</summary>
+        public VisualElement Called { get; }
+        public Label CalledWords { get; }
         /// <summary>What a match of one's own is.</summary>
         public Label Said { get; }
         /// <summary>What it takes to join a friend's.</summary>
@@ -117,6 +123,8 @@ namespace HollowCrown.View
         {
             VisualElement? on = At(at);
             quit = on == Quit;
+            if (on == Called) _page.Rename();
+            else _page.Named();
             if (on == Open) return _page.Open();
             if (on == Practice) return _page.Practise();
             if (on == Learn) return _page.Learn();
@@ -139,6 +147,9 @@ namespace HollowCrown.View
         {
             if (_version == _page.Version && _drawnOver == _over) return;
             (_version, _drawnOver) = (_page.Version, _over);
+            CalledWords.text = _page.IsNaming ? _page.Name + "_" : _page.Name.Length > 0 ? "Your name: " + _page.Name : "Click to type your name";
+            CalledWords.style.color = _page.IsNaming || _page.Name.Length == 0 ? OwnHudView.Gold : OwnHudView.Text;
+            OwnHudView.Border(Called, _page.IsNaming || Called == _over ? Glow : OwnHudView.Trim);
             for (int i = 0; i < _bots.Length; i++)
             {
                 bool chosen = i == (int)_page.Bots;
@@ -148,7 +159,7 @@ namespace HollowCrown.View
             for (int i = 0; i < _letters.Length; i++)
             {
                 _letterWords[i].text = i < _page.Code.Length ? _page.Code.Substring(i, 1) : "";
-                OwnHudView.Border(_letters[i], i == _page.Code.Length && _page.HasFriends && !_page.Waits ? Glow : OwnHudView.Trim); // the next one goes there
+                OwnHudView.Border(_letters[i], i == _page.Code.Length && _page.HasFriends && !_page.Waits && !_page.IsNaming ? Glow : OwnHudView.Trim); // the next one goes there
             }
             Show(Open, _openWords, !_page.Waits);
             Show(Practice, _practiceWords, !_page.Waits);

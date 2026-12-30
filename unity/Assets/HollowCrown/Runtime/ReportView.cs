@@ -14,7 +14,7 @@ namespace HollowCrown.View
     public sealed class ReportLineView
     {
         public readonly VisualElement Root = new VisualElement();
-        public readonly Label Level = new Label(), Name = new Label(), Score = new Label();
+        public readonly Label Level = new Label(), Name = new Label(), Player = new Label(), Score = new Label();
         public readonly Label[] Numbers = new Label[ReportRow.Columns];
         public readonly PictureElement[] Pieces = new PictureElement[Inventory.Slots];
     }
@@ -137,6 +137,12 @@ namespace HollowCrown.View
             Sized(OwnHudView.Box(line.Root, Row, row.Side == BarSide.Own ? OwnHudView.Gold : Color.clear), Width, RowHeight - 4f);
             Put(line.Root, line.Level, row.Level, LevelAt, 36f, TextAnchor.MiddleCenter, Quiet);
             Put(line.Root, line.Name, row.Name, NameAt, NameWidth, TextAnchor.MiddleLeft, (Color)UnitBarsView.Colour(row.Side)).style.unityFontStyleAndWeight = FontStyle.Bold;
+            if (row.Player.Length > 0)
+            {
+                line.Name.style.height = 22;
+                Put(line.Root, line.Player, row.Player, NameAt, NameWidth, TextAnchor.UpperLeft, OwnHudView.Text).style.fontSize = 14;
+                (line.Player.style.top, line.Player.style.height) = (22, 16);
+            }
             Put(line.Root, line.Score, row.Score, ScoreAt, ScoreWidth, TextAnchor.MiddleCenter, OwnHudView.Text);
             for (int c = 0; c < ReportRow.Columns; c++)
             {

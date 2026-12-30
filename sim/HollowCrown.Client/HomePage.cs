@@ -38,8 +38,10 @@ namespace HollowCrown.Client
         private SeatMemory _memory;
 
         /// <param name="friends">Whether there is a server to meet friends on; without one the game plays alone, on its own.</param>
-        public HomePage(SeatMemory memory, bool friends = true)
+        /// <param name="name">What the player has said to call them.</param>
+        public HomePage(SeatMemory memory, bool friends = true, string name = "")
         {
+            Name = PlayerName.Clean(name);
             _memory = memory ?? throw new ArgumentNullException(nameof(memory));
             HasFriends = friends;
         }
@@ -63,9 +65,37 @@ namespace HollowCrown.Client
         /// <summary>Counts what changed, for whoever draws it.</summary>
         public int Version { get; private set; }
 
-        /// <summary>A letter typed; one that no code has does nothing.</summary>
+        /// <summary>What the others call the player; "" until it is said.</summary>
+        public string Name { get; private set; }
+        /// <summary>What is typed is the name, not a code.</summary>
+        public bool IsNaming { get; private set; }
+
+        /// <summary>From here on the name is typed, until <see cref="Named"/>.</summary>
+        public void Rename()
+        {
+            if (Waits || IsNaming) return;
+            IsNaming = true;
+            Version++;
+        }
+
+        /// <summary>That is the name.</summary>
+        public void Named()
+        {
+            if (!IsNaming) return;
+            (IsNaming, Name) = (false, PlayerName.Clean(Name));
+            Version++;
+        }
+
+        /// <summary>A letter typed; one that no code has, or no name, does nothing.</summary>
         public void Type(char letter)
         {
+            if (IsNaming)
+            {
+                if (Name.Length == PlayerName.MaxLength || !PlayerName.Allows(letter)) return;
+                Name += letter;
+                Version++;
+                return;
+            }
             if (!HasFriends || Waits || Code.Length == RoomCode.Length || !RoomCode.IsLetter(letter)) return;
             Code += char.ToUpperInvariant(letter);
             Say("");
@@ -73,14 +103,27 @@ namespace HollowCrown.Client
 
         public void Erase()
         {
+            if (IsNaming)
+            {
+                if (Name.Length == 0) return;
+                Name = Name.Substring(0, Name.Length - 1);
+                Version++;
+                return;
+            }
             if (Waits || Code.Length == 0) return;
             Code = Code.Substring(0, Code.Length - 1);
             Say("");
         }
 
-        /// <summary>A code as a friend sent it, in place of what was typed; anything else is no code and changes nothing.</summary>
+        /// <summary>A code as a friend sent it, in place of what was typed; anything else is no code and changes nothing. Or a name, while that is typed.</summary>
         public void Paste(string? text)
         {
+            if (IsNaming)
+            {
+                if (PlayerName.Clean(text).Length > 0) Name = PlayerName.Clean(text);
+                Version++;
+                return;
+            }
             if (!HasFriends || Waits || !RoomCode.TryParse(text?.Trim(), out uint code)) return;
             Code = RoomCode.ToText(code);
             Say("");
@@ -110,6 +153,7 @@ namespace HollowCrown.Client
 
         private MatchWish Go(uint room, string message, bool practice = false, bool lessons = false)
         {
+            Named();
             Waits = true;
             Say(message);
             return new MatchWish(room, room != 0 && room == _memory.Room ? _memory.Token : 0, Bots, practice, lessons);

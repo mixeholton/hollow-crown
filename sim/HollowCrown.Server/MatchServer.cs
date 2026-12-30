@@ -122,6 +122,8 @@ namespace HollowCrown.Server
         private readonly Welcome _welcome = new Welcome();
         private readonly Refusal _refusal = new Refusal();
         private readonly DeathRecap _recap = new DeathRecap();
+        private readonly SeatNames _names;
+        private bool _named;
 
         public MatchServer(GameContent content, MatchConfig config, IServerTransport transport, ServerOptions? options = null)
         {
@@ -134,6 +136,7 @@ namespace HollowCrown.Server
             _wire = new WireContent(content);
             _writer = new BitWriter(_buffer);
             TeamSize = _session.Team1.Count;
+            _names = new SeatNames(TeamSize);
             if (_options.ReconnectGraceTicks < 0) throw new ArgumentOutOfRangeException(nameof(options), "ReconnectGraceTicks");
             if (_options.WaitForPlayers < 0 || _options.WaitForPlayers > 2 * TeamSize) throw new ArgumentOutOfRangeException(nameof(options), "WaitForPlayers");
             _seats = new Peer?[2 * TeamSize];
@@ -414,6 +417,26 @@ namespace HollowCrown.Server
             _writer.Reset();
             _welcome.Write(_writer);
             Send(p, reliable: true);
+            _names[p.Team, p.Pick] = _hello.Name;
+            TellNames();
+        }
+
+        /// <summary>To every player, what the others are called; nothing while nobody ever had a name.</summary>
+        private void TellNames()
+        {
+            if (!(_named |= _names.Any)) return;
+            _writer.Reset();
+            _names.Write(_writer);
+            for (int i = 0; i < _peers.Count; i++)
+                if (_peers[i].Seated) Send(_peers[i], reliable: true);
+        }
+
+        /// <summary>Nobody has the seat any more, or a bot.</summary>
+        private void Forget(int seat)
+        {
+            (TeamId team, int pick) = seat < TeamSize ? (TeamId.Team1, seat) : (TeamId.Team2, seat - TeamSize);
+            _names[team, pick] = "";
+            TellNames();
         }
 
         /// <summary>Left by its client before the first tick of a match that waits.</summary>
@@ -438,6 +461,7 @@ namespace HollowCrown.Server
             _pastStats[p.Seat] += p.Stats;
             p.Seated = false;
             if (!waiting && World.Commands.Enqueue(Command.Stop(p.Claimant))) OwnCommands++; // recorded like any order; a full queue skips it
+            if (IsWaiting) Forget(p.Seat); // free again
             _awaySince[p.Seat] = World.Tick;
             if (_options.ReconnectGraceTicks == 0) Release(p.Seat);
         }
@@ -449,6 +473,7 @@ namespace HollowCrown.Server
             if (_bots != null) _bots[seat].Held = false;
             UnitId claimant = seat < TeamSize ? _session.Team1[seat].Id : _session.Team2[seat - TeamSize].Id;
             _driver?.SetHeld(claimant, false);
+            Forget(seat);
         }
 
         /// <summary>Not from the match's stream: tokens must not be guessable from the seed, and the sim never sees them.</summary>

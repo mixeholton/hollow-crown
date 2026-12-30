@@ -129,9 +129,9 @@ namespace HollowCrown.View
             Application.runInBackground = true;
             _content = ContentSource.Load();
             string seats = _seats ?? Application.persistentDataPath;
-            Connection = _film != null ? new ClientConnection(_content, _film)
-                : new ClientConnection(_content, _host, _port, _team, _pick, seats, _wish, _shelf ?? System.IO.Path.Combine(seats, MatchShelf.Name));
             Settings ??= GameSettings.Load(seats);
+            Connection = _film != null ? new ClientConnection(_content, _film)
+                : new ClientConnection(_content, _host, _port, _team, _pick, seats, _wish, _shelf ?? System.IO.Path.Combine(seats, MatchShelf.Name), Settings.Called);
             ScreenSettings.Apply(Settings);
             Build(Connection, _content);
             Menu = new MatchMenu(transform, Settings, home: _wish != null, film: _film != null);
@@ -262,7 +262,7 @@ namespace HollowCrown.View
             Hud.Apply(Connection.Link.Hud, now);
             Size?.Apply(Settings!.HudScale, crowded: Shop.Shown || Recap is { Shown: true });
             Danger?.Apply(Connection.Link.Hud);
-            if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team, Connection.Link.Hud);
+            if (_camera != null) Bars?.Apply(Connection.Scene, _camera, Connection.Session.Claimant, Connection.Session.Team, Connection.Link.Hud, Connection.Link.Score);
             if (_camera != null) Marks?.Apply(Connection.Marks);
             if (_camera != null) Numbers?.Apply(Connection.Hits, _camera);
             Shop.Apply(Connection.Link.Hud);

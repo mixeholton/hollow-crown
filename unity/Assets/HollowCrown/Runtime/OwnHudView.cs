@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using HollowCrown.Client;
 using HollowCrown.Sim.Abilities;
+using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Spells;
@@ -40,6 +41,11 @@ namespace HollowCrown.View
         private float _channelShare = -1f;
         private HudChannel _channel;
         private bool _hasPairs;
+        private ClaimantDefinition? _who;
+        private string _player = "";
+        /// <summary>Until when it says what the last level gave; 0 while it says who one is.</summary>
+        private double _gainUntil;
+        private const double GainSeconds = 7d;
 
         /// <param name="root">The panel's root element.</param>
         /// <param name="keys">The player's actions, for each ability's key as the player has it.</param>
@@ -83,6 +89,20 @@ namespace HollowCrown.View
             Panel.style.paddingTop = Panel.style.paddingBottom = 10;
             Panel.style.borderBottomWidth = 0;
             foot.Add(Panel);
+
+            Who = Box(new Label(), Back, Trim);
+            Who.style.position = Position.Absolute;
+            Who.style.left = 14;
+            Who.style.bottom = Length.Percent(100);
+            Who.style.marginLeft = Who.style.marginRight = Who.style.marginTop = Who.style.marginBottom = 0;
+            Who.style.paddingLeft = Who.style.paddingRight = 12;
+            Who.style.paddingTop = Who.style.paddingBottom = 2;
+            Who.style.borderBottomWidth = 0;
+            Who.style.fontSize = 17;
+            Who.style.unityFontStyleAndWeight = FontStyle.Bold;
+            Who.style.maxWidth = 332; // two lines rather than onto the buttons that spend a point
+            Who.style.whiteSpace = WhiteSpace.Normal;
+            Panel.Add(Who);
 
             Stats = new StatsView(Panel);
             LevelRing.style.width = LevelRing.style.height = 92;
@@ -159,6 +179,8 @@ namespace HollowCrown.View
         public VisualElement Screen { get; }
         /// <summary>The part a click on which is no order.</summary>
         public VisualElement Panel { get; }
+        /// <summary>On the panel's edge: whom one plays, and what one is called; for a moment after a level, what it gave.</summary>
+        public Label Who { get; }
         public Label Clock { get; }
         public VisualElement Channel { get; }
         public VisualElement ChannelFill { get; }
@@ -272,6 +294,13 @@ namespace HollowCrown.View
             Hint.Hide();
         }
 
+        private void Gain(string words, double now)
+        {
+            Who.text = words;
+            Who.style.color = PageParts.Glow;
+            _gainUntil = now + GainSeconds;
+        }
+
         /// <param name="now">Seconds on any clock that runs evenly, for what lights up and fades.</param>
         public void Apply(OwnHud hud, double now = 0d)
         {
@@ -285,7 +314,17 @@ namespace HollowCrown.View
 
             int clock = (int)hud.MatchSeconds;
             if (clock != _clock) Clock.text = HudText.Clock(_clock = clock);
-            if (hud.Level != _level) LevelText.text = Number(_level = hud.Level);
+            if (hud.Level != _level)
+            {
+                if (_level > 0 && hud.Level > _level && hud.Claimant != null && hud.Claimant == _who) Gain(StatsText.Gain(hud.Claimant, _level, hud.Level), now);
+                LevelText.text = Number(_level = hud.Level);
+            }
+            if (hud.Claimant != _who || hud.Player != _player || _gainUntil > 0d && now >= _gainUntil)
+            {
+                (_who, _player, _gainUntil) = (hud.Claimant, hud.Player, 0d);
+                Who.style.color = Text;
+                Who.text = _who == null ? "" : _player.Length == 0 ? HudText.ShortName(_who.Name) : HudText.ShortName(_who.Name) + "  |  " + _player;
+            }
             LevelRing.Share = hud.LevelShare;
             Trait.Apply(hud.Claimant);
             if (hud.SkillPoints != _points) Points.text = (_points = hud.SkillPoints) == 0 ? "" : _points == 1 ? "1 point" : Number(_points) + " points";

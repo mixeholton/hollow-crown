@@ -104,6 +104,46 @@ public class HomePageTests
         Assert.That((RoomCode.ToText(wish.Room), wish.Token), Is.EqualTo(("XZBCD", 0UL)));
     }
 
+    /// <summary>Letters are the code's until the name is asked for, and then the name's until it is said.</summary>
+    [Test]
+    public void The_name_is_typed_where_the_code_was_and_the_code_stays()
+    {
+        HomePage page = Typed(Page(), "bc");
+        Assert.That((page.Name, page.IsNaming), Is.EqualTo(("", false)));
+        int seen = page.Version;
+        page.Named();
+        Assert.That(page.Version, Is.EqualTo(seen), "nothing to end");
+        page.Rename();
+        page.Rename();
+        Assert.That((page.IsNaming, page.Version), Is.EqualTo((true, seen + 1)));
+        Typed(page, " Sø<r>en \b\r");
+        Assert.That((page.Name, page.Code), Is.EqualTo((" Søren ", "BC")));
+        page.Erase();
+        page.Erase();
+        Typed(page, "\u0416x");
+        page.Named();
+        Assert.That((page.Name, page.IsNaming, page.Code), Is.EqualTo(("Sørex", false, "BC")));
+        page.Erase();
+        Assert.That((page.Name, page.Code), Is.EqualTo(("Sørex", "B")));
+        page.Rename();
+        page.Paste("  \u0416 ");
+        Assert.That(page.Name, Is.EqualTo("Sørex"), "nothing in it");
+        page.Paste(" Bodil Marie Kirstine ");
+        Assert.That(page.Name, Is.EqualTo("Bodil Marie Kirs"));
+        Typed(page, "t");
+        for (int i = 0; i < 15; i++) page.Erase();
+        Assert.That(page.Name, Is.EqualTo("B"), "never more than sixteen");
+        page.Erase();
+        page.Erase();
+        Assert.That((page.Name, page.Code), Is.EqualTo(("", "B")));
+        Typed(page, "Ann ");
+        page.Open();
+        Assert.That((page.Name, page.IsNaming), Is.EqualTo(("Ann", false)), "going into a match says it");
+        page.Rename();
+        Assert.That(page.IsNaming, Is.False, "not while the server is asked");
+        Assert.That(new HomePage(Memory(), name: " <Cy> ").Name, Is.EqualTo("Cy"));
+    }
+
     [Test]
     public void While_the_server_is_asked_nothing_else_can_be()
     {

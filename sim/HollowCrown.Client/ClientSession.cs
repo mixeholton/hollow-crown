@@ -121,6 +121,10 @@ namespace HollowCrown.Client
         public BotTier Bots { get; set; } = BotTier.Medium;
         /// <summary>One this opens is for practice, against dummies.</summary>
         public bool Practice { get; set; }
+        /// <summary>What the player is called, for the others; "" for none.</summary>
+        public string Name { get; set; } = "";
+        /// <summary>What everybody is called, as the server last said.</summary>
+        public SeatNames Names { get; } = new SeatNames();
         /// <summary>The Claimant this client plays, once joined.</summary>
         public UnitId Claimant { get; private set; }
         /// <summary>The seat's token: given in the welcome, and what takes the seat back after a drop. 0 until then for a first join.</summary>
@@ -186,7 +190,7 @@ namespace HollowCrown.Client
         {
             if (State != ClientState.Connecting) return;
             Trouble = ConnectTrouble.None;
-            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token, Session = Id, Room = Room, Bots = Bots, Practice = Practice };
+            var hello = new Hello { Fingerprint = _wire.Fingerprint, Team = Team, Pick = Pick, Token = Token, Session = Id, Room = Room, Bots = Bots, Practice = Practice, Name = Name };
             _writer.Reset();
             hello.Write(_writer);
             Send(reliable: true);
@@ -250,11 +254,18 @@ namespace HollowCrown.Client
             if (waits && type == MessageType.Welcome) TakeWelcome(data, count);
             else if (waits && type == MessageType.Choosing) TakeChoosing(data, count);
             else if (waits && type == MessageType.Refusal) OnDisconnected(data, count);
+            else if ((waits || State == ClientState.Joined) && type == MessageType.SeatNames) TakeNames(data, count);
             else if (State == ClientState.Joined && (type == MessageType.Snapshot || type == MessageType.Delta)) TakeSnapshot(data, count, type);
             else if (State == ClientState.Joined && type == MessageType.DeathRecap) TakeRecap(data, count);
             else if (State == ClientState.Joined && type == MessageType.MatchReport) TakeReport(data, count);
             else if (State == ClientState.Joined && Recording == null && Net.Recording.Unpack(data, count) is byte[] file) Recording = file;
             else _stats.Refused++;
+        }
+
+        private void TakeNames(byte[] data, int count)
+        {
+            _reader.Reset(data, count);
+            if (!Names.TryRead(_reader)) _stats.Refused++;
         }
 
         private void TakeRecap(byte[] data, int count)

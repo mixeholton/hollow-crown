@@ -12,7 +12,12 @@ namespace HollowCrown.Client
     public struct ScoreLine
     {
         public UnitId Unit;
-        public string Name;
+        public TeamId Team;
+        /// <summary>The Claimant's number on the wire.</summary>
+        public int Archetype;
+        /// <summary>The Claimant's name, and what its player is called: "" for a bot.</summary>
+        public string Name, Player;
+        public int Level;
         public BarSide Side;
         public int Kills;
         public int Deaths;
@@ -94,8 +99,19 @@ namespace HollowCrown.Client
         private static int Check(int index, int count) =>
             (uint)index < (uint)count ? index : throw new ArgumentOutOfRangeException(nameof(index));
 
+        /// <summary>
+        /// The line of the Claimant that a unit of this team and looks is, or passes for: a likeness has the names of whom it
+        /// is like. −1 for none.
+        /// </summary>
+        public int LineOf(TeamId team, int archetype)
+        {
+            for (int i = 0; i < Count; i++) if (_lines[i].Team == team && _lines[i].Archetype == archetype) return i;
+            return -1;
+        }
+
         /// <param name="me">The player's own Claimant.</param>
-        public void Update(Snapshot snapshot, UnitId me)
+        /// <param name="names">What the players are called; null for nobody known.</param>
+        public void Update(Snapshot snapshot, UnitId me, SeatNames? names = null)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
             PublicScore score = snapshot.Score;
@@ -104,6 +120,8 @@ namespace HollowCrown.Client
 
             int mine = MatchScore.NoSeat;
             for (int pass = 0; pass < 2; pass++)
+            {
+                int pick = 0; // the seats of a team stand in the order of its picks
                 for (int s = 0; s < score.SeatCount; s++)
                 {
                     ref readonly SeatView seat = ref score.Seat(s);
@@ -117,7 +135,10 @@ namespace HollowCrown.Client
                     }
                     ref ScoreLine line = ref _lines[Count++];
                     line.Unit = seat.Unit;
+                    (line.Team, line.Archetype, line.Level) = (seat.Team, seat.Archetype, seat.Level);
                     line.Name = _names[seat.Archetype];
+                    line.Player = names?[seat.Team, pick] ?? "";
+                    pick++;
                     line.Side = Side(in seat, snapshot.Team, me);
                     line.Kills = seat.Kills;
                     line.Deaths = seat.Deaths;
@@ -130,6 +151,7 @@ namespace HollowCrown.Client
                     }
                     else EnemyKills += seat.Kills;
                 }
+            }
 
             for (int i = Math.Max(0, score.RecentFalls - MaxFeed); i < score.RecentFalls; i++)
             {

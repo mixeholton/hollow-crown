@@ -1,5 +1,6 @@
 using System;
 using HollowCrown.Sim;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Scoring;
 using HollowCrown.Sim.Units;
@@ -13,6 +14,8 @@ namespace HollowCrown.Net
         public TeamId Team;
         /// <summary>The Claimant picked (<see cref="WireContent.Archetype"/>), known even if never seen.</summary>
         public int Archetype;
+        /// <summary>0 for one that is gone.</summary>
+        public int Level;
         public int Kills;
         public int Deaths;
         public int Assists;
@@ -21,7 +24,7 @@ namespace HollowCrown.Net
     }
 
     /// <summary>
-    /// The score in a snapshot (docs/BLUEPRINT.md §3, Score row): every Claimant's pick, kills, deaths, assists and
+    /// The score in a snapshot (docs/BLUEPRINT.md §3, Score row): every Claimant's pick, level, kills, deaths, assists and
     /// respawn, the Regalia it carries (an enemy's as this team last saw it), and the last deaths for the kill feed.
     /// The rest is the same for both teams, seen or not, as deaths are announced: from <see cref="MatchScore"/>, whose
     /// seats these are. Fixed arrays: nothing allocated.
@@ -66,6 +69,7 @@ namespace HollowCrown.Net
                 v.Assists = Math.Min(MaxCount, score.Assists(i));
                 bool there = world.Units.TryGet(v.Unit, out Unit? unit);
                 v.Archetype = there ? content.ArchetypeIndex(unit!.Archetype) : 0;
+                v.Level = there ? unit!.Stats.Level : 0;
                 v.RespawnAtTick = there && unit!.IsDead ? Math.Min(uint.MaxValue, unit.RespawnAtTick) : 0;
                 for (int s = 0; s < Inventory.Slots; s++)
                 {
@@ -87,6 +91,7 @@ namespace HollowCrown.Net
                 Snapshot.WriteOptionalId(w, v.Unit);
                 w.WriteRanged((int)v.Team, 1, 2);
                 w.WriteVarUInt((uint)v.Archetype);
+                w.WriteRanged(v.Level, 0, Progression.MaxLevel);
                 w.WriteRanged(v.Kills, 0, MaxCount);
                 w.WriteRanged(v.Deaths, 0, MaxCount);
                 w.WriteRanged(v.Assists, 0, MaxCount);
@@ -122,6 +127,7 @@ namespace HollowCrown.Net
                 uint archetype = r.ReadVarUInt();
                 if (archetype >= (uint)content.ArchetypeCount) return false;
                 v.Archetype = (int)archetype;
+                v.Level = r.ReadRanged(0, Progression.MaxLevel);
                 v.Kills = r.ReadRanged(0, MaxCount);
                 v.Deaths = r.ReadRanged(0, MaxCount);
                 v.Assists = r.ReadRanged(0, MaxCount);
@@ -151,7 +157,7 @@ namespace HollowCrown.Net
             for (int i = 0; i < SeatCount; i++)
             {
                 ref readonly SeatView a = ref _seats[i], b = ref other._seats[i];
-                if (a.Unit != b.Unit || a.Team != b.Team || a.Archetype != b.Archetype || a.Kills != b.Kills ||
+                if (a.Unit != b.Unit || a.Team != b.Team || a.Archetype != b.Archetype || a.Level != b.Level || a.Kills != b.Kills ||
                     a.Deaths != b.Deaths || a.Assists != b.Assists || a.RespawnAtTick != b.RespawnAtTick) return false;
                 for (int s = i * Inventory.Slots; s < (i + 1) * Inventory.Slots; s++) if (_regalia[s] != other._regalia[s]) return false;
             }

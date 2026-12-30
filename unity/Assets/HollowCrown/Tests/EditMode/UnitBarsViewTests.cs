@@ -159,6 +159,53 @@ namespace HollowCrown.Tests
             Assert.That((view.Count, first.style.display.value), Is.EqualTo((0, DisplayStyle.None)));
         }
 
+        /// <summary>The names stand over the bar, a person's over the Claimant's, and what is left on somebody over both; an enemy's level says how it stands to one's own.</summary>
+        [Test]
+        public void Over_a_Claimants_bar_is_who_it_is_and_who_plays_them_and_an_enemys_level_against_ones_own()
+        {
+            Unit friend = _session.Team1[1], foe = _session.Team2[0], other = _session.Team2[2];
+            (_me.Position, friend.Position, foe.Position, other.Position) = (new Vec2(108f, 64f), new Vec2(105f, 66f), new Vec2(111f, 62f), new Vec2(111f, 67f));
+            HollowCrown.Sim.Economy.EconomySystem.GrantExperience(_me, HollowCrown.Sim.Economy.Progression.TotalExperienceFor(4));
+            HollowCrown.Sim.Economy.EconomySystem.GrantExperience(friend, HollowCrown.Sim.Economy.Progression.TotalExperienceFor(9));
+            HollowCrown.Sim.Economy.EconomySystem.GrantExperience(foe, HollowCrown.Sim.Economy.Progression.TotalExperienceFor(6));
+            PlayerCamera.Look(_camera, new Vec2(108f, 64f));
+            _driver = new BotDriver(_session.World, new IBot[0]);
+            Play(3);
+            var names = new SeatNames(3) { [TeamId.Team1, 0] = "Søren", [TeamId.Team2, 0] = "Bo" };
+            var (hud, score, snapshot) = (new OwnHud(Content, Wire), new ScoreHud(Content, Wire), new Snapshot());
+            snapshot.Capture(_session.World, TeamId.Team1, Wire);
+            hud.Update(snapshot, _me.Id);
+            score.Update(snapshot, _me.Id, names);
+            Draw();
+            _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1, hud, score);
+            BarWords Of(Unit u)
+            {
+                Rect frame = _bars.FrameAt(BarOf(u.Id));
+                for (int i = 0; i < _bars.LevelCount; i++)
+                    if (_bars.Words(i).Root.style.translate.value.x.value == frame.x && _bars.Words(i).Root.style.translate.value.y.value == frame.y) return _bars.Words(i);
+                throw new AssertionException("no words on " + u.Archetype);
+            }
+            (string, string, string, string) Said(Unit u) => (Of(u).Player.text, Of(u).Name.text, Of(u).Level.text, Of(u).Lead.text);
+            string Name(Unit u) => HudText.ShortName(Content.Claimants.Get(u.Archetype).Name);
+            Assert.That(Said(_me), Is.EqualTo(("Søren", Name(_me), "4", "")));
+            Assert.That(Said(friend), Is.EqualTo(("", Name(friend), "9", "")), "a bot has its Claimant's name alone, and friends are not measured");
+            Assert.That(Said(foe), Is.EqualTo(("Bo", Name(foe), "6", "+2")));
+            Assert.That(Said(other), Is.EqualTo(("", Name(other), "1", "-3")));
+            Assert.That(Of(foe).Level.style.color.value, Is.Not.EqualTo(Of(friend).Level.style.color.value));
+            Assert.That(Of(other).Level.style.color.value, Is.Not.EqualTo(Of(friend).Level.style.color.value));
+            Assert.That((_bars.FrameAt(BarOf(foe.Id)).y - _bars.TopAt(BarOf(foe.Id)), _bars.FrameAt(BarOf(other.Id)).y - _bars.TopAt(BarOf(other.Id))), Is.EqualTo((2f * BarWords.LineHeight, BarWords.LineHeight)));
+            RuntimePanels.Layout();
+            Rect bar = _bars.FrameAt(BarOf(foe.Id));
+            Assert.That((Of(foe).Name.worldBound.yMax <= bar.yMin + 0.5f, Of(foe).Player.worldBound.yMax <= Of(foe).Name.worldBound.yMin + 0.5f, Of(foe).Lead.worldBound.xMax <= bar.xMin + 0.5f), Is.EqualTo((true, true, true)));
+            foreach (Label label in new[] { Of(foe).Name, Of(foe).Player, Of(friend).Level, Of(other).Lead })
+                Assert.That(label.MeasureTextSize(label.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x, Is.LessThan(label.worldBound.width), label.text);
+            Assert.That(() => _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1, hud, score), Is.Not.AllocatingGCMemory());
+
+            _bars.Apply(_scene, _camera, _me.Id, TeamId.Team1);
+            Assert.That(Said(foe), Is.EqualTo(("", "", "6", "")), "nothing is known without them");
+            Assert.That(_bars.TopAt(BarOf(foe.Id)), Is.EqualTo(_bars.FrameAt(BarOf(foe.Id)).y));
+        }
+
         /// <summary>A Levy wounded to just what the player's blow does is marked, one with a little more is not, nor any with no player.</summary>
         [Test]
         public void Whom_the_next_blow_kills_is_marked()
@@ -256,7 +303,12 @@ namespace HollowCrown.Tests
             now.Update(history, (uint)_session.World.Tick, _session.World.Tick);
             var scene = new UnitScene(new UnitLooks(Content, Wire));
             scene.Update(now);
-            _bars.Apply(scene, _camera, foe.Id, TeamId.Team2);
+            var score = new ScoreHud(Content, Wire);
+            score.Update(theirs, foe.Id, new SeatNames(1) { [TeamId.Team1, 0] = "Ann" });
+            _bars.Apply(scene, _camera, foe.Id, TeamId.Team2, null, score);
+            int named = 0;
+            for (int i = 0; i < _bars.LevelCount; i++) if (_bars.Words(i).Player.text == "Ann" && _bars.Words(i).Name.text == "Sidony") named++;
+            Assert.That(named, Is.EqualTo(2), "both by the same names");
             foreach (UnitId id in new[] { her.Guise, her.BodyAt(1)!.Guise })
             {
                 Rect frame = _bars.FrameAt(BarOf(id));
@@ -376,11 +428,12 @@ namespace HollowCrown.Tests
                     claimants = true;
                     Label label = _bars.Level(level++);
                     Assert.That(label.text, Is.EqualTo(u.Level.ToString()));
-                    Assert.That(label.style.display.value, Is.EqualTo(DisplayStyle.Flex));
-                    Assert.That((label.style.translate.value.x.value, label.style.translate.value.y.value), Is.EqualTo((_bars.FrameAt(b).x, _bars.FrameAt(b).y)));
+                    VisualElement root = _bars.Words(level - 1).Root;
+                    Assert.That((root.style.display.value, label.parent), Is.EqualTo((DisplayStyle.Flex, root)));
+                    Assert.That((root.style.translate.value.x.value, root.style.translate.value.y.value), Is.EqualTo((_bars.FrameAt(b).x, _bars.FrameAt(b).y)));
                 }
                 Assert.That(_bars.LevelCount, Is.EqualTo(level));
-                for (int rest = level; rest < 10; rest++) Assert.That(_bars.Level(rest).style.display.value, Is.EqualTo(DisplayStyle.None));
+                for (int rest = level; rest < 10; rest++) Assert.That(_bars.Words(rest).Root.style.display.value, Is.EqualTo(DisplayStyle.None));
                 if (!_me.IsDead) Assert.That(_bars.UnitAt(_bars.Count - 1), Is.EqualTo(_me.Id));
                 most = Mathf.Max(most, level);
             }

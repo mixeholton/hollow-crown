@@ -131,6 +131,8 @@ namespace HollowCrown.Client
 
         /// <summary>The last update found its Claimant.</summary>
         public bool IsShown { get; private set; }
+        /// <summary>What the player is called; "" for nobody known.</summary>
+        public string Player { get; set; } = "";
         public UnitId Id { get; private set; }
         public double MatchSeconds { get; private set; }
 

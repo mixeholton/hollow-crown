@@ -41,9 +41,10 @@ namespace HollowCrown.Server
         private readonly WireContent _wire;
         private readonly List<Peer> _peers = new List<Peer>();
         private readonly Choosing _state = new Choosing();
-        private readonly byte[] _buffer = new byte[Choosing.MaxBytes];
+        private readonly byte[] _buffer = new byte[Math.Max(SeatNames.MaxBytes, Math.Max(Choosing.MaxBytes, Hello.MaxBytes))];
         private readonly BitWriter _writer;
         private readonly BitReader _reader = new BitReader(Array.Empty<byte>(), 0);
+        private readonly SeatNames _names;
         private readonly SeatWish _wish = new SeatWish();
         private readonly Choice _choice = new Choice();
         private double _left;
@@ -59,6 +60,7 @@ namespace HollowCrown.Server
             _wire = new WireContent(content);
             _writer = new BitWriter(_buffer);
             _state.Reset(options.TeamSize);
+            _names = new SeatNames(options.TeamSize);
             _state.Room = options.Room;
             _left = options.Seconds;
         }
@@ -130,6 +132,7 @@ namespace HollowCrown.Server
             _peers.Remove(p);
             if (p.Hello == null) return;
             _state[p.Hello.Team, p.Hello.Pick] = default;
+            _names[p.Hello.Team, p.Hello.Pick] = "";
             Players--;
             Settle();
         }
@@ -172,6 +175,7 @@ namespace HollowCrown.Server
             }
             p.Hello = hello;
             _state[hello.Team, hello.Pick] = new ChoosingSeat { Held = true };
+            _names[hello.Team, hello.Pick] = hello.Name;
             Players++;
             Settle();
         }
@@ -205,7 +209,9 @@ namespace HollowCrown.Server
             {
                 _state[_wish.Team, _wish.Pick] = _state[hello.Team, hello.Pick];
                 _state[hello.Team, hello.Pick] = default;
+                _names[hello.Team, hello.Pick] = "";
                 (hello.Team, hello.Pick) = (_wish.Team, _wish.Pick);
+                _names[hello.Team, hello.Pick] = hello.Name;
             }
             Settle();
         }
@@ -228,10 +234,19 @@ namespace HollowCrown.Server
         private void Settle()
         {
             if (IsDone) return;
+            TellNames(); // first: with the rest comes the page that shows them
             TellAll();
             if (Players < _options.WaitForPlayers) return;
             foreach (Peer p in _peers) if (p.Hello != null && !_state[p.Hello.Team, p.Hello.Pick].Ready) return;
             IsDone = true;
+        }
+
+        private void TellNames()
+        {
+            _writer.Reset();
+            _names.Write(_writer);
+            foreach (Peer p in _peers)
+                if (p.Hello != null) _transport.Send(p.Id, _buffer, _writer.ByteCount, reliable: true);
         }
 
         private void TellAll()

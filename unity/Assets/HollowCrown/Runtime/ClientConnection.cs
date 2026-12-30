@@ -28,10 +28,12 @@ namespace HollowCrown.View
         /// </param>
         /// <param name="wish">Which private match, on a server of those (<see cref="HomePage"/>): the seat is then only asked for, and whether there is one to come back to is said here.</param>
         /// <param name="shelf">The folder the match is kept in once it is over (<see cref="MatchShelf"/>); null to keep nothing.</param>
-        public ClientConnection(GameContent content, string host, int port, TeamId team, int pick, string? seats = null, MatchWish? wish = null, string? shelf = null)
+        /// <param name="name">What the player is called, for the others.</param>
+        public ClientConnection(GameContent content, string host, int port, TeamId team, int pick, string? seats = null, MatchWish? wish = null, string? shelf = null, string name = "")
             : this(content, Seat(content, host, port, team, pick, seats, wish, out LiteNetClientTransport transport, out SeatMemory? memory), watches: false)
         {
             (_transport, _memory, _home) = (transport, memory, wish != null);
+            Session.Name = name;
             if (wish is { Lessons: true }) Link.Lessons = new Lessons(content);
             if (shelf != null) _shelf = new MatchShelf(shelf);
             transport.Connect(Session, host, port);

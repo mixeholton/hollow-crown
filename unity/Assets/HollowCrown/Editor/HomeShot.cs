@@ -23,7 +23,7 @@ namespace HollowCrown.Editor
             try
             {
                 File.WriteAllText(SeatMemory.OfLobby(folder, "here", 1).File, "here\n1f\nWXKPT");
-                var page = new HomePage(SeatMemory.OfLobby(folder, "here", 1));
+                var page = new HomePage(SeatMemory.OfLobby(folder, "here", 1), name: "Søren Æblekind");
                 page.Ask(BotTier.Easy);
                 foreach (char c in "bcd") page.Type(c);
                 page.Report();
