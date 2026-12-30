@@ -258,7 +258,7 @@ namespace HollowCrown.View
             Title.text = entry.Title;
             Title.style.display = entry.Title.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Strengths.text = entry.Strengths;
-            Craft.text = ClaimantText.Craft(entry.Definition.Id);
+            Craft.text = ClaimantText.Craft(entry.Definition.Id) + (ClaimantText.NeedsNoMana(entry.Definition) ? " Needs no mana." : "");
             Against.text = ClaimantText.Against(entry.Definition.Id);
             bool pairs = entry.Definition.HasPairs;
             for (int s = 0; s < _abilities.Length; s++)

@@ -32,6 +32,8 @@ Tone: dark court fantasy with a gothic edge and dry wit. Masks, banners, wax, so
 | Oaths and debts | Grael's oaths, Mordaunt's Sentence, Wren's vows | Anything binding is drawn as thread, wax or chain between two people |
 | Conscripts | The Levies each house raises | Plain, patched, helmets too big. They did not ask to be here |
 | The Gaoler | A giant in the dungeons | **(new)** Nobody told him the king is dead; he still guards empty cells. There were three, each with what he kept order with: the ram, the lash, the keys. When all three are gone the cells stand empty |
+| The Empty Harness | A knight in the gate before each Throne | **(new)** The armour of the last captain of the gate, and nobody in it but a candle, seen at the visor and between the plates. It fights with the bar of the gate it guards, its shield bears the crown, and it gets up again: there was never anybody in it to die |
+| The king's park | A hart beside each long road | **(new)** The deer were let out when nobody came to hunt them. Hollow behind the ribs; somebody has stood candles in the antlers, and they still burn |
 | The servants' passage | A stair out of each base | **(new)** The household used it so as not to be seen by the guests. Its candles are still lit; when the Bulwark over its grate falls, somebody boards it up |
 | The King's Hound | A great monster by the Orchard | **(new)** It waits for a master who does not come back. Ribs with nothing behind them but a candle, a collar with a snapped chain, a bed trodden round in dead grass and gnawed bones. Whoever puts it down is followed: loyalty, not a trophy. It has waited in five places, and wears where: embers, gravestones, thorns, the wind, a moor's reeds and lights |
 

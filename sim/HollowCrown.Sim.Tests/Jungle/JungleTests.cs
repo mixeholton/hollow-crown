@@ -107,17 +107,67 @@ public class JungleTests
         Assert.Throws<ContentException>(() => CampSystem.Setup(world, Map(), empty));
     }
 
+    /// <summary>The owner asked for camps near the lanes: a hart by each outer lane on each side, to be reached without coming under a Bulwark.</summary>
+    [Test]
+    public void By_each_outer_lane_stands_a_hart_near_the_road_and_out_of_a_Bulwark_s_reach()
+    {
+        MapDefinition map = Map();
+        CampPlacement[] harts = map.Camps.Where(c => c.Monster == "hollow.hart").ToArray();
+        Assert.That(harts, Has.Length.EqualTo(4));
+        foreach (CampPlacement hart in harts)
+        {
+            string lane = hart.Id.Contains("moat") ? "moat" : "orchard";
+            Vec2[] way = map.FindLane(lane)!.Waypoints;
+            float road = Geometry.DistanceToPolyline(hart.Position, way);
+            Assert.That(road, Is.InRange(8f, 14f), $"{hart.Id}: from the middle of the road");
+            foreach (StructurePlacement b in map.Structures) Assert.That(Vec2.Distance(b.Position, hart.Position), Is.GreaterThan(10.5f), $"{hart.Id} and the {b.Kind} at {b.Position}");
+            for (int a = 0; a < 16; a++)
+            {
+                float turn = a * MathF.PI / 8f;
+                Assert.That(map.IsWalkable(hart.Position + V(3f * MathF.Cos(turn), 3f * MathF.Sin(turn))), Is.True, $"{hart.Id}: room to fight all round");
+            }
+        }
+    }
+
+    [Test]
+    public void Whoever_strikes_a_hart_down_gets_health_and_resource_back_and_nobody_else()
+    {
+        RunTo(Ticks(90));
+        Unit hart = Member(Camp("west_moat_hart"), 0);
+        Unit killer = Hero(hart.Position + V(2f, 0)), friend = Hero(hart.Position + V(0, 2f));
+        foreach (Unit u in new[] { killer, friend })
+        {
+            u.Stats.SetBase(StatId.MaxResource, 400f);
+            u.Stats.SetBase(StatId.HealthRegen, 0f);
+            u.Stats.SetBase(StatId.ResourceRegen, 0f);
+            _world.Combat.Deal(null, u, DamageType.True, u.MaxHealth / 2f);
+        }
+        float health = killer.Health, resource = killer.Resource, friendly = friend.Health;
+        _world.Combat.Deal(friend, hart, DamageType.True, 1f);
+        _world.Combat.Deal(killer, hart, DamageType.True, 1e6f);
+        _match.Step();
+        Assert.That(killer.Health - health, Is.EqualTo(0.18f * killer.MaxHealth).Within(0.01f));
+        Assert.That(killer.Resource - resource, Is.EqualTo(100f).Within(0.01f), "a quarter of 400");
+        Assert.That((friend.Health, friend.Resource), Is.EqualTo((friendly, 0f)));
+
+        killer.AddResource(-400f);
+        float before = killer.Health;
+        _world.Combat.Deal(killer, Member(Camp("west_boars"), 0), DamageType.True, 1e6f);
+        _match.Step();
+        Assert.That((killer.Health, killer.Resource), Is.EqualTo((before, 0f)), "a boar gives nothing back");
+    }
+
     // ---------------- Spawning ----------------
 
     [Test]
     public void Camps_spawn_at_their_first_time_with_mirrored_layouts_on_the_east_half()
     {
-        Assert.That(_world.Camps, Has.Count.EqualTo(10 + 2), "ten camps and two Gaoler pits");
+        Assert.That(_world.Camps, Has.Count.EqualTo(14 + 2), "fourteen camps and two Gaoler pits");
         RunTo(Ticks(90) - 1);
         Assert.That(_world.Units.Count, Is.EqualTo(0));
 
         _match.Step();
-        Assert.That(_world.Units.Count, Is.EqualTo(2 * (3 + 1 + 4 + 4 + 1)), "every camp, all members");
+        Assert.That(_world.Units.Count, Is.EqualTo(2 * (3 + 1 + 4 + 4 + 1 + 1 + 1)), "every camp, all members");
 
         MapDefinition map = Map();
         CampState west = Camp("west_wolves"), east = Camp("east_wolves");

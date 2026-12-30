@@ -80,7 +80,7 @@ namespace HollowCrown.Tests
                     }
                 if (!seen.Contains(u.Kind)) seen.Add(u.Kind);
             }
-            Assert.That(seen, Is.EquivalentTo(new[] { UnitKind.Claimant, UnitKind.Levy, UnitKind.Structure }));
+            Assert.That(seen, Is.EquivalentTo(new[] { UnitKind.Claimant, UnitKind.Levy, UnitKind.Structure, UnitKind.Monster }), "the knights are the monsters");
             Assert.That(missedOnTheGround, Is.GreaterThan(_scene.Count), "as before, by the ground alone, these would have been clicks beside them");
         }
 

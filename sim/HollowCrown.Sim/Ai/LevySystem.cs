@@ -22,7 +22,7 @@ namespace HollowCrown.Sim.Ai
     /// is one is let go for any Levy in reach (else one trade turns a whole wave on him all the way home; a structure
     /// is kept, or sieges stall: docs/BLUEPRINT.md §13). Without a target it walks on along the
     /// lane, skipping waypoints it is already past (so a chase never makes it walk back). In the enemy's base
-    /// (<see cref="BaseReach"/> from the lane's end) it makes for the nearest structure that can be hurt, wherever that
+    /// (<see cref="BaseReach"/> from the lane's end) it makes for the nearest structure (or knight) that can be hurt, wherever that
     /// stands: a wave never waits before a Throne that is still guarded. With none left it stops at the end.
     /// Nobody further than <see cref="LaneReach"/> from its lane and outside that base is attacked or followed. Neutral units (monsters) are never targeted.
     /// </summary>
@@ -133,7 +133,7 @@ namespace HollowCrown.Sim.Ai
             float bestDistance = float.MaxValue;
             foreach (Unit other in world.Units)
             {
-                if (other.Role != UnitRole.Structure || other.IsDead || other.IsInvulnerable || other.Team == unit.Team || !IsInTheBase(unit, other.Position)) continue;
+                if ((other.Role != UnitRole.Structure && other.Brain.Kind != BrainKind.Knight) || other.IsDead || other.IsInvulnerable || other.Team == unit.Team || !IsInTheBase(unit, other.Position)) continue;
                 float distance = unit.EdgeDistanceTo(other);
                 if (!Targeting.Beats(0, distance, other, 0, bestDistance, best)) continue;
                 best = other;

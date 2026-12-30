@@ -156,7 +156,7 @@ public class LiteNetClientTests
             for (int tier = 1; tier <= 5; tier++)
             {
                 foreach (Unit u in server.World.Units)
-                    if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                    if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : tier == 4 && u.Brain.Kind == BrainKind.Knight || u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
                         server.World.Combat.Deal(null, u, global::HollowCrown.Sim.Combat.DamageType.True, 1e7f);
                 server.Tick();
             }
@@ -447,7 +447,7 @@ public class LiteNetClientTests
                 foreach (Unit u in server.World.Units)
                     if (u.Team == TeamId.Team2 && (tier == 5
                             ? u.Brain.Kind == BrainKind.Throne
-                            : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                            : tier == 4 && u.Brain.Kind == BrainKind.Knight || u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
                         server.World.Combat.Deal(null, u, Sim.Combat.DamageType.True, 1e7f);
                 server.Tick();
             }

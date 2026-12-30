@@ -186,6 +186,7 @@ namespace HollowCrown.Client
             News.EndBulwarks();
             News.SetTeam(TeamId.Team1, n.Alive(TeamId.Team1), n.Boons(TeamId.Team1));
             News.SetTeam(TeamId.Team2, n.Alive(TeamId.Team2), n.Boons(TeamId.Team2));
+            for (int t = 1; t <= 2; t++) News.SetKnight((TeamId)t, n.KnightStands((TeamId)t), n.KnightBackAt((TeamId)t));
             CrownStatus status = snapshot.CrownStatus;
             // Not yet up, the Crown is at its dais (the snapshot sends no place for it then); worn, it moves with the
             // Crowned one, whom both teams see.

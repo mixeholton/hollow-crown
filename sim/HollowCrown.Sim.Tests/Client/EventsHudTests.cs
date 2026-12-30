@@ -287,6 +287,40 @@ public class EventsHudTests
     }
 
     [Test]
+    public void The_knight_s_fall_is_told_with_what_it_opens_and_that_it_stands_again()
+    {
+        var rig = new Rig();
+        rig.RunTo(1);
+        Unit Knight() => rig.World.Units.TryGet(rig.World.Knights[1].Unit, out Unit? u) ? u : throw new AssertionException("gone");
+        (string, string, BarSide) Last(int side)
+        {
+            Announcement a = rig.Said[side].Last(x => x.Side != BarSide.Neutral); // the great beasts have their own
+            return (a.Title, a.Detail, a.Side);
+        }
+        void Down(bool guards)
+        {
+            foreach (Unit u in rig.Bulwarks().Where(u => u.Team == TeamId.Team2 && (guards ? u.Brain.Lane == null : u.Brain.Lane?.Id == "moat")).OrderBy(u => u.Brain.Tier).ToArray())
+            {
+                rig.Kill(u, null);
+                rig.Run(0.2);
+            }
+        }
+        Down(guards: false);
+        rig.Kill(Knight(), null);
+        rig.Run(15);
+        Assert.That(Last(0), Is.EqualTo(("Their Empty Harness has fallen", "Their Throne still has a Bulwark", BarSide.Ally)));
+        Assert.That(Last(1), Is.EqualTo(("Your Empty Harness has fallen", "Your Throne still has a Bulwark", BarSide.Enemy)));
+        typeof(HollowCrown.Sim.Structures.KnightState).GetProperty("NextSpawnTick")!.SetValue(rig.World.Knights[1], rig.World.Tick + 5);
+        rig.Run(6);
+        Assert.That(Last(0), Is.EqualTo(("Their Empty Harness is on its feet", "Strike it down again before the Throne", BarSide.Enemy)));
+        Assert.That(Last(1), Is.EqualTo(("Your Empty Harness is on its feet", "Your Throne is safe while it stands", BarSide.Ally)));
+        Down(guards: true);
+        rig.Kill(Knight(), null);
+        rig.Run(12);
+        Assert.That(rig.Said[0].Last(a => a.Side == BarSide.Ally).Detail, Is.EqualTo("Their Throne can be struck"));
+    }
+
+    [Test]
     public void One_stands_five_seconds_or_two_while_others_wait_and_whoever_joins_late_hears_nothing_old()
     {
         var rig = new Rig();

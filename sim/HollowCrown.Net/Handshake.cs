@@ -39,7 +39,7 @@ namespace HollowCrown.Net
         /// 34: Claimants of several bodies: which of them an order is for.
         /// 37: Claimants strike and cast on the way, and a client foresees it.
         /// </summary>
-        public const uint Version = 37;
+        public const uint Version = 38;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

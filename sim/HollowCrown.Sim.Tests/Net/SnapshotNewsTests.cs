@@ -40,6 +40,8 @@ public class SnapshotNewsTests
         {
             w.WriteRanged(0, 0, Snapshot.MaxClaimants);
             WriteBoons(w, 0, 0, 0);
+            w.WriteBool(false); // no knight, and none to come
+            w.WriteVarUInt(0);
         }
         w.WriteBool(false);
     }
@@ -220,8 +222,12 @@ public class SnapshotNewsTests
         for (int i = 0; i < 3; i++) w.WriteBool(i != 1 || change == "standing");
         w.WriteRanged(change == "alive" ? 3 : 4, 0, Snapshot.MaxClaimants);
         WriteBoons(w, change == "gaolers" ? 2 : 1, change == "hounds" ? 3 : 2, change == "until" ? 9_001u : 9_000u);
+        w.WriteBool(change != "knight");
+        if (change == "knight") w.WriteVarUInt(9_500);
         w.WriteRanged(5, 0, Snapshot.MaxClaimants);
         WriteBoons(w, 0, 1, 0);
+        w.WriteBool(false);
+        w.WriteVarUInt(change == "knight back" ? 9_601u : 9_600u);
         w.WriteBool(true);
         w.WriteVarUInt(change == "crown tick" ? 36_001u : 36_000u);
         w.WriteRanged(change == "holder" ? 2 : 1, 0, 2);
@@ -275,7 +281,7 @@ public class SnapshotNewsTests
         Assert.That((n.IsPractice, n.NoCooldowns, n.HasLevies), Is.EqualTo((true, false, true)));
 
         var buffer = new byte[256];
-        foreach (string change in new[] { "pit tick", "gaoler", "pit up", "camp up", "camp tick", "standing", "alive", "which", "elder", "gaolers", "hounds", "until", "crown tick", "holder", "practice", "cooldowns", "levies" })
+        foreach (string change in new[] { "pit tick", "gaoler", "pit up", "camp up", "camp tick", "standing", "alive", "which", "elder", "gaolers", "hounds", "until", "crown tick", "holder", "knight", "knight back", "practice", "cooldowns", "levies" })
         {
             Snapshot other = Forged(10, change);
             Assert.That((other.News.ContentEquals(was.News), other.ContentEquals(was)), Is.EqualTo((false, false)), change);

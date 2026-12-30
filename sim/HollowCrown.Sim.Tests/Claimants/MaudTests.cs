@@ -172,7 +172,7 @@ public class MaudTests
         new SummonEffectProbe(_world, _maud).Bring();
         Assert.That(Rats(), Has.Count.EqualTo(8), "six of one and two of the other");
         Unit rat = Rats().Find(r => r.Summon.Owner == _maud.Id)!;
-        Assert.That(rat.Stats.Get(StatId.AttackDamage), Is.EqualTo(11f + 0.15f * _maud.Stats.Get(StatId.AttackDamage)).Within(1e-3f));
+        Assert.That(rat.Stats.Get(StatId.AttackDamage), Is.EqualTo(10f + 0.15f * _maud.Stats.Get(StatId.AttackDamage)).Within(1e-3f));
         Assert.That(rat.GoldBounty, Is.EqualTo(6f));
     }
 

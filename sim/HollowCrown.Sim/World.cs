@@ -74,6 +74,9 @@ namespace HollowCrown.Sim
         /// <summary>The map's jungle camps, in map order (empty without a jungle). Filled by <see cref="Jungle.CampSystem.Setup"/>.</summary>
         public List<Jungle.CampState> Camps { get; } = new List<Jungle.CampState>();
 
+        /// <summary>The knights before the Thrones, set up at match start (<see cref="Structures.KnightSystem.Setup"/>); empty without them.</summary>
+        public List<Structures.KnightState> Knights { get; } = new List<Structures.KnightState>();
+
         /// <summary>The ways out of the bases, as the map has them; none in a small world.</summary>
         public IReadOnlyList<Maps.Passage> Passages { get; set; } = System.Array.Empty<Maps.Passage>();
 

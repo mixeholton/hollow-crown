@@ -150,7 +150,11 @@ public class ClientPerceptionTests
             Check($"tier {bulwark.Brain.Tier} down");
             flips++;
         }
-        Assert.That(throne.IsInvulnerable, Is.False, "a whole lane and both guards down: the Throne is open");
+        Assert.That(throne.IsInvulnerable, Is.True, "the knight still stands");
+        Assert.That(world.Units.TryGet(world.Knights[(int)foe - 1].Unit, out Unit? knight), Is.True);
+        world.Combat.Deal(null, knight!, global::HollowCrown.Sim.Combat.DamageType.True, 1e7f);
+        Check("the knight down");
+        Assert.That(throne.IsInvulnerable, Is.False, "a whole lane, both guards and the knight down: the Throne is open");
         Assert.That(flips, Is.EqualTo(lane.Count));
     }
 

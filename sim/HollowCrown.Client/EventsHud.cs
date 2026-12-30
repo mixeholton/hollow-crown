@@ -69,6 +69,7 @@ namespace HollowCrown.Client
         private readonly BoonNews[] _had = { new BoonNews(), new BoonNews(), new BoonNews() };
         private readonly bool[] _open = new bool[3];
         private readonly int[] _standing = new int[3];
+        private readonly bool[] _knight = new bool[3];
         private readonly Announcement[] _waiting = new Announcement[MostWaiting];
         private readonly string[] _names;
         private readonly BoonText _boons;
@@ -131,6 +132,7 @@ namespace HollowCrown.Client
             {
                 for (int i = 0; i < Count; i++) Compare(view, in _was[i], in _lines[i]);
                 CompareBulwarks(news, own, enemy);
+                CompareKnights(news, own, enemy);
             }
             _heard = true;
             Remember(news);
@@ -228,6 +230,19 @@ namespace HollowCrown.Client
             if (Standing(news, enemy) < _standing[(int)enemy]) Fell(news, enemy, "An enemy Bulwark has fallen", "The way to their Throne lies open", BarSide.Ally);
         }
 
+        private void CompareKnights(MatchNews news, TeamId own, TeamId enemy)
+        {
+            if (news.KnightStands(own) != _knight[(int)own])
+                Say(news.KnightStands(own) ? "Your Empty Harness is on its feet" : "Your Empty Harness has fallen", news.KnightStands(own) ? "Your Throne is safe while it stands" : Bare(news, own, "Your"),
+                    news.KnightStands(own) ? BarSide.Ally : BarSide.Enemy);
+            if (news.KnightStands(enemy) != _knight[(int)enemy])
+                Say(news.KnightStands(enemy) ? "Their Empty Harness is on its feet" : "Their Empty Harness has fallen", news.KnightStands(enemy) ? "Strike it down again before the Throne" : Bare(news, enemy, "Their"),
+                    news.KnightStands(enemy) ? BarSide.Enemy : BarSide.Ally);
+        }
+
+        private static string Bare(MatchNews news, TeamId team, string whose) =>
+            news.ThroneProtected(team) ? whose + " Throne still has a Bulwark" : whose + " Throne can be struck";
+
         private void Fell(MatchNews news, TeamId team, string title, string open, BarSide good) =>
             Say(title, !_open[(int)team] && news.HasOpenLane(team) ? open : "", good);
 
@@ -247,6 +262,7 @@ namespace HollowCrown.Client
                 _had[t].CopyFrom(news.Boons(team));
                 _open[t] = news.HasOpenLane(team);
                 _standing[t] = Standing(news, team);
+                _knight[t] = news.KnightStands(team);
             }
         }
 

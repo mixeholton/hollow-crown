@@ -287,6 +287,14 @@ namespace HollowCrown.Sim
             }
 
             WriteScore(world.Score);
+            WriteInt(world.Knights.Count);
+            for (int k = 0; k < world.Knights.Count; k++)
+            {
+                Structures.KnightState knight = world.Knights[k];
+                WriteInt(knight.Unit.Index);
+                WriteInt(knight.Unit.Generation);
+                WriteLong(knight.NextSpawnTick);
+            }
             WriteInt(world.Camps.Count);
             for (int c = 0; c < world.Camps.Count; c++)
             {

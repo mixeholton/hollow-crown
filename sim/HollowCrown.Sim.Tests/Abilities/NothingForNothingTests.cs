@@ -72,8 +72,8 @@ public class NothingForNothingTests
         _world.Commands.Enqueue(Command.Cast(_me.Id, slot, at?.Position ?? ground ?? _me.Position, at?.Id ?? UnitId.None));
         Run(20);
         bool ready = _me.Abilities[slot].IsReady(_world.Tick), paid = _me.Resource < mana;
-        Assert.That(paid, Is.EqualTo(!ready), "both or neither");
-        return paid;
+        if (mana > 0f) Assert.That(paid, Is.EqualTo(!ready), "both or neither");
+        return !ready;
     }
 
     private static IEnumerable<string> Aimed()

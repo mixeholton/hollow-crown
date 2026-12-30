@@ -10,6 +10,7 @@ using HollowCrown.Sim.Statuses;
 using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Summons;
 using HollowCrown.Sim.Units;
+using HollowCrown.Sim.Structures;
 
 namespace HollowCrown.Client
 {
@@ -73,7 +74,7 @@ namespace HollowCrown.Client
         public static float HeightOf(string id) => id switch
         {
             "levy.footman" => 0.95f, "levy.bowman" => 0.95f, "levy.mangonel" => 1.1f,
-            "monster.wolf" => 0.95f, "monster.wolf_alpha" => 1.3f, "monster.stone_golem" => 2f, "monster.raven" => 1.35f, "monster.bog_boar" => 1.35f, "monster.gaoler_of_rams" => 3.3f, "monster.gaoler_of_lashes" => 3.3f, "monster.gaoler_of_keys" => 3.3f,
+            "monster.wolf" => 0.95f, "monster.wolf_alpha" => 1.3f, "monster.stone_golem" => 2f, "monster.raven" => 1.35f, "monster.bog_boar" => 1.35f, "monster.hollow_hart" => 1.9f, KnightSystem.Id => 2.7f, "monster.gaoler_of_rams" => 3.3f, "monster.gaoler_of_lashes" => 3.3f, "monster.gaoler_of_keys" => 3.3f,
             "monster.ember_hound" => 2.2f, "monster.barrow_hound" => 2.2f, "monster.thorn_hound" => 2.2f, "monster.gale_hound" => 2.2f, "monster.moor_hound" => 2.2f,
             "device.watch_candle" => 0.8f, "device.rusty_shackle" => 0.3f, SummonKinds.Rat => 0.45f, SummonKinds.Glass => 1.5f, SummonKinds.Rod => 2.4f, SummonKinds.Grave => 0.6f, SummonKinds.Hawk => 2.6f, SummonKinds.Loaf => 0.35f, SummonKinds.Doll => 0.8f, SummonKinds.Snare => 0.35f, SummonKinds.Magpie => 1.3f,
             "throne" => ThroneHeight,
@@ -105,6 +106,7 @@ namespace HollowCrown.Client
                 }
                 else if (claimants.TryGetValue(id, out ClaimantDefinition? claimant)) _looks[i] = new UnitLook(UnitKind.Claimant, claimant!.Radius, id, claimant.Sight, size: claimant.Size);
                 else if (levies.Contains(id)) _looks[i] = LevyLook(content.Levies.Get(id));
+                else if (id == KnightSystem.Id) _looks[i] = new UnitLook(UnitKind.Monster, content.Structures.Get(id).Radius, id, content.Structures.Get(id).Sight, content.Structures.Get(id).Armor);
                 else if (content.Structures.TryGet(id, out var structure)) _looks[i] = new UnitLook(UnitKind.Structure, structure!.Radius, id, structure.Sight);
                 else if (monsters.Contains(id)) _looks[i] = new UnitLook(UnitKind.Monster, content.Monsters.Monster(id).Radius, id, armor: content.Monsters.Monster(id).Armor);
                 else if (content.Devices.Find(id) is DeviceDefinition device) _looks[i] = new UnitLook(UnitKind.Device, device.Radius, id, device.Sight);

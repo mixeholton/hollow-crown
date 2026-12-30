@@ -90,7 +90,7 @@ public class FreeFeetTests
         Run(15);
         Cast(slot);
         Run(12);
-        Assert.That((_me.Abilities[slot].IsReady(_world.Tick), _me.Resource < mana), Is.EqualTo((false, true)));
+        Assert.That((_me.Abilities[slot].IsReady(_world.Tick), _me.Resource < mana), Is.EqualTo((false, mana > 0f)), "paid for, by whoever has mana");
     }
 
     [Test]
@@ -130,7 +130,7 @@ public class FreeFeetTests
     [Test]
     public void A_bot_knows_it()
     {
-        int slot = Seat("rolf.after_them");
+        int slot = Seat("maud.scurry");
         Assert.That(Able(), Is.EqualTo((true, true)));
         float mana = _me.Resource;
         _me.AddResource(-mana);

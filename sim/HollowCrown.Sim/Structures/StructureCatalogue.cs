@@ -19,6 +19,8 @@ namespace HollowCrown.Sim.Structures
         public int Gold;
         /// <summary>Fog-of-war sight range in metres.</summary>
         public float Sight;
+        /// <summary>For the knight alone, who walks, grows and gets up again.</summary>
+        public float HealthPerMinute, MoveSpeed, Experience, RespawnSeconds;
 
         public bool Attacks => AttackDamage > 0f;
     }
@@ -78,6 +80,10 @@ namespace HollowCrown.Sim.Structures
                     ProjectileSpeed = s.OptionalFloat("projectileSpeed", 0f),
                     Gold = s.OptionalInt("gold", 0),
                     Sight = s.OptionalFloat("sight", 0f),
+                    HealthPerMinute = s.OptionalFloat("healthPerMinute", 0f),
+                    MoveSpeed = s.OptionalFloat("moveSpeed", 0f),
+                    Experience = s.OptionalFloat("experience", 0f),
+                    RespawnSeconds = s.OptionalFloat("respawn", 0f),
                 };
                 if (!(d.Radius > 0f)) s.Error("radius must be positive");
                 if (!(d.MaxHealth > 0f)) s.Error("health must be positive");
@@ -85,6 +91,11 @@ namespace HollowCrown.Sim.Structures
                 if (d.Attacks && (!(d.AttackSpeed > 0f) || !(d.AttackRange > 0f)))
                     s.Error("a structure that deals damage needs a positive attackSpeed and attackRange");
                 if (d.ProjectileSpeed < 0f) s.Error("projectileSpeed must not be negative");
+                bool knight = d.Id == KnightSystem.Id;
+                if (knight && (!d.Attacks || !(d.MoveSpeed > 0f) || !(d.RespawnSeconds > 0f) || d.HealthPerMinute < 0f || d.Experience < 0f))
+                    s.Error("the knight needs damage, moveSpeed and respawn, and healthPerMinute and experience not negative");
+                if (!knight && (d.HealthPerMinute != 0f || d.MoveSpeed != 0f || d.Experience != 0f || d.RespawnSeconds != 0f))
+                    s.Error("only the knight has healthPerMinute, moveSpeed, experience and respawn");
                 s.ReportUnknownProperties();
 
                 if (d.Id.Length == 0) continue;

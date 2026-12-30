@@ -119,6 +119,7 @@ namespace HollowCrown.Client
         {
             Total = Physical = Magic = True = 0;
             int last = 0;
+            bool burnt = false;
             for (int i = 0; i < recap.Count; i++)
             {
                 ref readonly RecapLine l = ref recap[i];
@@ -126,14 +127,14 @@ namespace HollowCrown.Client
                 if (l.Type == DamageType.Physical) Physical += l.Amount;
                 else if (l.Type == DamageType.Magic) Magic += l.Amount;
                 else True += l.Amount;
-                if (l.Killed) last = l.Source;
+                if (l.Killed) (last, burnt) = (l.Source, l.Source == 0 && l.Type == DamageType.True); // nothing else has no source and heeds no armor
             }
             Sort(recap);
             int killer = recap.Killer != 0 ? recap.Killer : last;
-            Title = killer == 0 ? "You were killed" : "Killed by " + _killers[killer];
+            Title = killer == 0 ? burnt ? "Burnt in their fountain" : "You were killed" : "Killed by " + _killers[killer];
             string seconds = Math.Max(0.1, recap.Lasted / (double)SimInfo.TicksPerSecond).ToString("0.#", CultureInfo.InvariantCulture);
             Summary = string.Format(CultureInfo.InvariantCulture, "{0} damage in {1} seconds", Total, seconds);
-            Advice = Physical >= Mostly * Total ? "Mostly physical damage: armor helps" : Magic >= Mostly * Total ? "Mostly magic damage: resist helps" : "";
+            Advice = burnt ? "Only its own side can stand in a fountain" : Physical >= Mostly * Total ? "Mostly physical damage: armor helps" : Magic >= Mostly * Total ? "Mostly magic damage: resist helps" : "";
         }
 
         private void Sort(DeathRecap recap)

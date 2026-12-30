@@ -9,6 +9,8 @@
       "damage": 180, "damagePerMinute": 4, "attackSpeed": 0.8, "attackRange": 8, "projectileSpeed": 25, "gold": 250, "sight": 12 },
     { "id": "bulwark.tier4", "radius": 1.2, "health": 2200, "armor": 30, "resist": 30,
       "damage": 150, "damagePerMinute": 4, "attackSpeed": 0.8, "attackRange": 8, "projectileSpeed": 25, "gold": 100, "sight": 12 },
-    { "id": "throne", "radius": 3, "health": 5000, "armor": 0, "resist": 0, "gold": 0, "sight": 14 }
+    { "id": "throne", "radius": 3, "health": 5000, "armor": 0, "resist": 0, "gold": 0, "sight": 14 },
+    { "id": "guard.empty_harness", "radius": 0.9, "health": 4200, "healthPerMinute": 90, "armor": 50, "resist": 50,
+      "damage": 150, "damagePerMinute": 5, "attackSpeed": 0.7, "attackRange": 1.8, "moveSpeed": 3.4, "gold": 200, "experience": 300, "sight": 12, "respawn": 300 }
   ]
 }

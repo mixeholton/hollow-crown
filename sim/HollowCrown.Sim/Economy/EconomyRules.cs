@@ -25,6 +25,8 @@ namespace HollowCrown.Sim.Economy
         public float PassageSeconds;
         /// <summary>Share of max health and resource a Claimant in its own fountain regains each second.</summary>
         public float FountainRestorePerSecond;
+        /// <summary>Share of its max health an enemy who stands in it loses each second.</summary>
+        public float FountainBurnPerSecond;
 
         public static EconomyRules Load(string json)
         {
@@ -53,6 +55,7 @@ namespace HollowCrown.Sim.Economy
                 RecallSeconds = r.RequireFloat("recallSeconds"),
                 PassageSeconds = r.OptionalFloat("passageSeconds", 1.5f),
                 FountainRestorePerSecond = r.RequireFloat("fountainRestorePerSecond"),
+                FountainBurnPerSecond = r.OptionalFloat("fountainBurnPerSecond", 0f),
             };
             if (rules.StartingGold < 0 || rules.PassiveGoldPerSecond < 0 || !(rules.PassiveGoldFromSeconds >= 0f))
                 r.Error("gold values must not be negative");
@@ -62,6 +65,7 @@ namespace HollowCrown.Sim.Economy
             if (!(rules.PassageSeconds > 0f)) r.Error("passageSeconds must be positive");
             if (!(rules.FountainRestorePerSecond > 0f) || rules.FountainRestorePerSecond > 1f)
                 r.Error("fountainRestorePerSecond must be above 0 and at most 1");
+            if (!(rules.FountainBurnPerSecond >= 0f) || rules.FountainBurnPerSecond > 1f) r.Error("fountainBurnPerSecond must be 0 to 1");
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
             return rules;

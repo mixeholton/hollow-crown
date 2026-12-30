@@ -299,7 +299,7 @@ public class LobbyTests
         for (int tier = 1; tier <= 5; tier++)
         {
             foreach (Unit u in match.World.Units)
-                if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                if (u.Team == TeamId.Team2 && (tier == 5 ? u.Brain.Kind == BrainKind.Throne : tier == 4 && u.Brain.Kind == BrainKind.Knight || u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
                     match.World.Combat.Deal(null, u, DamageType.True, 1e7f);
             beat();
         }

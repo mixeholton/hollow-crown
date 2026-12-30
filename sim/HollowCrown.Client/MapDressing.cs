@@ -31,7 +31,7 @@ namespace HollowCrown.Client
 
         private readonly MapDefinition _map;
         private readonly bool _mirrored;
-        private readonly List<Dressing> _items = new List<Dressing>(10240);
+        private readonly List<Dressing> _items = new List<Dressing>(11264);
 
         private MapDressing(MapDefinition map)
         {

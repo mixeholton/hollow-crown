@@ -59,7 +59,7 @@ public class MapLoaderTests
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark), Is.EqualTo(22), "3 per lane per team, and 2 that guard each Throne");
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Bulwark && s.Lane.Length == 0 && s.Tier == 4), Is.EqualTo(4));
         Assert.That(map.Structures.Count(s => s.Kind == StructureKind.Throne), Is.EqualTo(2));
-        Assert.That(map.Camps, Has.Count.EqualTo(10));
+        Assert.That(map.Camps, Has.Count.EqualTo(14));
         Assert.That(map.Objectives.Single(o => o.Kind == ObjectiveKind.Crown).Position, Is.EqualTo(new Vec2(map.Width / 2, map.Spawns[0].Position.Y)), "the dais is halfway between the bases");
         Assert.That((map.Objectives.Count(o => o.Kind == ObjectiveKind.Gaoler), map.Objectives.Count(o => o.Kind == ObjectiveKind.Hound)), Is.EqualTo((1, 1)), "a pit each, on the centre line");
     }

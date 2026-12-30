@@ -368,7 +368,7 @@ public class MatchServerTests
         // Bring Team 2's Throne down: its Orchard Bulwarks first (outermost in) and its guards, then the Throne.
         for (int tier = 1; tier <= 4; tier++)
             foreach (Unit u in server.World.Units)
-                if (u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2 && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier)
+                if (tier == 4 && u.Brain.Kind == BrainKind.Knight && u.Team == TeamId.Team2 || u.Brain.Kind == BrainKind.Bulwark && u.Team == TeamId.Team2 && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier)
                 {
                     server.World.Combat.Deal(null, u, Sim.Combat.DamageType.True, 1e7f);
                     client.Pump();

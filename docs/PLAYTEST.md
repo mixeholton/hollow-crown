@@ -171,7 +171,9 @@ The strip under the clock counts down to all three, and a message says when one 
 | 20:00 | **The Hollow Crown**, on the dais in the middle | 10 % power for the whole team and faster Levies while one of you wears it; the wearer walks slower and everybody sees them. Right click on it, then stand still for 3 seconds |
 
 Bots go for them with three or four and leave the rest in the lanes. Two **guards** stand before each Throne: they and the
-Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne not until both guards are down.
+Throne cannot be hurt until one road has lost all its Bulwarks. In the gate between them stands the **Empty Harness**, a knight: the Throne
+cannot be hurt until both guards and the knight are down, and the knight gets up again after five minutes. An enemy's fountain burns: do not chase anybody into it.
+Beside the Moat and the Orchard, a little off the road, a **hart** gives whoever strikes it down some health and mana back.
 
 ## The next round: what to look at
 
@@ -186,7 +188,7 @@ Throne cannot be hurt until one road has lost all its Bulwarks, and the Throne n
 ## The second round: what to look at
 
 1. **Events:** did you know when to go, and where? Did the bots come along, and was the Hound worth the walk?
-2. **The end:** are two guards enough, or was the Throne still too easy to take?
+2. **The end:** are two guards, the walls and the knight enough, or was the Throne still too easy to take? Or too hard?
 3. **Levies:** do they still stand in one another anywhere?
 4. **Candles and traps:** did you use D and F, and did a trap ever catch somebody?
 5. **Shop:** did the advice help you choose? Was there something worth buying with six slots full?

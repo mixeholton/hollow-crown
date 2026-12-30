@@ -83,7 +83,7 @@ public class ReportHudTests
         {
             foreach (Unit u in _server.World.Units)
                 if (u.Team == side && (tier == 5 ? u.Brain.Kind == BrainKind.Throne
-                        : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                        : tier == 4 && u.Brain.Kind == BrainKind.Knight || u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
                     _server.World.Combat.Deal(null, u, DamageType.True, 1e7f);
             _server.Tick();
         }

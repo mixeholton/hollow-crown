@@ -8,5 +8,6 @@
   "killExperiencePerLevel": 40,
   "recallSeconds": 8,
   "passageSeconds": 1.5,
-  "fountainRestorePerSecond": 0.2
+  "fountainRestorePerSecond": 0.2,
+  "fountainBurnPerSecond": 0.3
 }

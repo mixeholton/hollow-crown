@@ -59,7 +59,7 @@ namespace HollowCrown.Sim.Bots
                     Lane lane = role == ClaimantRole.Solo ? top : role == ClaimantRole.Carry || role == ClaimantRole.Support ? bottom : middle;
                     // The phase is the seat within the team, so a Claimant and its opposite think on the same tick:
                     // numbering across both teams gave every Team2 bot a one-tick head start on its opposite (§6.3).
-                    bots.Add(factory(units[i], new LaneSeat(team, lane, fountain, enemyThrone, role, claimant.Id, advisor, hideouts), i));
+                    bots.Add(factory(units[i], new LaneSeat(team, lane, fountain, enemyThrone, role, claimant.Id, advisor, hideouts, Spawn(map, team == TeamId.Team1 ? TeamId.Team2 : TeamId.Team1)), i));
                 }
             }
             return bots.ToArray();

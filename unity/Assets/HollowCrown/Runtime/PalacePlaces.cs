@@ -57,6 +57,10 @@ namespace HollowCrown.View
             mesh.Glow = 0.55f;
             mesh.Ring(new Vector3(0f, 0.045f, 0f), radius - 0.28f, radius - 0.08f, 40);
             mesh.Ring(new Vector3(0f, 0.045f, 0f), radius * 0.42f, radius * 0.47f, 28);
+            for (int i = 0; i < 28; i++) // low flames at the rim: it burns whoever is not of that side
+                PalaceProps.Fire(mesh, new Vector3(Mathf.Cos(i / 14f * Mathf.PI), 0f, Mathf.Sin(i / 14f * Mathf.PI)) * (radius - 0.2f), 0.19f, 0.25f);
+            mesh.Colour = side;
+            mesh.Glow = 0.55f;
             for (int i = 0; i < 8; i++) // the points of a crown, all round
             {
                 float a = i / 8f * 2f * Mathf.PI, wide = 0.11f;

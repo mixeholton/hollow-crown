@@ -140,7 +140,7 @@ namespace HollowCrown.Client
             }
             if (content.Structures.TryGet(id, out StructureDefinition? s))
             {
-                BrainKind kind = id == "throne" ? BrainKind.Throne : s!.Attacks ? BrainKind.Bulwark : BrainKind.None;
+                BrainKind kind = id == "throne" ? BrainKind.Throne : id == KnightSystem.Id ? BrainKind.Knight : s!.Attacks ? BrainKind.Bulwark : BrainKind.None;
                 (_brain[archetype], _radius[archetype], _attackRange[archetype]) = (kind, s!.Radius, s.AttackRange);
                 return;
             }

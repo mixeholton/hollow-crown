@@ -19,12 +19,13 @@ namespace HollowCrown.Editor
         public static void Draw(GameContent content, Camera camera, GreyboxMaterials materials, Action<int, int, string> shoot)
         {
             var looks = new UnitLooks(content, new WireContent(content));
-            List<string> claimants = new List<string>(), levies = new List<string>(), monsters = new List<string>(), great = new List<string>(), devices = new List<string>();
+            List<string> claimants = new List<string>(), levies = new List<string>(), monsters = new List<string>(), great = new List<string>(), devices = new List<string>(), guards = new List<string>();
             for (int a = 1; a < looks.Count; a++)
             {
                 UnitLook look = looks[a];
                 if (look.Kind == UnitKind.Claimant && !ClipSet.ByUnit.ContainsKey(look.Id)) claimants.Add(look.Id);
                 else if (look.Kind == UnitKind.Levy) levies.Add(look.Id);
+                else if (look.Id.StartsWith("guard.")) guards.AddRange(new[] { look.Id, look.Id, "levy.footman" }); // both sides', and a Levy for its size
                 else if (look.Kind == UnitKind.Monster) (look.Height >= 2.2f ? great : monsters).Add(look.Id);
                 else if (look.Kind == UnitKind.Device) devices.Add(look.Id);
             }
@@ -36,6 +37,7 @@ namespace HollowCrown.Editor
                     Row(root, views, claimants.GetRange(from, Math.Min(row, claimants.Count - from)), $"claimants-{from / row + 1}", 1.75f, camera, shoot, 0u);
                 Row(root, views, monsters, "monsters", 3.1f, camera, shoot, 0u);
                 Row(root, views, great, "great", 3.3f, camera, shoot, 0u);
+                Row(root, views, guards, "guards", 2.6f, camera, shoot, 0u);
                 devices.AddRange(devices); // both sides' in turn, a Levy beside them for their size
                 devices.Add("levy.footman");
                 Row(root, views, devices, "devices", 1.1f, camera, shoot, 0u);
@@ -72,7 +74,7 @@ namespace HollowCrown.Editor
             float field = camera.fieldOfView;
             camera.transform.position = MapSpace.ToWorld(new Vec2(Middle.X, Middle.Y - 11f), 7f);
             camera.transform.LookAt(MapSpace.ToWorld(Middle, 0.9f));
-            camera.fieldOfView = name == "levies" ? 30f : name == "great" ? 60f : 42f;
+            camera.fieldOfView = name == "levies" || name == "guards" ? 30f : name == "great" ? 60f : 42f;
             shoot(1920, 1080, $"bodies-{name}.png");
             camera.fieldOfView = field;
             foreach (GameObject body in made) Object.DestroyImmediate(body);

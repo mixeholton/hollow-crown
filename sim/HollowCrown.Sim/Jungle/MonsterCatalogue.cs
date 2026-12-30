@@ -21,6 +21,8 @@ namespace HollowCrown.Sim.Jungle
         public float MoveSpeed;
         public int Gold;
         public float Experience;
+        /// <summary>What whoever strikes it down gets back, as shares of the most it can have: health and resource.</summary>
+        public float Mends, Fills;
     }
 
     public readonly struct CampMember
@@ -41,6 +43,13 @@ namespace HollowCrown.Sim.Jungle
     {
         public string Id = "";
         public CampMember[] Members = System.Array.Empty<CampMember>();
+
+        /// <summary>The kind of its monsters that <paramref name="id"/> is; null for none of them.</summary>
+        public MonsterDefinition? Kind(string id)
+        {
+            foreach (CampMember m in Members) if (m.Monster.Id == id) return m.Monster;
+            return null;
+        }
     }
 
     /// <summary>All monsters and camp kinds. Strict loading; every error reported at once.</summary>
@@ -110,11 +119,14 @@ namespace HollowCrown.Sim.Jungle
                     MoveSpeed = m.RequireFloat("moveSpeed"),
                     Gold = m.OptionalInt("gold", 0),
                     Experience = m.OptionalFloat("experience", 0f),
+                    Mends = m.OptionalFloat("mends", 0f),
+                    Fills = m.OptionalFloat("fills", 0f),
                 };
                 if (!(d.Radius > 0f) || !(d.MaxHealth > 0f) || !(d.AttackDamage > 0f) || !(d.AttackSpeed > 0f) || !(d.AttackRange > 0f) || !(d.MoveSpeed > 0f))
                     m.Error("radius, health, damage, attackSpeed, attackRange and moveSpeed must be positive");
                 if (d.HealthPerMinute < 0f || d.DamagePerMinute < 0f || d.ProjectileSpeed < 0f || d.Gold < 0 || d.Experience < 0f)
                     m.Error("growth, projectileSpeed, gold and experience must not be negative");
+                if (!(d.Mends >= 0f && d.Mends <= 1f && d.Fills >= 0f && d.Fills <= 1f)) m.Error("mends and fills are shares, 0 to 1");
                 m.ReportUnknownProperties();
                 if (d.Id.Length == 0) continue;
                 if (monsters.ContainsKey(d.Id)) m.Error($"duplicate monster id '{d.Id}'");

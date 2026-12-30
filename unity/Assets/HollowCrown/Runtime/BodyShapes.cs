@@ -34,6 +34,8 @@ namespace HollowCrown.View
                 case "monster.stone_golem": Golem(mesh); break;
                 case "monster.raven": Raven(mesh); break;
                 case "monster.bog_boar": Boar(mesh); break;
+                case "monster.hollow_hart": Hart(mesh); break;
+                case HollowCrown.Sim.Structures.KnightSystem.Id: Harness(mesh, side); break;
                 case "monster.ember_hound": Hound(mesh, HoundKind.Ember); break;
                 case "monster.barrow_hound": Hound(mesh, HoundKind.Barrow); break;
                 case "monster.thorn_hound": Hound(mesh, HoundKind.Thorn); break;
@@ -259,6 +261,43 @@ namespace HollowCrown.View
                 mesh.Quad(V(0.06f * s, 1f, 0.14f), V(0.42f * s, 1.12f, 0.16f), V(0.38f * s, 1.12f, -0.16f), V(0.06f * s, 1f, -0.12f));
                 mesh.Colour = feather * 0.85f;
                 mesh.Triangle(V(0.42f * s, 1.12f, 0.16f), V(0.8f * s, 1.25f, -0.1f), V(0.38f * s, 1.12f, -0.16f));
+            }
+            mesh.Still();
+        }
+
+        /// <summary>Out of the king's own park: hollow behind the ribs, and somebody has stood candles in its antlers, which still burn.</summary>
+        private static void Hart(PaintedMesh mesh)
+        {
+            Color hide = PalaceProps.Hex(0x7A5A3C), horn = PalaceProps.Bone * 0.9f;
+            FourLegs(mesh, 0.15f, 0.38f, 0.7f, 0.085f, hide * 0.7f);
+            mesh.Colour = hide;
+            mesh.Bar(V(0f, 0.8f, -0.55f), V(0f, 0.84f, -0.1f), 0.17f, 0.21f, 8);
+            mesh.Bar(V(0f, 0.84f, -0.1f), V(0f, 0.86f, 0.4f), 0.21f, 0.25f, 8);
+            Shine(mesh, Ember * 0.9f, () => { for (int r = 0; r < 4; r++) mesh.Box(V(0f, 0.83f, -0.22f + 0.13f * r), 0.47f, 0.17f, 0.035f); }); // between the ribs
+            mesh.Colour = hide * 1.12f;
+            mesh.Bar(V(0f, 0.92f, 0.32f), V(0f, 1.24f, 0.58f), 0.17f, 0.1f, 7);
+            mesh.Colour = PalaceProps.Bone * 0.75f; // the ruff
+            mesh.Bar(V(0f, 0.9f, 0.4f), V(0f, 1.08f, 0.52f), 0.2f, 0.15f, 7);
+            mesh.Colour = hide * 1.05f;
+            mesh.Bar(V(0f, 1.27f, 0.52f), V(0f, 1.2f, 0.86f), 0.105f, 0.05f, 6);
+            mesh.Colour = PalaceProps.Bone; // a white scut
+            mesh.Bar(V(0f, 0.92f, -0.52f), V(0f, 1f, -0.66f), 0.07f, 0.02f, 5);
+            Eyes(mesh, 0.085f, 1.27f, 0.62f, 0.045f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                mesh.Colour = hide * 0.9f;
+                mesh.Bar(V(0.08f * s, 1.32f, 0.52f), V(0.24f * s, 1.36f, 0.46f), 0.045f, 0f, 4);
+                mesh.Colour = horn;
+                mesh.Bar(V(0.05f * s, 1.33f, 0.55f), V(0.26f * s, 1.55f, 0.44f), 0.035f, 0.03f, 5);
+                mesh.Bar(V(0.26f * s, 1.55f, 0.44f), V(0.36f * s, 1.76f, 0.5f), 0.03f, 0.012f, 5);
+                mesh.Bar(V(0.15f * s, 1.44f, 0.5f), V(0.17f * s, 1.62f, 0.66f), 0.025f, 0.012f, 4);
+                mesh.Bar(V(0.26f * s, 1.55f, 0.44f), V(0.47f * s, 1.62f, 0.36f), 0.026f, 0.012f, 4);
+                foreach (Vector3 tip in new[] { V(0.36f * s, 1.76f, 0.5f), V(0.17f * s, 1.62f, 0.66f), V(0.47f * s, 1.62f, 0.36f) })
+                {
+                    mesh.Colour = PalaceProps.Bone;
+                    mesh.Bar(tip, tip + V(0f, 0.08f, 0f), 0.025f, 0.025f, 5);
+                    Shine(mesh, Ember, () => mesh.Bar(tip + V(0f, 0.08f, 0f), tip + V(0f, 0.15f, 0f), 0.018f, 0f, 4));
+                }
             }
             mesh.Still();
         }

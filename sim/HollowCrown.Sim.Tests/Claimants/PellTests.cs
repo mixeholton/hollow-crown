@@ -56,13 +56,15 @@ public class PellTests
     [Test]
     public void Neither_a_beast_nor_stone_nor_a_friend_nor_the_dead_change_with_him()
     {
-        Unit beast = _rig.Foe(5), stone = _rig.Foe(6), friend = _rig.Friend(7), dead = Claimant(8);
+        Unit beast = _rig.Foe(5), stone = _rig.Foe(6), friend = _rig.Friend(7), dead = Claimant(8), knight = _rig.Foe(9);
+        knight.Role = UnitRole.Expendable;
+        knight.Brain.GetType().GetProperty("Kind", Any)!.SetValue(knight.Brain, BrainKind.Knight);
         beast.Role = UnitRole.Expendable;
         beast.Brain.GetType().GetProperty("Kind", Any)!.SetValue(beast.Brain, BrainKind.Monster);
         stone.Role = UnitRole.Structure;
         friend.Role = UnitRole.Claimant;
         _rig.World.Combat.Deal(null, dead, DamageType.True, 1e6f);
-        foreach (Unit other in new[] { beast, stone, friend, dead })
+        foreach (Unit other in new[] { beast, stone, friend, dead, knight })
         {
             Vec2 stood = other.Position;
             new SwapEffect().Apply(new EffectContext(_rig.World, _rig.Me, 1, other.Position, other));

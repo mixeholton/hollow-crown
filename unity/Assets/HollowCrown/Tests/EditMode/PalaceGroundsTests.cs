@@ -201,7 +201,7 @@ namespace HollowCrown.Tests
                 Assert.That(spots, Is.Not.Empty);
                 foreach ((Vec2 at, float wide) in spots) Assert.That(ToWall(at), Is.EqualTo(wide + PalaceGrounds.Rim).Within(0.7f));
             }
-            Assert.That(rooms, Is.GreaterThanOrEqualTo(Map.Walls.Count - 4), "a lid of bare stone is the exception");
+            Assert.That(rooms, Is.GreaterThanOrEqualTo(Map.Walls.Count - 8), "a lid of bare stone is the exception: the four walls of the two keeps, and four more");
             Vec2[] Box(float w, float h) => new[] { new Vec2(0f, 0f), new Vec2(w, 0f), new Vec2(w, h), new Vec2(0f, h) };
             Assert.That(PalaceGrounds.Inset(Box(3.7f, 3.7f)), Is.Not.Null);
             Assert.That(PalaceGrounds.Inset(Box(3.5f, 9f)), Is.Null, "under two metres within");

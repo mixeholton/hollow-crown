@@ -223,7 +223,7 @@ public class FlorianTests
         Set(_rig.Me.Abilities[Pirouette], "ReadyAtTick", 0L);
         float third = Loss(Pirouette, 0);
         Assert.That(Beat.Row, Is.Zero);
-        Assert.That(third, Is.GreaterThan(150f));
+        Assert.That(third, Is.GreaterThan(125f));
         Assert.That(_foe.Position.X, Is.GreaterThan(stood.X + 0.8f));
     }
 
@@ -776,6 +776,33 @@ public class DukeTests
         foreach (var area in _rig.World.Areas) centers.Add(area.Center);
         Assert.That(centers, Has.Exactly(3).Items);
         Assert.That(_rig.Has(_foe, StatusKind.Slow), Is.True);
+    }
+
+    [Test]
+    public void In_the_enemy_s_fountain_they_burn_as_one()
+    {
+        var content = global::HollowCrown.Sim.Tests.Setup.MatchFactoryTests.Content();
+        var fountain = new HollowCrown.Sim.Economy.FountainSystem(content.Economy, content.Map);
+        Vec2 there = content.Map.Spawns.Single(s => s.Team != _rig.Me.Team).Position, off = there + new Vec2(0f, 9f);
+        while (_rig.World.Tick % HollowCrown.Sim.Economy.FountainSystem.BurnTicks != 0) _rig.Run(1);
+        float Burnt()
+        {
+            float before = Head.Health;
+            fountain.Tick(_rig.World);
+            return (before - Head.Health) / Head.MaxHealth;
+        }
+        Stand(there, there + new Vec2(1f, 0f), there - new Vec2(1f, 0f));
+        Assert.That(Burnt(), Is.EqualTo(0.15f).Within(1e-3f), "all three");
+        Stand(off, there, there - new Vec2(1f, 0f));
+        Assert.That(Burnt(), Is.EqualTo(0.15f).Within(1e-3f), "two of them");
+        Stand(off, off, there);
+        Assert.That(Burnt(), Is.EqualTo(0.15f).Within(1e-3f), "one");
+        Stand(off, there, there);
+        _rig.Cast(TheWholeDuke, V(0));
+        _rig.Run(14);
+        while (_rig.World.Tick % HollowCrown.Sim.Economy.FountainSystem.BurnTicks != 0) _rig.Run(1);
+        (Head.Position, Belly.Position, Boots.Position) = (off, there, there);
+        Assert.That((Belly.IsAway, Burnt()), Is.EqualTo((true, 0f)), "who is in the coat is nowhere else");
     }
 
     [Test]

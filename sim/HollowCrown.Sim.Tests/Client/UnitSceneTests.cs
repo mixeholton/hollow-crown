@@ -39,8 +39,8 @@ public class UnitSceneTests
         var kinds = Enumerable.Range(1, wire.ArchetypeCount - 1).GroupBy(i => looks[i].Kind).ToDictionary(g => g.Key, g => g.Count());
         Assert.That(kinds.GetValueOrDefault(UnitKind.Claimant), Is.EqualTo(content.Claimants.Count + 5), "and Odo's other half, Sidony's likenesses, and the rest of the Duke");
         Assert.That(kinds.GetValueOrDefault(UnitKind.Levy), Is.EqualTo(content.Levies.Ids.Count + 1), "Maud's rat is as small a thing");
-        Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.EqualTo(content.Structures.Ids.Count));
-        Assert.That(kinds.GetValueOrDefault(UnitKind.Monster), Is.EqualTo(content.Monsters.MonsterIds.Count));
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Structure), Is.EqualTo(content.Structures.Ids.Count - 1), "all but the knight, who walks");
+        Assert.That(kinds.GetValueOrDefault(UnitKind.Monster), Is.EqualTo(content.Monsters.MonsterIds.Count + 1), "and the knight");
         Assert.That(kinds.GetValueOrDefault(UnitKind.Device), Is.EqualTo(content.Devices.Count + 8), "Perrin's looking glass, Emeric's rod, Wilmot's grave, Beatrice's loaf, Griselda's doll and Nell's snare stand like one, and Fulk's hawk and Mags's magpie are struck like one");
         Assert.That(kinds.ContainsKey(UnitKind.Unknown), Is.False);
 
@@ -58,6 +58,12 @@ public class UnitSceneTests
                 Sim.Claimants.ClaimantDefinition whose = content.Claimants.Get(wire.Archetype(wire.FirstBody(i)));
                 Sim.Claimants.BodyDefinition body = whose.Bodies!.Others[wire.Body(i) - 1];
                 Assert.That((look.Id, look.Radius, look.Size, look.Sight), Is.EqualTo((whose.Bodies.Likeness != null ? whose.Id : body.Id, body.Radius, body.Size, whose.Sight)));
+                continue;
+            }
+            if (look.Id == Sim.Structures.KnightSystem.Id)
+            {
+                Sim.Structures.StructureDefinition knight = content.Structures.Get(look.Id);
+                Assert.That((look.Kind, look.Radius, look.Sight, look.Armor), Is.EqualTo((UnitKind.Monster, knight.Radius, knight.Sight, knight.Armor)));
                 continue;
             }
             float radius = look.Kind switch
@@ -194,7 +200,7 @@ public class UnitSceneTests
                     UnitKind expected = v.Role == UnitRole.Claimant ? UnitKind.Claimant
                         : v.Role == UnitRole.Structure ? UnitKind.Structure
                         : v.Role == UnitRole.Device ? UnitKind.Device
-                        : v.Team == TeamId.Neutral ? UnitKind.Monster : UnitKind.Levy;
+                        : v.Team == TeamId.Neutral || scene.Looks[v.Archetype].Id == Sim.Structures.KnightSystem.Id ? UnitKind.Monster : UnitKind.Levy;
                     Assert.That(u.Kind, Is.EqualTo(expected), $"{u.Id} {v.Role} {v.Team}");
                     kinds[u.Kind] = kinds.GetValueOrDefault(u.Kind) + 1;
                     if (u.Dead) dead++;

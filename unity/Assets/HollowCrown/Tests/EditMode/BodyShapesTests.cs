@@ -46,7 +46,7 @@ namespace HollowCrown.Tests
                 Object.DestroyImmediate(mesh);
                 count++;
             }
-            Assert.That(count, Is.GreaterThanOrEqualTo(25), "three Levies, thirteen monsters, what is set down and what is summoned");
+            Assert.That(count, Is.GreaterThanOrEqualTo(26), "three Levies, fourteen monsters, the knights, what is set down and what is summoned");
         }
 
         [Test]
@@ -95,7 +95,7 @@ namespace HollowCrown.Tests
                     if (a[i].r != b[i].r) sided += up;
                     Assert.That(float.IsNaN(normals[i].x), Is.False, look.Id);
                 }
-                if (look.Kind == UnitKind.Monster) Assert.That(sided, Is.Zero, look.Id);
+                if (look.Id.StartsWith("monster.")) Assert.That(sided, Is.Zero, look.Id);
                 else Assert.That(sided / all, Is.GreaterThan(0.12f), look.Id);
                 Object.DestroyImmediate(blue);
                 Object.DestroyImmediate(red);

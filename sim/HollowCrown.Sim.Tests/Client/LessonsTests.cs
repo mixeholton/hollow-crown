@@ -165,7 +165,10 @@ public class LessonsTests
         SkipTo(Lesson.Bulwark);
         Hits(Me, _match.Team2[1]);
         Assert.That(_lessons.Progress, Is.Zero);
-        Hits(Me, Nearest(u => u.Brain.Kind == BrainKind.Bulwark)!);
+        Unit bulwark = Nearest(u => u.Brain.Kind == BrainKind.Bulwark && !u.IsInvulnerable)!;
+        Me.Position = bulwark.Position + new Vec2(-3f, 0f);
+        Ticks(4); // seen
+        Hits(Me, bulwark);
         Assert.That(_lessons.Progress, Is.EqualTo(1));
     }
 

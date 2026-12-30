@@ -221,7 +221,7 @@ public class WhyNotTests
     [Test]
     public void What_looked_well_is_looked_at_once_more()
     {
-        var rig = new Rig();
+        var rig = new Rig("claimant.ysolt");
         Assert.That(rig.Press(3), Is.Empty);
         rig.Me.AddResource(-1e6f); // the cast before this one took it, and the panel hears of it late
         int held = (int)Math.Round(WhyNot.HeldSeconds * SimInfo.TicksPerSecond);
@@ -258,7 +258,7 @@ public class WhyNotTests
     [Test]
     public void What_is_missing_is_named()
     {
-        var rig = new Rig();
+        var rig = new Rig("claimant.ysolt");
         rig.Me.AddResource(-1e6f);
         rig.Show();
         Assert.That(rig.Press(3), Is.EqualTo("Not enough mana"));
@@ -515,6 +515,7 @@ public class WhyNotTests
         for (; time < 1; ) Tick();
         Assert.That(server.World.Units.TryGet(session.Claimant, out Unit? mine), Is.True);
         Unit me = mine!;
+        me.Position = new Vec2(12f, 77f); // out of the fountain, which would burn whoever is to be hit
         EconomySystem.GrantExperience(me, Progression.TotalExperienceFor(9));
         keys = new PlayerControls(Kits, me.Id, me.Team);
         for (int i = 0; i < keys.Modes.Length; i++) keys.Modes[i] = CastMode.Quick;

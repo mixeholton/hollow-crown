@@ -76,6 +76,9 @@ namespace HollowCrown.Client
         /// <summary>What nobody else does.</summary>
         public static string Craft(string id) => Texts.TryGetValue(id, out (string Craft, string Against) text) ? text.Craft : "";
 
+        /// <summary>Its abilities take nothing but time.</summary>
+        public static bool NeedsNoMana(Sim.Claimants.ClaimantDefinition d) => Array.IndexOf(d.Stats, Sim.Stats.StatId.MaxResource) < 0 && d.Leech <= 0f;
+
         /// <summary>What to do against it; a player who chooses them should know that too.</summary>
         public static string Against(string id) => Texts.TryGetValue(id, out (string Craft, string Against) text) ? text.Against : "";
     }

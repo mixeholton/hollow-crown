@@ -108,7 +108,7 @@ public class MiniMapTests
                 Assert.That(d.Position, Is.EqualTo(pit != null && !sees ? pit.Position : memory ? lastSeen[u.Id].At : Quantize.Point(u.Position)));
                 Assert.That(d.Side, Is.EqualTo(u == match.Me ? BarSide.Own : u.Team == TeamId.Team2 ? BarSide.Ally : u.Team == TeamId.Neutral ? BarSide.Neutral : BarSide.Enemy));
                 Assert.That(d.Kind, Is.EqualTo(u.Role == UnitRole.Claimant ? UnitKind.Claimant : u.Role == UnitRole.Structure ? UnitKind.Structure : u.Role == UnitRole.Device ? UnitKind.Device
-                    : u.Team == TeamId.Neutral ? UnitKind.Monster : UnitKind.Levy));
+                    : u.Team == TeamId.Neutral || u.Brain.Kind == BrainKind.Knight ? UnitKind.Monster : UnitKind.Levy));
                 Assert.That(d.Radius, Is.EqualTo(pit != null ? MiniMap.GreatRadius : u.Radius).Within(1e-6f), u.Archetype);
                 if (memory) remembered++;
                 if (d.Kind == UnitKind.Monster) monsters++;

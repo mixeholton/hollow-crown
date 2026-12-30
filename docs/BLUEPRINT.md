@@ -505,7 +505,7 @@ four jobs: fill matches, run headless soak tests, generate balance data and act 
   they take it (coordinator d) or the pacing changes. **And Hard is worse than Medium (25 of 64, 39%)** even
   without the Gaoler: the open "Hard stronger than Medium" task is a real gap, not noise. The twelve-match ladder
   cannot see this (it cannot tell 7 from 9); `Wide_ladder_*` (64 matches, about 8 minutes) is the yardstick now.
-  *The jungle (coordinator c):* `MatchNews` adds the eight camps with their side, up or not and respawn timer;
+  *The jungle (coordinator c):* `MatchNews` adds the camps with their side, up or not and respawn timer;
   **[Guessing]** a team knows its own half's camps (its jungler cleared them), and bots read only their own side's.
   A bot seated as the Jungle role, if its profile `Jungles`, weighs "clear a camp" (0.3: above holding the lane,
   below any fight, the crown or the Gaoler): the nearest camp up on its side, kept until cleared, weakest visible
@@ -901,7 +901,7 @@ Grim, but with wit; readable bright team colours on top of a muted world.
 | Tower | **Bulwark** |
 | Lane minions | **Levies** (conscript soldiers each house raises) |
 | Jungle | **The Hollows** |
-| Jungle camps | **Wolfwardens** (wolf pack), **Stone Golems**, **Ravens**, **Boar Pens** (content/monsters/camps.json) |
+| Jungle camps | **Wolfwardens** (wolf pack), **Stone Golems**, **Ravens**, **Boar Pens**, **Hollow Harts** (content/monsters/camps.json) |
 | Items | **Regalia** |
 | The way out of a base | **The servants' passage**: a stair at home, a grate on the lane |
 | Map | **The Hollow Court** (three roads: **King's Road** in the middle, **the Moat** and **the Orchard** on the sides) |
@@ -965,16 +965,27 @@ in range. An enemy Claimant who hurts an allied Claimant inside its range takes 
 neutrals are never targeted; damage grows 4 per minute. Against a Claimant it is ×1.25 at once and ×0.35 more for every
 second without a pause, up to ×3.25 (the owner's second and third playtests); whoever leaves its reach starts over. Bulwarks fall in order, outermost first (an inner one is
 invulnerable while an outer one stands on its lane). Two more, the guards, stand before each Throne on no lane (tier
-4: 2200 health, 150 damage, 100 gold; the map loader wants them within 12 m of it). They are invulnerable until one of
-their team's lanes has lost every Bulwark, and the Throne is until then and while a guard stands. Brains never pick invulnerable targets. Structures shut their footprint in the walking
+4: 2200 health, 150 damage, 100 gold; the map loader wants them within 12 m of it). They and the knight (below) are invulnerable until one of
+their team's lanes has lost every Bulwark, and the Throne is until then and while a guard or the knight stands. Brains never pick invulnerable targets. Structures shut their footprint in the walking
 grid until they fall. Footmen and Bowmen deal 0.85× damage to structures, the Mangonel 4×, so siege
 waves are what take Bulwarks. Acceptance (tested): with no Claimants, Levy-only lanes stay contained for 15
 minutes (no structure falls before 8:00, both Thrones stand, each team keeps ≥ 6 of 10 structures, Levy counts
-never differ by more than 45, seven waves).
+never differ by more than 70; with the keep they came to 57).
+
+**The keep and the Empty Harness (the owner's notes of 2026-12-29: "the crown should be more protected with walls and more
+space from the last lane bulwarks. Make a knight who protects the crown which shall be killed first. Make the knight spawn
+again after a great amount of time"; sim: `Structures/KnightSystem`, content `guard.empty_harness`).** Two walls run beside
+each Throne from its guards, who are the gateposts now, back past the fountain, where only its own side has a use for the
+gap. All three roads end in the yard before the gate, and the last Bulwark of the king's road stands 27 m from the Throne
+(20 before), the middle one 47 (43). In the gate stands the Empty Harness, a suit of armour with a candle in it: 4,200
+health and 90 more a minute, 150 damage and 5 more, armor and resist 50, 200 gold. It strikes at whoever comes within 8 m
+of its post, first at one who struck it or hurt a Claimant of its team there, then at Levies, then at Claimants; lets go
+of whoever is further than 10 m from it, walks back, and mends 5 % of its health a second once nobody has struck it for 6 s.
+It gets up again 5 minutes after it fell, and the Throne is safe again while it stands. Both teams are told when it falls and when it is back.
 
 ### Jungle rules (sim: `Jungle/CampSystem`, `Ai/MonsterSystem`)
 
-Ten neutral camps (four kinds, mirrored west/east with their layouts turned 180° on the east) first spawn at 1:30
+Fourteen neutral camps (five kinds, mirrored west/east with their layouts turned 180° on the east) first spawn at 1:30
 and respawn 2 to 2.5 minutes after the last member dies; monsters grow per minute. A camp is peaceful until hurt;
 then every member attacks whoever hurt the camp most recently and sticks to that target while it is valid. Past
 8 m from home a monster walks home taking no damage, heals fully and forgets the fight. When its target gets more than
@@ -982,6 +993,11 @@ then every member attacks whoever hurt the camp most recently and sticks to that
 distance (each monster remembers its last eight attackers), and only with nobody there does it walk home (one attacker
 walking off must not reset a great monster for the four still fighting it).
 Levies and Bulwarks never attack monsters; Claimants earn the gold and experience.
+**A hart beside each long road** (the owner's notes of 2026-12-29: "a jungle camp or two more and maybe close to the lane"):
+one by the Moat and one by the Orchard on each side, in a pocket off the road between the outer Bulwark and the middle, out
+of the Bulwark's reach. A Hollow Hart is alone (820 health, 72 gold), back after 2 minutes, and gives whoever strikes it
+down 18 % of their max health and 25 % of their mana back at once (`mends`, `fills`): something for the two on the road
+to fight over, and a reason to stay a little longer.
 **Jungle viability target (M4, tested in `JungleBotTests`):** from level 3 either jungler (Mordaunt, Kesh) clears
 any of its camps alone in under 35 s and stays above 40% health; at level 1 it clears the ravens. The first camp
 numbers failed it (at level 1 only the ravens fell, in 57 to 96 s; golems needed level 5, and Kesh could not take
@@ -1181,7 +1197,15 @@ Claimants in the match on tick 1 get 500 starting gold, then 2 gold every whole 
 any enemy or monster damage (including on the tick it starts), stun, silence, knock-up, displacement or another
 order. Pressing Recall again does not restart it. **Fountain** (`Economy/FountainSystem`): a Claimant whose centre
 is inside its own team's spawn circle regains 20% of its max health and resource a second; enemies, Levies and
-anyone just outside get nothing. (Nothing shoots intruders yet, and the Throne never attacks: diving the fountain is unpunished. Decide after playtests.)
+anyone just outside get nothing. An enemy (Claimant, Levy or beast) inside it loses 30 % of its max health a second, half of that twice a second,
+whatever its armor (`fountainBurnPerSecond`; the owner's notes of 2026-12-29: "buying and healing zone: the enemies take damage"). Low flames at its rim say so, and bots do not follow anybody in.
+Bodies that share one health burn once.
+
+**Mana** (the owner's notes of 2026-12-29: "more mana or mana regen or both, some of these should not use mana"). It comes
+back 1.6 times as fast as it did, and with each level 1.75 times as much more. Twelve Claimants have none and need none, only
+their cooldowns: Kesh, Mordaunt, Rolf, Hedda, Tibb, the Duke, Osric, Hugh, Florian, Hob, Grael and Fitch, those who fight with
+their hands or a craft of the body (Lenore pays with her health, as before). The choosing page says so ("Needs no mana."). Without
+mana there is no brake on whoever presses keys without a pause: Florian won 70 % of 120 matches of bots with it gone, had to be made weaker for it, and wins 51 % now.
 
 **The servants' passages** (`Maps/Passage`, `Economy/PassageSystem`, `passages` in the map, `passageSeconds`; the owner's
 third playtest: "not that long of a walk or make portal"). A stair beside each fountain, one towards the Moat and one
@@ -1464,7 +1488,7 @@ comes from `MatchConfig.WithPicks` (the server's `--pick`), or from what the pla
 | Claimant | Role | Draws on | Signature mechanic |
 |---|---|---|---|
 | **Godwin, the Turnkey** | Solo lane tank | thickness, bludgeoning | Chains an enemy to himself: one who gets further from him than the chain is long is jerked back. Counter-play is to stay within it, or to dash: that breaks it. |
-| **Hedda, the Furrier** | Jungle fighter | slashing, blood | Skins the last beast she killed and puts the skin on: a wolf's, a golem's, a raven's or a boar's, each of which does something else. Counter-play is to see which she carries, and to take her camps. |
+| **Hedda, the Furrier** | Jungle fighter | slashing, blood | Skins the last beast she killed and puts the skin on: a wolf's, a golem's, a raven's or a boar's (a hart's is as good), each of which does something else. Counter-play is to see which she carries, and to take her camps. |
 | **Griselda, the Dollmaker** | Mid mage | magic, piercing | Makes a doll after an enemy; what strikes the doll, that enemy feels, wherever they are. Counter-play is to tread on the doll, or to go far from it. |
 | **Ambrose, the Moneylender** | Ranged carry | piercing, small objects | Whoever he strikes owes him, and what is owed grows until he calls it in, or it lapses. Counter-play is to strike him: that works it off. |
 | **Gisela, the Alewife** | Support | stuns, magic | Her strong ale makes enemies tipsy: what they aim goes wide, to one side and then the other. Counter-play is to aim beside it, or to use what needs no aim. |

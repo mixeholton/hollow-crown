@@ -163,7 +163,7 @@ namespace HollowCrown.Client
             Pelt.Wolf => "A wolf's or a hound's",
             Pelt.Stone => "A golem's",
             Pelt.Raven => "A raven's",
-            Pelt.Boar => "A boar's",
+            Pelt.Boar => "A boar's or a hart's",
             _ => "Homespun",
         };
 

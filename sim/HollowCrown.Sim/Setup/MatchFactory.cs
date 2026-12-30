@@ -151,6 +151,7 @@ namespace HollowCrown.Sim.Setup
                 Passages = map.Passages,
             };
             StructureSetup.SpawnAll(world, map, content.Structures);
+            KnightSystem.Setup(world, map, content.Structures);
             CampSystem.Setup(world, map, content.Monsters);
             CrownSystem.Setup(world, map, content.Crown);
 
@@ -166,7 +167,7 @@ namespace HollowCrown.Sim.Setup
         {
             new StatusSystem(),
             new CommandSystem(),
-            new LevySystem(), new BulwarkSystem(), new MonsterSystem(), new Summons.SummonSystem(), new BodySystem(), new AttackMoveSystem(),
+            new LevySystem(), new BulwarkSystem(), new KnightSystem(content.Structures), new MonsterSystem(), new Summons.SummonSystem(), new BodySystem(), new AttackMoveSystem(),
             new CastingSystem(),
             new MovementSystem(), new CrowdSystem(),
             new AttackSystem(),

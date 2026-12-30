@@ -80,7 +80,7 @@ public class EdithTests
         Unit friend = _rig.Friend(3);
         _rig.Cast(Bolster, friend);
         _rig.Run(2);
-        Assert.That(friend.Shields.Total, Is.EqualTo(75f));
+        Assert.That(friend.Shields.Total, Is.EqualTo(66f));
     }
 
     [Test]
@@ -92,7 +92,7 @@ public class EdithTests
         _rig.Cast(Drop, V(0));
         _rig.Run(18);
         Assert.That((_rig.Seen(friend), _rig.Seen(_rig.Me)), Is.EqualTo((false, false)));
-        Assert.That((friend.Shields.Total, left.Shields.Total, watcher.Shields.Total), Is.EqualTo((60f, 0f, 0f)));
+        Assert.That((friend.Shields.Total, left.Shields.Total, watcher.Shields.Total), Is.EqualTo((52f, 0f, 0f)));
         _rig.Run(120);
         Assert.That((_rig.Seen(friend), friend.Shields.Total), Is.EqualTo((true, 0f)));
     }

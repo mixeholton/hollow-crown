@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HollowCrown.Net;
 using HollowCrown.Sim.Units;
+using HollowCrown.Sim.Structures;
 
 namespace HollowCrown.Client
 {
@@ -37,8 +38,9 @@ namespace HollowCrown.Client
             for (int i = 0; i < _looks.Count; i++)
             {
                 UnitKind kind = _looks[i].Kind;
-                if (kind == UnitKind.Monster) _all.Add((_looks[i].Id, TeamId.Neutral));
-                if (kind != UnitKind.Levy && kind != UnitKind.Device) continue;
+                bool knight = _looks[i].Id == KnightSystem.Id;
+                if (kind == UnitKind.Monster && !knight) _all.Add((_looks[i].Id, TeamId.Neutral));
+                if (kind != UnitKind.Levy && kind != UnitKind.Device && !knight) continue;
                 _all.Add((_looks[i].Id, TeamId.Team1));
                 _all.Add((_looks[i].Id, TeamId.Team2));
             }

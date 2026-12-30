@@ -18,7 +18,7 @@ namespace HollowCrown.Sim.Abilities
             ctx.World.Score.Acted(ctx.Caster, other, ctx.World.Tick);
         }
 
-        internal static bool Goes(Unit unit) => unit.Role == UnitRole.Claimant || (unit.Role == UnitRole.Expendable && unit.Brain.Kind != BrainKind.Monster);
+        internal static bool Goes(Unit unit) => unit.Role == UnitRole.Claimant || (unit.Role == UnitRole.Expendable && unit.Brain.Kind != BrainKind.Monster && unit.Brain.Kind != BrainKind.Knight);
 
         internal static void Place(World world, Unit unit, Vec2 at)
         {

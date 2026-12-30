@@ -190,7 +190,7 @@ namespace HollowCrown.Sim.Bots
             public override bool IsCandidate(BotContext context, int index)
             {
                 Sighting u = context.Perception[index];
-                if (!BotSkills.IsFoe(u, context.Me.Team)) return false;
+                if (!BotSkills.IsFoe(u, context.Me.Team) || (_bot._seat.Burns(u.Position) && u.Role != UnitRole.Structure)) return false;
                 float reach = AggroRange + u.Radius;
                 if (Vec2.DistanceSquared(context.Me.Position, u.Position) > reach * reach) return false;
                 return !BotSkills.Covered(context.Perception, context.Me.Team, u.Position, drawsFire: u.Role == UnitRole.Claimant);

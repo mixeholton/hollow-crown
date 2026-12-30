@@ -15,6 +15,8 @@ namespace HollowCrown.Sim.Units
         Throne,
         /// <summary>A neutral camp monster: fights back, leashes, resets (<see cref="Ai.MonsterSystem"/>).</summary>
         Monster,
+        /// <summary>The knight before a Throne (<see cref="Structures.KnightSystem"/>).</summary>
+        Knight,
     }
 
     public enum BrainMode : byte
@@ -51,7 +53,7 @@ namespace HollowCrown.Sim.Units
         /// <summary>True while a structure's footprint is shut in the navigation grid.</summary>
         public bool FootprintBlocked { get; internal set; }
 
-        /// <summary>A monster's spot in its camp.</summary>
+        /// <summary>A monster's spot in its camp, or a knight's post.</summary>
         public Vec2 Home { get; private set; }
         /// <summary>A monster's camp (index into <see cref="World.Camps"/>).</summary>
         public int Group { get; private set; }
@@ -109,6 +111,13 @@ namespace HollowCrown.Sim.Units
             Group = camp;
             Home = home;
             CalmSinceTick = tick;
+        }
+
+        public void AssignKnight(Vec2 home)
+        {
+            Clear();
+            Kind = BrainKind.Knight;
+            Home = home;
         }
 
         public void Clear()

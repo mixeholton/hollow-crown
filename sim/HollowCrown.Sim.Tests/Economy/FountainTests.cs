@@ -56,15 +56,26 @@ public class FountainTests
     }
 
     [Test]
+    public void An_enemy_in_it_burns_whatever_its_armor_and_one_just_outside_or_a_structure_does_not()
+    {
+        Unit intruder = Wounded(TeamId.Team2, _home + new Vec2(3.5f, 0)), levy = Wounded(TeamId.Team2, _home + new Vec2(-1, 0), UnitRole.Expendable);
+        Unit beast = Wounded(TeamId.Neutral, _away), outside = Wounded(TeamId.Team2, _home + new Vec2(4.2f, 0)), stone = Wounded(TeamId.Team2, _home, UnitRole.Structure);
+        foreach (Unit u in new[] { intruder, levy, beast, outside, stone }) u.RestoreFullHealth();
+        intruder.Stats.SetBase(StatId.Armor, 200f);
+        Run((int)SimInfo.TicksPerSecond);
+        Assert.That(new[] { intruder.Health, levy.Health, beast.Health, outside.Health, stone.Health }, Is.EqualTo(new[] { 700f, 700f, 700f, 1000f, 1000f }).Within(0.5f), "three tenths a second");
+        Run((int)SimInfo.TicksPerSecond * 3);
+        Assert.That((intruder.IsDead, outside.IsDead), Is.EqualTo((true, false)));
+    }
+
+    [Test]
     public void Outside_the_circle_enemies_and_Levies_get_nothing()
     {
         Unit outside = Wounded(TeamId.Team1, _home + new Vec2(4.2f, 0));
-        Unit intruder = Wounded(TeamId.Team2, _home);
         Unit levy = Wounded(TeamId.Team1, _home + new Vec2(0, 1), UnitRole.Expendable);
         Unit enemyHome = Wounded(TeamId.Team2, _away);
         Run((int)SimInfo.TicksPerSecond);
         Assert.That(outside.Health, Is.EqualTo(100f));
-        Assert.That(intruder.Health, Is.EqualTo(100f), "not the enemy's fountain");
         Assert.That(levy.Health, Is.EqualTo(100f), "Claimants only");
         Assert.That(enemyHome.Health, Is.GreaterThan(100f), "each team's own fountain works for it");
     }

@@ -96,12 +96,24 @@ namespace HollowCrown.Sim.Economy
                 world.Tally.LastHit(killer);
                 if (victim.Role == UnitRole.Expendable) RegaliaGrowth.Count(killer, GrowsWith.Blows);
             }
-            if (victim.Brain.Kind == BrainKind.Monster && world.Camps[victim.Brain.Group].Great != Jungle.GreatMonster.None)
-                world.Boons?.Give(world, world.Camps[victim.Brain.Group], killer.Team);
+            if (victim.Brain.Kind == BrainKind.Monster)
+            {
+                Jungle.CampState camp = world.Camps[victim.Brain.Group];
+                if (camp.Great != Jungle.GreatMonster.None) world.Boons?.Give(world, camp, killer.Team);
+                else Restore(world, killer, camp.Definition.Kind(victim.Archetype));
+            }
             ShareExperience(world, victim, killer.Team, killer, victim.ExperienceBounty);
             if (!Hunting.EndsCamp(world, victim)) return;
             foreach (Unit unit in world.Units)
                 if (Shares(unit, victim, killer.Team, killer)) RegaliaGrowth.Count(unit, GrowsWith.Camps);
+        }
+
+        /// <summary>A hart gives whoever strikes it down some health and resource back.</summary>
+        private static void Restore(World world, Unit killer, Jungle.MonsterDefinition? fallen)
+        {
+            if (fallen == null || killer.Role != UnitRole.Claimant || killer.IsDead) return;
+            world.Combat.Heal(null, killer, killer.MaxHealth * fallen.Mends);
+            killer.AddResource(killer.Stats.Get(StatId.MaxResource) * fallen.Fills);
         }
 
         /// <summary>

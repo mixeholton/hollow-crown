@@ -33,6 +33,8 @@ namespace HollowCrown.Net
         private readonly TimerView[] _camps = new TimerView[MatchNews.MaxCamps];
         private readonly bool[] _standing = new bool[MatchNews.MaxBulwarks];
         private readonly int[] _alive = new int[3];
+        private readonly bool[] _knight = new bool[3];
+        private readonly long[] _knightBack = new long[3];
         private readonly BoonNews[] _boons = { new BoonNews(), new BoonNews(), new BoonNews() };
 
         public int PitCount { get; private set; }
@@ -44,6 +46,9 @@ namespace HollowCrown.Net
         public int BulwarkCount { get; private set; }
         public bool Standing(int index) => _standing[Check(index, BulwarkCount)];
         public int Alive(TeamId team) => _alive[(int)team];
+        /// <summary>As <see cref="MatchNews"/> has them.</summary>
+        public bool KnightStands(TeamId team) => _knight[(int)team];
+        public long KnightBackAt(TeamId team) => _knightBack[(int)team];
         public BoonNews Boons(TeamId team) => _boons[(int)team];
         public bool HasCrown { get; private set; }
         /// <summary>When the Crown appears; 0 without a Crown.</summary>
@@ -78,6 +83,7 @@ namespace HollowCrown.Net
             {
                 _alive[t] = Math.Min(Snapshot.MaxClaimants, news.Alive((TeamId)t));
                 _boons[t].CopyFrom(news.Boons((TeamId)t));
+                (_knight[t], _knightBack[t]) = (news.KnightStands((TeamId)t), Tick(news.KnightBackAt((TeamId)t)));
             }
             HasCrown = news.HasCrown;
             CrownSpawnTick = HasCrown ? Tick(news.CrownSpawnTick) : 0;
@@ -111,6 +117,8 @@ namespace HollowCrown.Net
             {
                 w.WriteRanged(_alive[t], 0, Snapshot.MaxClaimants);
                 WriteBoons(w, _boons[t]);
+                w.WriteBool(_knight[t]);
+                if (!_knight[t]) w.WriteVarUInt((uint)_knightBack[t]);
             }
             w.WriteBool(HasCrown);
             if (!HasCrown) return;
@@ -168,6 +176,8 @@ namespace HollowCrown.Net
             {
                 _alive[t] = r.ReadRanged(0, Snapshot.MaxClaimants);
                 ReadBoons(r, _boons[t]);
+                _knight[t] = r.ReadBool();
+                _knightBack[t] = _knight[t] ? 0 : r.ReadVarUInt();
             }
             HasCrown = r.ReadBool();
             CrownSpawnTick = HasCrown ? r.ReadVarUInt() : 0;
@@ -193,7 +203,7 @@ namespace HollowCrown.Net
             for (int i = 0; i < BulwarkCount; i++)
                 if (_standing[i] != other._standing[i]) return false;
             for (int t = 1; t <= 2; t++)
-                if (_alive[t] != other._alive[t] || !_boons[t].ContentEquals(other._boons[t])) return false;
+                if (_alive[t] != other._alive[t] || _knight[t] != other._knight[t] || _knightBack[t] != other._knightBack[t] || !_boons[t].ContentEquals(other._boons[t])) return false;
             return true;
         }
 
@@ -210,6 +220,8 @@ namespace HollowCrown.Net
             BulwarkCount = other.BulwarkCount;
             Array.Copy(other._standing, _standing, BulwarkCount);
             Array.Copy(other._alive, _alive, _alive.Length);
+            Array.Copy(other._knight, _knight, _knight.Length);
+            Array.Copy(other._knightBack, _knightBack, _knightBack.Length);
             for (int t = 1; t <= 2; t++) _boons[t].CopyFrom(other._boons[t]);
             HasCrown = other.HasCrown;
             CrownSpawnTick = other.CrownSpawnTick;

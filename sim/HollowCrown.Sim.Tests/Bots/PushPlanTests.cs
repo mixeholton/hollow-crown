@@ -148,6 +148,12 @@ public class PushPlanTests
             rig.Step();
             Same("guard down", true);
         }
+        Assert.That(news.ThroneProtected(TeamId.Team2), Is.True, "the knight stands");
+        Assert.That(rig.World.Units.TryGet(rig.World.Knights[1].Unit, out Unit? knight), Is.True);
+        rig.World.Combat.Deal(null, knight!, DamageType.True, 1e7f);
+        rig.Step();
+        rig.Step();
+        Same("the knight down", true);
         Assert.That(news.ThroneProtected(TeamId.Team2), Is.False);
         Assert.That(news.OuterFallen, Is.EqualTo(1), "guards are no outer Bulwarks");
     }
@@ -233,7 +239,7 @@ public class PushPlanTests
         Rig rig = Open(BotProfile.Hard);
         Unit wounded = rig.Session.Team1[3]; // of the bottom lane
         Lane own = rig.Driver.News.Lane(2), push = rig.Driver.News.Lane(1);
-        wounded.Position = own.Waypoints[1];
+        wounded.Position = own.Waypoints[2]; // out of the base
         float full = wounded.Stats.Get(StatId.MaxHealth);
         for (int i = 0; i < 20 * Second; i++)
         {

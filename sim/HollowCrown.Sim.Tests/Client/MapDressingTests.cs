@@ -37,7 +37,7 @@ public class MapDressingTests
             TestContext.Out.WriteLine($"{kind}: {count}");
             Assert.That(count, Is.InRange(4, 4000), kind.ToString());
         }
-        Assert.That(Dressed.Items.Count, Is.LessThan(10240), "the list never grows");
+        Assert.That(Dressed.Items.Count, Is.LessThan(11264), "the list never grows");
         foreach (Dressing d in Dressed.Items)
         {
             Assert.That(d.Facing.Length, Is.EqualTo(1f).Within(1e-4f), d.Kind.ToString());

@@ -403,7 +403,7 @@ public class StructureTests
         Assert.That(firstFall < 0 || firstFall >= 8 * 1800, Is.True, "no structure falls to Levies alone before 8:00");
         Assert.That(Throne(world, TeamId.Team1).IsDead || Throne(world, TeamId.Team2).IsDead, Is.False, "no Throne falls");
         Assert.That(Math.Min(standing1, standing2), Is.GreaterThanOrEqualTo(6), "each team keeps most of its structures");
-        Assert.That(maxGap, Is.LessThanOrEqualTo(45), "Levy numbers swing but never run away (231 without Bulwarks)");
+        Assert.That(maxGap, Is.LessThanOrEqualTo(70), "Levy numbers swing but never run away (57 with the keep, 32 before it; 231 without Bulwarks)");
         Assert.That(allocated, Is.EqualTo(0));
     }
 }

@@ -22,7 +22,7 @@ namespace HollowCrown.Sim.Units
             "monster.wolf_alpha" or "monster.wolf" => Pelt.Wolf,
             "monster.stone_golem" => Pelt.Stone,
             "monster.raven" => Pelt.Raven,
-            "monster.bog_boar" => Pelt.Boar,
+            "monster.bog_boar" or "monster.hollow_hart" => Pelt.Boar,
             _ => archetype.EndsWith("_hound", System.StringComparison.Ordinal) ? Pelt.Wolf : Pelt.Homespun,
         };
     }

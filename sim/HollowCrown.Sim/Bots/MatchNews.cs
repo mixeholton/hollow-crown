@@ -100,6 +100,8 @@ namespace HollowCrown.Sim.Bots
         private readonly Lane[] _lanes = new Lane[MaxLanes];
         private readonly int[] _fallen = new int[3 * MaxLanes];
         private readonly int[] _alive = new int[3];
+        private readonly bool[] _knight = new bool[3];
+        private readonly long[] _knightBack = new long[3];
         private readonly Jungle.BoonNews[] _boons = { new Jungle.BoonNews(), new Jungle.BoonNews(), new Jungle.BoonNews() };
 
         public int PitCount { get; private set; }
@@ -133,10 +135,16 @@ namespace HollowCrown.Sim.Bots
             return false;
         }
 
+        /// <summary>Whether the knight before <paramref name="team"/>'s Throne stands: it is announced.</summary>
+        public bool KnightStands(TeamId team) => _knight[(int)team];
+        /// <summary>When it gets up again; 0 while it stands, and without one.</summary>
+        public long KnightBackAt(TeamId team) => _knightBack[(int)team];
+
         /// <summary>Whether the rules protect <paramref name="team"/>'s Throne now: until one of its lanes has no Bulwark
-        /// standing, and then while one of its guards stands.</summary>
+        /// standing, and then while one of its guards or its knight stands.</summary>
         public bool ThroneProtected(TeamId team)
         {
+            if (KnightStands(team)) return true;
             for (int i = 0; i < BulwarkCount; i++)
                 if (_bulwarks[i].Standing && _bulwarks[i].Team == team && _bulwarks[i].Lane == null) return true;
             return !HasOpenLane(team);
@@ -206,6 +214,11 @@ namespace HollowCrown.Sim.Bots
                     _camps[CampCount++] = new JungleCamp(camp.Position, camp.Mirrored ? TeamId.Team2 : TeamId.Team1, up, camp.NextSpawnTick);
             }
             UpdateBulwarks(world);
+            for (int k = 0; k < world.Knights.Count; k++)
+            {
+                Structures.KnightState knight = world.Knights[k];
+                SetKnight(knight.Team, Structures.KnightState.IsUp(world, knight), knight.NextSpawnTick);
+            }
             _alive[0] = _alive[1] = _alive[2] = 0;
             foreach (Unit u in world.Units)
                 if (u.IsPerson && !u.IsDead) _alive[(int)u.Team]++;
@@ -285,6 +298,9 @@ namespace HollowCrown.Sim.Bots
 
         /// <summary>Bulwark <paramref name="index"/> standing or fallen; call <see cref="EndBulwarks"/> after the last.</summary>
         public void SetBulwark(int index, bool standing) => SetStanding(Check(index, BulwarkCount), standing);
+
+        /// <summary>The knight before <paramref name="team"/>'s Throne: whether it stands, and when it is back.</summary>
+        public void SetKnight(TeamId team, bool stands, long backAt) => (_knight[(int)team], _knightBack[(int)team]) = (stands, stands ? 0 : backAt);
 
         /// <summary>Recounts <see cref="Fallen"/> and <see cref="OuterFallen"/> after <see cref="SetBulwark"/>.</summary>
         public void EndBulwarks() => Recount();

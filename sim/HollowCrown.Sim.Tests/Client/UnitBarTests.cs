@@ -124,7 +124,7 @@ public class UnitBarTests
                 Assert.That(bar.Health, Is.EqualTo(u.Health / whole).Within(within), $"{u.Archetype}");
                 Assert.That(bar.Shield, Is.EqualTo(u.Shields.Total / whole).Within(within), $"{u.Archetype}");
                 Assert.That(bar.Level, Is.EqualTo(u.Role == UnitRole.Claimant ? u.Stats.Level : 0));
-                Assert.That(bar.Resource, u.Role == UnitRole.Claimant ? Is.EqualTo(u.Resource / u.Stats.Get(StatId.MaxResource)).Within(0.01f) : Is.EqualTo(-1f));
+                Assert.That(bar.Resource, u.Role == UnitRole.Claimant ? Is.EqualTo(u.Resource / Math.Max(1f, u.Stats.Get(StatId.MaxResource))).Within(0.01f) : Is.EqualTo(-1f));
                 if (bar.Shield > 0f) shields++;
                 if (bar.Level > 1) levels++;
             }

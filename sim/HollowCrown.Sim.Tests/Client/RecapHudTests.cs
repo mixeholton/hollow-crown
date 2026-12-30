@@ -237,8 +237,10 @@ public class RecapHudTests
     [Test]
     public void A_killing_blow_of_nobody_in_particular()
     {
-        RecapHud hud = After(rig => rig.Hit(null, rig.One(0), 1e6f));
+        RecapHud hud = After(rig => rig.Hit(null, rig.One(0), 1e6f, DamageType.Physical));
         Assert.That((hud.Shown, hud.Title, hud[0].Name), Is.EqualTo((true, "You were killed", RecapHud.Others)));
+        hud = After(rig => rig.Hit(null, rig.One(0), 1e6f, DamageType.True));
+        Assert.That((hud.Title, hud.Advice), Is.EqualTo(("Burnt in their fountain", "Only its own side can stand in a fountain")));
         hud = After(rig => rig.Hit(rig.Of("bulwark.tier2"), rig.One(0), 1e6f));
         Assert.That(hud.Title, Is.EqualTo("Killed by a Bulwark"), "it has no kill, but it did it");
         hud = After(rig =>

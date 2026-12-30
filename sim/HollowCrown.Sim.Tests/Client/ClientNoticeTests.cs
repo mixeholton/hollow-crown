@@ -288,7 +288,7 @@ public class ClientNoticeTests
             foreach (Unit u in world.Units)
                 if (sides.Contains(u.Team) && (tier == 5
                         ? u.Brain.Kind == BrainKind.Throne
-                        : u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
+                        : tier == 4 && u.Brain.Kind == BrainKind.Knight || u.Brain.Kind == BrainKind.Bulwark && (u.Brain.Lane == null || u.Brain.Lane.Id == "orchard") && u.Brain.Tier == tier))
                     world.Combat.Deal(null, u, Sim.Combat.DamageType.True, 1e7f);
             _loop.Server.Tick();
         }

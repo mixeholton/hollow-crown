@@ -208,8 +208,8 @@ public class ClaimantCatalogueTests
 
         Assert.That(u.Role, Is.EqualTo(UnitRole.Claimant));
         Assert.That(u.Stats.Level, Is.EqualTo(1));
-        Assert.That(u.Stats.Get(StatId.MaxHealth), Is.EqualTo(650f));
-        Assert.That(u.Health, Is.EqualTo(650f));
+        Assert.That(u.Stats.Get(StatId.MaxHealth), Is.EqualTo(665f));
+        Assert.That(u.Health, Is.EqualTo(665f));
         Assert.That(u.Resource, Is.EqualTo(u.Stats.Get(StatId.MaxResource)));
         Assert.That(u.SkillPoints, Is.EqualTo(1));
         Assert.That(u.RespawnPoint, Is.EqualTo(new Vec2(10, 55)));
@@ -220,7 +220,7 @@ public class ClaimantCatalogueTests
 
         EconomySystem.GrantExperience(u, 280f);
         Assert.That(u.Stats.Level, Is.EqualTo(2));
-        Assert.That(u.Stats.Get(StatId.MaxHealth), Is.EqualTo(650f + 110f));
+        Assert.That(u.Stats.Get(StatId.MaxHealth), Is.EqualTo(665f + 113f));
         Assert.That(u.Stats.Get(StatId.Armor), Is.EqualTo(36f + 4.6f).Within(1e-4f));
     }
 }

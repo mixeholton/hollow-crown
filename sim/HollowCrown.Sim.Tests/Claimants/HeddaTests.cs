@@ -39,6 +39,7 @@ public class HeddaTests
     [TestCase("monster.stone_golem", Pelt.Stone)]
     [TestCase("monster.raven", Pelt.Raven)]
     [TestCase("monster.bog_boar", Pelt.Boar)]
+    [TestCase("monster.hollow_hart", Pelt.Boar)]
     [TestCase("monster.thorn_hound", Pelt.Wolf)]
     [TestCase("monster.gaoler_of_rams", Pelt.Homespun)]
     public void She_skins_what_she_kills(string beast, Pelt pelt)

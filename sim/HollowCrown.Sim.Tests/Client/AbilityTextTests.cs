@@ -59,10 +59,10 @@ public class AbilityTextTests
     {
         Assert.That(AbilityText.Of(Ability("brakka.chisel_strike"), 2, Stats), Is.EqualTo(
             "Rank 2 of 5\nCosts 40, again after 6 s, reaches 2 m\n\n" +
-            "The target takes 169 (105 + 80% attack damage) physical damage and is slowed by 30% for 1.5 s.\n\n" +
-            "Next rank: damage 169 to 204, cooldown 6 to 5.6 s"));
+            "The target takes 181 (117 + 80% attack damage) physical damage and is slowed by 30% for 1.5 s.\n\n" +
+            "Next rank: damage 181 to 220, cooldown 6 to 5.6 s"));
         string unlearned = AbilityText.Of(Ability("brakka.chisel_strike"), 0, Stats);
-        Assert.That(unlearned, Does.StartWith("Not learned yet\nCosts 40, again after 6.4 s").And.Contain("takes 134 (70 + 80%"), "what its first rank would do");
+        Assert.That(unlearned, Does.StartWith("Not learned yet\nCosts 40, again after 6.4 s").And.Contain("takes 142 (78 + 80%"), "what its first rank would do");
         Assert.That(unlearned, Does.Not.Contain("Next rank"));
         Assert.That(AbilityText.Of(Ability("brakka.chisel_strike"), 5, Stats), Does.Not.Contain("Next rank"), "none after the last");
         Assert.That(AbilityText.Of(Ability("vesper.wick_bolt"), 1), Is.EqualTo(
@@ -79,12 +79,12 @@ public class AbilityTextTests
     [TestCase("kesh.turncloak", 1, "You hide in an allied Levy for up to 6 s, and no enemy sees or hurts you. When you come out, enemies within 2.5 m take 128 (80 + 60% attack damage) physical damage and are slowed by 40% for 1.5 s. If the Levy dies first, you are stunned for 1.25 s.")]
     [TestCase("mordaunt.shackle", 1, "The first enemy it hits takes 80 (60 + 50% ability power) magic damage and cannot walk for 1 s.")]
     [TestCase("mordaunt.execution", 1, "If your Sentence on the target is above its health, it dies at once. Otherwise the target takes 214 (150 + 80% attack damage) physical damage.")]
-    [TestCase("quill.glyph_of_fire", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it take 23 (16 + 17% ability power) magic damage a second. Written over your other glyph, both are gone and enemies within 3 m of the middle take 103 (85 + 45% ability power) magic damage and are stunned for 0.75 s.")]
-    [TestCase("quill.glyph_of_binding", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it are slowed by 35%. Written over your other glyph, both are gone and enemies within 3 m of the middle take 103 (85 + 45% ability power) magic damage and are stunned for 0.75 s.")]
+    [TestCase("quill.glyph_of_fire", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it take 23 (16 + 17% ability power) magic damage a second. Written over your other glyph, both are gone and enemies within 3 m of the middle take 96 (78 + 45% ability power) magic damage and are stunned for 0.75 s.")]
+    [TestCase("quill.glyph_of_binding", 1, "A glyph of 2.2 m lasts for 3 s: enemies in it are slowed by 35%. Written over your other glyph, both are gone and enemies within 3 m of the middle take 96 (78 + 45% ability power) magic damage and are stunned for 0.75 s.")]
     [TestCase("vesper.lantern", 1, "Your side sees everything within 7 m of the spot for 6 s, in bushes and behind walls too. Enemy candles and traps within 7 m of the spot are gone at once. Enemies within 7 m of the spot are slowed by 20% for 1.25 s.")]
     [TestCase("vesper.snuff", 1, "A circle of 3.5 m lasts for 4 s: enemies in it see 70% less far and take 26 (20 + 16% ability power) magic damage a second.")]
     [TestCase("vesper.lights_out", 1, "A circle of 8 m around you lasts for 4 s: enemies in it see 90% less far and are slowed by 20%. Enemies within 8 m take 186 (160 + 65% ability power) magic damage.")]
-    [TestCase("ilse.piercing_arrow", 1, "The first 3 enemies it hits take 128 (60 + 85% attack damage) physical damage.")]
+    [TestCase("ilse.piercing_arrow", 1, "The first 3 enemies it hits take 134 (66 + 85% attack damage) physical damage.")]
     [TestCase("ilse.slip_the_line", 1, "With 3 threads on the target you leap 5 m away from it, and the threads are spent. With fewer, the target is slowed by 20% for 1 s.")]
     [TestCase("ilse.reel_in", 1, "With 3 threads on the target it is hauled 5 m toward you, and the threads are spent. With fewer, the target takes 72 (40 + 40% attack damage) physical damage.")]
     [TestCase("ilse.grand_hunt", 1, "You have +30% attack speed and +1.5 m attack range for 6 s.")]
@@ -156,7 +156,7 @@ public class AbilityTextTests
     [TestCase("agnes.the_whole_hive", "You and allies within 6 m are healed for 90 (90 + 40% ability power) and have your bees about them for 6 s: at most every 0.6 s, whoever hurts one of them from within 8 m takes 35 (35 + 15% ability power) magic damage and is slowed by 30% for 1 s.")]
     public void What_the_fifth_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
 
-    [TestCase("cuthbert.stave_in", "Enemies within 3 m take 50 (50 + 3% max health) physical damage and 90% of what is in your cask besides, which is empty then.")]
+    [TestCase("cuthbert.stave_in", "Enemies within 3 m take 56 (56 + 3% max health) physical damage and 90% of what is in your cask besides, which is empty then.")]
     [TestCase("cuthbert.the_great_tun", "For 5 s 60% of every enemy blow runs into your cask. Enemies within 3.5 m take 100 (100 + 4% max health) physical damage and are stunned for 0.9 s.")]
     [TestCase("dunstan.furrow", "Enemies on a line of 6 m take 55 (55 + 70% attack damage) physical damage. A furrow 6 m long lies open for 4 s. Every 0.5 s allies in it have +20% move speed for 0.6 s. Enemies in it are slowed by 25% for 0.6 s.")]
     [TestCase("dunstan.harrow", "Enemies within 2.6 m take 45 (45 + 50% attack damage) physical damage. Whoever of them stands in a furrow of yours also takes 25 (25 + 30% attack damage) physical damage and cannot walk for 0.8 s.")]
@@ -204,9 +204,9 @@ public class AbilityTextTests
     [TestCase("nell.snare", "You set a snare there for 45 s. After 0.6 s a snare holds the first enemy Claimant or beast to tread in it. Enemies see it only from 3 m, and one blow breaks it. Of more than 8 the oldest goes.")]
     [TestCase("nell.through_the_hedge", "You dash 5 m. You have +20% attack speed for 3 s.")]
     [TestCase("nell.wire_everywhere", "Enemies within 3 m of the spot take 90 (90 + 60% attack damage) physical damage and are slowed by 40% for 1.5 s. You set 5 snares in a ring 2.4 m from the middle for 20 s. After 0.6 s a snare holds the first enemy Claimant or beast to tread in it. Enemies see it only from 3 m, and one blow breaks it. Of more than 8 the oldest goes.")]
-    [TestCase("pell.juggling_pin", "The first 3 enemies it hits take 75 (75 + 60% ability power) magic damage and are slowed by 20% for 1 s.")]
-    [TestCase("pell.change_places", "The first enemy it hits takes 45 (45 + 35% ability power) magic damage and changes places with you, unless it is a beast.")]
-    [TestCase("pell.jack_in_the_box", "After 1.1 s, enemies within 2.2 m take 70 (70 + 55% ability power) magic damage and are stunned for 0.8 s.")]
+    [TestCase("pell.juggling_pin", "The first 3 enemies it hits take 82 (82 + 60% ability power) magic damage and are slowed by 20% for 1 s.")]
+    [TestCase("pell.change_places", "The first enemy it hits takes 60 (60 + 35% ability power) magic damage and changes places with you, unless it is a beast.")]
+    [TestCase("pell.jack_in_the_box", "After 1.1 s, enemies within 2.2 m take 78 (78 + 55% ability power) magic damage and are stunned for 0.8 s.")]
     [TestCase("pell.everybody_change", "Enemies within 3.6 m of the spot take 140 (140 + 65% ability power) magic damage and cannot use abilities for 1 s. Enemy Claimants within 3.6 m of the spot change places, each to where the next stood; one alone changes places with you.")]
     [TestCase("osmund.crack", "Enemies on a line of 6 m take 60 (60 + 70% attack damage) physical damage and are pushed 1.5 m away and turned round.")]
     [TestCase("osmund.goad", "You have +25% attack speed and +10% move speed for 4 s.")]
@@ -234,9 +234,9 @@ public class AbilityTextTests
     public void What_the_last_five_and_the_cook_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
 
     [TestCase("florian.glissade", "Enemies on a line of 4.5 m take 40 (40 + 50% attack damage) physical damage. You dash up to 4 m.")]
-    [TestCase("florian.pirouette", "Enemies within 2.5 m take 42 (42 + 50% attack damage) physical damage.")]
-    [TestCase("florian.deep_bow", "You gain a shield of 50 (50 + 5% max health) for 2 s. Enemies within 2.5 m are slowed by 25% for 1.25 s.")]
-    [TestCase("florian.the_last_waltz", "There is music for 6 s: every ability you begin is on the beat. Enemies within 3 m take 90 (90 + 60% attack damage) physical damage. You have +15% move speed and +20% attack speed for 6 s.")]
+    [TestCase("florian.pirouette", "Enemies within 2.5 m take 38 (38 + 50% attack damage) physical damage.")]
+    [TestCase("florian.deep_bow", "You gain a shield of 42 (42 + 5% max health) for 2 s. Enemies within 2.5 m are slowed by 25% for 1.25 s.")]
+    [TestCase("florian.the_last_waltz", "There is music for 6 s: every ability you begin is on the beat. Enemies within 3 m take 80 (80 + 60% attack damage) physical damage. You have +15% move speed and +20% attack speed for 6 s.")]
     [TestCase("duke.ankle_biters", "Each of your bodies does this where it stands: enemies within 1.9 m take 28 (28 + 30% attack damage) physical damage.")]
     [TestCase("duke.between_your_legs", "The target takes 45 (45 + 40% attack damage) physical damage. Your first body runs through between the legs of the target and comes out behind it, the others that are within 9 m run to either side, and all of them strike at it. The target is slowed by 25% for 1.5 s.")]
     [TestCase("duke.loose_buttons", "Each of your bodies does this where it stands: a circle of 1.4 m around you lasts for 2.5 s: enemies in it take 16 physical damage a second and are slowed by 30%. You have +16% move speed for 2.5 s.")]
@@ -249,10 +249,10 @@ public class AbilityTextTests
     [TestCase("fitch.fresh_fuses", "All your tubes are full again at once, also while you load. You have +20% attack speed for 4 s.")]
     [TestCase("fitch.jumping_jack", "After 0.4 s, enemies within 1.8 m of the spot take 40 (40 + 30% attack damage) physical damage. You dash up to 4.5 m.")]
     [TestCase("fitch.grand_finale", "Your tubes are full, and for 5 s you need not load and every shot bursts as your last one does. You have +20% attack speed for 5 s.")]
-    [TestCase("capel.butt", "Enemies on a line of 4.5 m take 55 (55 + 45% ability power) magic damage, are pushed 1.5 m away and get every burden you bear, for as long as was left of it, and you are rid of them. You dash 3.5 m.")]
-    [TestCase("capel.lay_it_on_me", "The ally is rid of what enemies have laid on it, but for stuns and throws, and you bear it for a share of the time (up to 6 burdens) and gains a shield of 45 (45 + 45% ability power) for 2.5 s.")]
-    [TestCase("capel.thorn_patch", "A circle of 2 m lasts for 2.5 s: enemies in it take 24 (24 + 16% ability power) magic damage a second and are slowed by 22%.")]
-    [TestCase("capel.into_the_wilderness", "You and allies within 7 m are rid of what enemies have laid on them, but for stuns and throws, and you bear it for a share of the time (up to 6 burdens), gain a shield of 110 (110 + 45% ability power) and have +25% move speed for 3 s.")]
+    [TestCase("capel.butt", "Enemies on a line of 4.5 m take 62 (62 + 45% ability power) magic damage, are pushed 1.5 m away and get every burden you bear, for as long as was left of it, and you are rid of them. You dash 3.5 m.")]
+    [TestCase("capel.lay_it_on_me", "The ally is rid of what enemies have laid on it, but for stuns and throws, and you bear it for a share of the time (up to 6 burdens) and gains a shield of 66 (66 + 45% ability power) for 2.5 s.")]
+    [TestCase("capel.thorn_patch", "A circle of 2 m lasts for 2.5 s: enemies in it take 32 (32 + 16% ability power) magic damage a second and are slowed by 22%.")]
+    [TestCase("capel.into_the_wilderness", "You and allies within 7 m are rid of what enemies have laid on them, but for stuns and throws, and you bear it for a share of the time (up to 6 burdens), gain a shield of 130 (130 + 45% ability power) and have +25% move speed for 3 s.")]
     public void What_the_tenth_five_do(string id, string text) => Assert.That(AbilityText.Does(Ability(id), 1), Is.EqualTo(text));
 
     [Test]
@@ -338,7 +338,7 @@ public class AbilityTextTests
     [TestCase("claimant.fulk", "Strengths: Marksman, Scout\n\nTalons: while your hawk sits on somebody, each of your attacks on them brings its talons too: it takes 12 (12 + 18% attack damage) physical damage. It grows at levels 6, 11 and 16.")]
     [TestCase("claimant.cuthbert", "Strengths: Tank, Control, Fighter\n\nThe cask: 30% of every enemy blow does not hurt you at once but runs into your cask, and drips out of your health over 5 s.")]
     [TestCase("claimant.tamsin", "Strengths: Marksman, Sweep\n\nBright nails: each of your attacks springs on from its target to the nearest other enemy within 4 m, with 45% of the damage.")]
-    [TestCase("claimant.hedda", "Strengths: Fighter, Trophies\n\nThe last skin: the skin of the last beast you killed hangs over your shoulder, and you can put it on. A wolf's or a hound's: You have +30% attack speed for 4 s and +20% move speed for 2.5 s. A golem's: You gain a shield of 80 (80 + 40% attack damage) for 3.5 s and have +15 armor for 4 s. A raven's: Enemies within 3 m take 55 (55 + 50% attack damage) physical damage and are blinded, so that attacks miss, for 1 s. A boar's: You are healed for 70 (70 + 40% attack damage) and have +15 resist for 4 s. Before the first you have only homespun: You have +15% move speed for 2.5 s.")]
+    [TestCase("claimant.hedda", "Strengths: Fighter, Trophies\n\nThe last skin: the skin of the last beast you killed hangs over your shoulder, and you can put it on. A wolf's or a hound's: You have +30% attack speed for 4 s and +20% move speed for 2.5 s. A golem's: You gain a shield of 80 (80 + 40% attack damage) for 3.5 s and have +15 armor for 4 s. A raven's: Enemies within 3 m take 55 (55 + 50% attack damage) physical damage and are blinded, so that attacks miss, for 1 s. A boar's or a hart's: You are healed for 70 (70 + 40% attack damage) and have +15 resist for 4 s. Before the first you have only homespun: You have +15% move speed for 2.5 s.")]
     [TestCase("claimant.ambrose", "Strengths: Marksman, Patience\n\nOn loan: whomever you attack owes you 20% of the damage besides, 80 at most and 15 more a level. It grows by 12% a second, whoever hurts you works it off, and 6 s after the last loan it is written off.")]
     [TestCase("claimant.hugh", "Strengths: Fighter, Momentum\n\nOn a roll: each metre you run straight on, up to 10, makes you 1% faster and your next attack 5% harder. A sharp turn loses it, and so does standing still for 0.8 s or being thrown.")]
     [TestCase("claimant.nell", "Strengths: Assassin, Trapper\n\nWire: who treads in a snare of yours is caught: it takes 40 (40 + 30% attack damage) physical damage and cannot walk for 1 s. It grows at levels 6, 11 and 16. Your attacks deal 25% more to whoever cannot move.")]

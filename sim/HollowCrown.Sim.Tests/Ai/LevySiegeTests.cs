@@ -31,9 +31,10 @@ public class LevySiegeTests
 
     private void Fell(Unit u)
     {
+        UnitId id = u.Id;
         _session.World.Combat.Deal(null, u, DamageType.True, 1e7f);
         _session.Match.Step();
-        Assume.That(u.IsDead, Is.True);
+        Assume.That(_session.World.Units.TryGet(id, out Unit? left) && !left.IsDead, Is.False);
     }
 
     [TestCase("moat")]
@@ -47,10 +48,13 @@ public class LevySiegeTests
         Assume.That(guards, Has.Length.EqualTo(2));
         // The one at this lane's end falls first (either, for the lane in the middle).
         Unit first = guards.OrderBy(g => Vec2.Distance(g.Position, End(lane))).First(), second = guards.Single(g => g != first);
+        Unit knight = All().Single(u => u.Brain.Kind == BrainKind.Knight && u.Team == TeamId.Team2);
         Fell(first);
-        Assert.That(StruckBy(second, lane), Is.True, "the other guard, wherever it stands");
+        Assert.That(StruckBy(lane, second, knight), Is.True, "the other guard, wherever it stands, or the knight in the gate, who comes to meet them");
+        Fell(knight);
+        Assert.That(StruckBy(lane, second), Is.True, "the other guard");
         Fell(second);
-        Assert.That(StruckBy(throne, lane), Is.True, "nothing is left before the Throne");
+        Assert.That(StruckBy(lane, throne), Is.True, "nothing is left before the Throne");
         foreach (Unit u in All())
             if (u.Brain.Kind == BrainKind.Levy && !u.IsDead && u.Team == TeamId.Team1 && Vec2.Distance(u.Position, throne.Position) < 12f)
                 Assert.That(u.Order.Type, Is.Not.EqualTo(OrderType.None), "nobody stands about");
@@ -93,12 +97,27 @@ public class LevySiegeTests
         Unit levy = InTheBase(new Vec2(210f, 68f));
         Unit[] guards = Structures(u => u.Brain.Kind == BrainKind.Bulwark && u.Brain.Lane == null);
         _session.Team2[0].Position = new Vec2(110f, 64f);
+        Fell(All().Single(u => u.Brain.Kind == BrainKind.Knight && u.Team == TeamId.Team2));
         levy.Stats.SetBase(StatId.MoveSpeed, 0f); // it goes nowhere: only where it means to go counts
         for (int t = 0; t < 2 * LevySystem.ScanTicks; t++) StepWithoutTheirWaves();
         Unit first = guards.Single(g => levy.Order.Type == OrderType.Move && levy.Order.Point == g.Position), other = guards.Single(g => g != first);
         Fell(first);
         for (int t = 0; t < 2 * LevySystem.ScanTicks; t++) StepWithoutTheirWaves();
         Assert.That((levy.Order.Type, levy.Order.Point), Is.EqualTo((OrderType.Move, other.Position)));
+    }
+
+    [Test]
+    public void With_the_guards_down_it_makes_for_the_knight_before_the_Throne()
+    {
+        Unit levy = InTheBase(End("moat"));
+        _session.Team2[0].Position = new Vec2(110f, 64f);
+        foreach (Unit g in Structures(u => u.Brain.Kind == BrainKind.Bulwark && u.Brain.Lane == null)) Fell(g);
+        Unit knight = All().Single(u => u.Brain.Kind == BrainKind.Knight && u.Team == TeamId.Team2);
+        knight.Position = End("moat") + new Vec2(3f, 12f); // out of its sight and off the way to the Throne
+        knight.Stats.SetBase(StatId.MoveSpeed, 0f);
+        levy.Stats.SetBase(StatId.MoveSpeed, 0f);
+        for (int t = 0; t < 2 * LevySystem.ScanTicks; t++) StepWithoutTheirWaves();
+        Assert.That((levy.Order.Type, levy.Order.Point), Is.EqualTo((OrderType.Move, knight.Position)));
     }
 
     private static Vec2 End(string lane) => MatchFactoryTests.Content().Map.Lanes.Single(l => l.Id == lane).Waypoints.Last();
@@ -110,13 +129,14 @@ public class LevySiegeTests
         _session.Match.Step();
     }
 
-    /// <summary>Whether within four minutes a Levy of that lane strikes it; the enemy's own waves are taken out of the way.</summary>
-    private bool StruckBy(Unit structure, string lane)
+    /// <summary>Whether within four minutes a Levy of that lane strikes one of them; the enemy's own waves are taken out of the way.</summary>
+    private bool StruckBy(string lane, params Unit[] any)
     {
         for (int t = 0; t < 240 * SimInfo.TicksPerSecond; t++)
         {
             StepWithoutTheirWaves();
-            if (_session.World.Units.TryGet(structure.LastAttacker, out Unit? by) && by.Brain.Kind == BrainKind.Levy && by.Brain.Lane?.Id == lane) return true;
+            foreach (Unit struck in any)
+                if (_session.World.Units.TryGet(struck.LastAttacker, out Unit? by) && by.Brain.Kind == BrainKind.Levy && by.Brain.Lane?.Id == lane) return true;
         }
         return false;
     }

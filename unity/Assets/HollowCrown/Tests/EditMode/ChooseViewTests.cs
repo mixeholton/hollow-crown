@@ -189,6 +189,7 @@ namespace HollowCrown.Tests
                 Assert.That(_view.About.worldBound.xMax, Is.LessThanOrEqualTo(_view.Screen.worldBound.xMax - 44f), who);
                 Assert.That(_view.Against.worldBound.yMax, Is.LessThanOrEqualTo(_view.Portrait.worldBound.yMax), who);
                 Assert.That(_view.Craft.text, Is.Not.Empty, who);
+                Assert.That(_view.Craft.text.EndsWith("Needs no mana."), Is.EqualTo(ClaimantText.NeedsNoMana(_page[i].Definition)), who);
                 for (int s = 0; s < _page[i].Definition.KitCount; s++)
                 {
                     Label words = _view.AbilityWords(s), name = _view.AbilityName(s);
