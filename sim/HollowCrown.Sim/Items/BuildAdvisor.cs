@@ -75,6 +75,7 @@ namespace HollowCrown.Sim.Items
             if (!Save(held, harm, falls, into) && falls) Sooner(into);
             Pierce(held, harm, in own, level, into);
             Fester(held, into);
+            Bite(held, into);
             Keep(held, into, false);
         }
 
@@ -117,23 +118,27 @@ namespace HollowCrown.Sim.Items
         private void Judge(TeamId team, int level, Muster muster, bool byArmor, BuildAdvice into)
         {
             float physical = 0f, magic = 0f, tough = 0f, toughest = float.MinValue, loudestPhysical = 0f, loudestMagic = 0f;
+            float bulk = 0f, thickest = 0f;
             int foes = 0, blade = -1, candle = -1;
             for (int s = 0; s < muster.Count; s++)
             {
                 if (muster.Team(s) == team || !_natures.TryGetValue(muster.Claimant(s), out Nature foe)) continue;
                 foes++;
                 float weight = foe.Harm * Math.Min(MostFed, 1f + PerKill * muster.Kills(s));
-                float ownPhysical = weight * foe.Physical, ownMagic = weight * (1f - foe.Physical), defence = Base(foe.Claimant, byArmor ? StatId.Armor : StatId.Resist, level);
+                float ownPhysical = weight * foe.Physical, ownMagic = weight * (1f - foe.Physical), defence = Base(foe.Claimant, byArmor ? StatId.Armor : StatId.Resist, level), health = 0f;
                 for (int r = 0; r < Inventory.Slots; r++)
                 {
                     if (!(muster.Regalia(s, r) is RegaliaDefinition piece)) continue;
                     if (Gives(piece, StatId.AttackDamage)) ownPhysical += piece.Cost / GoldPerFoe;
                     else if (Gives(piece, StatId.AbilityPower)) ownMagic += piece.Cost / GoldPerFoe;
                     defence += Flat(piece, byArmor ? StatId.Armor : StatId.Resist);
+                    health += HealthOf(piece);
                 }
                 physical += ownPhysical;
                 magic += ownMagic;
                 tough += defence;
+                bulk += health;
+                if (health > thickest) (thickest, into.Thickest) = (health, s);
                 if (ownPhysical > loudestPhysical) (loudestPhysical, blade) = (ownPhysical, s);
                 if (ownMagic > loudestMagic) (loudestMagic, candle) = (ownMagic, s);
                 if (defence > toughest) (toughest, into.Toughest) = (defence, s);
@@ -141,6 +146,7 @@ namespace HollowCrown.Sim.Items
             if (foes == 0) return;
             into.PhysicalShare = physical / (physical + magic);
             into.Toughness = tough / foes;
+            into.Bulk = bulk / foes;
             into.Loudest = into.PhysicalShare >= 0.5f ? blade : candle;
         }
 
@@ -173,6 +179,13 @@ namespace HollowCrown.Sim.Items
         }
 
         private static bool Heals(ClaimantDefinition claimant) => claimant.Leech > 0f || Array.IndexOf(claimant.Strengths, ClaimantStrength.Healer) >= 0;
+
+        /// <summary>The max health a piece gives: half grown, and a share of what one has late in a match.</summary>
+        private static float HealthOf(RegaliaDefinition piece) =>
+            Flat(piece, StatId.MaxHealth) + Reckoning.Of(piece.GrowthStats, piece.GrowthValues, StatId.MaxHealth) * piece.GrowsMost / 2f +
+            Reckoning.Of(piece.PercentStats, piece.PercentValues, StatId.MaxHealth) * LateHealth;
+
+        private const float LateHealth = 2500f;
 
         private static float Base(ClaimantDefinition claimant, StatId stat, int level)
         {
@@ -308,6 +321,25 @@ namespace HollowCrown.Sim.Items
             if (last < 0) return;
             into.Set(last, against);
             into.Because(last, AdviceReason.Heals);
+            into.Forward(last, Math.Min(last, AfterFalls));
+        }
+
+        /// <summary>From this much bought health on average a piece that bites is worth its slot.</summary>
+        public const float BulkyFrom = 600f;
+
+        /// <summary>
+        /// Against enemies who have bought much health one who lives by its blows takes the piece that takes a share of it, in
+        /// the place of the last of its own, third.
+        /// </summary>
+        private void Bite(ReadOnlySpan<RegaliaDefinition?> held, BuildAdvice into)
+        {
+            if (into.Bulk < BulkyFrom || into.Buyer == Buyer.Guard || into.Buyer == Buyer.Aid) return;
+            RegaliaDefinition[] pieces = _catalogue.Ways.Of(AdviceWay.Bites, into.Buyer);
+            if (pieces.Length == 0 || into.PlaceOf(pieces[0]) >= 0) return;
+            int last = LastToGive(held, into, true);
+            if (last < 0) return;
+            into.Set(last, pieces[0]);
+            into.Because(last, AdviceReason.Bulky);
             into.Forward(last, Math.Min(last, AfterFalls));
         }
 

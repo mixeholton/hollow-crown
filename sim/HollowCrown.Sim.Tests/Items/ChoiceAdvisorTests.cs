@@ -71,7 +71,7 @@ public class ChoiceAdvisorTests
         Assert.That(Choose("ilse", 9, "courier_greaves"), Does.Contain("Steals"));
         _muster.Hold(1, 0, Piece("rusty_nail"));
         Assert.That(Choose("ilse", 9, "courier_greaves"), Does.Not.Contain("Steals"));
-        Assert.That(Choose("brakka", 12, "iron_sabatons"), Is.EqualTo("Strikes broken_oath"), "and where nothing else is worth it one way is enough");
+        Assert.That(Choose("brakka", 12, "iron_sabatons", "dungeon_plate", "royal_shroud"), Is.EqualTo("Strikes quarrymans_yoke"), "and where nothing else is worth it one way is enough");
     }
 
     [Test]
@@ -84,6 +84,18 @@ public class ChoiceAdvisorTests
         Against(0, "brakka", "tobias");
         Assert.That(Choose("ilse", 9, "courier_greaves"), Does.Contain("Pierces gate_breaker"));
         Assert.That(Choose("brakka", 18, "iron_sabatons"), Does.Not.Contain("Pierces"), "a Tank does not live by its blows");
+    }
+
+    [Test]
+    public void Against_much_bought_health_what_takes_a_share_of_it_is_offered()
+    {
+        Against(0, "kesh", "gawen", "grael");
+        Assert.That(Choose("brakka", 9, "iron_sabatons"), Does.Not.Contain("Bites"));
+        for (int s = 1; s <= 3; s++) for (int k = 0; k < 2; k++) _muster.Hold(s, k, Piece(k == 0 ? "kings_portion" : "dungeon_plate"));
+        Assert.That(Choose("brakka", 9, "iron_sabatons"), Does.StartWith("Bites steelyard"));
+        Assert.That(Choose("ilse", 9, "courier_greaves", "regicide"), Does.Not.Contain("Bites"), "it is the next as it is");
+        Assert.That(_advice[_goal], Is.SameAs(Piece("flensing_knife")));
+        Assert.That(Choose("wren", 9, "vigil_boots"), Does.Not.Contain("Bites"), "who mends does not live by its blows");
     }
 
     [Test]

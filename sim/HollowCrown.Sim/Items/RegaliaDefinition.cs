@@ -74,6 +74,15 @@ namespace HollowCrown.Sim.Items
         /// <summary>The same for whoever strikes its owner with an attack.</summary>
         public float FestersBack;
 
+        /// <summary>The share of its owner's max health that is attack damage, and twice so much ability power; 0 for nearly all (<see cref="Items.Brawn"/>).</summary>
+        public float Brawn;
+
+        /// <summary>The share of its target's max health a blow of its owner takes besides; 0 for nearly all (<see cref="Biting"/>).</summary>
+        public float BiteShare;
+        public BitesWith Bites;
+        /// <summary>How long after a bite it waits for the next; 0 for not at all.</summary>
+        public long BiteEveryTicks;
+
         /// <summary>What it is once set down; null for all else.</summary>
         public Devices.DeviceDefinition? Device { get; internal set; }
         internal string DeviceId = "";

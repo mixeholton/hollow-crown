@@ -272,8 +272,8 @@ public class StealingTests
 
     [TestCase("\"kind\": \"blade\", \"festers\": 0.7", "festers and festersBack are shares")]
     [TestCase("\"kind\": \"guard\", \"festersBack\": -0.1", "festers and festersBack are shares")]
-    [TestCase("\"kind\": \"draught\", \"lastsSeconds\": 9, \"festers\": 0.4", "only what is held in a slot rests, rallies or festers")]
-    [TestCase("\"kind\": \"draught\", \"lastsSeconds\": 9, \"festersBack\": 0.4", "only what is held in a slot rests, rallies or festers")]
+    [TestCase("\"kind\": \"draught\", \"lastsSeconds\": 9, \"festers\": 0.4", "only what is held in a slot rests, rallies, festers, bites or has brawn")]
+    [TestCase("\"kind\": \"draught\", \"lastsSeconds\": 9, \"festersBack\": 0.4", "only what is held in a slot rests, rallies, festers, bites or has brawn")]
     public void Content_that_festers_wrongly_is_refused(string rest, string error)
     {
         string json = "{ \"schema\": 2, \"shop\": { \"range\": 5, \"sellRefund\": 0.5 }, \"regalia\": [ { \"id\": \"a\", \"cost\": 100, \"stats\": { \"armor\": 1 }, " + rest + " } ] }";

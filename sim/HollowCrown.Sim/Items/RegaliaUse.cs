@@ -24,12 +24,14 @@ namespace HollowCrown.Sim.Items
         Haste = 1 << 11,
         Mana = 1 << 12,
         Speed = 1 << 13,
+        /// <summary>It takes a share of max health (<see cref="Biting"/>).</summary>
+        AntiHealth = 1 << 14,
     }
 
     /// <summary>Read from what the piece says it gives, so that no list has to be kept beside the content.</summary>
     public static class RegaliaUses
     {
-        public const int Count = 14;
+        public const int Count = 15;
 
         public static RegaliaUse Of(RegaliaDefinition piece)
         {
@@ -41,6 +43,8 @@ namespace HollowCrown.Sim.Items
             if (piece.Grows != GrowsWith.Nothing) uses |= RegaliaUse.Grows;
             if (piece.Festers + piece.FestersBack > 0f) uses |= RegaliaUse.AntiHealing;
             if (piece.Rests + piece.Rallies > 0f) uses |= RegaliaUse.Healing;
+            if (piece.Brawn > 0f) uses |= RegaliaUse.Damage | RegaliaUse.Power;
+            if (piece.BiteShare > 0f) uses |= RegaliaUse.AntiHealth;
             return uses;
         }
 

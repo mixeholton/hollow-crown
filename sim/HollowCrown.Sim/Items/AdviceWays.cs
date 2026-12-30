@@ -20,6 +20,8 @@ namespace HollowCrown.Sim.Items
         Pierces,
         /// <summary>To be healed when nearly down.</summary>
         Saves,
+        /// <summary>To take a share of their great health.</summary>
+        Bites,
     }
 
     /// <summary>What sort of pieces a Claimant lives by.</summary>
@@ -36,7 +38,7 @@ namespace HollowCrown.Sim.Items
     /// <summary>The pieces for each way and each buyer, the best first: what the content names under <c>ways</c>, and its <see cref="RegaliaAnswers"/>.</summary>
     public sealed class RegaliaWays
     {
-        public const int Count = 7, Buyers = 4;
+        public const int Count = 8, Buyers = 4;
         private readonly RegaliaDefinition[][] _pieces = new RegaliaDefinition[Count * Buyers][];
 
         internal RegaliaWays()
@@ -64,12 +66,13 @@ namespace HollowCrown.Sim.Items
             RegaliaUse uses = RegaliaUses.Of(piece);
             return way switch
             {
-                AdviceWay.Strikes => piece.Grows == GrowsWith.Nothing && (uses & (RegaliaUse.Damage | RegaliaUse.Power)) != 0 && (uses & (RegaliaUse.LifeSteal | RegaliaUse.AntiHealing | RegaliaUse.Pierce)) == 0 && !(piece.Rallies > 0f),
+                AdviceWay.Strikes => piece.Grows == GrowsWith.Nothing && (uses & (RegaliaUse.Damage | RegaliaUse.Power)) != 0 && (uses & (RegaliaUse.LifeSteal | RegaliaUse.AntiHealing | RegaliaUse.Pierce | RegaliaUse.AntiHealth)) == 0 && !(piece.Rallies > 0f),
                 AdviceWay.Guards => piece.Kind == RegaliaKind.Guard && (uses & (RegaliaUse.Armor | RegaliaUse.Resist)) != 0,
                 AdviceWay.Festers => (uses & RegaliaUse.AntiHealing) != 0,
                 AdviceWay.Steals => (uses & RegaliaUse.LifeSteal) != 0,
                 AdviceWay.Grows => (uses & RegaliaUse.Grows) != 0,
                 AdviceWay.Pierces => (uses & RegaliaUse.Pierce) != 0,
+                AdviceWay.Bites => (uses & RegaliaUse.AntiHealth) != 0,
                 _ => piece.Rallies > 0f,
             };
         }

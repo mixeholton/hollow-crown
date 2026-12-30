@@ -195,7 +195,9 @@ Beside the Moat and the Orchard, a little off the road, a **hart** gives whoever
 4. **Candles and traps:** did you use D and F, and did a trap ever catch somebody?
 5. **Shop:** open it with a little gold: do you see at once the one thing to buy next? Read the two "Or go another way": did you ever take one, and was
    the sentence why true for that match? Press "Life steal" or "Anti-healing" in the row over the shelves: does it find what you look for?
-   **Life steal** (Butcher's Cleaver, Crimson Chalice) and **against it** (Rusted Saw, Wormwood Censer, Briar Mail): does a fight ever refuse to end? Do you notice when your healing is cut? Did the picture beside your six slots ("next", with the gold
+   **Life steal** (Butcher's Cleaver, Crimson Chalice) and **against it** (Rusted Saw, Wormwood Censer, Briar Mail): does a fight ever refuse to end? Do you notice when your healing is cut?
+   **Much health** (King's Portion, Quarryman's Yoke) and **against it** (Flensing Knife, Rendering Cauldron, Steelyard): does a Tank with a Portion feel big
+   enough late, and do you feel the difference when you buy what is against it? Did the picture beside your six slots ("next", with the gold
    still wanting) tell you when to go home? Was there something worth buying with six slots full?
    **What heals:** buy a Traveller's Cloak (900 gold) early, or a Last Ember when you keep dying. Is it enough? Did it ever feel
    unfair when an enemy got up again from nearly nothing?

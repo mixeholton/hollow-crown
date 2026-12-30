@@ -68,6 +68,7 @@ namespace HollowCrown.Sim.Items
                 case AdviceWay.Steals: return (strikes ? 0.42f : 0.28f) - (advice.FoeFesters >= 0 ? 0.25f : 0f);
                 case AdviceWay.Grows: return 0.55f - 0.04f * level; // it needs the time to
                 case AdviceWay.Pierces: return strikes ? (advice.Toughness - 40f) / 50f : 0f;
+                case AdviceWay.Bites: return advice.Buyer == Buyer.Aid ? 0f : advice.Bulk / (strikes ? 1000f : 1500f);
                 default: return deaths < 2 ? 0f : 0.15f + 0.08f * deaths;
             }
         }

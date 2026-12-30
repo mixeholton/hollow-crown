@@ -223,6 +223,7 @@ namespace HollowCrown.Sim
                     WriteInt(unit.Regalia.SourceAt(s).Value);
                     WriteInt(unit.Regalia.Grown(s));
                     WriteLong(unit.Regalia.HeldSince(s));
+                    WriteLong(unit.Regalia.BitesFrom(s));
                 }
                 WriteInt(unit.Regalia.Draught?.Index ?? -1);
                 WriteInt(unit.Regalia.DraughtSource.Value);

@@ -111,6 +111,11 @@ namespace HollowCrown.Client
             ["regalia.salt_and_vinegar"] = 0xB3A98F,
             ["regalia.pilgrims_almanac"] = 0x80694F,
             ["regalia.bloodletters_basin"] = 0xA87C6A,
+            ["regalia.kings_portion"] = 0xB99A62,
+            ["regalia.quarrymans_yoke"] = 0x8C7258,
+            ["regalia.steelyard"] = 0x94938C,
+            ["regalia.flensing_knife"] = 0xA5A79C,
+            ["regalia.rendering_cauldron"] = 0x7C7470,
         };
     }
 }

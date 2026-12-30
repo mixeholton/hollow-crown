@@ -159,6 +159,23 @@ public class OwnAdviceTests
         Assert.That(AdviceText.Why(_hud, at), Is.EqualTo("They heal, and nobody of yours stops it: 40% less for whoever you harm."));
     }
 
+    [Test]
+    public void Much_bought_health_is_told_with_its_number_as_soon_as_it_is_seen()
+    {
+        Play("ilse", "brakka");
+        Unit foe = _s.Team2[0];
+        typeof(Unit).GetProperty(nameof(Unit.Gold))!.GetSetMethod(true)!.Invoke(foe, new object[] { 60000 });
+        foreach (string id in new[] { "hollow_heart", "dungeon_plate" }) Assert.That(_s.World.Shop!.TryBuy(_s.World, foe, Piece(id).Index), Is.True);
+        Step(2);
+        Assert.That(_hud.Advice.Build.PlaceOf(Piece("flensing_knife")), Is.EqualTo(-1), "not seen yet");
+        foe.Position = _me.Position + new Vec2(4f, 0f);
+        Step(2);
+        int at = _hud.Advice.Build.PlaceOf(Piece("flensing_knife"));
+        Assert.That(AdviceText.Why(_hud, at), Is.EqualTo("They have bought 1200 health each, Brakka the most: 3% of the whole bar goes with each attack."));
+        Assert.That(Other(AdviceWay.Bites, "steelyard"), Is.EqualTo("Against big health: They have bought 1200 health each, Brakka the most: 6% of the whole bar goes with an attack, once in 4 s."));
+        Assert.That(Other(AdviceWay.Bites, "rendering_cauldron"), Does.EndWith("4% of the whole bar goes with an ability, once in 3 s."));
+    }
+
     private string[] Others() => Enumerable.Range(0, _hud.Advice.Choices.Count).Select(i => $"{AdviceText.Way(_hud, _hud.Advice.Choices[i].Way)}: {AdviceText.Why(_hud, _hud.Advice.Choices[i])}").ToArray();
     private string Other(AdviceWay way, string piece) => AdviceText.Way(_hud, way) + ": " + AdviceText.Why(_hud, new AdviceChoice(Piece(piece), way));
 

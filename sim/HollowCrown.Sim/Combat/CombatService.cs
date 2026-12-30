@@ -56,6 +56,7 @@ namespace HollowCrown.Sim.Combat
             if (target.Summon.Kind == Summons.SummonKind.Doll) return Feel(source, target, type, amount, ability);
 
             if (source is { IsLikeness: true } && ability.Length > 0) amount *= source.BlowShare; // of its blows the share is off already
+            if (source != null) amount += Items.Biting.Of(source, target, ability.Length == 0, Tick);
             var damage = new DamageInfo { Source = source, Target = target, Type = type, Amount = amount };
 
             for (int i = 0; i < _hooks.Count; i++) _hooks[i].BeforeMitigation(ref damage);

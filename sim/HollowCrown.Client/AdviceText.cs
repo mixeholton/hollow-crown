@@ -1,4 +1,5 @@
 using System;
+using HollowCrown.Sim;
 using HollowCrown.Sim.Items;
 
 namespace HollowCrown.Client
@@ -19,6 +20,7 @@ namespace HollowCrown.Client
                 case AdviceReason.Chosen: return "You have begun it: end it before you begin another.";
                 case AdviceReason.Physical: return $"{advice.Percent}% of what they deal is physical, most of it {advice.NameOf(build.Loudest)}'s.";
                 case AdviceReason.Magic: return $"{100 - advice.Percent}% of what they deal is magic, most of it {advice.NameOf(build.Loudest)}'s.";
+                case AdviceReason.Bulky: return Bulk(advice, build[place]);
                 case AdviceReason.Hunts: return "You are the hunter: it makes the camps of the Hollows quicker to clear and worth more.";
                 case AdviceReason.Falls: return $"You have fallen {hud.Deaths} times: staying alive comes first.";
                 case AdviceReason.Armored: return $"Their armor is {build.Toughness:0} on average, {advice.NameOf(build.Toughest)}'s the highest.";
@@ -41,6 +43,13 @@ namespace HollowCrown.Client
             return build.SecondMender < 0 ? $"{advice.NameOf(build.Mender)} heals" : $"{advice.NameOf(build.Mender)} and {advice.NameOf(build.SecondMender)} heal";
         }
 
+        private static string Bulk(OwnAdvice advice, RegaliaDefinition piece)
+        {
+            string blow = piece.Bites == BitesWith.Abilities ? "ability" : "attack";
+            string when = piece.BiteEveryTicks == 0 ? $"with each {blow}" : $"with an {blow}, once in {HudText.Number(piece.BiteEveryTicks / (float)SimInfo.TicksPerSecond, "0.#")} s";
+            return $"They have bought {advice.Build.Bulk:0} health each, {advice.NameOf(advice.Build.Thickest)} the most: {HudText.Number(piece.BiteShare * 100f, "0.#")}% of the whole bar goes {when}.";
+        }
+
         private static string Less(RegaliaDefinition piece) =>
             $"{HudText.Number(Math.Max(piece.Festers, piece.FestersBack) * 100f, "0")}% less for whoever {(piece.Festers > 0f ? "you harm" : "strikes you")}";
 
@@ -52,6 +61,7 @@ namespace HollowCrown.Client
             AdviceWay.Festers => "Against healing",
             AdviceWay.Steals => "Life steal",
             AdviceWay.Grows => "Stronger later",
+            AdviceWay.Bites => "Against big health",
             AdviceWay.Pierces => "Through their " + Defence((hud ?? throw new ArgumentNullException(nameof(hud))).Advice.Build),
             _ => "Stay alive",
         };
@@ -72,6 +82,7 @@ namespace HollowCrown.Client
                 case AdviceWay.Festers: return $"{Healers(advice)}: {Less(piece)}.";
                 case AdviceWay.Steals: return build.FoeFesters < 0 ? "You live by what you take, and none of them makes healing less." : $"You live by what you take, though {advice.NameOf(build.FoeFesters)} makes healing less.";
                 case AdviceWay.Grows: return "The sooner you hold it, the more it comes to.";
+                case AdviceWay.Bites: return Bulk(advice, piece);
                 case AdviceWay.Pierces: return $"It is {build.Toughness:0} on average, {advice.NameOf(build.Toughest)}'s the highest.";
             }
             return $"You have fallen {hud.Deaths} times: it heals you when you are nearly down.";

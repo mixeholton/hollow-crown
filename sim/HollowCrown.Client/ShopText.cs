@@ -25,6 +25,14 @@ namespace HollowCrown.Client
             _ => "Draughts: drunk at once, no slot needed",
         };
 
+        /// <summary>The shelf after the guard's, for pieces of three kinds: all are bought for or against the same thing.</summary>
+        public const string HealthShelf = "Big health, and what works against it";
+        public static bool IsOnHealthShelf(RegaliaDefinition piece)
+        {
+            if (piece == null) throw new ArgumentNullException(nameof(piece));
+            return piece.Brawn > 0f || piece.BiteShare > 0f || Array.IndexOf(piece.PercentStats, Sim.Stats.StatId.MaxHealth) >= 0;
+        }
+
         /// <summary>What a press on the undo button takes back; "" when there is nothing.</summary>
         public static string Undo(OwnShop shop) =>
             shop.Undoes == null ? "" : $"Undo: {(shop.UndoesParts ? "parts of " : "")}{HudText.Name(shop.Undoes.Id)} {(shop.UndoesSale ? "sold" : "bought")}";
@@ -59,6 +67,7 @@ namespace HollowCrown.Client
             RegaliaUse.AttackSpeed => "Attack speed",
             RegaliaUse.LifeSteal => "Life steal",
             RegaliaUse.AntiHealing => "Anti-healing",
+            RegaliaUse.AntiHealth => "Anti-health",
             _ => use.ToString(),
         };
 

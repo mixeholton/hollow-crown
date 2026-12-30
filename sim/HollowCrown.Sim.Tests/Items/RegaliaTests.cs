@@ -144,15 +144,18 @@ public class RegaliaTests
             [StatId.MonsterDamage] = 8f, [StatId.MonsterMending] = 10f,
             [StatId.AttackSteal] = 55f, [StatId.AbilitySteal] = 55f, // of some 250 a second in a fight: 2.5 back for each
         };
+        const float Late = 2500f, Bitten = 1500f; // the health of one who buys health, late; and of whoever is struck, on average
         for (int i = 0; i < _regalia.Count; i++)
         {
             RegaliaDefinition d = _regalia[i];
             if (d.Kind == RegaliaKind.Device) continue; // no stats to weigh
             float value = 0f, grown = 0f;
             for (int s = 0; s < d.FlatStats.Length; s++) value += d.FlatValues[s] * worth[d.FlatStats[s]];
-            for (int s = 0; s < d.PercentStats.Length; s++) value += d.PercentValues[s] * worth[d.PercentStats[s]] * (d.PercentStats[s] == StatId.AbilityPower ? 450f : 1f); // of all the power there is late
+            for (int s = 0; s < d.PercentStats.Length; s++) value += d.PercentValues[s] * worth[d.PercentStats[s]] * (d.PercentStats[s] switch { StatId.AbilityPower => 450f, StatId.MaxHealth => Late, _ => 1f }); // of all there is late
             value += d.Festers * 1250f + d.FestersBack * 875f;
             value += d.Rests * 10000f + d.Rallies * 3200f; // of some 2400 health: 48 a second between fights; 600 once in nearly every fight, half of it in time
+            value += d.Brawn * Late * Brawn.PowerForDamage * worth[StatId.AbilityPower]; // one lives by one or the other: the dearer
+            if (d.BiteShare > 0f) value += d.BiteEveryTicks == 0 ? d.BiteShare * Bitten * 24f : d.BiteShare * Bitten / (d.BiteEveryTicks / 30f) * 35f; // as damage that only attacks have; else by the second
             for (int s = 0; s < d.GrowthStats.Length; s++) grown += d.GrowthValues[s] * d.GrowsMost * worth[d.GrowthStats[s]];
             if (d.Kind == RegaliaKind.Draught)
             {

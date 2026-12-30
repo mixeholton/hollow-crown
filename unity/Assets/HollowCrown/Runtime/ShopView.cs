@@ -41,7 +41,7 @@ namespace HollowCrown.View
     public sealed class ShopView
     {
         public const int Columns = 5;
-        private const float CardWidth = 154f, CardHeight = 40f, SlotWidth = 126f, Gap = 6f, CardPicture = 34f, HeldPicture = 38f;
+        private const float CardWidth = 154f, CardHeight = 37f, SlotWidth = 126f, Gap = 6f, CardPicture = 32f, HeldPicture = 38f;
 
         public static readonly Color TooDear = new Color(0.86f, 0.36f, 0.32f);
         private static readonly Color Quiet = new Color(0.68f, 0.65f, 0.60f);
@@ -110,20 +110,28 @@ namespace HollowCrown.View
             {
                 if (kind == RegaliaKind.Hunt) line = Spells.Hunt; // under the roles, for it is sold to one of them
                 else if (kind != RegaliaKind.Device) Window.Add(line = Row()); // what is set down shares the draughts' line: the window has no height to spare
-                var block = new VisualElement();
-                line.Add(block);
-                var name = new Label(ShopText.Shelf(kind));
-                name.style.fontSize = 13;
-                name.style.color = Quiet;
-                name.style.marginTop = name.style.marginBottom = name.style.paddingTop = name.style.paddingBottom = 1;
-                block.Add(name);
-                _shelves.Add(name);
-                VisualElement shelf = Row();
-                block.Add(shelf);
-                for (int i = 0; i < _cards.Length; i++)
-                    if (shop[i].Definition.Kind == kind) shelf.Add((_cards[i] = NewCard(shop[i].Definition)).Root);
+                Shelve(shop, line, ShopText.Shelf(kind), piece => piece.Kind == kind && !ShopText.IsOnHealthShelf(piece));
+                if (kind != RegaliaKind.Guard) continue;
+                Window.Add(line = Row());
+                Shelve(shop, line, ShopText.HealthShelf, ShopText.IsOnHealthShelf);
             }
             Advice = new AdviceView(screen);
+        }
+
+        private void Shelve(OwnShop shop, VisualElement line, string title, Predicate<RegaliaDefinition> belongs)
+        {
+            var block = new VisualElement();
+            line.Add(block);
+            var name = new Label(title);
+            name.style.fontSize = 13;
+            name.style.color = Quiet;
+            name.style.marginTop = name.style.marginBottom = name.style.paddingTop = name.style.paddingBottom = 0;
+            block.Add(name);
+            _shelves.Add(name);
+            VisualElement shelf = Row();
+            block.Add(shelf);
+            for (int i = 0; i < _cards.Length; i++)
+                if (belongs(shop[i].Definition)) shelf.Add((_cards[i] = NewCard(shop[i].Definition)).Root);
         }
 
         /// <summary>The row of what the player holds, at the top: it is what one looks for first.</summary>
@@ -309,10 +317,10 @@ namespace HollowCrown.View
             card.Picture.style.width = card.Picture.style.height = CardPicture;
             card.Root.Add(card.Picture);
             card.Name.text = HudText.Name(piece.Id);
-            Place(card.Name, 13, CardPicture + 5f, 1f);
-            Place(card.Price, 14, CardPicture + 5f, 19f);
+            Place(card.Name, 13, CardPicture + 5f, 0f);
+            Place(card.Price, 14, CardPicture + 5f, 16f);
             card.Price.style.unityFontStyleAndWeight = FontStyle.Bold;
-            Place(card.Place, 13, 0f, 20f);
+            Place(card.Place, 13, 0f, 17f);
             card.Place.style.left = StyleKeyword.Auto;
             card.Place.style.right = 6;
             card.Place.style.color = Begins;

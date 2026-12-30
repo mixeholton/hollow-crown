@@ -51,6 +51,17 @@ namespace HollowCrown.Sim.Items
         internal void Rally(float share, long tick) =>
             (RallyShare, RallyReadyAt) = (share, tick + Healing.RallyEveryTicks);
 
+        private readonly long[] _bitesFrom = new long[Slots];
+        /// <summary>From this tick on the piece in this slot may bite again (<see cref="Biting"/>).</summary>
+        public long BitesFrom(int slot) => _bitesFrom[slot];
+        /// <summary>Whether it bites now; if so not again for so long, but for what else is struck in this tick.</summary>
+        internal bool Bite(int slot, long every, long tick)
+        {
+            if (tick < _bitesFrom[slot] && _bitesFrom[slot] - every != tick) return false;
+            _bitesFrom[slot] = tick + every;
+            return true;
+        }
+
         /// <summary>From this tick on what grows with duels may grow again (<see cref="RegaliaGrowth"/>).</summary>
         public long DuelReadyAt { get; internal set; }
         /// <summary>It holds a piece that grows with duels.</summary>
@@ -88,6 +99,7 @@ namespace HollowCrown.Sim.Items
             _sources[slot] = source;
             _grown[slot] = 0;
             _heldSince[slot] = tick;
+            _bitesFrom[slot] = 0;
         }
 
         internal void Take(int slot)
@@ -96,6 +108,7 @@ namespace HollowCrown.Sim.Items
             _sources[slot] = default;
             _grown[slot] = 0;
             _heldSince[slot] = 0;
+            _bitesFrom[slot] = 0;
         }
 
         internal void Clear()

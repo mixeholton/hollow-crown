@@ -150,7 +150,10 @@ namespace HollowCrown.Sim.Items
                 d.Festers = e.OptionalFloat("festers", 0f);
                 d.FestersBack = e.OptionalFloat("festersBack", 0f);
                 if (!(d.Festers >= 0f && d.Festers <= 0.6f && d.FestersBack >= 0f && d.FestersBack <= 0.6f)) e.Error("festers and festersBack are shares of all healing, up to 0.6");
-                if (d.Rests + d.Rallies + d.Festers + d.FestersBack > 0f && (d.Kind == RegaliaKind.Draught || d.Kind == RegaliaKind.Device)) e.Error("only what is held in a slot rests, rallies or festers");
+                d.Brawn = e.OptionalFloat("brawn", 0f);
+                if (!(d.Brawn >= 0f && d.Brawn <= 0.05f)) e.Error("brawn is a share of max health, up to 0.05");
+                ReadBite(e, d);
+                if (d.Rests + d.Rallies + d.Festers + d.FestersBack + d.Brawn + d.BiteShare > 0f && (d.Kind == RegaliaKind.Draught || d.Kind == RegaliaKind.Device)) e.Error("only what is held in a slot rests, rallies, festers, bites or has brawn");
                 e.ReportUnknownProperties();
 
                 if (d.Id.Length == 0) continue;
@@ -170,6 +173,20 @@ namespace HollowCrown.Sim.Items
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
             return new RegaliaCatalogue(all.ToArray(), byId, builds, hunts, answers, ways, range, refund);
+        }
+
+        private static void ReadBite(ObjectReader e, RegaliaDefinition d)
+        {
+            ObjectReader? b = e.OptionalObject("bites");
+            if (b == null) return;
+            d.Bites = ReadName<BitesWith>(b, "with");
+            if (d.Bites == BitesWith.Nothing) b.Error("with must say what it bites with");
+            d.BiteShare = b.RequireFloat("share");
+            if (!(d.BiteShare > 0f && d.BiteShare <= 0.1f)) b.Error("share is one of max health, up to 0.1");
+            float every = b.OptionalFloat("everySeconds", 0f);
+            if (!(every >= 0f && every <= 60f)) b.Error("everySeconds must be from 0 to 60");
+            else d.BiteEveryTicks = SimInfo.SecondsToTicks(every);
+            b.ReportUnknownProperties();
         }
 
         private static void ReadDraught(ObjectReader e, RegaliaDefinition d)

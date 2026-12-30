@@ -1081,7 +1081,7 @@ needs a free slot only after they are gone. Selling pays back 70% of the full pr
 modifiers under one source per slot, so selling removes exactly that piece. A Claimant who loses max health by
 selling has health clamped to the new maximum. **[Guessing]** All prices and stats are starting points.
 
-**62 pieces of eight kinds, and the two devices (below)** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
+**67 pieces of eight kinds, and the two devices (below)** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
 Scepters and 3,508 gold): `draught` (below), `part` (ten, cheap, held as often as one likes), `blade`, `candle`, `guard`, `aid`, `boots`, `hunt` (for the hunter alone). Of a finished piece one
 holds one, and one pair of boots, whichever (`RegaliaDefinition.Excludes`; the shop says so). A test weighs every
 finished piece by what its stats cost as parts: from 1.04 to 1.5 times its price, growth counted in full.
@@ -1089,7 +1089,7 @@ finished piece by what its stats cost as parts: from 1.04 to 1.5 times its price
 **Pieces that grow** (`Items/RegaliaGrowth`, called by the economy system, which knows who felled whom): `grows` says
 with what, how often at most and by how much. `blows`: a Levy or monster its owner strikes down (Notched Axe, Hollow
 Heart, 60 times); `falls`: a kill or an assist (Black Ledger, 10 times); `minutes`: each whole minute held, dead or
-alive (Lasting Taper, Pilgrim's Almanac and Weathered Stone, 10 times); `duels`: a Claimant of the other side harmed, or harmed by one, at most once in
+alive (Lasting Taper, Pilgrim's Almanac and Weathered Stone, 10 times; King's Portion, 14); `duels`: a Claimant of the other side harmed, or harmed by one, at most once in
 8 s (Patchwork Hide, 40 times). Hangman's Tally grows with falls, 12 times. The count is kept in the slot, is part of the state hash and goes over the wire
 (protocol 15, a byte only for a piece that has grown); what it gains is full, as at a level-up; it is lost when sold.
 
@@ -1121,7 +1121,17 @@ whatever it is: spells, life steal, regeneration, rest and rally (`festers`: Rus
 Vinegar). With `festersBack` so does whoever strikes its owner with an attack (Thorn Collar, 800; Briar Mail). Only Claimants; of two the
 worse counts; all the bodies of one share it; it ends with a fall. A mark over the head tells both sides (protocol 40).
 
-**What a piece is for** (`Items/RegaliaUse`): fourteen uses, read from what the piece gives, so there is no second list to keep; most have
+**Much health** (asked for by the owner on 2026-12-30: "items and counter items for this, like max health +2000"). Not all at once: a Claimant starts
+with some 550 to 700, so 2,000 from one purchase would end every fight before it began. The King's Portion (2,900 gold) gives 500 and 12 % of all one has, and 50 more
+each minute, 14 times: some 1,700 for a Tank with a full game behind it. The Quarryman's Yoke (`brawn`, `Items/Brawn`; 2,600) gives 500, and 1.5 % of its
+owner's max health as attack damage and 3 % as ability power, wherever the health comes from: weighed anew each tick.
+
+**Against much health** (`bites`, `Items/Biting`; the same wish): a blow takes a share of its target's max health besides, as part of the blow: of its kind,
+less by armor or resist, and stolen from as the rest. Flensing Knife: 3 % with every attack; Rendering Cauldron: 4 % with an ability, once in 3 s, of
+all that is struck in that tick; Steelyard, for one who takes the blows: 6 % with an attack, once in 4 s. Of a monster at most 30 a blow, or the Hound
+would be nothing to them; nothing more of a Levy, a Bulwark or the Throne; a likeness bites nobody.
+
+**What a piece is for** (`Items/RegaliaUse`): fifteen uses, read from what the piece gives, so there is no second list to keep; most have
 two to four. The shop shows them as a row of buttons over the shelves: a click leaves only the pieces with that use bright, another brings all back.
 
 **Pieces that heal** (`Items/Healing`, called by the economy system; the owner's note of 2026-12-29). `rests`: once nobody has
@@ -1138,15 +1148,15 @@ seconds until it may again (protocol 39). A test weighs `rests` at 10,000 gold a
 names under `answers`: guard and boots against what the enemies deal most (each weighed by its abilities, its kills and
 what it bought); for one that has fallen four times and more often than it had a hand in a kill the piece that rallies, third, in the place of the last of its own (`savesBlade`, `savesCandle`), or, if its build has two pieces of guard, those sooner; and,
 from 60 armor or resist on average, a piercing piece for the last of its own, at the first place where a plain reckoning
-(`Items/Reckoning`) says it does more than what stands there. Against enemies who heal, or hold what heals (1 from there on counts as one who lives by it), the third piece is one against it, unless a mate has one.
+(`Items/Reckoning`) says it does more than what stands there. Against enemies who heal, or hold what heals (1 from there on counts as one who lives by it), the third piece is one against it, unless a mate has one; against enemies who have bought 600 health each on average (what grows counted half grown) whoever lives by its blows gets the one that takes a share of it, third.
 It keeps to what is begun, so it does not turn as it is followed; and whoever buys something else is advised on that way (`BuildAdvisor.Held`): what they hold
 takes the place of the last piece they do not. The same advice for the player's shop (`Client/OwnAdvice`, the reasons in `AdviceText`) and for bots
 (`Bots/BotShopping`: the next whole if the purse reaches, else its dearest part that it does, else they save). Of an
 enemy's Regalia a team knows what it last saw (`MatchScore.Shown`), player and bots alike.
 
 **Other ways** (`Items/ChoiceAdvisor`, the player's shop alone; the owner, 2026-12-30: "you do not need to tell the whole build, just advice, which can be in different
-builds; look at the enemies and tell which one is best"): beside the best piece stand two that go another way. There are seven ways: hit harder, take
-less, against healing, life steal, stronger later, through their armor, stay alive. Each has a need, 0 to about 1, read from the match: how much of what they deal is of one kind, how
+builds; look at the enemies and tell which one is best"): beside the best piece stand two that go another way. There are eight ways: hit harder, take
+less, against healing, against big health, life steal, stronger later, through their armor, stay alive. Each has a need, 0 to about 1, read from the match: how much of what they deal is of one kind, how
 much they heal, how tough they are, how early it is, how often one has fallen, whether one of them makes healing less. The two most needed that the best
 does not go are told, each with the first piece for this buyer (`ways` in the content) and one sentence why. **[Guessing]** the weights.
 

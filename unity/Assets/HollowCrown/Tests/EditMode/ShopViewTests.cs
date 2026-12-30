@@ -319,6 +319,7 @@ namespace HollowCrown.Tests
             Open();
             Rect screen = _view.Screen.worldBound, window = _shop.Window.worldBound, middle = _shop.Spells.Window.worldBound;
             Assert.That(window.yMax, Is.LessThan(_view.Panel.worldBound.yMin), "clear of the panel");
+            Assert.That(window.yMax, Is.LessThanOrEqualTo(_view.Who.worldBound.yMin), "and of the name on its edge");
             Assert.That(window.xMin >= screen.xMin && window.yMin >= screen.yMin && window.xMax < screen.center.x - 100f, Is.True, $"{window}: clear of the Claimant in the middle");
             for (int i = 0; i < Content.Regalia.Count; i++)
             {
@@ -337,6 +338,8 @@ namespace HollowCrown.Tests
                 Assert.That(_shop.PieceAt(r.center), Is.EqualTo(i));
                 for (int j = 0; j < i; j++) Assert.That(r.Overlaps(_shop.Card(j).Root.worldBound), Is.False);
             }
+            foreach (string id in new[] { "flensing_knife", "rendering_cauldron", "quarrymans_yoke", "steelyard" })
+                Assert.That(_shop.Card(Piece(id)).Root.worldBound.y, Is.EqualTo(_shop.Card(Piece("kings_portion")).Root.worldBound.y), id + ": on the shelf of its own, in one line");
             foreach (Label shelf in _shop.Shelves) Assert.That(Within(shelf.worldBound, window) || Within(shelf.worldBound, middle), Is.True, shelf.text);
             for (int s = 0; s < Inventory.Slots; s++) Assert.That(_shop.HeldAt(_shop.Held(s).worldBound.center), Is.EqualTo(s));
             Rect advice = _shop.Advice.Window.worldBound;

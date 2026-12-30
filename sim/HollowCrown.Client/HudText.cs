@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using HollowCrown.Sim;
 using HollowCrown.Sim.Abilities;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Items;
@@ -43,7 +44,7 @@ namespace HollowCrown.Client
         };
         private static readonly string[] Small = { "of", "the", "and", "a", "to", "in", "on" };
         /// <summary>Whoever something in a name belongs to, as the ids write it.</summary>
-        private static readonly string[] Owners = { "kings", "queens", "gaolers", "headsmans", "riders", "servants", "potters", "travellers", "surgeons", "butchers", "hangmans", "bloodletters", "pilgrims" };
+        private static readonly string[] Owners = { "kings", "quarrymans", "queens", "gaolers", "headsmans", "riders", "servants", "potters", "travellers", "surgeons", "butchers", "hangmans", "bloodletters", "pilgrims" };
 
         /// <summary>A Claimant's name without the title: "Brakka, the Royal Mason" is "Brakka".</summary>
         public static string ShortName(string name)
@@ -95,6 +96,9 @@ namespace HollowCrown.Client
             if (regalia.Rallies > 0f) Say($"below {Healing.RalliesBelow * 100f:0}% health {Number(regalia.Rallies * 100f, "0.#")}% of your max health comes back over {Healing.RallySeconds:0} s, once in {Healing.RallyEverySeconds:0} s whatever you hold");
             if (regalia.Festers > 0f) Say($"whoever you harm is healed {Number(regalia.Festers * 100f, "0.#")}% less for {Festering.Seconds:0} s");
             if (regalia.FestersBack > 0f) Say($"whoever strikes you is healed {Number(regalia.FestersBack * 100f, "0.#")}% less for {Festering.Seconds:0} s");
+            if (regalia.Brawn > 0f) Say($"{Number(regalia.Brawn * 100f, "0.##")}% of your max health is attack damage, and {Number(regalia.Brawn * Brawn.PowerForDamage * 100f, "0.##")}% ability power");
+            if (regalia.BiteShare > 0f)
+                Say($"{(regalia.BiteEveryTicks > 0 ? $"once in {Number(regalia.BiteEveryTicks / (float)SimInfo.TicksPerSecond, "0.#")} s " : "")}{(regalia.Bites == BitesWith.Attacks ? "your attack" : regalia.Bites == BitesWith.Abilities ? "your ability" : "your attack or ability")} takes {Number(regalia.BiteShare * 100f, "0.#")}% of its target's max health besides, of a monster at most {Biting.MostOfMonsters:0}");
             return text.ToString();
 
             void Say(string line) => text.Append(text.Length > 0 ? "\n" : "").Append(line);

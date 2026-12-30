@@ -25,6 +25,8 @@ namespace HollowCrown.Sim.Items
         Heals,
         /// <summary>It has begun it, or holds it, of its own accord.</summary>
         Chosen,
+        /// <summary>They have bought much health.</summary>
+        Bulky,
     }
 
     /// <summary>What to buy in this match, in order, and why: written by <see cref="BuildAdvisor"/>, over and over into the same one.</summary>
@@ -47,6 +49,9 @@ namespace HollowCrown.Sim.Items
         /// <summary>The seats (<see cref="Muster"/>) of who deals most of the kind that is most, and of the toughest; −1 for none.</summary>
         public int Loudest { get; internal set; }
         public int Toughest { get; internal set; }
+        /// <summary>The health the enemies have bought, on average, what grows as half grown; and the seat of who bought most, −1 for none.</summary>
+        public float Bulk { get; internal set; }
+        public int Thickest { get; internal set; } = -1;
         /// <summary>How much the enemies heal: 1 for each who heals others or lives by what it takes, more the more it has killed, and some for each piece that heals.</summary>
         public float Mending { get; internal set; }
         /// <summary>The seats of the two who heal most; −1 for none.</summary>
@@ -72,9 +77,9 @@ namespace HollowCrown.Sim.Items
         public void Reset()
         {
             Count = 0;
-            Loudest = Toughest = Mender = SecondMender = FoeFesters = -1;
+            Loudest = Toughest = Thickest = Mender = SecondMender = FoeFesters = -1;
             PhysicalShare = 0.5f;
-            Toughness = Mending = 0f;
+            Toughness = Mending = Bulk = 0f;
             MateFesters = false;
         }
 

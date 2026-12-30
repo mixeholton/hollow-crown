@@ -19,9 +19,9 @@ namespace HollowCrown.Sim.Items
                 unit.Stats.AddModifier(new StatModifier(piece.FlatStats[i], ModifierKind.Flat, piece.FlatValues[i], source));
             for (int i = 0; i < piece.PercentStats.Length; i++)
                 unit.Stats.AddModifier(new StatModifier(piece.PercentStats[i], ModifierKind.PercentAdd, piece.PercentValues[i], source));
-            if (grown == 0) return;
-            for (int i = 0; i < piece.GrowthStats.Length; i++)
+            for (int i = 0; grown > 0 && i < piece.GrowthStats.Length; i++)
                 unit.Stats.AddModifier(new StatModifier(piece.GrowthStats[i], ModifierKind.Flat, piece.GrowthValues[i] * grown, source));
+            if (piece.Brawn > 0f) Brawn.Give(unit, piece.Brawn, source); // last: of the health it gives itself too
         }
 
         /// <summary>Everything this Claimant holds that grows with <paramref name="what"/> grows once.</summary>

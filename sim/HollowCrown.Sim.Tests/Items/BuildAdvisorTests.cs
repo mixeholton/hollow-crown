@@ -80,13 +80,13 @@ public class BuildAdvisorTests
     public void The_guard_is_the_one_against_what_they_deal_and_says_so()
     {
         Foes(Blades);
-        Assert.That(Advise("brakka"), Does.StartWith("iron_sabatons patchwork_hide dungeon_plate royal_shroud"));
+        Assert.That(Advise("brakka"), Does.StartWith("iron_sabatons kings_portion quarrymans_yoke dungeon_plate royal_shroud"));
         Assert.That((Why("iron_sabatons"), Why("dungeon_plate"), Why("royal_shroud")), Is.EqualTo((AdviceReason.Physical, AdviceReason.Physical, AdviceReason.Suits)));
         Assert.That(_advice.PhysicalShare, Is.GreaterThan(0.95f));
         Assert.That(Advise("ilse"), Does.Contain("dungeon_plate").And.Not.Contain("royal_shroud"), "the one guard a Marksman has room for");
 
         Foes(Candles);
-        Assert.That(Advise("brakka"), Does.StartWith("shrouded_boots patchwork_hide royal_shroud dungeon_plate"));
+        Assert.That(Advise("brakka"), Does.StartWith("shrouded_boots kings_portion quarrymans_yoke royal_shroud dungeon_plate"));
         Assert.That((Why("shrouded_boots"), Why("royal_shroud"), Why("dungeon_plate")), Is.EqualTo((AdviceReason.Magic, AdviceReason.Magic, AdviceReason.Suits)));
         Assert.That(Advise("ilse"), Does.Contain("royal_shroud").And.Not.Contain("dungeon_plate"));
         Assert.That(_advice[0], Is.SameAs(Piece("courier_greaves")), "a Marksman's boots are for attacking");
@@ -124,7 +124,7 @@ public class BuildAdvisorTests
         Assert.That(Advise("brakka", 1, "shrouded_boots"), Does.StartWith("shrouded_boots"));
         Assert.That(Advise("brakka", 1, "pilgrim_boots"), Does.StartWith("iron_sabatons"));
         Assert.That(Advise("ilse", 1, "vigil_boots"), Does.StartWith("vigil_boots"), "it will not have a player buy boots twice");
-        Assert.That(Advise("brakka", 1, "royal_shroud").Split(' ')[2], Is.EqualTo("royal_shroud"), "of the two, the one it has stands first");
+        Assert.That(Advise("brakka", 1, "royal_shroud").Split(' ')[3], Is.EqualTo("royal_shroud"), "of the two, the one it has stands first");
     }
 
     [Test]
@@ -149,8 +149,8 @@ public class BuildAdvisorTests
         Assert.That(Advise("ilse", 1, "surgeons_needle"), Does.Contain("surgeons_needle"), "one that has it keeps it");
         Assert.That(Advise("ilse", 9, "courier_greaves", "regicide", "surgeons_needle", "notched_axe", "broken_oath", "twin_stilettos"), Does.StartWith("courier_greaves regicide surgeons_needle notched_axe broken_oath twin_stilettos").Or.Contain("wrath_cordial").And.Not.Contain("dungeon_plate"), "six in its slots: there is nothing more to want");
         Fallen(1, 4, 2);
-        Assert.That(Advise("brakka"), Does.StartWith("iron_sabatons patchwork_hide"), "a Tank has it early enough");
-        Assert.That(Why("patchwork_hide"), Is.EqualTo(AdviceReason.Suits));
+        Assert.That(Advise("brakka"), Does.StartWith("iron_sabatons kings_portion"), "a Tank has it early enough");
+        Assert.That(Why("kings_portion"), Is.EqualTo(AdviceReason.Suits));
         Assert.That(Advise("grael"), Does.Not.Contain("surgeons_needle"), "two pieces of guard are enough: they only come sooner");
         _role = ClaimantRole.Jungle;
         Assert.That(Advise("kesh", 9), Does.Contain("surgeons_needle"));
@@ -179,7 +179,7 @@ public class BuildAdvisorTests
         Assert.That(Advise("quill", 12), Does.StartWith("vigil_boots lasting_taper silver_snuffer"), "a taper that will grow brings it forward: without that only from 155");
         Assert.That(_advice.Toughness, Is.InRange(144f, 154f));
         for (int s = 1; s <= 5; s++) for (int r = 1; r < 4; r++) _muster.Hold(s, r, Piece("royal_shroud"));
-        Assert.That(Advise("quill", 12), Does.StartWith("vigil_boots lasting_taper silver_snuffer pyre_scepter"), "sooner when they are as tough as that");
+        Assert.That(Advise("quill", 12), Does.StartWith("vigil_boots lasting_taper rendering_cauldron silver_snuffer pyre_scepter"), "sooner when they are as tough as that; and four shrouds are 1600 health");
         _muster.Hold(3, 4, Piece("royal_shroud"));
         Advise("quill", 12);
         Assert.That(_advice.Toughest, Is.EqualTo(3));
@@ -189,6 +189,34 @@ public class BuildAdvisorTests
         Assert.That(Advise("brakka", 18), Does.Not.Contain("gate_breaker"), "a Tank does not live by its blows");
         Foes("brakka", "tobias", "grael", "mordaunt", "cuthbert");
         Assert.That(Advise("grael", 18), Does.Not.Contain("gate_breaker"), "nor a Fighter, with two blades");
+    }
+
+    [TestCase("ilse", "flensing_knife")]
+    [TestCase("quill", "rendering_cauldron")]
+    public void Against_much_bought_health_the_third_piece_takes_a_share_of_it_and_whoever_bought_most_is_named(string who, string piece)
+    {
+        Foes("kesh", "gawen", "grael");
+        Assert.That(Advise(who), Does.Not.Contain(piece));
+        Assert.That((_advice.Bulk, _advice.Thickest), Is.EqualTo((0f, -1)));
+        _muster.Hold(1, 0, Piece("dungeon_plate"));
+        _muster.Hold(2, 0, Piece("patchwork_hide"));
+        _muster.Hold(2, 1, Piece("ruby_heart"));
+        Advise(who);
+        Assert.That((_advice.Bulk, _advice.Thickest), Is.EqualTo(((450f + 500f + 200f + 150f) / 3f, 2)), "what grows is half grown");
+        Assert.That(Advise(who), Does.Not.Contain(piece), "not yet much");
+        _muster.Hold(3, 0, Piece("ruby_heart"));
+        Advise(who);
+        Assert.That(_advice.Thickest, Is.EqualTo(2), "not the last who has some");
+        _muster.Hold(3, 0, Piece("kings_portion"));
+        _muster.Hold(3, 1, Piece("hollow_heart"));
+        Assert.That(Advise(who).Split(' ')[2], Is.EqualTo(piece));
+        Assert.That((Why(piece), _advice.Thickest), Is.EqualTo((AdviceReason.Bulky, 3)));
+        Assert.That(_advice.Bulk, Is.EqualTo((1300f + 500f + 350f + 300f + 600f + 150f) / 3f).Within(0.1f));
+        Assert.That(Advise(who, 9, piece).Split(' ').Count(p => p == piece), Is.EqualTo(1), "held, it is not bought beside it");
+        Assert.That(Advise("brakka", 9), Does.Not.Contain("steelyard"), "a Tank is told of it, but its own come first");
+        Assert.That(Advise("wren", 9), Does.Not.Contain("cauldron"));
+        Advise("nobody");
+        Assert.That((_advice.Bulk, _advice.Thickest), Is.EqualTo((0f, -1)));
     }
 
     private int Mate(string who, params string[] holds)
