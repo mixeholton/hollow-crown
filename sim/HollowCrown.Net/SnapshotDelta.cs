@@ -24,7 +24,7 @@ namespace HollowCrown.Net
 
         // Private fields.
         private const int PGold = 0, PExperience = 1, PSkillPoints = 2, PRespawn = 3, PRanks = 4, PCooldowns = 5,
-            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PAim = 10, PStats = 11, PDraught = 12, PrivateFields = 13;
+            PRegalia = 6, POrder = 7, PHit = 8, PMotion = 9, PAim = 10, PStats = 11, PDraught = 12, PRally = 13, PrivateFields = 14;
 
         /// <summary>Slot indexes listed as gone, while decoding (no allocation).</summary>
         private readonly int[] _gone = new int[MaxUnits];
@@ -607,6 +607,7 @@ namespace HollowCrown.Net
             if (now.AimedAtBy != was.AimedAtBy) m |= 1 << PAim;
             if (!OwnStats.Same(now.Stats, was.Stats)) m |= 1 << PStats;
             if (now.Draught != was.Draught || now.DraughtTicks != CountDown(was.DraughtTicks, gap)) m |= 1 << PDraught;
+            if (now.RallyTicks != CountDown(was.RallyTicks, gap)) m |= 1 << PRally;
             return m;
         }
 
@@ -651,6 +652,7 @@ namespace HollowCrown.Net
                 if ((mask & 1 << PAim) != 0) WriteOptionalId(w, p.AimedAtBy);
                 if ((mask & 1 << PStats) != 0) OwnStats.WriteChanges(w, p.Stats, was.Stats);
                 if ((mask & 1 << PDraught) != 0) WriteDraught(w, p);
+                if ((mask & 1 << PRally) != 0) w.WriteVarUInt((uint)p.RallyTicks);
             }
         }
 
@@ -722,6 +724,8 @@ namespace HollowCrown.Net
                     p.Draught = was.Draught;
                     p.DraughtTicks = CountDown(was.DraughtTicks, gap);
                 }
+                if ((mask & 1 << PRally) == 0) p.RallyTicks = CountDown(was.RallyTicks, gap);
+                else if (!ReadRally(r, p)) return false;
                 if (r.IsBad) return false;
             }
             return !r.IsBad;
@@ -795,7 +799,7 @@ namespace HollowCrown.Net
                 a.RespawnTicks != b.RespawnTicks || a.Order != b.Order || a.OrderSlot != b.OrderSlot ||
                 a.OrderTarget != b.OrderTarget || a.OrderPoint != b.OrderPoint || a.HitTicksAgo != b.HitTicksAgo ||
                 a.MoveSpeedMm != b.MoveSpeedMm || a.CanMove != b.CanMove || a.Displaced != b.Displaced || a.AimedAtBy != b.AimedAtBy ||
-                a.Draught != b.Draught || a.DraughtTicks != b.DraughtTicks) return false;
+                a.Draught != b.Draught || a.DraughtTicks != b.DraughtTicks || a.RallyTicks != b.RallyTicks) return false;
             for (int i = 0; i < AbilitySlots.Count; i++)
                 if (a.Ranks[i] != b.Ranks[i] || a.CooldownTicks[i] != b.CooldownTicks[i]) return false;
             if (a.Calling != b.Calling || a.Undoes != b.Undoes || a.UndoesSale != b.UndoesSale) return false;

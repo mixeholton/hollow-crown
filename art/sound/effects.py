@@ -239,6 +239,10 @@ def _(rg): return mix(*[(i * 0.16, 1 - 0.15 * i, mix((0, 1, string(rg, 415.3, 0.
 def _(rg): return mix((0, 1, wood(rg, 540, 0.05)), (0, 0.35, wood(rg, 1080, 0.03)), (0.004, 0.3, thud(rg, 150, 0.06, 0.1)))  # the ferrule of a cane
 
 
+@sound("rally", 1, -15, 0.3, 1.2)
+def _(rg): return mix((0, 0.7, breath(rg, 0.35, True)), (0.1, 0.5, noise(rg, 0.7, 500, 2600) * curve(0.7, (0, 0), (0.12, 1), (0.7, 0))), (0.16, 1, string(rg, A3, 1.1, 0.9, 0.1, 3)), (0.24, 0.8, string(rg, A3 * 1.5, 1.0, 0.9, 0.1, 3)))  # an ember blown on until it burns
+
+
 @sound("danger.heart", 1, -16, 0.05)
 def _(rg): return mix((0, 1, thud(rg, 58, 0.25, 0.15)), (0.19, 0.7, thud(rg, 50, 0.25, 0.1)), (0, 0.2, wood(rg, 150, 0.03)))
 

@@ -58,6 +58,7 @@ namespace HollowCrown.Sim.Economy
                     continue;
                 }
                 Regenerate(unit);
+                if (unit.Role == UnitRole.Claimant) Healing.Tick(unit, world.Tick);
             }
         }
 

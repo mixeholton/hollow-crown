@@ -7,6 +7,7 @@ using HollowCrown.Sim.Commands;
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Devices;
 using HollowCrown.Sim.Economy;
+using HollowCrown.Sim.Items;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Spells;
 using HollowCrown.Sim.Stats;
@@ -261,9 +262,9 @@ namespace HollowCrown.Tests
             Assert.That(screen.width, Is.EqualTo(1080f * width / height).Within(2f));
             Assert.That(panel.yMax, Is.EqualTo(screen.yMax).Within(1f));
             Assert.That(panel.center.x, Is.EqualTo(screen.center.x).Within(1f));
-            Assert.That(panel.width, Is.InRange(1000f, 1150f));
+            Assert.That(panel.width, Is.InRange(1000f, 1200f));
             Assert.That(panel.height, Is.InRange(130f, 200f), "at most a fifth of the screen");
-            foreach (VisualElement part in new VisualElement[] { _view.LevelText, _view.HealthText, _view.ResourceText, _view.GoldText, _view.Regalia(5), _view.Ability(0).Root, _view.Ability(3).Root, _view.Ability(7).Root })
+            foreach (VisualElement part in new VisualElement[] { _view.LevelText, _view.HealthText, _view.ResourceText, _view.GoldText, _view.Regalia(5), _view.Next.Icon, _view.Next.Left, _view.Ability(0).Root, _view.Ability(3).Root, _view.Ability(7).Root })
             {
                 Rect r = part.worldBound;
                 Assert.That(r.xMin >= panel.xMin && r.xMax <= panel.xMax && r.yMin >= panel.yMin && r.yMax <= panel.yMax, Is.True, $"{r} in {panel}");
@@ -272,6 +273,7 @@ namespace HollowCrown.Tests
 
             Assert.That(_view.Regalia(2).worldBound.y, Is.EqualTo(_view.Regalia(0).worldBound.y), "three a row");
             Assert.That(_view.Regalia(3).worldBound.y, Is.GreaterThan(_view.Regalia(0).worldBound.yMax));
+            Assert.That(_view.Next.Root.worldBound.xMin, Is.GreaterThan(_view.Regalia(2).worldBound.xMax), "beside them");
             Rect button = _view.Ability(0).Root.worldBound, picture = _view.Ability(0).Picture.worldBound;
             Assert.That(picture.width, Is.EqualTo(button.width - 4f).Within(1.5f), "whole, inside its edge");
             Assert.That(picture.height, Is.EqualTo(button.height - 4f).Within(1.5f));
@@ -285,6 +287,50 @@ namespace HollowCrown.Tests
             Assert.That(_view.TryPlace(new Vector2(width / 2f, 1f), 0f, 0f, out _), Is.False);
 
             bool OnPanel(float x, float y) => _view.TryPlace(new Vector2(x, y), width, height, out Vector2 at) && _view.Panel.worldBound.Contains(at);
+        }
+
+        private void Purse(int gold)
+        {
+            typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(_me, gold);
+            Show();
+        }
+
+        /// <summary>The owner's note of 2026-12-29: better visible what is next, without opening the shop.</summary>
+        [Test]
+        public void The_piece_to_buy_next_stands_beside_those_held_with_what_is_wanting()
+        {
+            Purse(100);
+            RuntimePanels.Layout();
+            RegaliaDefinition goal = _hud.Advice.Build[0];
+            NextView next = _view.Next;
+            Assert.That((Displayed(next.Root), next.Icon.Picture, next.Left.text), Is.EqualTo((true, Picture.Of(goal.Id), $"-{goal.Cost - 100}")));
+            Assert.That(next.Fill.style.scale.value.value.x, Is.EqualTo(100f / goal.Cost).Within(1e-5f));
+            _view.Point(next.Icon.worldBound.center, _hud);
+            Assert.That((_view.Hint.Title.text, _view.Hint.Body.text), Is.EqualTo(("Next: " + HudText.Name(goal.Id), HudText.Stats(goal) + "\n\n" + _hud.Next.Words())));
+            Purse(goal.Cost - 1);
+            Assert.That((next.Left.text, next.Icon.style.opacity.value < 1f), Is.EqualTo(("-1", true)));
+            Purse(goal.Cost);
+            Assert.That((next.Left.text, next.Fill.style.scale.value.value.x, next.Icon.style.opacity.value), Is.EqualTo(("ready", 1f, 1f)));
+            _view.Point(next.Icon.worldBound.center, _hud);
+            Assert.That(_view.Hint.Body.text, Does.EndWith("go and buy it."), "told anew with the pointer on it");
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, goal.Index), Is.True);
+            Show();
+            Assert.That((next.Icon.Picture, next.Left.text), Is.EqualTo((Picture.Of(_hud.Advice.Build[1].Id), "-" + _hud.Next.Left)));
+        }
+
+        [Test]
+        public void A_piece_that_has_healed_shows_the_seconds_until_it_may_again()
+        {
+            Purse(3000);
+            Assert.That(_session.World.Shop!.TryBuy(_session.World, _me, Content.Regalia.Get("regalia.last_ember").Index), Is.True);
+            Show();
+            Assert.That((_view.Grown(0).text, _view.Regalia(0).style.opacity.value == 0.55f), Is.EqualTo(("", false)));
+            Show(p => p.RallyTicks = 61);
+            Assert.That((_view.Grown(0).text, _view.Regalia(0).style.opacity.value), Is.EqualTo(("3", 0.55f)));
+            Show(p => p.RallyTicks = 1);
+            Assert.That(_view.Grown(0).text, Is.EqualTo("1"));
+            Show();
+            Assert.That((_view.Grown(0).text, _view.Regalia(0).style.opacity.value), Is.EqualTo(("", 1f)));
         }
 
         [Test]

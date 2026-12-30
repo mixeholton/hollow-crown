@@ -44,12 +44,17 @@ namespace HollowCrown.Editor
             session.World.Shop!.TryChoose(me, SpellCatalogue.Code(content.Spells.Advised(content.Claimants.Get(me.Archetype).Role, 0), 0));
             if (!shop) session.World.Shop!.TryChoose(me, SpellCatalogue.Code(content.Spells.Advised(content.Claimants.Get(me.Archetype).Role, 1), 1));
             for (int t = 0; t < (shop ? 400 : 95) * 30; t++) session.Match.Step();
-            if (shop) session.World.Shop!.TryBuy(session.World, me, content.Regalia.Get("regalia.kingsbane").Index);
             if (!shop) session.World.Commands.Enqueue(Command.Recall(me.Id));
 
             var wire = new WireContent(content);
             var snapshot = new Snapshot();
             var hud = new OwnHud(content, wire);
+            for (int bought = 0; shop && bought < 5; bought++) // as it is told to, until the purse is nearly empty
+            {
+                snapshot.Capture(session.World, me.Team, wire);
+                hud.Update(snapshot, me.Id);
+                if (hud.Advice.Next >= 0) session.World.Shop!.TryBuy(session.World, me, hud.Advice.Next);
+            }
             for (int t = 0; t < 90; t++)
             {
                 if (t == 89) // hurt only now: the fountain heals

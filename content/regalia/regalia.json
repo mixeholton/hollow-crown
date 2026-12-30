@@ -31,6 +31,9 @@
     { "id": "regalia.gate_breaker", "kind": "blade", "cost": 2500,
       "buildsFrom": ["regalia.iron_band", "regalia.iron_band", "regalia.iron_band"],
       "stats": { "attackDamage": 40, "armorPierce": 30 } },
+    { "id": "regalia.surgeons_needle", "kind": "blade", "cost": 2600, "rallies": 0.25,
+      "buildsFrom": ["regalia.iron_band", "regalia.iron_band", "regalia.ruby_heart"],
+      "stats": { "attackDamage": 50, "maxHealth": 200 } },
 
     { "id": "regalia.ashen_scepter", "kind": "candle", "cost": 1250, "buildsFrom": ["regalia.ember_shard", "regalia.ember_shard"],
       "stats": { "abilityPower": 60 } },
@@ -50,6 +53,9 @@
     { "id": "regalia.silver_snuffer", "kind": "candle", "cost": 2500,
       "buildsFrom": ["regalia.ember_shard", "regalia.ember_shard", "regalia.hourglass"],
       "stats": { "abilityPower": 60, "resistPierce": 30, "abilityHaste": 5 } },
+    { "id": "regalia.guttering_candle", "kind": "candle", "cost": 2600, "rallies": 0.25,
+      "buildsFrom": ["regalia.ember_shard", "regalia.ember_shard", "regalia.ruby_heart"],
+      "stats": { "abilityPower": 80, "maxHealth": 250 } },
 
     { "id": "regalia.gaolers_mantle", "kind": "guard", "cost": 1100, "buildsFrom": ["regalia.ward_plate", "regalia.ruby_heart"],
       "stats": { "armor": 35, "maxHealth": 250 } },
@@ -65,9 +71,17 @@
       "buildsFrom": ["regalia.ruby_heart", "regalia.ruby_heart", "regalia.mended_band"],
       "stats": { "maxHealth": 600, "healthRegen": 4 },
       "grows": { "with": "blows", "most": 60, "stats": { "maxHealth": 5 } } },
+    { "id": "regalia.last_ember", "kind": "guard", "cost": 2500, "rallies": 0.3,
+      "buildsFrom": ["regalia.gaolers_mantle", "regalia.hollow_veil"],
+      "stats": { "armor": 30, "resist": 25, "maxHealth": 350 } },
 
     { "id": "regalia.abbey_chalice", "kind": "aid", "cost": 750, "buildsFrom": ["regalia.votive_wick", "regalia.mended_band"],
       "stats": { "resourceRegen": 2, "healthRegen": 2.5 } },
+    { "id": "regalia.travellers_cloak", "kind": "aid", "cost": 900, "rests": 0.02, "buildsFrom": ["regalia.ruby_heart", "regalia.mended_band"],
+      "stats": { "maxHealth": 200, "healthRegen": 1.5 } },
+    { "id": "regalia.banked_hearth", "kind": "aid", "cost": 2500, "rests": 0.05,
+      "buildsFrom": ["regalia.travellers_cloak", "regalia.ruby_heart", "regalia.ruby_heart"],
+      "stats": { "maxHealth": 600, "healthRegen": 4 } },
     { "id": "regalia.mourning_rosary", "kind": "aid", "cost": 2300,
       "buildsFrom": ["regalia.abbey_chalice", "regalia.hourglass", "regalia.ruby_heart"],
       "stats": { "maxHealth": 350, "abilityHaste": 25, "resourceRegen": 3, "healthRegen": 2.5 } },
@@ -111,8 +125,8 @@
     { "id": "regalia.rusty_shackle", "kind": "device", "cost": 80, "device": "device.rusty_shackle" }
   ],
   "builds": {
-    "tank": ["regalia.iron_sabatons", "regalia.hollow_heart", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.mourning_rosary", "regalia.broken_oath", "regalia.gaolers_stout"],
-    "fighter": ["regalia.iron_sabatons", "regalia.notched_axe", "regalia.broken_oath", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.hollow_heart", "regalia.wrath_cordial"],
+    "tank": ["regalia.iron_sabatons", "regalia.hollow_heart", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.mourning_rosary", "regalia.last_ember", "regalia.gaolers_stout"],
+    "fighter": ["regalia.iron_sabatons", "regalia.notched_axe", "regalia.broken_oath", "regalia.dungeon_plate", "regalia.royal_shroud", "regalia.banked_hearth", "regalia.wrath_cordial"],
     "assassin": ["regalia.vigil_boots", "regalia.broken_oath", "regalia.notched_axe", "regalia.regicide", "regalia.twin_stilettos", "regalia.royal_shroud", "regalia.wrath_cordial"],
     "marksman": ["regalia.courier_greaves", "regalia.regicide", "regalia.notched_axe", "regalia.twin_stilettos", "regalia.broken_oath", "regalia.royal_shroud", "regalia.wrath_cordial"],
     "mage": ["regalia.vigil_boots", "regalia.lasting_taper", "regalia.pyre_scepter", "regalia.vigil_censer", "regalia.black_ledger", "regalia.choir_bell", "regalia.candle_cordial"],
@@ -128,6 +142,7 @@
   "answers": {
     "armor": "regalia.dungeon_plate", "resist": "regalia.royal_shroud",
     "armorBoots": "regalia.iron_sabatons", "resistBoots": "regalia.shrouded_boots",
-    "armorPierce": "regalia.gate_breaker", "resistPierce": "regalia.silver_snuffer"
+    "armorPierce": "regalia.gate_breaker", "resistPierce": "regalia.silver_snuffer",
+    "savesBlade": "regalia.surgeons_needle", "savesCandle": "regalia.guttering_candle"
   }
 }

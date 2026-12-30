@@ -11,7 +11,7 @@ namespace HollowCrown.Client
     {
         public UnitId Unit;
         public MarkKind Kind;
-        /// <summary>The ability whose picture and colour it has.</summary>
+        /// <summary>The ability, or the piece of Regalia, whose picture and colour it has.</summary>
         public string Picture;
         public int Colour;
         /// <summary>What is counted: so many lit of so many. 0 of 0 for what is not.</summary>
@@ -32,6 +32,9 @@ namespace HollowCrown.Client
     {
         /// <summary>Its last second is told apart.</summary>
         public const float RipeSeconds = 1f;
+        private const int RallyColour = 0xF0923C;
+
+        public static int ColourOf(MarkKind kind) => kind == MarkKind.Rally ? RallyColour : EffectLooks.ColourOf(PictureOf(kind));
 
         private readonly SceneMark[] _marks = new SceneMark[Snapshot.MaxMarks];
 
@@ -45,7 +48,7 @@ namespace HollowCrown.Client
             }
         }
 
-        /// <summary>The ability that leaves it, for its picture.</summary>
+        /// <summary>The ability, or the piece, that leaves it, for its picture.</summary>
         public static string PictureOf(MarkKind kind) => kind switch
         {
             MarkKind.Prophecy => "ysolt.foretell",
@@ -94,6 +97,7 @@ namespace HollowCrown.Client
             MarkKind.Scared => "mags.off_you_go",
             MarkKind.Burden => "capel.lay_it_on_me",
             MarkKind.Coat => "duke.the_whole_duke",
+            MarkKind.Rally => "regalia.last_ember",
             _ => "linnet.stiletto",
         };
 
@@ -106,7 +110,7 @@ namespace HollowCrown.Client
             {
                 ref readonly MarkView v = ref newest.Mark(i);
                 ref SceneMark m = ref _marks[Count++];
-                m = new SceneMark { Unit = v.Unit, Kind = v.Kind, Other = v.Other, Picture = PictureOf(v.Kind), Colour = EffectLooks.ColourOf(PictureOf(v.Kind)), Share = -1f };
+                m = new SceneMark { Unit = v.Unit, Kind = v.Kind, Other = v.Other, Picture = PictureOf(v.Kind), Colour = ColourOf(v.Kind), Share = -1f };
                 float left = v.Until == 0 ? float.MaxValue : (float)Math.Max(0, (v.Until - tick) * SimInfo.SecondsPerTick);
                 switch (v.Kind)
                 {

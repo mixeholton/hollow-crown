@@ -62,6 +62,11 @@ namespace HollowCrown.Sim.Items
         /// <summary>The share more gold and experience its owner gets for a monster.</summary>
         public float MonsterBounty;
 
+        /// <summary>The share of max health it gives back each second out of a fight; 0 for nearly all (<see cref="Healing"/>).</summary>
+        public float Rests;
+        /// <summary>The share of max health it gives back when its owner is nearly down; 0 for nearly all.</summary>
+        public float Rallies;
+
         /// <summary>What it is once set down; null for all else.</summary>
         public Devices.DeviceDefinition? Device { get; internal set; }
         internal string DeviceId = "";
@@ -86,10 +91,10 @@ namespace HollowCrown.Sim.Items
 
     /// <summary>
     /// The pieces that answer what enemies do (<see cref="BuildAdvisor"/>): against physical and against magic damage, on
-    /// the body and on the feet, and against high armor and resist. Null where content names none.
+    /// the body and on the feet, against high armor and resist, and for one that keeps falling. Null where content names none.
     /// </summary>
     public sealed class RegaliaAnswers
     {
-        public RegaliaDefinition? Armor, Resist, ArmorBoots, ResistBoots, ArmorPierce, ResistPierce;
+        public RegaliaDefinition? Armor, Resist, ArmorBoots, ResistBoots, ArmorPierce, ResistPierce, SavesBlade, SavesCandle;
     }
 }

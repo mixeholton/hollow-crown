@@ -29,6 +29,29 @@ namespace HollowCrown.Client
         public static string Undo(OwnShop shop) =>
             shop.Undoes == null ? "" : $"Undo: {(shop.UndoesParts ? "parts of " : "")}{HudText.Name(shop.Undoes.Id)} {(shop.UndoesSale ? "sold" : "bought")}";
 
+        /// <summary>
+        /// The word on a piece on the shelf that is more to the player than the rest: "yours", with how many of a part it
+        /// holds; "next", what it works towards; "buy now", or "buy 2nd", the part to begin or go on with. Of others, the place in what is
+        /// best for it, or nothing.
+        /// </summary>
+        public static string Badge(OwnHud hud, RegaliaDefinition piece)
+        {
+            if (hud == null) throw new ArgumentNullException(nameof(hud));
+            if (piece == null) throw new ArgumentNullException(nameof(piece));
+            int held = Held(hud, piece), place = PlaceInBuild(hud, piece);
+            if (piece.Index == hud.Advice.Next && (place < 0 || place != hud.Advice.Goal)) return held == 0 ? "buy now" : "buy " + (held + 1 < Places.Length ? Places[held] : "more");
+            if (held > 0) return held == 1 ? "yours" : $"yours: {held}";
+            return place < 0 ? "" : place == hud.Advice.Goal ? "next" : (place + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>How many of it the player holds.</summary>
+        public static int Held(OwnHud hud, RegaliaDefinition piece)
+        {
+            int held = 0;
+            foreach (RegaliaDefinition? one in hud.Held) if (one == piece) held++;
+            return held;
+        }
+
         /// <summary>The piece's place in what is best for this Claimant in this match, from 0; −1 if it is not in it.</summary>
         public static int PlaceInBuild(OwnHud hud, RegaliaDefinition piece) => hud.Advice.Build.PlaceOf(piece);
 

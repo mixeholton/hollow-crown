@@ -150,7 +150,7 @@ public class OwnAdviceTests
         }
         Show();
         Assert.That(_hud.Deaths, Is.EqualTo(4));
-        Assert.That(AdviceText.Why(_hud, _hud.Advice.Build.PlaceOf(Piece("dungeon_plate"))), Is.EqualTo("You have fallen 4 times: staying alive comes first."));
+        Assert.That(AdviceText.Why(_hud, _hud.Advice.Build.PlaceOf(Piece("surgeons_needle"))), Is.EqualTo("You have fallen 4 times: staying alive comes first."));
     }
 
     // ---------------------------------------------------------------- the tree

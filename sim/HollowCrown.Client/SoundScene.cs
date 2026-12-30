@@ -51,6 +51,8 @@ namespace HollowCrown.Client
             public float Walked;
             public double BlowAt;
             public bool Struck;
+            /// <summary>Of the last rally heard (<see cref="MarkKind.Rally"/>), when it ends.</summary>
+            public long RallyUntil;
         }
 
         private readonly SoundBook _book;
@@ -122,6 +124,7 @@ namespace HollowCrown.Client
             if (!quiet)
             {
                 Casts(units, newest, before, hud.Id);
+                Rallies(units, newest, hud.Id);
                 if (_now > before) Hits(hits); // a frame in which no time passes shows the same blows again
             }
             News(newest, hud, events, quiet);
@@ -235,6 +238,19 @@ namespace HollowCrown.Client
                 SoundRank rank = mine ? SoundRank.Mine : atMe ? SoundRank.Danger : foe && _looks[c.Ability].IsUltimate ? SoundRank.EnemyUltimate : SoundRank.Ally;
                 At(_book.OfAbility(c.Ability), rank, mine && me >= 0 && _looks[c.Ability].OnSelf ? units[me].Position : c.At, rank == SoundRank.Ally ? 0.75f : 1f);
                 if (atMe) _foughtAt = _now;
+            }
+        }
+
+        /// <summary>Somebody who was nearly down is healed by what it holds: whoever fights it should know.</summary>
+        private void Rallies(UnitScene units, Snapshot newest, UnitId own)
+        {
+            for (int i = 0; i < newest.MarkCount; i++)
+            {
+                ref readonly MarkView m = ref newest.Mark(i);
+                int at = m.Kind == MarkKind.Rally ? units.Find(m.Unit) : -1;
+                if (at < 0 || _known[m.Unit.Index].RallyUntil == m.Until) continue;
+                _known[m.Unit.Index].RallyUntil = m.Until;
+                if (m.Until - newest.Tick > Sim.Items.Healing.RallyTicks / 2) At(Cue.Rally, m.Unit == own ? SoundRank.Mine : SoundRank.EnemyUltimate, units[at].Position); // not one that comes into sight late
             }
         }
 

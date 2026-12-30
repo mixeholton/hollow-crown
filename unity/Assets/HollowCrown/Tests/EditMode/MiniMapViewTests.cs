@@ -142,7 +142,8 @@ namespace HollowCrown.Tests
             Assert.That(window.xMax, Is.EqualTo(Width - MiniMapView.Margin).Within(0.5f));
             Assert.That(window.yMax, Is.EqualTo(Height - MiniMapView.Margin).Within(0.5f));
             Assert.That(map.width / map.height, Is.EqualTo(Content.Map.Width / Content.Map.Height).Within(0.01f));
-            Assert.That(window.xMin, Is.GreaterThan(_view.Panel.worldBound.xMax + 15f));
+            HudFit fit = HudFit.Of(1f, Width, _view.Panel.worldBound.width, window.width, MiniMapView.Margin);
+            Assert.That((fit.Scale, fit.Aside > -40f), Is.EqualTo((1f, true)), "the panel makes way for it, a little, and need not shrink");
             _shop.Show(true);
             RuntimePanels.Layout();
             Assert.That(window.Overlaps(_shop.Window.worldBound), Is.False);

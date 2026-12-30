@@ -42,6 +42,15 @@ namespace HollowCrown.Sim.Items
             DraughtUntil = until;
         }
 
+        /// <summary>From this tick on it may rally again (<see cref="Healing"/>); until that one it still does.</summary>
+        public long RallyReadyAt { get; private set; }
+        public long RallyUntil => RallyReadyAt - Healing.RallyEveryTicks + Healing.RallyTicks;
+        /// <summary>The share of max health this rally gives in all.</summary>
+        public float RallyShare { get; private set; }
+
+        internal void Rally(float share, long tick) =>
+            (RallyShare, RallyReadyAt) = (share, tick + Healing.RallyEveryTicks);
+
         public static bool IsValidSlot(int slot) => slot >= 0 && slot < Slots;
 
         public int Count
@@ -81,6 +90,7 @@ namespace HollowCrown.Sim.Items
         {
             for (int i = 0; i < Slots; i++) Take(i);
             Drink(null, default, 0);
+            (RallyShare, RallyReadyAt) = (0f, 0);
             Trades?.Forget();
         }
     }

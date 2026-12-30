@@ -1079,8 +1079,8 @@ needs a free slot only after they are gone. Selling pays back 70% of the full pr
 modifiers under one source per slot, so selling removes exactly that piece. A Claimant who loses max health by
 selling has health clamped to the new maximum. **[Guessing]** All prices and stats are starting points.
 
-**38 pieces, seven kinds, and the two devices (below)** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
-Scepters and 3,508 gold): `draught` (below), `part` (ten, cheap, held as often as one likes), `blade`, `candle`, `guard`, `aid`, `boots`. Of a finished piece one
+**47 pieces of eight kinds, and the two devices (below)** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
+Scepters and 3,508 gold): `draught` (below), `part` (ten, cheap, held as often as one likes), `blade`, `candle`, `guard`, `aid`, `boots`, `hunt` (for the hunter alone). Of a finished piece one
 holds one, and one pair of boots, whichever (`RegaliaDefinition.Excludes`; the shop says so). A test weighs every
 finished piece by what its stats cost as parts: from 1.04 to 1.5 times its price, growth counted in full.
 
@@ -1108,10 +1108,19 @@ told which and how long yet (protocol 16).
 **Piercing** (`StatId.ArmorPierce`, `ResistPierce`): percent of a target's armor or resist that does not count against
 the source's hits, at most 60 (Gate Breaker and Silver Snuffer, 30 each). It never makes armor below nought worse.
 
+**Pieces that heal** (`Items/Healing`, called by the economy system; the owner's note of 2026-12-29). `rests`: once nobody has
+struck its owner for 6 s, a share of max health comes back each second (Traveller's Cloak, 900 gold, 2 %; Banked Hearth, 2,500,
+5 %). `rallies`: below 30 % health a share of max health comes back over 4 s, then not again for 75 s, whichever such piece one
+holds (Surgeon's Needle and Guttering Candle 25 %, Last Ember 30 %). Of two that rest, or two that rally, the better one works. Of a
+Claimant with several bodies any that has a health of its own may be the one nearly down, and all are healed. One felled at a
+single blow is not saved. Whoever fights it sees a mark over it and hears an ember blown on; its owner sees on the piece how many
+seconds until it may again (protocol 39). A test weighs `rests` at 10,000 gold and `rallies` at 3,200 for the whole of max health.
+**[Guessing]** the numbers: bots buy the two that rally only when they keep falling, so a table of who won says little of their worth.
+
 **Builds and advice:** `builds` names six pieces and a draught in order for each first strength a Claimant can have.
 `Items/BuildAdvisor` bends that to the match, by what the scoreboard tells (`Items/Muster`), with the pieces the content
 names under `answers`: guard and boots against what the enemies deal most (each weighed by its abilities, its kills and
-what it bought); the guard sooner for one that has fallen four times and more often than it had a hand in a kill; and,
+what it bought); for one that has fallen four times and more often than it had a hand in a kill the piece that rallies, third, in the place of the last of its own (`savesBlade`, `savesCandle`), or, if its build has two pieces of guard, those sooner; and,
 from 60 armor or resist on average, a piercing piece for the last of its own, at the first place where a plain reckoning
 (`Items/Reckoning`) says it does more than what stands there. It keeps to what is begun, so it does not turn as it is
 followed. The same advice for the player's shop (`Client/OwnAdvice`, the reasons in `AdviceText`) and for bots
@@ -1123,7 +1132,11 @@ enemy's Regalia a team knows what it last saw (`MatchScore.Shown`), player and b
 stronger by more than a few points: the lists were good already and it changes one or two pieces of seven, late. A first
 version (piercing always second) had 67 to 68. Its worth to a player is that nothing has to be read.
 
-**The shop** (`ShopView`, left) has a shelf for each kind. `AdviceView` (right) says what is best now, why, and buys the
+**The shop** (`ShopView`, left) has what one holds on top and under it a shelf for each kind. Three sorts of pieces stand out
+there (`ShopText.Badge`; the owner's note of 2026-12-29): one's own on a warm ground, "yours"; the piece to work towards on a brighter
+one, "next"; the part of it to buy now, "buy now". The others advised have their number. How far one is with the next piece
+(`Client/NextPiece`: paid in parts, in the purse, still wanting) is a bar in the advice, and stands on the panel at the foot beside the
+six slots, so that one knows without opening the shop when it is time to go home. `AdviceView` (right) says what is best now, why, and buys the
 next step in one click; under it the seven pieces planned, the words about the piece under the pointer, and its buying
 tree (`Client/RegaliaTree`): every part down to the cheapest, what is held, what is left to pay; a click on a part buys it.
 

@@ -95,6 +95,8 @@ namespace HollowCrown.Net
         Burden,
         /// <summary>The Duke's own, until all three tumble out of it.</summary>
         Coat,
+        /// <summary>What it holds heals it, for it was nearly down (<see cref="Sim.Items.Healing"/>).</summary>
+        Rally,
     }
 
     /// <summary>One mark on one unit of the snapshot.</summary>
@@ -119,7 +121,7 @@ namespace HollowCrown.Net
     public sealed partial class Snapshot
     {
         public const int MaxMarks = 63;
-        private const int LastMark = (int)MarkKind.Coat;
+        private const int LastMark = (int)MarkKind.Rally;
         /// <summary>So much of his max health in the cask counts as full.</summary>
         public const float CaskFull = 0.3f;
 
@@ -210,6 +212,7 @@ namespace HollowCrown.Net
             if (u.Echo.ScaredUntil > world.Tick) Mark(u, MarkKind.Scared, 0, u.Echo.Rule.ScaredTicks, u.Echo.ScaredUntil);
             if (u.Burden.Count > 0) Mark(u, MarkKind.Burden, u.Burden.Count, BurdenState.Room, u.Burden.DroppedAt);
             if (u.CoatUntil > world.Tick) Mark(u, MarkKind.Coat, 0, u.CoatLasts, u.CoatUntil);
+            if (u.Regalia.RallyUntil > world.Tick && !u.IsOther) Mark(u, MarkKind.Rally, 0, Sim.Items.Healing.RallyTicks, u.Regalia.RallyUntil);
         }
 
         private void Lead(World world, TeamId team, Unit u, MarkKind kind, long lasts, long until, Unit? other)

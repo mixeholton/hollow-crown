@@ -141,10 +141,23 @@ public class BuildAdvisorTests
         Fallen(2, 4, 2);
         Assert.That(Advise("ilse").Split(' ')[5], Is.EqualTo("dungeon_plate"), "it pays its way");
         Fallen(1, 4, 2);
-        Assert.That(Advise("ilse"), Does.StartWith("courier_greaves regicide dungeon_plate notched_axe"));
-        Assert.That(Why("dungeon_plate"), Is.EqualTo(AdviceReason.Falls));
+        Assert.That(Advise("ilse"), Does.StartWith("courier_greaves regicide surgeons_needle notched_axe twin_stilettos dungeon_plate"), "in the place of the last of its own");
+        Assert.That((Why("surgeons_needle"), Why("notched_axe")), Is.EqualTo((AdviceReason.Falls, AdviceReason.Suits)));
+        Assert.That(Advise("quill").Split(' ')[2], Is.EqualTo("guttering_candle"), "whose blows are magic, the candle");
+        Fallen(9, 4, 2);
+        Assert.That(Advise("ilse"), Does.Not.Contain("surgeons_needle"), "no more in need of it");
+        Assert.That(Advise("ilse", 1, "surgeons_needle"), Does.StartWith("courier_greaves regicide surgeons_needle"), "one that has it keeps it");
+        Assert.That(Advise("ilse", 9, "courier_greaves", "regicide", "surgeons_needle", "notched_axe", "broken_oath", "twin_stilettos"), Does.Not.Contain("surgeons_needle"), "every other of its own in hand: its guard may take that place");
+        Fallen(1, 4, 2);
         Assert.That(Advise("brakka"), Does.StartWith("iron_sabatons hollow_heart"), "a Tank has it early enough");
         Assert.That(Why("hollow_heart"), Is.EqualTo(AdviceReason.Suits));
+        Assert.That(Advise("grael"), Does.Not.Contain("surgeons_needle"), "two pieces of guard are enough: they only come sooner");
+        _role = ClaimantRole.Jungle;
+        Assert.That(Advise("kesh", 9), Does.Contain("surgeons_needle"));
+        Fallen(9, 4, 2);
+        string[] hunt = Advise("kesh", 9).Split(' ');
+        Fallen(1, 4, 2);
+        Assert.That(Advise("kesh", 9, hunt.Skip(1).Take(5).ToArray()), Does.Contain(hunt[0]), "never in the place of what one hunts with");
     }
 
     [Test]

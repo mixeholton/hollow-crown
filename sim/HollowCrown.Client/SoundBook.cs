@@ -30,6 +30,8 @@ namespace HollowCrown.Client
         KillMine, KillOurs, KillTheirs, Death, Event, EventOurs, EventTheirs, Ping, PingDanger,
         /// <summary>Florian's own, to dance to.</summary>
         Beat,
+        /// <summary>A piece of Regalia heals somebody who was nearly down.</summary>
+        Rally,
     }
 
     /// <summary>
@@ -49,7 +51,7 @@ namespace HollowCrown.Client
             ("recall", 0.3f, 0f), ("home", 0.3f, 0f), ("return", 0.3f, 0f), ("claim", 0.3f, 0f),
             ("kill.mine", 0.1f, 0f), ("kill.ours", 0.1f, 0f), ("kill.theirs", 0.1f, 0f), ("death", 0.3f, 0f), ("event", 0.3f, 0f), ("event.ours", 0.3f, 0f), ("event.theirs", 0.3f, 0f),
             ("ping", 0.1f, 0f), ("ping.danger", 0.1f, 0f),
-            ("beat", 0.3f, 0f),
+            ("beat", 0.3f, 0f), ("rally", 0.2f, 0.02f),
         };
 
         private const float AbilityGap = 0.05f, AbilityStray = 0.02f, AttackGap = 0.06f, AttackStray = 0.05f;

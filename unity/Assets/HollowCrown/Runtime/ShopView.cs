@@ -17,12 +17,19 @@ namespace HollowCrown.View
         public readonly Label Name = new Label(), Price = new Label(), Place = new Label();
         internal int ShownPrice = int.MinValue, ShownParts;
         internal int ShownState = -1;
+        /// <summary>What it is to the player.</summary>
+        public CardRank Rank { get; internal set; }
     }
+
+    /// <summary>Whether a piece on the shelf is to stand out.</summary>
+    public enum CardRank : byte { Any, Yours, Next }
 
     /// <summary>
     /// The shop's window (M6 HUD c), drawn from <see cref="OwnShop"/>: every piece of Regalia on the shelf of its kind
-    /// with its price now (parts owned taken off), gold-edged when it can be bought this moment, in candlelight with what can
-    /// be paid of it when a press only begins it, and numbered when it is advised, and a row of the pieces held with what each sells for, above it the button that undoes the last trade. Beside it, on the right, the
+    /// with its price now (parts owned taken off), edged when a press buys it or begins it (then with what can be paid of it),
+    /// and numbered when it is advised. Three stand out: what is held lies on a warm ground and says "yours"; the piece to work
+    /// towards says "next", and the part to buy for it now "buy now", both in candlelight. On top the pieces held with what
+    /// each sells for, and the button that undoes the last trade. Beside it, on the right, the
     /// <see cref="AdviceView"/>, and between them the <see cref="SpellsView"/>. It may be opened anywhere, to plan; it sells only where the server does. Built once
     /// in code on the <see cref="OwnHudView"/>'s screen; <see cref="Apply"/> writes only what changed. Clicks are
     /// <see cref="HudInput"/>'s.
@@ -30,12 +37,16 @@ namespace HollowCrown.View
     public sealed class ShopView
     {
         public const int Columns = 5;
-        private const float CardWidth = 154f, CardHeight = 46f, SlotWidth = 126f, Gap = 6f, CardPicture = 40f, HeldPicture = 36f;
+        private const float CardWidth = 154f, CardHeight = 43f, SlotWidth = 126f, Gap = 6f, CardPicture = 37f, HeldPicture = 38f;
 
         public static readonly Color TooDear = new Color(0.86f, 0.36f, 0.32f);
         private static readonly Color Quiet = new Color(0.68f, 0.65f, 0.60f);
         /// <summary>A press begins it: some of its parts can be paid.</summary>
         public static readonly Color Begins = new Color(1f, 0.71f, 0.33f);
+        /// <summary>The edges of what a press buys, or begins: there are many of them, so they are quieter than what is held or next.</summary>
+        public static readonly Color Buys = new Color(0.66f, 0.55f, 0.27f), BeginsEdge = new Color(0.62f, 0.44f, 0.22f);
+        /// <summary>The ground under what is held, and under what is next.</summary>
+        public static readonly Color Yours = new Color(0.36f, 0.27f, 0.11f), NextUp = new Color(0.42f, 0.24f, 0.07f);
 
         private readonly ShopCard[] _cards;
         private readonly List<Label> _shelves = new List<Label>();
@@ -59,14 +70,30 @@ namespace HollowCrown.View
             Window.style.display = DisplayStyle.None;
             screen.Add(Window);
 
+            VisualElement above = Row();
+            above.style.justifyContent = Justify.SpaceBetween;
+            above.style.alignItems = Align.Center;
+            above.style.marginRight = 24f + Gap;
+            Window.Add(above);
             var title = new Label("Regalia (" + KeyPress.NameOf(keys.FindAction(ControlBindings.Shop, true)) + ")");
             title.style.fontSize = 20;
             title.style.color = OwnHudView.Gold;
             title.style.unityFontStyleAndWeight = FontStyle.Bold;
-            Window.Add(title);
+            title.style.marginTop = title.style.marginBottom = title.style.paddingTop = title.style.paddingBottom = 0;
+            above.Add(title);
+            Undo = OwnHudView.Box(new Label(), OwnHudView.Slot, OwnHudView.Gold);
+            Undo.style.fontSize = 13;
+            Undo.style.color = OwnHudView.Gold;
+            Undo.style.marginTop = Undo.style.marginBottom = Undo.style.paddingTop = Undo.style.paddingBottom = 0;
+            Undo.style.paddingLeft = Undo.style.paddingRight = 10;
+            Undo.style.unityTextAlign = TextAnchor.MiddleCenter;
+            Undo.style.visibility = Visibility.Hidden; // its place is kept: what is below does not move
+            above.Add(Undo);
+            Hold();
             Note = new Label();
-            Note.style.fontSize = 14;
-            Note.style.marginBottom = 2;
+            Note.style.fontSize = 13;
+            Note.style.marginTop = Note.style.marginBottom = 3;
+            Note.style.paddingTop = Note.style.paddingBottom = 0;
             Window.Add(Note);
 
             Spells = new SpellsView(screen, hud.Spells, keys, 24f + Columns * (CardWidth + Gap) + 32f + 12f);
@@ -89,30 +116,20 @@ namespace HollowCrown.View
                 for (int i = 0; i < _cards.Length; i++)
                     if (shop[i].Definition.Kind == kind) shelf.Add((_cards[i] = NewCard(shop[i].Definition)).Root);
             }
-            var mine = new Label("What you hold: click to sell");
-            mine.style.fontSize = 14;
-            mine.style.marginTop = 2;
-            mine.style.marginBottom = 4;
-            VisualElement above = Row();
-            above.style.justifyContent = Justify.SpaceBetween;
-            above.style.marginRight = 24f + Gap;
-            Window.Add(above);
-            above.Add(mine);
-            Undo = OwnHudView.Box(new Label(), OwnHudView.Slot, OwnHudView.Gold);
-            Undo.style.fontSize = 13;
-            Undo.style.color = OwnHudView.Gold;
-            Undo.style.marginTop = Undo.style.marginBottom = Undo.style.paddingTop = Undo.style.paddingBottom = 0;
-            Undo.style.paddingLeft = Undo.style.paddingRight = 10;
-            Undo.style.unityTextAlign = TextAnchor.MiddleCenter;
-            Undo.style.visibility = Visibility.Hidden; // its place is kept: the slots below do not move
-            above.Add(Undo);
+            Advice = new AdviceView(screen);
+        }
+
+        /// <summary>The row of what the player holds, at the top: it is what one looks for first.</summary>
+        private void Hold()
+        {
             VisualElement held = Row();
+            held.style.marginTop = 5;
             Window.Add(held);
             for (int s = 0; s < _held.Length; s++)
             {
                 Label slot = OwnHudView.Box(new Label(), OwnHudView.Slot, OwnHudView.Trim);
                 slot.style.width = SlotWidth;
-                slot.style.height = 46;
+                slot.style.height = 44;
                 slot.style.marginLeft = 0;
                 slot.style.marginRight = Gap;
                 slot.style.fontSize = 12;
@@ -127,7 +144,6 @@ namespace HollowCrown.View
                 slot.Add(picture);
                 held.Add(_held[s] = slot);
             }
-            Advice = new AdviceView(screen);
         }
 
         public VisualElement Window { get; }
@@ -190,7 +206,7 @@ namespace HollowCrown.View
         private void HandIn(int slot)
         {
             if (slot == _handedIn) return;
-            if (_handedIn >= 0) OwnHudView.Border(_held[_handedIn], OwnHudView.Trim);
+            if (_handedIn >= 0) OwnHudView.Border(_held[_handedIn], _shownHeld[_handedIn] == null ? OwnHudView.Trim : OwnHudView.Gold);
             if (slot >= 0) OwnHudView.Border(_held[slot], TooDear);
             _handedIn = slot;
         }
@@ -204,7 +220,7 @@ namespace HollowCrown.View
             if (open != _shownOpen)
             {
                 _shownOpen = open;
-                Note.text = shop.IsOpen ? "Click a piece to buy it, or as much of it as you can pay. The numbers: what is best for you, in that order." : "You can buy and sell at your fountain, or while fallen.";
+                Note.text = shop.IsOpen ? "Click a piece to buy it, or as much of it as you can pay; one of yours, above, to sell it. The numbers: best for you, in that order." : "You can buy and sell at your fountain, or while fallen.";
             }
             int undo = shop.Undoes == null ? 0 : (shop.Undoes.Index + 1) * 4 + (shop.UndoesSale ? 1 : 0) + (shop.UndoesParts ? 2 : 0);
             if (undo != _shownUndo)
@@ -213,16 +229,12 @@ namespace HollowCrown.View
                 Undo.text = ShopText.Undo(shop);
                 Undo.style.visibility = undo == 0 ? Visibility.Hidden : Visibility.Visible;
             }
-            for (int i = 0; i < _cards.Length; i++) Write(_cards[i], in shop[i]);
             if (hud.Advice.Version != _shownAdvice)
             {
                 _shownAdvice = hud.Advice.Version;
-                for (int i = 0; i < _cards.Length; i++)
-                {
-                    int at = ShopText.PlaceInBuild(hud, shop[i].Definition);
-                    _cards[i].Place.text = at < 0 ? "" : (at + 1).ToString(CultureInfo.InvariantCulture);
-                }
+                for (int i = 0; i < _cards.Length; i++) Mark(_cards[i], hud, shop[i].Definition);
             }
+            for (int i = 0; i < _cards.Length; i++) Write(_cards[i], in shop[i]);
             Advice.Apply(hud);
             Spells.Apply(hud);
             for (int s = 0; s < _held.Length; s++)
@@ -230,10 +242,23 @@ namespace HollowCrown.View
                 RegaliaDefinition? piece = hud.Regalia(s);
                 if (ReferenceEquals(piece, _shownHeld[s])) continue;
                 _shownHeld[s] = piece;
+                _held[s].style.backgroundColor = piece == null ? OwnHudView.Slot : Yours;
+                if (s != _handedIn) OwnHudView.Border(_held[s], piece == null ? OwnHudView.Trim : OwnHudView.Gold);
                 _heldPictures[s].Picture = piece == null ? null : Picture.Of(piece.Id);
                 _held[s].text = piece == null ? ""
                     : string.Format(CultureInfo.InvariantCulture, "{0}\nsells for {1}", HudText.Name(piece.Id), shop.SellPrice(s));
             }
+        }
+
+        /// <summary>What the piece is to the player: its own, the next, one to buy now, or a number.</summary>
+        private static void Mark(ShopCard card, OwnHud hud, RegaliaDefinition piece)
+        {
+            card.Place.text = ShopText.Badge(hud, piece);
+            bool now = piece.Index == hud.Advice.Next, goal = hud.Advice.Goal >= 0 && hud.Advice.Build[hud.Advice.Goal] == piece;
+            card.Rank = now || goal ? CardRank.Next : ShopText.Held(hud, piece) > 0 ? CardRank.Yours : CardRank.Any;
+            card.Root.style.backgroundColor = card.Rank == CardRank.Next ? NextUp : card.Rank == CardRank.Yours ? Yours : OwnHudView.Slot;
+            card.Place.style.color = card.Rank == CardRank.Yours ? OwnHudView.Gold : Begins;
+            card.ShownState = -1;
         }
 
         private static void Write(ShopCard card, in ShopOffer offer)
@@ -249,9 +274,10 @@ namespace HollowCrown.View
             int state = (offer.CanBuy ? 1 : 0) | (offer.Affordable ? 2 : 0) | (had ? 4 : 0) | (offer.PartsPrice > 0 ? 8 : 0);
             if (state == card.ShownState) return;
             card.ShownState = state;
-            OwnHudView.Border(card.Root, offer.CanBuy ? OwnHudView.Gold : offer.Sells ? Begins : OwnHudView.Trim);
+            OwnHudView.Border(card.Root, card.Rank == CardRank.Next ? Begins : card.Rank == CardRank.Yours ? OwnHudView.Gold : offer.CanBuy ? Buys : offer.Sells ? BeginsEdge : OwnHudView.Trim);
             card.Price.style.color = offer.Affordable ? OwnHudView.Gold : offer.Sells ? Begins : TooDear;
-            card.Root.style.opacity = had ? 1f : 0.45f;
+            card.Root.style.opacity = had || card.Rank != CardRank.Any ? 1f : 0.45f;
+            card.Price.style.display = !had && card.Rank == CardRank.Yours && offer.Definition.Kind != RegaliaKind.Part ? DisplayStyle.None : DisplayStyle.Flex; // one of each: it is paid
         }
 
         private static ShopCard NewCard(RegaliaDefinition piece)
@@ -261,7 +287,7 @@ namespace HollowCrown.View
             card.Root.style.width = CardWidth;
             card.Root.style.height = CardHeight;
             card.Root.style.marginRight = Gap;
-            card.Root.style.marginBottom = 4;
+            card.Root.style.marginBottom = 3;
             card.Picture.Picture = Picture.Of(piece.Id);
             card.Picture.style.position = Position.Absolute;
             card.Picture.style.left = card.Picture.style.top = 1;
@@ -271,7 +297,9 @@ namespace HollowCrown.View
             Place(card.Name, 13, CardPicture + 5f, 2f);
             Place(card.Price, 14, CardPicture + 5f, 21f);
             card.Price.style.unityFontStyleAndWeight = FontStyle.Bold;
-            Place(card.Place, 14, CardWidth - 22f, 21f);
+            Place(card.Place, 13, 0f, 21f);
+            card.Place.style.left = StyleKeyword.Auto;
+            card.Place.style.right = 6;
             card.Place.style.color = Begins;
             card.Place.style.unityFontStyleAndWeight = FontStyle.Bold;
             card.Root.Add(card.Name);

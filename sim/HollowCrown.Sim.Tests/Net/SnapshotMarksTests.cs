@@ -425,6 +425,26 @@ public class SnapshotMarksTests
         }
     }
 
+    [Test]
+    public void Whoever_is_nearly_down_and_healed_by_what_it_holds_is_seen_to_be()
+    {
+        Stand("claimant.ysolt");
+        typeof(global::HollowCrown.Sim.Items.Inventory).GetMethod("Rally", Any)!.Invoke(_me.Regalia, new object[] { 0.25f, _world.Tick });
+        MarkView rally = Only(MarkKind.Rally, _me);
+        Assert.That((rally.Of, rally.Until), Is.EqualTo((120, (uint)_world.Tick + 120)));
+        var scene = new MarksScene();
+        scene.Update(Sent(TeamId.Team2), _world.Tick + 30);
+        Assert.That((scene[0].Picture, scene[0].Share, scene[0].Colour), Is.EqualTo(("regalia.last_ember", 0.75f, 0xF0923C)));
+        Step(119);
+        Only(MarkKind.Rally, _me);
+        Step(1);
+        Assert.That(Marks(Sent(TeamId.Team2)), Is.Empty);
+
+        Stand("claimant.odo");
+        typeof(global::HollowCrown.Sim.Items.Inventory).GetMethod("Rally", Any)!.Invoke(_me.Regalia, new object[] { 0.25f, _world.Tick });
+        Assert.That(Marks(Sent(TeamId.Team1)).Count(m => m.Kind == MarkKind.Rally), Is.EqualTo(1), "one mark for the two of them");
+    }
+
     /// <summary>What Fitch has in his tubes, how Florian dances, what Capel bears, how long the coat holds and the bird sulks; each one's bot reads its own.</summary>
     [Test]
     public void Shots_steps_burdens_a_coat_and_a_sulking_bird_are_told()
@@ -666,7 +686,7 @@ public class SnapshotMarksTests
         }
     }
 
-    private const int Last = (int)MarkKind.Coat;
+    private const int Last = (int)MarkKind.Rally;
 
     private static bool Forged(int kind, uint amount, uint of, uint left, int count = 1)
     {
@@ -715,7 +735,7 @@ public class SnapshotMarksTests
         foreach (MarkKind kind in kinds)
         {
             Assert.That(Picture.Of(MarksScene.PictureOf(kind)), Is.Not.Null, kind.ToString());
-            Assert.That(EffectLooks.ColourOf(MarksScene.PictureOf(kind)), Is.Not.EqualTo(EffectLooks.NoColour), kind.ToString());
+            Assert.That(MarksScene.ColourOf(kind), Is.Not.EqualTo(EffectLooks.NoColour), kind.ToString());
         }
         var empty = new MarksScene();
         empty.Update(null, 0);

@@ -38,8 +38,9 @@ namespace HollowCrown.Net
         /// 33: three more ability slots, for what two keys in turn cast.
         /// 34: Claimants of several bodies: which of them an order is for.
         /// 37: Claimants strike and cast on the way, and a client foresees it.
+        /// 39: what heals one who is nearly down: when an own Claimant's may again, and the mark on whoever it heals.
         /// </summary>
-        public const uint Version = 38;
+        public const uint Version = 39;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

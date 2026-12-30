@@ -183,6 +183,7 @@ public class SnapshotTests
             for (int r = 0; r < HollowCrown.Sim.Items.Inventory.Slots; r++)
                 Assert.That(p.Regalia[r], Is.EqualTo(u.Regalia[r] == null ? 0 : u.Regalia[r]!.Index + 1));
             Assert.That((p.Undoes, p.UndoesSale), Is.EqualTo((u.Regalia.Trades?.Last is { } last ? last.Index + 1 : 0, u.Regalia.Trades?.WasSale ?? false)));
+            Assert.That(p.RallyTicks, Is.EqualTo(Math.Max(0, u.Regalia.RallyReadyAt - world.Tick)));
             Assert.That(p.DraughtTicks, Is.EqualTo(u.Regalia.DraughtTicks(world.Tick)));
             Assert.That(p.Order, Is.EqualTo(u.Order.Type));
             Assert.That(p.OrderSlot, Is.EqualTo(u.Order.Type == OrderType.Cast ? u.Order.Slot : 0));
@@ -504,6 +505,8 @@ public class SnapshotTests
         Assert.That(Rewritten(s, w => w.SwapFirstTwo = true), Is.False, "units out of order");
         Assert.That(Rewritten(s, w => w.Archetype = Wire.ArchetypeCount), Is.False, "unknown archetype");
         Assert.That(Rewritten(s, w => w.Regalia = Wire.RegaliaCount + 1), Is.False, "unknown Regalia");
+        Assert.That(Rewritten(s, w => w.Rally = 75 * 30, out Snapshot healed) && healed.Private(0).RallyTicks == 2250 && !healed.ContentEquals(s), Is.True, "healed this tick");
+        Assert.That(Rewritten(s, w => w.Rally = 75 * 30 + 1), Is.False, "longer than it ever rests");
         Assert.That(Rewritten(s, w => w.Spell = Wire.SpellCount, out Snapshot taught) && taught.Private(0).Spells[1] == Wire.SpellCount, Is.True, "the last spell there is");
         Assert.That(Rewritten(s, w => w.Spell = 1, out Snapshot untaught) && !untaught.ContentEquals(taught), Is.True, "another spell is another snapshot");
         Assert.That(Rewritten(s, w => w.Spell = Wire.SpellCount + 1), Is.False, "a spell that does not exist");
@@ -563,6 +566,7 @@ public class SnapshotTests
     {
         public int PrivateView = -1, Archetype = -1, Regalia = -1, Lane = -1, Spell = -1, Calling = -1;
         public int Speed = -1, Dim = -1, OtherStat = -1;
+        public uint Rally;
         public int? LastStat;
         public uint? LanternRadius;
         public (ActKind Act, int Slot, uint Age, uint Windup)? Act;
@@ -658,6 +662,7 @@ public class SnapshotTests
                 w.WriteVarUInt((uint)(i == 0 && r == 0 && l.Regalia >= 0 ? l.Regalia : p.Regalia[r]) << 1); // none of them has grown
             w.WriteVarUInt((uint)p.Undoes << 1 | (p.UndoesSale ? 1u : 0u));
             w.WriteBool(false); // nor is anyone under a draught
+            w.WriteVarUInt(i == 0 ? l.Rally : 0u);
             w.WriteRanged((int)p.Order, 0, (int)Snapshot.LastOrder);
             if (p.Order == OrderType.Cast) w.WriteRanged(p.OrderSlot, 0, CommandCodec.MaxCastSlot);
             w.WriteBool(!p.OrderTarget.IsNone);

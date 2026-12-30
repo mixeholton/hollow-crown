@@ -71,7 +71,8 @@ namespace HollowCrown.Sim.Items
             Boots(held, into);
             Guard(held, into);
             int seat = muster.SeatOf(me);
-            if (seat >= 0 && muster.Deaths(seat) >= FallsOften && muster.Deaths(seat) > muster.Kills(seat) + muster.Assists(seat)) Sooner(into);
+            bool falls = seat >= 0 && muster.Deaths(seat) >= FallsOften && muster.Deaths(seat) > muster.Kills(seat) + muster.Assists(seat);
+            if (!Save(held, harm, falls, into) && falls) Sooner(into);
             Pierce(held, harm, in own, level, into);
         }
 
@@ -192,16 +193,38 @@ namespace HollowCrown.Sim.Items
             into.Because(at, share < Most ? AdviceReason.Suits : armor ? AdviceReason.Physical : AdviceReason.Magic);
         }
 
+        /// <summary>
+        /// Whoever keeps falling and builds little guard (one piece at most) gets the piece that heals who is nearly down, in
+        /// the place of the last of its own, and next: false for those with guard enough. Held or not, one that has it keeps it.
+        /// </summary>
+        private bool Save(ReadOnlySpan<RegaliaDefinition?> held, StatId harm, bool falls, BuildAdvice into)
+        {
+            RegaliaDefinition? saves = harm == StatId.AttackDamage ? _catalogue.Answers.SavesBlade : _catalogue.Answers.SavesCandle;
+            if (saves == null || (!falls && !Holds(held, saves))) return false;
+            int guards = 0, last = -1;
+            for (int i = 0; i < into.Count; i++)
+            {
+                if (into[i].Kind == RegaliaKind.Guard) guards++;
+                else if (into[i].Kind != RegaliaKind.Draught && into[i].Kind != RegaliaKind.Hunt && Gives(into[i], harm) && !Holds(held, into[i])) last = i;
+            }
+            if (guards > 1 || last < 0) return false;
+            into.Set(last, saves);
+            into.Because(last, AdviceReason.Falls);
+            into.Forward(last, Math.Min(last, AfterFalls));
+            return true;
+        }
+
+        private const int AfterFalls = 2;
+
         /// <summary>The first piece of guard comes right after the first two: its boots, and one of its own or of the hunt.</summary>
         private static void Sooner(BuildAdvice into)
         {
-            const int After = 2;
             for (int i = 0; i < into.Count; i++)
             {
                 if (into[i].Kind != RegaliaKind.Guard) continue;
-                if (i <= After) return;
+                if (i <= AfterFalls) return;
                 into.Because(i, AdviceReason.Falls);
-                into.Forward(i, After);
+                into.Forward(i, AfterFalls);
                 return;
             }
         }
@@ -216,7 +239,7 @@ namespace HollowCrown.Sim.Items
                 if (into[i].Kind == RegaliaKind.Draught || !Gives(into[i], harm)) continue;
                 count++;
                 if (first < 0) first = i;
-                else if (!Holds(held, into[i])) last = i;
+                else if (!Holds(held, into[i]) && into.Reason(i) != AdviceReason.Falls) last = i;
             }
             if (count < 3 || last < 0) return;
             float swift = harm != StatId.AttackDamage ? 0f : own.Claimant.Strengths[0] == ClaimantStrength.Marksman ? 1f : 0.5f;

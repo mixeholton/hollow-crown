@@ -59,7 +59,7 @@ namespace HollowCrown.View
             Plain(title, 20, OwnHudView.Gold, bold: true);
             Window.Add(title);
             var goal = new VisualElement();
-            goal.style.height = 92;
+            goal.style.height = 116;
             goal.style.marginTop = 6;
             Window.Add(goal);
             OwnHudView.Box(Goal, OwnHudView.Slot, OwnHudView.Gold);
@@ -73,6 +73,16 @@ namespace HollowCrown.View
             OwnHudView.Box(Step, OwnHudView.Slot, OwnHudView.Trim);
             Step.style.paddingLeft = 8;
             Step.style.paddingTop = Step.style.paddingBottom = 2;
+            Progress = OwnHudView.Box(new VisualElement(), OwnHudView.Slot, OwnHudView.Trim);
+            Progress.style.position = Position.Absolute;
+            Progress.style.top = 94;
+            Progress.style.width = Inner;
+            Progress.style.height = 20;
+            ProgressGold = OwnHudView.Fill(Progress, new Color(0.62f, 0.44f, 0.18f));
+            ProgressParts = OwnHudView.Fill(Progress, new Color(0.36f, 0.27f, 0.11f));
+            ProgressText = OwnHudView.Over(Progress);
+            ProgressText.style.fontSize = 13;
+            goal.Add(Progress);
 
             var row = new VisualElement();
             row.style.flexDirection = FlexDirection.Row;
@@ -115,6 +125,11 @@ namespace HollowCrown.View
         public Label Why { get; } = new Label();
         /// <summary>What to do now: a click on it buys what it names.</summary>
         public Label Step { get; } = new Label();
+        /// <summary>How much of the piece is paid: in parts, and with the purse.</summary>
+        public VisualElement Progress { get; }
+        public VisualElement ProgressParts { get; }
+        public VisualElement ProgressGold { get; }
+        public Label ProgressText { get; }
         public PictureElement Planned(int place) => _planned[place];
         public Label Mark(int place) => _marks[place];
         /// <summary>About the piece pointed at: its name, what it gives, and the rest there is to say.</summary>
@@ -182,6 +197,11 @@ namespace HollowCrown.View
             Step.text = AdviceText.Step(hud);
             OwnHudView.Border(Step, _next >= 0 ? OwnHudView.Gold : OwnHudView.Trim);
             Step.style.color = _next >= 0 ? OwnHudView.Gold : Quiet;
+            NextPiece next = hud.Next;
+            Progress.style.visibility = next.Definition == null ? Visibility.Hidden : Visibility.Visible;
+            OwnHudView.Scale(ProgressParts, next.PartsShare);
+            OwnHudView.Scale(ProgressGold, next.Share);
+            ProgressText.text = next.Definition == null ? "" : next.IsReady ? "You can pay all of it" : string.Format(CultureInfo.InvariantCulture, "{0} of {1}: {2} more", next.InParts + next.InGold, next.Cost, next.Left);
             for (int i = 0; i < _planned.Length; i++)
             {
                 RegaliaDefinition? piece = i < advice.Build.Count ? advice.Build[i] : null;
@@ -189,6 +209,7 @@ namespace HollowCrown.View
                 _plannedPiece[i] = piece == null ? -1 : piece.Index;
                 _planned[i].Picture = piece == null ? null : Picture.Of(piece.Id);
                 _planned[i].style.opacity = held || i == advice.Goal ? 1f : 0.55f;
+                _planned[i].style.backgroundColor = held ? ShopView.Yours : i == advice.Goal ? ShopView.NextUp : OwnHudView.Slot;
                 OwnHudView.Border(_planned[i], held ? OwnHudView.Gold : i == advice.Goal ? CandleLight : OwnHudView.Trim);
                 _marks[i].text = held ? "yours" : i == advice.Goal ? "next" : "";
             }

@@ -181,6 +181,8 @@ namespace HollowCrown.Net
         public bool UndoesSale;
         /// <summary>The draught it is under as catalogue index + 1, 0 for none, and the ticks it still works.</summary>
         public int Draught, DraughtTicks;
+        /// <summary>Ticks until what it holds may heal it again when it is nearly down (<see cref="Healing"/>).</summary>
+        public int RallyTicks;
         /// <summary>The order it is carrying out: what its player last told it, until done. The point quantised.</summary>
         public OrderType Order;
         public int OrderSlot;
@@ -414,6 +416,7 @@ namespace HollowCrown.Net
                     p.UndoesSale = u.Regalia.Trades?.WasSale ?? false;
                     p.DraughtTicks = (int)u.Regalia.DraughtTicks(tick);
                     p.Draught = p.DraughtTicks == 0 ? 0 : u.Regalia.Draught!.Index + 1;
+                    p.RallyTicks = (int)Math.Max(0, u.Regalia.RallyReadyAt - tick);
                     p.Order = u.Order.Type;
                     p.OrderSlot = u.Order.Slot; // 0 for any order but a cast
                     p.OrderTarget = u.OrderAsTold.Target;
@@ -1171,6 +1174,7 @@ namespace HollowCrown.Net
             WriteChosen(w, p);
             WriteRegalia(w, p);
             WriteDraught(w, p);
+            w.WriteVarUInt((uint)p.RallyTicks);
             WriteOrder(w, p);
             w.WriteVarUInt((uint)(p.HitTicksAgo + 1));
             WriteMotion(w, p);
@@ -1266,6 +1270,8 @@ namespace HollowCrown.Net
                 && p.DraughtTicks >= 1 && p.DraughtTicks <= content.Lasts(p.Draught);
         }
 
+        private static bool ReadRally(BitReader r, ClaimantPrivate p) => ReadInt(r, out p.RallyTicks) && p.RallyTicks <= Healing.RallyEveryTicks;
+
         private static bool ReadPrivate(BitReader r, WireContent content, ClaimantPrivate p)
         {
             if (!ReadInt(r, out p.Gold) || !ReadInt(r, out p.Experience) || !ReadInt(r, out p.SkillPoints) ||
@@ -1275,7 +1281,7 @@ namespace HollowCrown.Net
                 p.Ranks[a] = r.ReadRanged(0, MaxRank);
                 if (!ReadInt(r, out p.CooldownTicks[a])) return false;
             }
-            if (!ReadChosen(r, content, p) || !ReadRegalia(r, content, p) || !ReadDraught(r, content, p)) return false;
+            if (!ReadChosen(r, content, p) || !ReadRegalia(r, content, p) || !ReadDraught(r, content, p) || !ReadRally(r, p)) return false;
             if (!ReadOrder(r, p) || !ReadHit(r, out p.HitTicksAgo) || !ReadMotion(r, p)) return false;
             p.AimedAtBy = ReadOptionalId(r);
             return OwnStats.Read(r, p.Stats);

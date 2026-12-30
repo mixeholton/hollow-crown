@@ -237,13 +237,126 @@ public class OwnShopTests
     public void How_a_piece_grows(string id, int grown, string text) =>
         Assert.That(HudText.Growth(Rich.Regalia.Get("regalia." + id), grown), Is.EqualTo(text));
 
+    [TestCase("travellers_cloak", "after 6 s in which nobody strikes you, 2% of your max health comes back each second")]
+    [TestCase("last_ember", "below 30% health 30% of your max health comes back over 4 s, once in 75 s whatever you hold")]
+    public void What_heals_says_when_and_how_much(string id, string text) =>
+        Assert.That(HudText.Stats(Rich.Regalia.Get("regalia." + id)).Split('\n')[^1], Is.EqualTo(text));
+
+    /// <summary>The owner's note of 2026-12-29: better visible in the shop what is yours and what is next.</summary>
+    [Test]
+    public void The_shelf_says_what_is_yours_what_is_next_and_what_to_buy_for_it()
+    {
+        var rig = new Rig();
+        rig.Step();
+        string Badge(string id) => ShopText.Badge(rig.Hud, Rich.Regalia.Get("regalia." + id));
+        void Purse(int gold)
+        {
+            typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(rig.Me, gold);
+            rig.Show();
+        }
+        BuildAdvice build = rig.Hud.Advice.Build;
+        RegaliaDefinition goal = build[0], part = goal.Components[0];
+        Purse(0);
+        Assert.That((ShopText.Badge(rig.Hud, goal), ShopText.Badge(rig.Hud, build[1]), Badge("travellers_cloak"), rig.Hud.Advice.Next), Is.EqualTo(("next", "2", "", -1)), "nothing to be had yet");
+        Purse(part.Cost);
+        Assert.That((ShopText.Badge(rig.Hud, goal), ShopText.Badge(rig.Hud, part), rig.Hud.Advice.Next), Is.EqualTo(("next", "buy now", part.Index)));
+        Assert.That(rig.Buy(part.Id), Is.True);
+        rig.Show();
+        Assert.That((ShopText.Badge(rig.Hud, part), ShopText.Held(rig.Hud, part), ShopText.Held(rig.Hud, goal)), Is.EqualTo(("yours", 1, 0)));
+        Purse(goal.Cost);
+        Assert.That(ShopText.Badge(rig.Hud, goal), Is.EqualTo("next"), "the whole of it is the next, bought or begun");
+        Assert.That(rig.Buy(goal.Id), Is.True);
+        rig.Show();
+        Assert.That(ShopText.Badge(rig.Hud, goal), Is.EqualTo("yours"));
+
+        // A piece made of two of a kind: the second is said to be one.
+        RegaliaDefinition? twice = null;
+        for (int round = 0; round < 12 && twice == null; round++)
+        {
+            goal = build[rig.Hud.Advice.Goal];
+            Purse(450);
+            int next = rig.Hud.Advice.Next;
+            if (next < 0) break;
+            RegaliaDefinition piece = Rich.Regalia[next];
+            int held = ShopText.Held(rig.Hud, piece);
+            Assert.That(ShopText.Badge(rig.Hud, piece), Is.EqualTo(piece == goal ? "next" : held == 0 ? "buy now" : held == 1 ? "buy 2nd" : "buy 3rd"));
+            Assert.That(rig.Buy(piece.Id), Is.True);
+            rig.Show();
+            if (held > 0) Assert.That(ShopText.Badge(rig.Hud, twice = piece), Does.Match("^(yours: [23]|buy 3rd)$"));
+        }
+        Assert.That(twice, Is.Not.Null);
+    }
+
+    [Test]
+    public void How_far_the_next_piece_is_counts_its_parts_and_the_purse()
+    {
+        var rig = new Rig();
+        rig.Step();
+        void Purse(int gold)
+        {
+            typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(rig.Me, gold);
+            rig.Show();
+        }
+        RegaliaDefinition goal = rig.Hud.Advice.Build[0], part = goal.Components[0];
+        Purse(100);
+        NextPiece next = rig.Hud.Next;
+        Assert.That((next.Definition, next.Cost, next.InParts, next.InGold, next.Left, next.IsReady), Is.EqualTo((goal, goal.Cost, 0, 100, goal.Cost - 100, false)));
+        Assert.That(next.Words(), Is.EqualTo($"It costs {goal.Cost} gold, 100 is in your purse: {goal.Cost - 100} more."));
+        Purse(part.Cost + 50);
+        Assert.That(rig.Buy(part.Id), Is.True);
+        rig.Show();
+        next = rig.Hud.Next;
+        Assert.That((next.InParts, next.InGold, next.Left), Is.EqualTo((part.Cost, 50, goal.Cost - part.Cost - 50)));
+        Assert.That((next.PartsShare, next.Share), Is.EqualTo((part.Cost / (float)goal.Cost, (part.Cost + 50) / (float)goal.Cost)));
+        Assert.That(next.Words(), Is.EqualTo($"{part.Cost} of its {goal.Cost} gold is paid in what you hold, 50 is in your purse: {next.Left} more."));
+        Purse(goal.Cost - part.Cost - 1);
+        Assert.That((rig.Hud.Next.IsReady, rig.Hud.Next.Left), Is.EqualTo((false, 1)));
+        Purse(goal.Cost * 3);
+        next = rig.Hud.Next;
+        Assert.That((next.IsReady, next.Left, next.Share, next.InGold), Is.EqualTo((true, 0, 1f, goal.Cost - part.Cost)), "no more than it takes");
+        Assert.That(next.Words(), Does.EndWith("and the rest is in your purse: go and buy it."));
+
+        Assert.That(rig.Hud.Update(new Snapshot(), rig.Me.Id), Is.False);
+        Assert.That((rig.Hud.Next.Definition, rig.Hud.Next.Share, rig.Hud.Next.IsReady, rig.Hud.Next.Words()), Is.EqualTo(((RegaliaDefinition?)null, 0f, false, "")));
+    }
+
+    [Test]
+    public void What_no_gold_buys_yet_is_nothing_to_save_up_for()
+    {
+        var rig = new Rig();
+        rig.Step();
+        BuildAdvice build = rig.Hud.Advice.Build;
+        string[] own = build.Take(Inventory.Slots).Select(p => p.Id).ToArray();
+        foreach (string id in own)
+        {
+            typeof(Unit).GetProperty(nameof(Unit.Gold))!.SetValue(rig.Me, 5000);
+            Assert.That(rig.Buy(id), Is.True, id);
+        }
+        rig.Show();
+        Assert.That((build[rig.Hud.Advice.Goal].Kind, rig.Hud.Shop[build[rig.Hud.Advice.Goal].Index].Refusal), Is.EqualTo((RegaliaKind.Draught, ShopRefusal.LevelTooLow)));
+        Assert.That(rig.Hud.Next.Definition, Is.Null);
+    }
+
+    [Test]
+    public void The_seconds_until_a_piece_heals_again_are_told()
+    {
+        var rig = new Rig();
+        rig.Step();
+        Assert.That(rig.Hud.RallySeconds, Is.Zero);
+        typeof(Inventory).GetMethod("Rally", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(rig.Me.Regalia, new object[] { 0.3f, rig.World.Tick });
+        rig.Step(30);
+        Assert.That(rig.Hud.RallySeconds, Is.EqualTo(74f).Within(0.01f));
+        rig.Hud.Update(new Snapshot(), rig.Me.Id);
+        Assert.That(rig.Hud.RallySeconds, Is.Zero);
+    }
+
     [Test]
     public void The_shop_says_what_a_piece_is_made_of_goes_into_whom_it_suits_and_why_not()
     {
         var rig = new Rig();
         rig.Step(100 * 30);
         string About(string id, int slot = -1) => ShopText.About(rig.Hud, Rich.Regalia.Get("regalia." + id), slot);
-        Assert.That(About("mended_band"), Is.EqualTo("Goes into Dungeon Plate, Royal Shroud, Hollow Heart and Abbey Chalice."));
+        Assert.That(About("mended_band"), Is.EqualTo("Goes into Dungeon Plate, Royal Shroud, Hollow Heart, Abbey Chalice and Traveller's Cloak."));
         Assert.That(About("kingsbane"), Is.EqualTo("Goes into Regicide."));
         RegaliaDefinition second = rig.Hud.Advice.Build[1];
         Assert.That(ShopText.About(rig.Hud, second), Does.EndWith("Best for you, 2nd to buy. " + AdviceText.Why(rig.Hud, 1)));

@@ -43,7 +43,7 @@ namespace HollowCrown.Client
         };
         private static readonly string[] Small = { "of", "the", "and", "a", "to", "in", "on" };
         /// <summary>Whoever something in a name belongs to, as the ids write it.</summary>
-        private static readonly string[] Owners = { "kings", "queens", "gaolers", "headsmans", "riders", "servants", "potters" };
+        private static readonly string[] Owners = { "kings", "queens", "gaolers", "headsmans", "riders", "servants", "potters", "travellers", "surgeons" };
 
         /// <summary>A Claimant's name without the title: "Brakka, the Royal Mason" is "Brakka".</summary>
         public static string ShortName(string name)
@@ -91,7 +91,11 @@ namespace HollowCrown.Client
             for (int i = 0; i < regalia.FlatStats.Length; i++) Line(regalia.FlatValues[i], "", regalia.FlatStats[i]);
             for (int i = 0; i < regalia.PercentStats.Length; i++) Line(regalia.PercentValues[i] * 100f, "%", regalia.PercentStats[i]);
             if (regalia.MonsterBounty > 0f) text.Append("\nmonsters are worth ").Append(Number(regalia.MonsterBounty * 100f, "0.#")).Append("% more gold and experience to you");
+            if (regalia.Rests > 0f) Say($"after {Healing.RestsAfterSeconds:0} s in which nobody strikes you, {Number(regalia.Rests * 100f, "0.#")}% of your max health comes back each second");
+            if (regalia.Rallies > 0f) Say($"below {Healing.RalliesBelow * 100f:0}% health {Number(regalia.Rallies * 100f, "0.#")}% of your max health comes back over {Healing.RallySeconds:0} s, once in {Healing.RallyEverySeconds:0} s whatever you hold");
             return text.ToString();
+
+            void Say(string line) => text.Append(text.Length > 0 ? "\n" : "").Append(line);
 
             void Line(float value, string unit, StatId stat)
             {

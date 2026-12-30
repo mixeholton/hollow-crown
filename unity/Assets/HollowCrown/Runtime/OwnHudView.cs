@@ -126,12 +126,13 @@ namespace HollowCrown.View
             middle.Add(resource);
 
             var right = new VisualElement();
-            right.style.width = 200; // three pieces a row, with a little to spare for rounding to whole pixels
+            right.style.width = 192 + 6 + NextView.Width; // three pieces a row, with a little to spare for rounding to whole pixels
             right.style.marginLeft = 14;
             Panel.Add(right);
             var grid = new VisualElement();
             grid.style.flexDirection = FlexDirection.Row;
             grid.style.flexWrap = Wrap.Wrap;
+            grid.style.width = 196;
             right.Add(grid);
             for (int i = 0; i < _regalia.Length; i++)
             {
@@ -149,6 +150,7 @@ namespace HollowCrown.View
             GoldText.style.unityFontStyleAndWeight = FontStyle.Bold;
             right.Add(GoldText);
             Draught = new DraughtView(right);
+            Next = new NextView(right);
             Hint = new HintView(Panel);
 
             Screen.style.display = DisplayStyle.None;
@@ -177,6 +179,8 @@ namespace HollowCrown.View
         public Label ResourceText { get; }
         public Label GoldText { get; }
         public DraughtView Draught { get; }
+        /// <summary>Beside the pieces held: the one to buy next, and how far the purse is from it.</summary>
+        public NextView Next { get; }
         /// <summary>The button of this key; from <see cref="AbilitySlots.FirstPair"/> on, of what two keys make.</summary>
         public AbilityButton Ability(int slot) => _abilities[slot];
         /// <summary>Under the abilities, for whoever has them: what two keys make.</summary>
@@ -252,6 +256,12 @@ namespace HollowCrown.View
                     if (!Hint.Says(draught, 0)) Hint.Say(draught, 0, HudText.Name(draught.Id), HudText.Stats(draught), Draught.Icon);
                     return;
                 }
+                if (hud.Next.Definition is RegaliaDefinition next && Next.Root.worldBound.Contains(at))
+                {
+                    int version = hud.Next.InParts * 31 + hud.Next.InGold;
+                    if (!Hint.Says(Next, version)) Hint.Say(Next, version, "Next: " + HudText.Name(next.Id), HudText.Stats(next) + "\n\n" + hud.Next.Words(), Next.Root);
+                    return;
+                }
                 if (Stats.Root.worldBound.Contains(at))
                 {
                     if (!Hint.Says(Stats, hud.StatsVersion)) Hint.Say(Stats, hud.StatsVersion, "Your stats", StatsText.Meaning(hud.Stats), Stats.Root);
@@ -283,6 +293,7 @@ namespace HollowCrown.View
             Stats.Apply(hud);
             Bars(hud);
             Draught.Apply(hud);
+            Next.Apply(hud.Next);
             ShowChannel(hud);
             Why.Apply(hud.Why);
             if (hud.Why.Count != _whys && hud.Why.Slot >= 0) _abilities[hud.Why.Slot].Shake(now);
@@ -292,8 +303,13 @@ namespace HollowCrown.View
             for (int i = 0; i < _regalia.Length; i++)
             {
                 RegaliaDefinition? piece = hud.Regalia(i);
-                int grown = piece == null || piece.Grows == GrowsWith.Nothing ? -1 : hud.Grown(i);
-                if (grown != _shownGrown[i]) _grown[i].text = (_shownGrown[i] = grown) < 0 ? "" : Number(grown);
+                int resting = piece is { Rallies: > 0f } ? Mathf.CeilToInt(hud.RallySeconds) : 0; // healed not long ago: seconds until it may again
+                int grown = resting > 0 ? ~resting - 1 : piece == null || piece.Grows == GrowsWith.Nothing ? -1 : hud.Grown(i);
+                if (grown != _shownGrown[i])
+                {
+                    if (grown < -1 != _shownGrown[i] < -1) _regalia[i].style.opacity = grown < -1 ? 0.55f : 1f;
+                    _grown[i].text = (_shownGrown[i] = grown) == -1 ? "" : Number(resting > 0 ? resting : grown);
+                }
                 if (ReferenceEquals(piece, _shownRegalia[i])) continue;
                 _shownRegalia[i] = piece;
                 _regalia[i].Picture = piece == null ? null : Picture.Of(piece.Id);

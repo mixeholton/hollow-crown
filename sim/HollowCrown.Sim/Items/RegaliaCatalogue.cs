@@ -140,6 +140,11 @@ namespace HollowCrown.Sim.Items
                 ReadDevice(e, d);
                 d.MonsterBounty = e.OptionalFloat("monsterBounty", 0f);
                 if (d.MonsterBounty < 0f || (d.MonsterBounty > 0f && d.Kind != RegaliaKind.Hunt)) e.Error("monsterBounty is a share, and only for a piece of the hunt");
+                d.Rests = e.OptionalFloat("rests", 0f);
+                d.Rallies = e.OptionalFloat("rallies", 0f);
+                if (!(d.Rests >= 0f && d.Rests <= 0.1f)) e.Error("rests is a share of max health a second, up to 0.1");
+                if (!(d.Rallies >= 0f && d.Rallies <= 0.5f)) e.Error("rallies is a share of max health, up to 0.5");
+                if (d.Rests + d.Rallies > 0f && (d.Kind == RegaliaKind.Draught || d.Kind == RegaliaKind.Device)) e.Error("only what is held in a slot rests or rallies");
                 e.ReportUnknownProperties();
 
                 if (d.Id.Length == 0) continue;
@@ -255,12 +260,20 @@ namespace HollowCrown.Sim.Items
                 else if (Array.IndexOf(piece.FlatStats, gives) < 0 || (piece.Kind == RegaliaKind.Boots) != boots) block.Error($"{name}: '{id}' is no answer of that kind");
                 return piece;
             }
+            RegaliaDefinition? Saves(string name, StatId gives)
+            {
+                RegaliaDefinition? piece = Piece(name, gives, false);
+                if (piece != null && !(piece.Rallies > 0f)) block.Error($"{name}: '{piece.Id}' saves nobody");
+                return piece;
+            }
             answers.Armor = Piece("armor", StatId.Armor, false);
             answers.Resist = Piece("resist", StatId.Resist, false);
             answers.ArmorBoots = Piece("armorBoots", StatId.Armor, true);
             answers.ResistBoots = Piece("resistBoots", StatId.Resist, true);
             answers.ArmorPierce = Piece("armorPierce", StatId.ArmorPierce, false);
             answers.ResistPierce = Piece("resistPierce", StatId.ResistPierce, false);
+            answers.SavesBlade = Saves("savesBlade", StatId.AttackDamage);
+            answers.SavesCandle = Saves("savesCandle", StatId.AbilityPower);
             block.ReportUnknownProperties();
             return answers;
         }

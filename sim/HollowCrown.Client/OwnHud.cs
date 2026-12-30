@@ -192,12 +192,16 @@ namespace HollowCrown.Client
         public ReadOnlySpan<RegaliaDefinition?> Held => _regalia;
         /// <summary>What is best to buy in this match.</summary>
         public OwnAdvice Advice { get; }
+        /// <summary>How far it is with the piece it works towards.</summary>
+        public NextPiece Next { get; private set; }
         /// <summary>How often it has fallen.</summary>
         public int Deaths { get; private set; }
         /// <summary>The draught it is under; null for none.</summary>
         public RegaliaDefinition? Draught { get; private set; }
         /// <summary>How long that still works.</summary>
         public float DraughtSeconds { get; private set; }
+        /// <summary>Seconds until what it holds may heal it again when it is nearly down.</summary>
+        public float RallySeconds { get; private set; }
         /// <summary>Florian's, while there is music.</summary>
         public bool HasMusic { get; private set; }
         public OwnShop Shop { get; }
@@ -224,6 +228,7 @@ namespace HollowCrown.Client
                 Show(snapshot, in v, p, afresh);
                 Heat(snapshot.Tick);
                 Advice.Update(snapshot, Claimant, p.Calling, claimant, Level, _regalia, Gold, p.DraughtTicks);
+                Next = NextPiece.Of(Advice, Shop, Gold);
                 int seat = Advice.Muster.SeatOf(claimant);
                 Deaths = seat < 0 ? 0 : Advice.Muster.Deaths(seat);
                 Watch(snapshot, in v, p, afresh);
@@ -242,10 +247,11 @@ namespace HollowCrown.Client
             Array.Clear(_regalia, 0, _regalia.Length);
             Array.Clear(_grown, 0, _grown.Length);
             Draught = null;
-            DraughtSeconds = 0f;
+            DraughtSeconds = RallySeconds = 0f;
             Shop.Close();
             Spells.Clear();
             Advice.Clear();
+            Next = default;
             return false;
         }
 
@@ -284,6 +290,7 @@ namespace HollowCrown.Client
             Array.Copy(p.Grown, _grown, _grown.Length);
             Draught = p.Draught == 0 ? null : _catalogue[p.Draught - 1];
             DraughtSeconds = p.DraughtTicks / (float)SimInfo.TicksPerSecond;
+            RallySeconds = p.RallyTicks / (float)SimInfo.TicksPerSecond;
             Shop.Update(in v, _regalia, p);
             Spells.Update(Claimant, p, Shop);
         }

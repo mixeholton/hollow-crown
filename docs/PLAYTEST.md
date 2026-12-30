@@ -191,7 +191,10 @@ Beside the Moat and the Orchard, a little off the road, a **hart** gives whoever
 2. **The end:** are two guards, the walls and the knight enough, or was the Throne still too easy to take? Or too hard?
 3. **Levies:** do they still stand in one another anywhere?
 4. **Candles and traps:** did you use D and F, and did a trap ever catch somebody?
-5. **Shop:** did the advice help you choose? Was there something worth buying with six slots full?
+5. **Shop:** did you see at once what is yours and what comes next? Did the picture beside your six slots ("next", with the gold
+   still wanting) tell you when to go home? Was there something worth buying with six slots full?
+   **What heals:** buy a Traveller's Cloak (900 gold) early, or a Last Ember when you keep dying. Is it enough? Did it ever feel
+   unfair when an enemy got up again from nearly nothing?
 6. **Vesper:** weaker than last time on purpose (Q and R). Still fun?
 7. **Accidents:** did she ever attack when you only meant to walk past? Is the ring round a Bulwark too faint, or too strong?
 
@@ -243,4 +246,4 @@ again exactly.
 ## Known, no need to write down
 
 A bush or a tower can hide the
-ground behind it. A wrong click in the shop can be undone by the button above your slots, until you cast, fight or walk out.
+ground behind it. A wrong click in the shop can be undone by the button at the top of the shop, until you cast, fight or walk out.

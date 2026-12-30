@@ -566,6 +566,25 @@ public class SoundSceneTests
         Assert.That(rig.Draw(rig.World.Tick - 1), Is.Empty, "the clock set back");
     }
 
+    /// <summary>Whoever fights it hears that it is not down yet, once; and not one that comes into sight half healed.</summary>
+    [Test]
+    public void One_healed_when_nearly_down_is_heard_once()
+    {
+        var rig = new Rig();
+        void Rally(Unit u, long since) =>
+            typeof(global::HollowCrown.Sim.Items.Inventory).GetMethod("Rally", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(u.Regalia, new object[] { 0.25f, rig.World.Tick - since });
+        Rally(rig.Me, 0);
+        Assert.That(rig.Frame()["rally"].Rank, Is.EqualTo(SoundRank.Mine));
+        for (int i = 0; i < 119; i++) Assert.That(rig.Frame().Keys, Does.Not.Contain("rally"));
+        Unit mate = rig.Spawn(TeamId.Team1, 12f, "claimant.quill");
+        rig.Frame();
+        Rally(mate, 0);
+        Assert.That(rig.Frame()["rally"].Rank, Is.EqualTo(SoundRank.EnemyUltimate));
+        for (int i = 0; i < 30; i++) rig.Frame();
+        Rally(mate, 90);
+        Assert.That(rig.Frame().Keys, Does.Not.Contain("rally"));
+    }
+
     [Test]
     public void A_ping_is_heard_once_and_a_warning_sounds_otherwise()
     {

@@ -114,8 +114,8 @@ namespace HollowCrown.Tests
         [TestCase(1280, 720, 1.2f, 1.2f)]
         [TestCase(2560, 1080, 1.2f, 1.2f)]
         [TestCase(1440, 1080, 0.8f, 0.8f)]
-        [TestCase(1440, 1080, 1f, 0.94f)]
-        [TestCase(1440, 1080, 1.2f, 0.94f)]
+        [TestCase(1440, 1080, 1f, 0.91f)]
+        [TestCase(1440, 1080, 1.2f, 0.91f)]
         public void Every_part_grows_from_its_own_edge_and_none_lies_on_another(int width, int height, float wanted, float scale)
         {
             Begin(width, height);

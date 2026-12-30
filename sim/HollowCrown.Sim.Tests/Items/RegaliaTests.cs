@@ -150,6 +150,7 @@ public class RegaliaTests
             float value = 0f, grown = 0f;
             for (int s = 0; s < d.FlatStats.Length; s++) value += d.FlatValues[s] * worth[d.FlatStats[s]];
             for (int s = 0; s < d.PercentStats.Length; s++) value += d.PercentValues[s] * worth[d.PercentStats[s]];
+            value += d.Rests * 10000f + d.Rallies * 3200f; // of some 2400 health: 48 a second between fights; 600 once in nearly every fight, half of it in time
             for (int s = 0; s < d.GrowthStats.Length; s++) grown += d.GrowthValues[s] * d.GrowsMost * worth[d.GrowthStats[s]];
             if (d.Kind == RegaliaKind.Draught)
             {

@@ -91,6 +91,11 @@ namespace HollowCrown.Client
             ["regalia.gaolers_stout"] = 0x7E8A6C,
             ["regalia.watch_candle"] = 0xD0B98A,
             ["regalia.rusty_shackle"] = 0x9C6A4A,
+            ["regalia.surgeons_needle"] = 0x9FA3A0,
+            ["regalia.guttering_candle"] = 0xC7B48C,
+            ["regalia.last_ember"] = 0x8A7466,
+            ["regalia.travellers_cloak"] = 0x7F8C5E,
+            ["regalia.banked_hearth"] = 0x9A8578,
         };
     }
 }

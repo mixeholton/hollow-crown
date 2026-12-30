@@ -227,6 +227,8 @@ namespace HollowCrown.Sim
                 WriteInt(unit.Regalia.Draught?.Index ?? -1);
                 WriteInt(unit.Regalia.DraughtSource.Value);
                 WriteLong(unit.Regalia.DraughtUntil);
+                WriteLong(unit.Regalia.RallyReadyAt);
+                WriteFloat(unit.Regalia.RallyShare);
                 if (unit.Regalia.Trades is { Count: > 0 } trades) trades.Tell(_tell ??= WriteLong);
                 WriteInt(unit.DeathProcessed ? 1 : 0);
                 WriteInt(unit.Gold);

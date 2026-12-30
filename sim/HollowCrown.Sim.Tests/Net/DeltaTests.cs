@@ -678,7 +678,7 @@ public class DeltaTests
     /// blocks are left as they were.
     /// </summary>
     /// <summary>The private block's change mask: eleven fields since protocol 13 (who aims at it is bit 10).</summary>
-    private const int PrivateMaskBits = 13;
+    private const int PrivateMaskBits = 14;
 
     private static bool Forged(Snapshot before, Action<BitWriter> units, Action<BitWriter>? privates = null)
     {
@@ -849,6 +849,20 @@ public class DeltaTests
         Assert.That(Told(cordial, 180 * SimInfo.TicksPerSecond + 1) || Told(cordial, 0), Is.False);
         Assert.That(Told(band, 1), Is.False, "nothing to drink");
         Assert.That(Told(0, 1) || Told(Wire.RegaliaCount + 1, 1), Is.False, "no such piece");
+    }
+
+    [Test]
+    public void A_forged_rest_of_what_heals_is_refused()
+    {
+        var (world, _, _) = Pair();
+        var (before, _) = BeforeAndAfter(world, () => { });
+        bool Told(uint ticks) => Forged(before, None2, p =>
+        {
+            p.WriteBits(1 << 13, PrivateMaskBits); // bit 13: how long until it may heal again
+            p.WriteVarUInt(ticks);
+        });
+        Assert.That(Told(75 * SimInfo.TicksPerSecond) && Told(0), Is.True, "just begun, and over");
+        Assert.That(Told(75 * SimInfo.TicksPerSecond + 1), Is.False);
     }
 
     private static void None2(BitWriter w)
