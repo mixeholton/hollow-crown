@@ -90,7 +90,9 @@ namespace HollowCrown.View
             _veil.style.backgroundImage = new StyleBackground(Fog);
             _veil.style.backgroundSize = new BackgroundSize(Length.Percent(100f), Length.Percent(100f));
             Map.Add(_veil);
+            Under = Layer(null);
             _marks = Layer(DrawMarks);
+            Over = Layer(null);
             _eye = Layer(DrawEye);
         }
 
@@ -98,6 +100,10 @@ namespace HollowCrown.View
         public VisualElement Window { get; }
         /// <summary>The map itself.</summary>
         public VisualElement Map { get; }
+
+        /// <summary>For what others put on the map (at <see cref="At"/>): under everybody's marks, and over them.</summary>
+        public VisualElement Under { get; }
+        public VisualElement Over { get; }
 
         /// <summary>The fog as drawn: a pixel to a cell of <see cref="TeamFog"/>, from the south west.</summary>
         public Texture2D Fog { get; }
@@ -276,12 +282,12 @@ namespace HollowCrown.View
             mesh.SetNextIndex((ushort)c);
         }
 
-        private VisualElement Layer(Action<MeshGenerationContext> draw)
+        private VisualElement Layer(Action<MeshGenerationContext>? draw)
         {
             var layer = new VisualElement { pickingMode = PickingMode.Ignore };
             layer.style.position = Position.Absolute;
             layer.style.left = layer.style.right = layer.style.top = layer.style.bottom = 0;
-            layer.generateVisualContent += draw;
+            if (draw != null) layer.generateVisualContent += draw;
             Map.Add(layer);
             return layer;
         }

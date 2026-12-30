@@ -54,18 +54,24 @@ namespace HollowCrown.Sim.Structures
             if (!catalogue.TryGet(Id, out StructureDefinition? knight)) return;
             foreach (StructurePlacement throne in map.Structures)
             {
-                if (throne.Kind != StructureKind.Throne) continue;
-                Vec2 guards = Vec2.Zero;
-                int count = 0;
-                foreach (StructurePlacement s in map.Structures)
-                    if (s.Kind == StructureKind.Bulwark && s.Lane.Length == 0 && s.Team == throne.Team) (guards, count) = (guards + s.Position, count + 1);
-                if (count == 0) continue;
-                Vec2 gate = guards * (1f / count);
-                var state = new KnightState(throne.Team, gate + (throne.Position - gate).Normalized * Behind);
+                if (throne.Kind != StructureKind.Throne || !TryHome(map, throne, out Vec2 home)) continue;
+                var state = new KnightState(throne.Team, home);
                 world.Knights.Add(state);
                 Spawn(world, state, knight!);
             }
             StructureRulesSystem.UpdateProtection(world);
+        }
+
+        /// <summary>The post of the knight before <paramref name="throne"/>; false for one without guards, which has none.</summary>
+        public static bool TryHome(MapDefinition map, StructurePlacement throne, out Vec2 home)
+        {
+            Vec2 guards = Vec2.Zero;
+            int count = 0;
+            foreach (StructurePlacement s in map.Structures)
+                if (s.Kind == StructureKind.Bulwark && s.Lane.Length == 0 && s.Team == throne.Team) (guards, count) = (guards + s.Position, count + 1);
+            Vec2 gate = count == 0 ? throne.Position : guards * (1f / count);
+            home = gate + (throne.Position - gate).Normalized * Behind;
+            return count > 0;
         }
 
         public void Tick(World world)

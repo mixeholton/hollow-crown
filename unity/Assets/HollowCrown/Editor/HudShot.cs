@@ -172,6 +172,8 @@ namespace HollowCrown.Editor
             score.Update(snapshot, me.Id);
             var fog = new TeamFog(content.Map, looks);
             fog.Update(snapshot);
+            var returns = new ReturnsClock(content);
+            returns.Update(snapshot, known);
 
             UnitId id = me.Id;
             TeamId team = me.Team;
@@ -210,9 +212,11 @@ namespace HollowCrown.Editor
                         numbers.Apply(hits, camera);
                         var pings = new PingsHud();
                         pings.Update(snapshot, score);
+                        var times = new TimersView(view.Screen, miniMap);
                         var signs = new PingsView(view.Screen, miniMap);
                         RuntimePanels.Layout();
                         miniMap.Apply(camera);
+                        times.Apply(returns, camera);
                         signs.Apply(pings, camera);
                     });
                     miniMap?.Dispose(); // drawn by now

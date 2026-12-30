@@ -162,7 +162,8 @@ namespace HollowCrown.Client
             };
         }
 
-        private static int Left(long until, long tick) => (int)Math.Max(0, (until - tick + SimInfo.TicksPerSecond - 1) / SimInfo.TicksPerSecond);
+        /// <summary>Whole seconds from <paramref name="tick"/> to <paramref name="until"/>, rounded up; none once it is past.</summary>
+        internal static int Left(long until, long tick) => (int)Math.Max(0, (until - tick + SimInfo.TicksPerSecond - 1) / SimInfo.TicksPerSecond);
 
         private void Compare(ClientMatchView view, in EventLine was, in EventLine now)
         {

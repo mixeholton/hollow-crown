@@ -41,6 +41,7 @@ namespace HollowCrown.Client
             var looks = new UnitLooks(content, session.Wire);
             Map = new MiniMap(content.Map, looks);
             Fog = new TeamFog(content.Map, looks);
+            Returns = new ReturnsClock(content);
             Score = new ScoreHud(content, session.Wire);
             Events = new EventsHud(content, session.Wire);
             Recap = new RecapHud(content, session.Wire);
@@ -64,6 +65,8 @@ namespace HollowCrown.Client
         public MiniMap Map { get; }
         /// <summary>What the team sees of the ground, as of the newest snapshot.</summary>
         public TeamFog Fog { get; }
+        /// <summary>When the camps, the great monsters, the Crown and the knights come back, by their places.</summary>
+        public ReturnsClock Returns { get; }
         /// <summary>The scoreboard and the kill feed, as of the newest snapshot.</summary>
         public ScoreHud Score { get; }
         /// <summary>What the team points out to the player, as of the newest snapshot.</summary>
@@ -126,6 +129,7 @@ namespace HollowCrown.Client
                 if (Lessons?.TakeAsk(Practice) is PracticeAsk ask) Session.Queue(Command.Practise(Session.Claimant, ask));
                 Map.Update(View, Session.Claimant);
                 Fog.Update(latest);
+                Returns.Update(latest, View);
                 Score.Update(latest, Session.Claimant);
                 Pings.Update(latest, Score);
                 Events.Update(View);

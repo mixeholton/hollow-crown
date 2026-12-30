@@ -68,6 +68,7 @@ namespace HollowCrown.View
         public MarksView? Marks { get; private set; }
         public MiniMapView? Map { get; private set; }
         public PingsView? Pings { get; private set; }
+        public TimersView? Timers { get; private set; }
         public ScoreView? Score { get; private set; }
         public EventsView? Events { get; private set; }
         public RecapView? Recap { get; private set; }
@@ -171,6 +172,7 @@ namespace HollowCrown.View
             Marks = new MarksView(Bars);
             Numbers = new HitNumbersView(Hud.Screen);
             Map = new MiniMapView(Hud.Screen, content.Map, connection.Link.Map, connection.Link.Fog);
+            Timers = new TimersView(Hud.Screen, Map);
             Pings = new PingsView(Hud.Screen, Map);
             Danger = new DangerView(Hud.Screen);
             Score = new ScoreView(Hud.Screen);
@@ -267,6 +269,7 @@ namespace HollowCrown.View
             Practice?.Apply(Connection.Link.Practice, Shop.Shown || Connection.Link.Hud.IsDead);
             Lessons?.Apply(Connection.Link.Hud.IsShown ? Connection.Link.Lessons : null);
             Map?.Apply(_camera);
+            Timers?.Apply(Connection.Link.Returns, _camera);
             if (_camera != null) Pings?.Apply(Connection.Link.Pings, _camera);
             Score?.Apply(Connection.Link.Score);
             Events?.Apply(Connection.Link.Events, Score?.Shown ?? false);
@@ -384,19 +387,14 @@ namespace HollowCrown.View
             _heard = null;
             Map?.Dispose();
             Map = null;
-            (Hud, Size, Shop, Bars, Marks, Numbers, Pings) = (null, null, null, null, null, null, null);
+            (Hud, Size, Shop, Bars, Marks, Numbers, Pings, Timers) = (null, null, null, null, null, null, null, null);
             (Score, Events, Danger, Notice, Recap, Practice, Lessons) = (null, null, null, null, null, null, null);
-            foreach (System.IDisposable? made in new System.IDisposable?[] { Marker, Aim, Beat, Meant, Towers, Arcs, Grey, Dark, Crown }) made?.Dispose();
+            foreach (System.IDisposable? made in new System.IDisposable?[] { Marker, Aim, Beat, Meant, Towers, Arcs, Grey, Dark, Crown, Motes, Casts, Field }) made?.Dispose();
             (Marker, Aim, Beat, Meant, Towers, Arcs, Grey, Dark, Crown) = (null, null, null, null, null, null, null, null, null);
             _map?.Disable();
             _map?.Dispose();
             _map = null;
-            Motes?.Dispose();
-            (Motes, _motes) = (null, null);
-            Casts?.Dispose();
-            Casts = null;
-            Field?.Dispose();
-            Field = null;
+            (Motes, _motes, Casts, Field) = (null, null, null, null);
         }
     }
 }

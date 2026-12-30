@@ -179,6 +179,7 @@ Beside the Moat and the Orchard, a little off the road, a **hart** gives whoever
 
 1. **The lanes' creatures and gold:** three and three again, a mangonel in every third wave, each as easy to finish as in the last match. Kills,
    last hits and camps pay more. Were you full before 25 minutes? Did you go home more often with something worth buying? Are three and three too many to see through?
+   And the **times on the minimap**: did you go to a camp, the Hound or the Gaoler because of one? An open mark is a camp of the enemy's nobody of you knows about.
 2. **Ursel:** do you see what you have in hand without looking down?
 3. **Odo and Fen:** can you still see both when they are 13 m apart? How often did you fall because of Fen, and did it feel fair?
 4. **Sidony:** do you always know which one is you? When a bot of the other side has her: do you hit the wrong one, and is that funny or only annoying?

@@ -199,6 +199,7 @@ namespace HollowCrown.Sim.Bots
         public void Update(World world)
         {
             Muster.Update(world);
+            if (!ReferenceEquals(Passages, world.Passages)) BulwarkCount = LaneCount = 0; // another map: its Bulwarks are others
             Passages = world.Passages;
             PitCount = 0;
             CampCount = 0;
