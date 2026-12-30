@@ -29,5 +29,9 @@ namespace HollowCrown.Sim.Stats
         MonsterDamage,
         /// <summary>The percent of what it takes from a monster that comes back to it as health.</summary>
         MonsterMending,
+        /// <summary>The percent of what its attacks take from an enemy that comes back to it as health; nothing from what is built.</summary>
+        AttackSteal,
+        /// <summary>The same of what its abilities take.</summary>
+        AbilitySteal,
     }
 }

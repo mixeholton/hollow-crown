@@ -35,6 +35,8 @@ namespace HollowCrown.Sim.Items
         Falls,
         /// <summary>Every whole minute it is held, alive or fallen.</summary>
         Minutes,
+        /// <summary>Every time its owner harms an enemy Claimant or is harmed by one, once in a while (<see cref="RegaliaGrowth.DuelEverySeconds"/>).</summary>
+        Duels,
         /// <summary>Every camp whose last monster falls to its owner, or to one of its side with its owner near by.</summary>
         Camps,
     }
@@ -66,6 +68,11 @@ namespace HollowCrown.Sim.Items
         public float Rests;
         /// <summary>The share of max health it gives back when its owner is nearly down; 0 for nearly all.</summary>
         public float Rallies;
+
+        /// <summary>The share by which healing is less, for a while, for whoever its owner harms; 0 for nearly all (<see cref="Festering"/>).</summary>
+        public float Festers;
+        /// <summary>The same for whoever strikes its owner with an attack.</summary>
+        public float FestersBack;
 
         /// <summary>What it is once set down; null for all else.</summary>
         public Devices.DeviceDefinition? Device { get; internal set; }

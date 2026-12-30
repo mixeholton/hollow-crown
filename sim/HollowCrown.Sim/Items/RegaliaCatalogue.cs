@@ -23,12 +23,15 @@ namespace HollowCrown.Sim.Items
 
         /// <summary>The pieces to buy against what the enemies do.</summary>
         public RegaliaAnswers Answers { get; }
+        /// <summary>The ways there are to go on, and with what (<see cref="ChoiceAdvisor"/>).</summary>
+        public RegaliaWays Ways { get; }
 
         private RegaliaCatalogue(RegaliaDefinition[] all, Dictionary<string, RegaliaDefinition> byId,
-            Dictionary<ClaimantStrength, RegaliaDefinition[]> builds, Dictionary<ClaimantStrength, RegaliaDefinition> hunts, RegaliaAnswers answers, float shopRange, float sellRefund)
+            Dictionary<ClaimantStrength, RegaliaDefinition[]> builds, Dictionary<ClaimantStrength, RegaliaDefinition> hunts, RegaliaAnswers answers, RegaliaWays ways, float shopRange, float sellRefund)
         {
             _hunts = hunts;
             Answers = answers;
+            Ways = ways;
             _builds = builds;
             _all = all;
             _byId = byId;
@@ -144,7 +147,10 @@ namespace HollowCrown.Sim.Items
                 d.Rallies = e.OptionalFloat("rallies", 0f);
                 if (!(d.Rests >= 0f && d.Rests <= 0.1f)) e.Error("rests is a share of max health a second, up to 0.1");
                 if (!(d.Rallies >= 0f && d.Rallies <= 0.5f)) e.Error("rallies is a share of max health, up to 0.5");
-                if (d.Rests + d.Rallies > 0f && (d.Kind == RegaliaKind.Draught || d.Kind == RegaliaKind.Device)) e.Error("only what is held in a slot rests or rallies");
+                d.Festers = e.OptionalFloat("festers", 0f);
+                d.FestersBack = e.OptionalFloat("festersBack", 0f);
+                if (!(d.Festers >= 0f && d.Festers <= 0.6f && d.FestersBack >= 0f && d.FestersBack <= 0.6f)) e.Error("festers and festersBack are shares of all healing, up to 0.6");
+                if (d.Rests + d.Rallies + d.Festers + d.FestersBack > 0f && (d.Kind == RegaliaKind.Draught || d.Kind == RegaliaKind.Device)) e.Error("only what is held in a slot rests, rallies or festers");
                 e.ReportUnknownProperties();
 
                 if (d.Id.Length == 0) continue;
@@ -160,9 +166,10 @@ namespace HollowCrown.Sim.Items
             Dictionary<ClaimantStrength, RegaliaDefinition[]> builds = ReadBuilds(r, byId);
             Dictionary<ClaimantStrength, RegaliaDefinition> hunts = ReadHunts(r, byId);
             RegaliaAnswers answers = ReadAnswers(r, byId);
+            RegaliaWays ways = ReadWays(r, byId);
             r.ReportUnknownProperties();
             if (errors.Count > 0) throw new ContentException(errors);
-            return new RegaliaCatalogue(all.ToArray(), byId, builds, hunts, answers, range, refund);
+            return new RegaliaCatalogue(all.ToArray(), byId, builds, hunts, answers, ways, range, refund);
         }
 
         private static void ReadDraught(ObjectReader e, RegaliaDefinition d)
@@ -245,6 +252,34 @@ namespace HollowCrown.Sim.Items
                 else hunts[strength] = piece;
             }
             return hunts;
+        }
+
+        private static RegaliaWays ReadWays(ObjectReader r, Dictionary<string, RegaliaDefinition> byId)
+        {
+            var ways = new RegaliaWays();
+            ObjectReader? block = r.OptionalObject("ways");
+            if (block == null) return ways;
+            foreach (string name in block.PropertyNames)
+            {
+                ObjectReader? buyers = block.RequireObject(name);
+                if (!TryName(name, out AdviceWay way) || way == AdviceWay.Guards || way == AdviceWay.Pierces) block.Error($"\"{name}\" is no way with pieces of its own");
+                if (buyers == null) continue;
+                foreach (string who in buyers.PropertyNames)
+                {
+                    IReadOnlyList<JsonValue> list = buyers.RequireArray(who);
+                    if (!TryName(who, out Buyer buyer)) buyers.Error($"\"{who}\" is no buyer");
+                    var pieces = new List<RegaliaDefinition>();
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        string id = list[i].Kind == JsonKind.String ? list[i].AsString() : "";
+                        if (!byId.TryGetValue(id, out RegaliaDefinition? piece)) buyers.Error($"{who}: no regalia '{id}'");
+                        else if (piece.Components.Length == 0 || piece.IsOneOfItsKind || !RegaliaWays.Goes(piece, way)) buyers.Error($"{who}: '{id}' does not go that way");
+                        else pieces.Add(piece);
+                    }
+                    ways.Set(way, buyer, pieces.ToArray());
+                }
+            }
+            return ways;
         }
 
         private static RegaliaAnswers ReadAnswers(ObjectReader r, Dictionary<string, RegaliaDefinition> byId)

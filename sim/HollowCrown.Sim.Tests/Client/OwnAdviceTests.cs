@@ -27,7 +27,7 @@ public class OwnAdviceTests
 
     private void Play(string who, params string[] foes)
     {
-        _s = MatchFactory.Create(Content, new MatchConfig { Seed = 3, Team1 = new[] { "claimant." + who }, Team2 = foes.Select(f => "claimant." + f).ToArray() });
+        _s = MatchFactory.Create(Content, new MatchConfig { Seed = 3, Team1 = new[] { who, "hob", "hugh", "rolf", "tibb" }.Take(foes.Length).Select(w => "claimant." + w).ToArray(), Team2 = foes.Select(f => "claimant." + f).ToArray() });
         _me = _s.Team1[0];
         _hud = new OwnHud(Content, Wire);
         Step();
@@ -90,12 +90,14 @@ public class OwnAdviceTests
             Assert.That(offer.CanBuy, Is.True);
             Assert.That(Step(out why), Is.EqualTo($"Buy {HudText.Name(offer.Definition.Id)}: {offer.Price} gold"));
             if (offer.Definition == Piece("dungeon_plate")) Assert.That(why, Is.EqualTo("100% of what they deal is physical, most of it Kesh's."));
+            if (offer.Definition == Piece("butchers_cleaver")) Assert.That(why, Is.EqualTo($"Their armor is only {_hud.Advice.Build.Toughness:0} on average and nobody of theirs lives by healing: hitting harder does most now."));
+            if (offer.Definition == Piece("notched_axe")) Assert.That(why, Does.StartWith("Their armor is only ").And.EndWith(" and nobody of theirs lives by healing: there is time for one that grows."));
             if (offer.Definition.Kind == RegaliaKind.Draught) Assert.That(why, Is.EqualTo("You hold all you need: drink before a fight."));
             Buy(offer.Definition.Index);
             bought.Add(offer.Definition.Id);
             Step();
         }
-        Assert.That(bought, Is.EqualTo(new[] { "regalia.courier_greaves", "regalia.regicide", "regalia.notched_axe", "regalia.twin_stilettos", "regalia.broken_oath", "regalia.dungeon_plate", "regalia.wrath_cordial" }));
+        Assert.That(bought, Is.EqualTo(new[] { "regalia.courier_greaves", "regalia.regicide", "regalia.butchers_cleaver", "regalia.twin_stilettos", "regalia.notched_axe", "regalia.dungeon_plate", "regalia.wrath_cordial" }));
         Assert.That(Step(out _), Is.EqualTo("Still at work: nothing to buy"));
         Assert.That(_hud.Draught, Is.SameAs(Piece("wrath_cordial")));
         Assert.That(_hud.DraughtSeconds, Is.InRange(179.8f, 180f));
@@ -106,7 +108,7 @@ public class OwnAdviceTests
     }
 
     [Test]
-    public void It_is_too_young_for_a_draught_or_has_no_slot_free_and_says_so()
+    public void It_is_too_young_for_a_draught_and_has_all_it_needs_with_six_of_its_choice()
     {
         Play("gawen", "quill");
         Purse(60000);
@@ -117,8 +119,8 @@ public class OwnAdviceTests
         Purse(60000);
         foreach (string id in new[] { "courier_greaves", "pyre_scepter", "regicide", "dungeon_plate", "royal_shroud", "lasting_taper" }) Buy(Piece(id).Index);
         Show();
-        Assert.That(_hud.Advice.Goal, Is.GreaterThan(0));
-        Assert.That(Step(out _), Is.EqualTo("No slot is free: sell something"));
+        Assert.That((_hud.Advice.Goal, _hud.Advice.Build.Take(6).All(p => _me.Regalia.Holds(p))), Is.EqualTo((6, true)), "six of its own choice are as good: nobody is sent back for others");
+        Assert.That(_hud.Advice.Choices.Count, Is.Zero);
     }
 
     [Test]
@@ -137,6 +139,49 @@ public class OwnAdviceTests
         Show();
         at = _hud.Advice.Build.PlaceOf(Piece("gate_breaker"));
         Assert.That(AdviceText.Why(_hud, at), Is.EqualTo($"Their armor is {_hud.Advice.Build.Toughness:0} on average, Brakka's the highest."));
+        Assert.That(AdviceText.Why(_hud, _hud.Advice.Build.PlaceOf(Piece("regicide"))), Is.EqualTo("What a Marksman builds next, whoever the enemy is."), "not that there is only a little of it");
+    }
+
+    [Test]
+    public void Those_who_heal_are_named_and_what_is_begun_is_ended()
+    {
+        Play("ilse", "wren");
+        int at = _hud.Advice.Build.PlaceOf(Piece("rusted_saw"));
+        Assert.That((at, AdviceText.Why(_hud, at)), Is.EqualTo((2, "Mother Wren heals, and nobody of yours stops it: 40% less for whoever you harm.")));
+        Play("brakka", "lenore", "wren", "gawen");
+        at = _hud.Advice.Build.PlaceOf(Piece("briar_mail"));
+        Assert.That(AdviceText.Why(_hud, at), Is.EqualTo("Lenore and Mother Wren heal, and nobody of yours stops it: 40% less for whoever strikes you."));
+        Play("ilse", "kesh");
+        Purse(60000);
+        foreach (string id in new[] { "courier_greaves", "leech_jar", "regicide", "butchers_cleaver", "hourglass", "rusty_nail" }) Buy(Piece(id).Index);
+        Show();
+        at = _hud.Advice.Build.PlaceOf(Piece("rusted_saw"));
+        Assert.That(AdviceText.Why(_hud, at), Is.EqualTo("They heal, and nobody of yours stops it: 40% less for whoever you harm."));
+    }
+
+    private string[] Others() => Enumerable.Range(0, _hud.Advice.Choices.Count).Select(i => $"{AdviceText.Way(_hud, _hud.Advice.Choices[i].Way)}: {AdviceText.Why(_hud, _hud.Advice.Choices[i])}").ToArray();
+    private string Other(AdviceWay way, string piece) => AdviceText.Way(_hud, way) + ": " + AdviceText.Why(_hud, new AdviceChoice(Piece(piece), way));
+
+    [Test]
+    public void The_other_ways_say_what_speaks_for_them()
+    {
+        Play("ilse", "kesh", "wren", "gawen");
+        Assert.That(Others(), Has.Length.EqualTo(2).And.Some.EqualTo("Against healing: Mother Wren heals: 40% less for whoever you harm."));
+        Assert.That(Other(AdviceWay.Guards, "dungeon_plate"), Does.Match("^Take less: [0-9]+% of what they deal is physical, most of it (Kesh|Gawen)'s\\.$"));
+        Assert.That(Other(AdviceWay.Guards, "royal_shroud"), Does.Match("^Take less: [0-9]+% of what they deal is magic\\.$"));
+        Assert.That(Other(AdviceWay.Strikes, "regicide"), Is.EqualTo("Hit harder: It works at once and waits for nothing."));
+        Assert.That(Other(AdviceWay.Grows, "notched_axe"), Is.EqualTo("Stronger later: The sooner you hold it, the more it comes to."));
+        Assert.That(Other(AdviceWay.Saves, "surgeons_needle"), Is.EqualTo("Stay alive: You have fallen 0 times: it heals you when you are nearly down."));
+        Assert.That(Other(AdviceWay.Steals, "butchers_cleaver"), Is.EqualTo("Life steal: You live by what you take, and none of them makes healing less."));
+        Assert.That(Other(AdviceWay.Pierces, "gate_breaker"), Does.Match("^Through their armor: It is [0-9]+ on average, (Kesh|Mother Wren|Gawen)'s the highest\\.$"));
+        Assert.That(ShopText.About(_hud, _hud.Advice.Choices[0].Piece), Does.Contain("Against healing: Mother Wren heals"));
+        Assert.That(ShopText.About(_hud, _hud.Advice.Build[_hud.Advice.Goal]), Does.Contain("Best for you now. "));
+        Assert.That(ShopText.About(_hud, Piece("hollow_heart")), Does.StartWith("Grows, Health, Healing\n").And.Not.Contain("Best"));
+        Play("quill", "brakka");
+        Assert.That(Other(AdviceWay.Pierces, "silver_snuffer"), Does.StartWith("Through their resist: It is "));
+        Assert.That(_hud.Advice.Choices.Count, Is.EqualTo(2));
+        _hud.Update(new Snapshot(), _me.Id);
+        Assert.That(_hud.Advice.Choices.Count, Is.Zero, "nobody to advise");
     }
 
     [Test]

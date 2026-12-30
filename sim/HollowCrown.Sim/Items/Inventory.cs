@@ -51,6 +51,18 @@ namespace HollowCrown.Sim.Items
         internal void Rally(float share, long tick) =>
             (RallyShare, RallyReadyAt) = (share, tick + Healing.RallyEveryTicks);
 
+        /// <summary>From this tick on what grows with duels may grow again (<see cref="RegaliaGrowth"/>).</summary>
+        public long DuelReadyAt { get; internal set; }
+        /// <summary>It holds a piece that grows with duels.</summary>
+        internal bool Duels
+        {
+            get
+            {
+                for (int i = 0; i < Slots; i++) if (_items[i] is { Grows: GrowsWith.Duels }) return true;
+                return false;
+            }
+        }
+
         public static bool IsValidSlot(int slot) => slot >= 0 && slot < Slots;
 
         public int Count
@@ -91,6 +103,7 @@ namespace HollowCrown.Sim.Items
             for (int i = 0; i < Slots; i++) Take(i);
             Drink(null, default, 0);
             (RallyShare, RallyReadyAt) = (0f, 0);
+            DuelReadyAt = 0;
             Trades?.Forget();
         }
     }

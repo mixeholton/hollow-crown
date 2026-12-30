@@ -96,6 +96,21 @@ namespace HollowCrown.Client
             ["regalia.last_ember"] = 0x8A7466,
             ["regalia.travellers_cloak"] = 0x7F8C5E,
             ["regalia.banked_hearth"] = 0x9A8578,
+            ["regalia.leech_jar"] = 0xA8605C,
+            ["regalia.rusty_nail"] = 0x9A6A45,
+            ["regalia.butchers_cleaver"] = 0x9DA1A8,
+            ["regalia.rusted_saw"] = 0xA0714F,
+            ["regalia.hangmans_tally"] = 0x8F7B5C,
+            ["regalia.crimson_chalice"] = 0xA0525F,
+            ["regalia.wormwood_censer"] = 0x7E9460,
+            ["regalia.paschal_candle"] = 0xD8CBA0,
+            ["regalia.thorn_collar"] = 0x7C8468,
+            ["regalia.briar_mail"] = 0x6E8A62,
+            ["regalia.patchwork_hide"] = 0x9B7B5A,
+            ["regalia.weathered_stone"] = 0x8B9088,
+            ["regalia.salt_and_vinegar"] = 0xB3A98F,
+            ["regalia.pilgrims_almanac"] = 0x80694F,
+            ["regalia.bloodletters_basin"] = 0xA87C6A,
         };
     }
 }

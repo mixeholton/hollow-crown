@@ -195,6 +195,9 @@ namespace HollowCrown.Sim.Units
 
         /// <summary>What acid has eaten of its armor and resist.</summary>
         public CorrosionState Corrosion { get; } = new CorrosionState();
+        private readonly FesterState _fester = new FesterState();
+        /// <summary>How much less any healing gives it, in whichever body.</summary>
+        public FesterState Fester => _whole._fester;
 
         /// <summary>Bram's: every physical blow loses a few points in it.</summary>
         public Combat.Hide Hide { get; internal set; }
@@ -511,6 +514,7 @@ namespace HollowCrown.Sim.Units
             Leech = 0f;
             Summon = default;
             Corrosion.Clear();
+            Fester.Clear();
             SeenSinceTick = 0;
             Hidden.Clear();
             Device.Clear();
@@ -544,6 +548,7 @@ namespace HollowCrown.Sim.Units
             ClearSentence();
             Peal.Silence();
             Corrosion.Clear();
+            Fester.Clear();
             Prophecy.Clear();
             Hour.Clear();
             Blows.Forget();

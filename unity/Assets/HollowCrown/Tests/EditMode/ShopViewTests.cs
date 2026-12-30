@@ -340,6 +340,7 @@ namespace HollowCrown.Tests
             foreach (Label shelf in _shop.Shelves) Assert.That(Within(shelf.worldBound, window) || Within(shelf.worldBound, middle), Is.True, shelf.text);
             for (int s = 0; s < Inventory.Slots; s++) Assert.That(_shop.HeldAt(_shop.Held(s).worldBound.center), Is.EqualTo(s));
             Rect advice = _shop.Advice.Window.worldBound;
+            for (int i = 0; i < RegaliaUses.Count; i++) Assert.That(Within(_shop.Uses.Chip(i).worldBound, window) && _shop.Uses.Chip(i).worldBound.width >= _shop.Uses.Chip(i).MeasureTextSize(_shop.Uses.Chip(i).text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, Is.True, _shop.Uses.Chip(i).text);
             float map = screen.yMax - MiniMapView.Margin - Content.Map.Height * MiniMapView.Scale - 30f;
             Assert.That(advice.xMin > screen.center.x + 100f && advice.xMax <= screen.xMax && advice.yMin >= 12f + ScoreView.Lines * 32f && advice.yMax <= map, Is.True, $"{advice}: under the kill feed, over the minimap at {map}");
             _shop.Show(false);
@@ -347,7 +348,7 @@ namespace HollowCrown.Tests
             Assert.That(_shop.Covers(advice.center), Is.False);
         }
 
-        /// <summary>The owner's note of 2026-12-29: "better visible in shop on yours and next".</summary>
+        /// <summary>The owner's notes of 2026-12-29 and 30: one bright piece is next; what is held is quiet, with a tick.</summary>
         [Test]
         public void What_is_yours_and_what_is_next_stand_out_on_the_shelves()
         {
@@ -355,22 +356,26 @@ namespace HollowCrown.Tests
             RegaliaDefinition goal = _hud.Advice.Build[_hud.Advice.Goal], part = Content.Regalia[_hud.Advice.Next];
             ShopCard next = _shop.Card(goal.Index), now = _shop.Card(part.Index);
             Color Ground(VisualElement e) => e.style.backgroundColor.value;
-            Assert.That((next.Place.text, next.Rank, Ground(next.Root)), Is.EqualTo(("next", CardRank.Next, ShopView.NextUp)));
-            Assert.That((now.Place.text, now.Rank, now.Root.style.borderTopColor.value), Is.EqualTo((goal == part ? "next" : "buy now", CardRank.Next, ShopView.Begins)));
+            Assert.That((next.Place.text, next.Rank, Ground(next.Root)), Is.EqualTo(("next", CardRank.Next, ShopView.Bright)));
+            int bright = 0;
+            for (int i = 0; i < Content.Regalia.Count; i++) if (Ground(_shop.Card(i).Root) == ShopView.Bright) bright++;
+            Assert.That((bright, next.Name.style.color.value, Ground(_shop.Advice.Best.Root)), Is.EqualTo((1, ShopView.Ink, ShopView.Bright)), "one alone, as on the right");
+            Assert.That((now.Place.text, now.Rank, now.Root.style.borderTopColor.value), Is.EqualTo((goal == part ? "next" : "buy now", goal == part ? CardRank.Next : CardRank.Now, goal == part ? ShopView.BrightEdge : ShopView.Begins)));
             AdviceView advice = _shop.Advice;
-            Assert.That(advice.ProgressText.text, Is.EqualTo(_hud.Next.IsReady ? "You can pay all of it" : $"{_hud.Next.InParts + _hud.Next.InGold} of {goal.Cost}: {_hud.Next.Left} more"));
-            Assert.That(advice.ProgressGold.style.scale.value.value.x, Is.EqualTo(_hud.Next.Share).Within(1e-5f));
-            Assert.That(Within(advice.Progress.worldBound, advice.Window.worldBound) && advice.Progress.worldBound.yMin >= advice.Step.worldBound.yMax && advice.Progress.worldBound.yMax <= advice.Planned(0).worldBound.yMin, Is.True);
+            Assert.That(advice.Best.ProgressText.text, Is.EqualTo(_hud.Next.IsReady ? "You can pay all of it" : $"{_hud.Next.InParts + _hud.Next.InGold} of {goal.Cost}: {_hud.Next.Left} more"));
+            Assert.That(advice.Best.ProgressGold.style.scale.value.value.x, Is.EqualTo(_hud.Next.Share).Within(1e-5f));
+            Assert.That(Within(advice.Best.Progress.worldBound, advice.Best.Root.worldBound) && advice.Best.Progress.worldBound.xMin >= advice.Best.Step.worldBound.xMax, Is.True);
             Buy("ruby_heart");
             ShopCard heart = _shop.Card(Piece("ruby_heart"));
-            Assert.That((heart.Place.text, heart.Rank, Ground(heart.Root), heart.Root.style.borderTopColor.value), Is.EqualTo(("yours", CardRank.Yours, ShopView.Yours, OwnHudView.Gold)));
-            Assert.That((Ground(_shop.Held(0)), Ground(_shop.Held(1))), Is.EqualTo((ShopView.Yours, OwnHudView.Slot)));
+            Assert.That((heart.Place.text, heart.Rank, Ground(heart.Root), heart.Root.style.borderTopColor.value), Is.EqualTo(("", CardRank.Yours, OwnHudView.Slot, OwnHudView.Trim)));
+            Assert.That((heart.Tick.Shown, next.Tick.Shown, Within(heart.Tick.worldBound, heart.Root.worldBound)), Is.EqualTo((true, false, true)));
+            Assert.That((Ground(_shop.Held(0)), _shop.Held(0).style.borderTopColor.value), Is.EqualTo((OwnHudView.Slot, OwnHudView.Trim)), "what one has does not shine");
             Assert.That(_shop.Held(0).worldBound.yMax, Is.LessThan(_shop.Card(0).Root.worldBound.yMin), "over all the shelves");
             Enrich(9000);
             Buy("ruby_heart");
             Buy("royal_shroud");
             ShopCard shroud = _shop.Card(Piece("royal_shroud"));
-            Assert.That((heart.Place.text, shroud.Place.text, shroud.Price.style.display.value, shroud.Root.style.opacity.value), Is.EqualTo(("yours", "yours", DisplayStyle.None, 1f)), "one of the hearts went into it; it is paid, and not faded");
+            Assert.That((heart.Tick.Shown, shroud.Tick.Shown, shroud.Price.style.display.value, shroud.Root.style.opacity.value), Is.EqualTo((true, true, DisplayStyle.None, 1f)), "one of the hearts went into it; it is paid, and not faded");
             Buy("vigil_boots");
             Assert.That((_shop.Card(Piece("vigil_boots")).Price.style.display.value, _shop.Card(Piece("shrouded_boots")).Price.style.display.value), Is.EqualTo((DisplayStyle.None, DisplayStyle.Flex)), "nor have boots one wears a price, though others may take their place");
             RuntimePanels.Layout();
@@ -387,7 +392,7 @@ namespace HollowCrown.Tests
         {
             Open();
             AdviceView advice = _shop.Advice;
-            Assert.That(advice.Title.text, Is.EqualTo(advice.GoalName.text), "until then, of what is best now");
+            Assert.That(advice.Title.text, Is.EqualTo(advice.Best.Name.text), "until then, of what is best now");
             Rect about = advice.Words.worldBound, tree = advice.Tree.worldBound;
             for (int i = 0; i < Content.Regalia.Count; i++)
             {
@@ -433,28 +438,22 @@ namespace HollowCrown.Tests
         {
             Open();
             AdviceView advice = _shop.Advice;
+            NextCard best = advice.Best;
             for (int bought = 0; bought < 40 && _me.Regalia.Draught == null; bought++)
             {
                 OwnAdvice said = _hud.Advice;
-                Assert.That((advice.GoalName.text, advice.Why.text, advice.Step.text), Is.EqualTo((HudText.Name(said.Build[said.Goal].Id), AdviceText.Why(_hud, said.Goal), AdviceText.Step(_hud))));
+                Assert.That((best.Name.text, best.Why.text, best.Step.text), Is.EqualTo((HudText.Name(said.Build[said.Goal].Id), AdviceText.Why(_hud, said.Goal), AdviceText.Step(_hud))));
                 Rect window = advice.Window.worldBound;
-                foreach (Label label in new[] { advice.GoalName, advice.Why, advice.Step }) Assert.That(Within(label.worldBound, window), Is.True, label.text);
-                Assert.That(advice.Why.worldBound.yMax, Is.LessThanOrEqualTo(advice.Step.worldBound.yMin), advice.Why.text);
-                for (int i = 0; i < BuildAdvice.Most; i++)
-                {
-                    bool held = false;
-                    for (int s = 0; s < Inventory.Slots; s++) held |= _hud.Regalia(s) == said.Build[i];
-                    Assert.That(advice.Mark(i).text, Is.EqualTo(held ? "yours" : i == said.Goal ? "next" : ""));
-                    Assert.That(advice.Planned(i).Picture, Is.SameAs(Picture.Of(said.Build[i].Id)));
-                    Assert.That(Within(advice.Planned(i).worldBound, window), Is.True);
-                }
+                foreach (Label label in new[] { best.Heading, best.Name, best.Why, best.Step }) Assert.That(Within(label.worldBound, window), Is.True, label.text);
+                Assert.That(best.Why.worldBound.yMax, Is.LessThanOrEqualTo(best.Step.worldBound.yMin), best.Why.text);
+                TheOtherWays(advice, best);
                 if (bought == 1) Enrich(60000);
-                Assert.That(Asked(advice.Step), Is.EqualTo(said.Next >= 0 ? 1 : 0));
+                Assert.That(Asked(best.Step), Is.EqualTo(said.Next >= 0 ? 1 : 0));
                 if (said.Next >= 0) Assert.That((_controls.Command(0).Type, _controls.Command(0).Slot), Is.EqualTo((CommandType.Buy, said.Next)));
                 Step();
             }
             Assert.That((_me.Regalia.Count, _me.Regalia.Draught?.Kind), Is.EqualTo((Inventory.Slots, (RegaliaKind?)RegaliaKind.Draught)));
-            Assert.That(advice.Step.text, Is.EqualTo("Still at work: nothing to buy"));
+            Assert.That(best.Step.text, Is.EqualTo("Still at work: nothing to buy"));
             Assert.That(_view.Draught.Icon.Picture, Is.SameAs(Picture.Of(_me.Regalia.Draught!.Id)));
             Assert.That(_view.Draught.Left.text, Is.EqualTo("3:00"));
             Assert.That(Within(_view.Draught.Icon.worldBound, _view.Panel.worldBound) && Within(_view.Draught.Left.worldBound, _view.Panel.worldBound), Is.True);
@@ -464,6 +463,52 @@ namespace HollowCrown.Tests
             PointAt(_view.Draught.Icon);
             Frame();
             Assert.That(_view.Hint.Title.text, Is.EqualTo(HudText.Name(_me.Regalia.Draught!.Id)));
+        }
+
+        /// <summary>Two at most, each another piece than the best, whole on the window and with what speaks for it.</summary>
+        private void TheOtherWays(AdviceView advice, NextCard best)
+        {
+            ChoiceAdvisor choices = _hud.Advice.Choices;
+            Assert.That(advice.Or.style.visibility.value, Is.EqualTo(choices.Count > 0 ? Visibility.Visible : Visibility.Hidden));
+            for (int i = 0; i < ChoiceAdvisor.Most; i++)
+            {
+                ChoiceCard card = advice.Choice(i);
+                Assert.That(card.Root.style.visibility.value, Is.EqualTo(i < choices.Count ? Visibility.Visible : Visibility.Hidden));
+                if (i >= choices.Count) continue;
+                Assert.That((card.Way.text, card.Name.text, card.Why.text), Is.EqualTo((AdviceText.Way(_hud, choices[i].Way), HudText.Name(choices[i].Piece.Id), AdviceText.Why(_hud, choices[i]))));
+                Assert.That(card.Icon.Picture, Is.SameAs(Picture.Of(choices[i].Piece.Id)));
+                Assert.That(Within(card.Root.worldBound, advice.Window.worldBound) && card.Root.worldBound.yMin >= best.Root.worldBound.yMax, Is.True);
+                foreach (Label label in new[] { card.Way, card.Name, card.Why }) Assert.That(Within(label.worldBound, card.Root.worldBound), Is.True, $"{label.text}: {label.worldBound} in {card.Root.worldBound}");
+                Assert.That(card.Name.worldBound.yMax, Is.LessThanOrEqualTo(card.Why.worldBound.yMin + 1f), card.Name.text);
+                Assert.That(_shop.PieceAt(card.Root.worldBound.center), Is.EqualTo(choices[i].Piece.Index), "a click begins it");
+            }
+        }
+
+        /// <summary>The owner's wish of 2026-12-30: categories, a piece in each it belongs to.</summary>
+        [Test]
+        public void A_use_pressed_leaves_only_its_pieces_bright_and_pressed_again_all()
+        {
+            Open();
+            float Seen(string id) => _shop.Card(Piece(id)).Root.style.opacity.value;
+            UsesView uses = _shop.Uses;
+            Assert.That((Seen("butchers_cleaver"), Seen("rusted_saw"), uses.Only), Is.EqualTo((1f, 1f, RegaliaUse.None)));
+            Label steal = null!, anti = null!;
+            for (int i = 0; i < RegaliaUses.Count; i++)
+            {
+                if (uses.Chip(i).text == "Life steal") steal = uses.Chip(i);
+                if (uses.Chip(i).text == "Anti-healing") anti = uses.Chip(i);
+            }
+            Assert.That(Asked(steal), Is.Zero, "it asks the server for nothing");
+            Draw();
+            Assert.That((Seen("butchers_cleaver"), Seen("bloodletters_basin"), Seen("rusted_saw"), uses.Only), Is.EqualTo((1f, 1f, 0.12f, RegaliaUse.LifeSteal)));
+            Assert.That((steal.style.backgroundColor.value, anti.style.backgroundColor.value), Is.EqualTo((OwnHudView.Text, OwnHudView.Slot)));
+            Asked(anti);
+            Draw();
+            Assert.That((Seen("butchers_cleaver"), Seen("briar_mail"), Seen("rusted_saw")), Is.EqualTo((0.12f, 1f, 1f)));
+            Assert.That((steal.style.backgroundColor.value, anti.style.color.value), Is.EqualTo((OwnHudView.Slot, ShopView.Ink)));
+            Asked(anti);
+            Draw();
+            Assert.That((Seen("butchers_cleaver"), Seen("rusted_saw"), uses.Only), Is.EqualTo((1f, 1f, RegaliaUse.None)));
         }
 
         [Test]
@@ -479,11 +524,11 @@ namespace HollowCrown.Tests
             Assert.That(_controls.Command(0).Slot, Is.EqualTo(Piece("iron_band")));
             Step();
             Assert.That((advice.Node(0).Name.text, advice.Title.text), Is.EqualTo(("Regicide", "Iron Band")), "the tree stays while the pointer is on a part of it, and the words are the part's");
-            Assert.That((advice.Node(0).Left.text, advice.Node(1).Left.text, advice.Node(2).Left.text, advice.Node(4).Left.text), Is.EqualTo(("2500", "900", "yours", "400")));
-            Assert.That(advice.Node(2).Root.style.borderTopColor.value, Is.EqualTo(OwnHudView.Gold));
+            Assert.That((advice.Node(0).Left.text, advice.Node(1).Left.text, advice.Node(2).Left.text, advice.Node(4).Left.text), Is.EqualTo(("2500", "900", "", "400")));
+            Assert.That((advice.Node(2).Root.style.borderTopColor.value, advice.Node(2).Tick.Shown, advice.Node(1).Tick.Shown), Is.EqualTo((TickElement.Ink, true, false)));
             Enrich(9000);
             Buy("regicide");
-            Assert.That((advice.Node(0).Left.text, advice.Node(1).Left.text, advice.Node(1).Root.style.opacity.value < 1f), Is.EqualTo(("yours", "", true)));
+            Assert.That((advice.Node(0).Left.text, advice.Node(1).Left.text, advice.Node(0).Tick.Shown, advice.Node(1).Root.style.opacity.value < 1f), Is.EqualTo(("", "", true, true)));
             PointAt(_shop.Card(Piece("iron_band")).Root);
             Frame();
             RuntimePanels.Layout();
@@ -492,7 +537,7 @@ namespace HollowCrown.Tests
             _shop.Show(false);
             _shop.Show(true);
             Draw();
-            Assert.That(advice.Title.text, Is.EqualTo(advice.GoalName.text), "opened anew it tells of what is best now");
+            Assert.That(advice.Title.text, Is.EqualTo(advice.Best.Name.text), "opened anew it tells of what is best now");
         }
 
         [Test]
@@ -515,7 +560,7 @@ namespace HollowCrown.Tests
             Assert.That(_me.Regalia[1], Is.SameAs(Content.Regalia[Piece("iron_band")]));
             PointAt(_shop.Note);
             Frame();
-            Assert.That(_shop.Held(1).style.borderTopColor.value, Is.EqualTo(OwnHudView.Gold), "held, as before");
+            Assert.That(_shop.Held(1).style.borderTopColor.value, Is.EqualTo(OwnHudView.Trim), "held, as before");
         }
 
         [TestCase(false)]
@@ -535,7 +580,8 @@ namespace HollowCrown.Tests
             Assert.That(_shop.Held(0).text, Is.EqualTo("Pilgrim Boots\nsells for 210"));
             Assert.That(_shop.PictureHeld(0).Picture, Is.SameAs(card.Picture.Picture));
             Assert.That(_shop.Card(Piece("courier_greaves")).Price.text, Is.EqualTo("600"), "the boots count");
-            Assert.That((card.Root.style.borderTopColor.value, card.Place.text), Is.EqualTo((OwnHudView.Gold, "yours")));
+            Assert.That((card.Root.style.borderTopColor.value, card.Place.text), Is.EqualTo((OwnHudView.Trim, "")));
+            Assert.That(card.Tick.Shown, Is.True);
             Assert.That(card.Price.style.color.value, Is.EqualTo(ShopView.TooDear));
             Assert.That(Asked(card.Root, right), Is.Zero, "200 gold: not asked for");
             Assert.That(Asked(_shop.Held(1), right), Is.Zero, "nothing there");

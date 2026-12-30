@@ -21,6 +21,10 @@ namespace HollowCrown.Sim.Items
         Warded,
         /// <summary>It is the hunter: this makes the camps worth clearing.</summary>
         Hunts,
+        /// <summary>They heal, and nobody of its side makes that less.</summary>
+        Heals,
+        /// <summary>It has begun it, or holds it, of its own accord.</summary>
+        Chosen,
     }
 
     /// <summary>What to buy in this match, in order, and why: written by <see cref="BuildAdvisor"/>, over and over into the same one.</summary>
@@ -43,6 +47,18 @@ namespace HollowCrown.Sim.Items
         /// <summary>The seats (<see cref="Muster"/>) of who deals most of the kind that is most, and of the toughest; −1 for none.</summary>
         public int Loudest { get; internal set; }
         public int Toughest { get; internal set; }
+        /// <summary>How much the enemies heal: 1 for each who heals others or lives by what it takes, more the more it has killed, and some for each piece that heals.</summary>
+        public float Mending { get; internal set; }
+        /// <summary>The seats of the two who heal most; −1 for none.</summary>
+        public int Mender { get; internal set; } = -1;
+        public int SecondMender { get; internal set; } = -1;
+        /// <summary>Another of its side makes their healing less already; it is no more for two.</summary>
+        public bool MateFesters { get; internal set; }
+        /// <summary>One of theirs makes the healing of this side less: its seat, or −1.</summary>
+        public int FoeFesters { get; internal set; } = -1;
+        /// <summary>What sort of pieces the Claimant lives by, and whether by attack damage or ability power.</summary>
+        public Buyer Buyer { get; internal set; }
+        public Stats.StatId Harm { get; internal set; }
 
         /// <summary>The place of <paramref name="piece"/> in it; −1 if it is not.</summary>
         public int PlaceOf(RegaliaDefinition piece)
@@ -56,9 +72,10 @@ namespace HollowCrown.Sim.Items
         public void Reset()
         {
             Count = 0;
-            Loudest = Toughest = -1;
+            Loudest = Toughest = Mender = SecondMender = FoeFesters = -1;
             PhysicalShare = 0.5f;
-            Toughness = 0f;
+            Toughness = Mending = 0f;
+            MateFesters = false;
         }
 
         internal void Add(RegaliaDefinition piece)

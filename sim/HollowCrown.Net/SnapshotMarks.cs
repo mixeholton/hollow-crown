@@ -97,6 +97,8 @@ namespace HollowCrown.Net
         Coat,
         /// <summary>What it holds heals it, for it was nearly down (<see cref="Sim.Items.Healing"/>).</summary>
         Rally,
+        /// <summary>All healing gives it less, for a harm it has had (<see cref="Sim.Items.Festering"/>).</summary>
+        Festering,
     }
 
     /// <summary>One mark on one unit of the snapshot.</summary>
@@ -121,7 +123,7 @@ namespace HollowCrown.Net
     public sealed partial class Snapshot
     {
         public const int MaxMarks = 63;
-        private const int LastMark = (int)MarkKind.Rally;
+        private const int LastMark = (int)MarkKind.Festering;
         /// <summary>So much of his max health in the cask counts as full.</summary>
         public const float CaskFull = 0.3f;
 
@@ -213,7 +215,12 @@ namespace HollowCrown.Net
             if (u.Burden.Count > 0) Mark(u, MarkKind.Burden, u.Burden.Count, BurdenState.Room, u.Burden.DroppedAt);
             if (u.CoatUntil > world.Tick) Mark(u, MarkKind.Coat, 0, u.CoatLasts, u.CoatUntil);
             if (u.Regalia.RallyUntil > world.Tick && !u.IsOther) Mark(u, MarkKind.Rally, 0, Sim.Items.Healing.RallyTicks, u.Regalia.RallyUntil);
+            if (u.Fester.Until > world.Tick && !u.IsOther) Mark(u, MarkKind.Festering, 0, Sim.Items.Festering.Ticks, Stepped(u.Fester.Until));
         }
+
+        /// <summary>Told in half seconds, the later one: every blow puts it off anew, and all marks are sent again whenever one changes.</summary>
+        private static long Stepped(long until) => (until + FesterStep - 1) / FesterStep * FesterStep;
+        private const int FesterStep = SimInfo.TicksPerSecond / 2;
 
         private void Lead(World world, TeamId team, Unit u, MarkKind kind, long lasts, long until, Unit? other)
         {

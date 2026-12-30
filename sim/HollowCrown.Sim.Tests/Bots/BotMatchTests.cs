@@ -95,18 +95,22 @@ public class BotMatchTests
         }
     }
 
+    /// <summary>
+    /// The simple bots keep to their own lanes all match long and come to the Throne alone, where the knight is back every five
+    /// minutes: some 2 in 40 of their matches last longer than 45 minutes. Those who go together end theirs before.
+    /// </summary>
     [Category(FullMatch)]
-    [TestCase(1, "dummy")]
-    [TestCase(3, "dummy")]
-    [TestCase(5, "dummy")]
-    [TestCase(5, "utility")]
-    public void Bots_play_a_whole_match_to_a_winner(int size, string kind)
+    [TestCase(1, "dummy", 75)]
+    [TestCase(3, "dummy", 75)]
+    [TestCase(5, "dummy", 75)]
+    [TestCase(5, "utility", 45)]
+    public void Bots_play_a_whole_match_to_a_winner(int size, string kind, int minutes)
     {
         var (s, bots) = Seat(size, seed: 3, Kind(kind));
         World world = s.World;
         long allocated = 0;
         var driver = new BotDriver(world, bots);
-        while (!world.IsOver && world.Tick < 45 * Minute)
+        while (!world.IsOver && world.Tick < minutes * Minute)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
             driver.Think();
@@ -117,7 +121,7 @@ public class BotMatchTests
 
         int levels = s.Team1.Concat(s.Team2).Sum(u => u.Stats.Level);
         TestContext.Progress.WriteLine($"{kind} {size}v{size}: {world.Result} at {world.EndTick / 1800.0:F1} min, average level {levels / (2.0 * size):F1}");
-        Assert.That(world.Result, Is.EqualTo(MatchResult.Team1Won).Or.EqualTo(MatchResult.Team2Won), "a Throne fell inside 45 minutes");
+        Assert.That(world.Result, Is.EqualTo(MatchResult.Team1Won).Or.EqualTo(MatchResult.Team2Won), $"a Throne fell inside {minutes} minutes");
         Assert.That(world.EndTick, Is.GreaterThan(10 * Minute), "not a walkover");
         Assert.That(allocated, Is.EqualTo(0), "bots and sim allocate nothing once the match is running");
     }

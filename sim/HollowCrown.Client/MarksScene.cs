@@ -32,9 +32,9 @@ namespace HollowCrown.Client
     {
         /// <summary>Its last second is told apart.</summary>
         public const float RipeSeconds = 1f;
-        private const int RallyColour = 0xF0923C;
+        private const int RallyColour = 0xF0923C, FesterColour = 0xA6BE4B;
 
-        public static int ColourOf(MarkKind kind) => kind == MarkKind.Rally ? RallyColour : EffectLooks.ColourOf(PictureOf(kind));
+        public static int ColourOf(MarkKind kind) => kind == MarkKind.Rally ? RallyColour : kind == MarkKind.Festering ? FesterColour : EffectLooks.ColourOf(PictureOf(kind));
 
         private readonly SceneMark[] _marks = new SceneMark[Snapshot.MaxMarks];
 
@@ -98,6 +98,7 @@ namespace HollowCrown.Client
             MarkKind.Burden => "capel.lay_it_on_me",
             MarkKind.Coat => "duke.the_whole_duke",
             MarkKind.Rally => "regalia.last_ember",
+            MarkKind.Festering => "regalia.rusty_nail",
             _ => "linnet.stiletto",
         };
 

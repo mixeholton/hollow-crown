@@ -23,6 +23,7 @@ namespace HollowCrown.Client
         internal OwnAdvice(GameContent content, WireContent wire)
         {
             _advisor = new BuildAdvisor(content.Regalia, content.Claimants);
+            Choices = new ChoiceAdvisor(content.Regalia);
             _catalogue = content.Regalia;
             _claimants = content.Claimants;
             _wire = wire;
@@ -30,6 +31,8 @@ namespace HollowCrown.Client
 
         /// <summary>What to have in the end, in the order to buy it, and why.</summary>
         public BuildAdvice Build { get; } = new BuildAdvice();
+        /// <summary>The other ways to go on, beside the best.</summary>
+        public ChoiceAdvisor Choices { get; }
         public Muster Muster { get; } = new Muster();
 
         /// <summary>The place in <see cref="Build"/> of the piece to work towards now; −1 for none.</summary>
@@ -45,6 +48,7 @@ namespace HollowCrown.Client
         internal void Clear()
         {
             Build.Reset();
+            Choices.Clear();
             Muster.Clear();
             Goal = Next = -1;
             Version++;
@@ -58,14 +62,18 @@ namespace HollowCrown.Client
             _advisor.Advise(me.Id, role, id, snapshot.Team, level, held, Muster, Build);
             Goal = -1;
             for (int i = 0; i < Build.Count && Goal < 0; i++) if (System.Array.IndexOf(held, Build[i]) < 0) Goal = i;
+            int seat = Muster.SeatOf(id);
+            Choices.Choose(Build, Goal, level, seat < 0 ? 0 : Muster.Deaths(seat), held);
             Next = BotShopping.Next(_catalogue, held, gold, level, draughtTicks, Build);
 
             long shown = 17;
-            for (int i = 0; i < Build.Count; i++) shown = shown * 31 + Build[i].Index * 8 + (int)Build.Reason(i);
+            for (int i = 0; i < Build.Count; i++) shown = shown * 31 + Build[i].Index * 16 + (int)Build.Reason(i);
             for (int s = 0; s < held.Length; s++) shown = shown * 31 + (held[s]?.Index ?? -1);
             shown = (shown * 31 + Next) * 31 + Percent;
             shown = ((shown * 31 + (int)Build.Toughness) * 31 + Build.Loudest) * 31 + Build.Toughest;
-            shown = shown * 31 + gold;
+            shown = ((shown * 31 + (int)(Build.Mending * 100f)) * 31 + Build.Mender) * 31 + Build.SecondMender;
+            for (int i = 0; i < Choices.Count; i++) shown = shown * 31 + Choices[i].Piece.Index * 8 + (int)Choices[i].Way;
+            shown = (shown * 31 + Choices.Count) * 31 + gold;
             if (shown == _shown) return;
             _shown = shown;
             Version++;

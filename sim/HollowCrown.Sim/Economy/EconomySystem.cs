@@ -52,6 +52,7 @@ namespace HollowCrown.Sim.Economy
                     if (unit.Regalia.Trades is { Count: > 0 } trades && world.Shop?.CanShop(unit) != true) trades.Forget();
                     if (Shown(world, unit)) world.Score.Show(unit);
                 }
+                unit.Fester.Pass(world.Tick);
                 if (unit.IsDead)
                 {
                     if (!unit.DeathProcessed) PayForKill(world, unit);

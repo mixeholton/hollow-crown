@@ -85,6 +85,7 @@ namespace HollowCrown.Sim.Units
         internal void Mend(float amount)
         {
             if (!(amount > 0f)) return;
+            amount *= Fester.Left;
             for (int b = 0; NextFlesh(ref b) is Unit body;)
                 if (body.Health > 0f) body.Health = System.Math.Min(body.MaxHealth, body.Health + amount * body.HealthShare);
         }

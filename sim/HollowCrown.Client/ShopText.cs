@@ -18,7 +18,7 @@ namespace HollowCrown.Client
             RegaliaKind.Blade => "Blades: attack damage and attack speed",
             RegaliaKind.Candle => "Candles: ability power and mana",
             RegaliaKind.Guard => "Guard: health, armor and resist",
-            RegaliaKind.Aid => "Aid: haste and regeneration",
+            RegaliaKind.Aid => "Aid: haste, regeneration, life steal and what stops healing",
             RegaliaKind.Hunt => "The hunt: for the hunter alone, one at a time",
             RegaliaKind.Boots => "Boots: one pair at a time",
             RegaliaKind.Device => "To set down: carried apart, no slot needed",
@@ -30,9 +30,9 @@ namespace HollowCrown.Client
             shop.Undoes == null ? "" : $"Undo: {(shop.UndoesParts ? "parts of " : "")}{HudText.Name(shop.Undoes.Id)} {(shop.UndoesSale ? "sold" : "bought")}";
 
         /// <summary>
-        /// The word on a piece on the shelf that is more to the player than the rest: "yours", with how many of a part it
-        /// holds; "next", what it works towards; "buy now", or "buy 2nd", the part to begin or go on with. Of others, the place in what is
-        /// best for it, or nothing.
+        /// The word on a piece on the shelf that is more to the player than the rest: "next", what is best to work towards;
+        /// "buy now", or "buy 2nd", the part to begin or go on with; "or", one that goes another way. What it holds has a
+        /// tick (<see cref="Held"/>), and of parts how many: "x2". The rest have nothing.
         /// </summary>
         public static string Badge(OwnHud hud, RegaliaDefinition piece)
         {
@@ -40,8 +40,36 @@ namespace HollowCrown.Client
             if (piece == null) throw new ArgumentNullException(nameof(piece));
             int held = Held(hud, piece), place = PlaceInBuild(hud, piece);
             if (piece.Index == hud.Advice.Next && (place < 0 || place != hud.Advice.Goal)) return held == 0 ? "buy now" : "buy " + (held + 1 < Places.Length ? Places[held] : "more");
-            if (held > 0) return held == 1 ? "yours" : $"yours: {held}";
-            return place < 0 ? "" : place == hud.Advice.Goal ? "next" : (place + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (place >= 0 && place == hud.Advice.Goal) return "next";
+            if (held > 0) return held == 1 ? "" : $"x{held}";
+            return ChoiceOf(hud, piece) < 0 ? "" : "or";
+        }
+
+        /// <summary>Which of the other ways goes by this piece; −1 for none.</summary>
+        public static int ChoiceOf(OwnHud hud, RegaliaDefinition piece)
+        {
+            for (int i = 0; i < hud.Advice.Choices.Count; i++) if (hud.Advice.Choices[i].Piece == piece) return i;
+            return -1;
+        }
+
+        /// <summary>What the shop sorts by, in the order of its row.</summary>
+        public static string Use(RegaliaUse use) => use switch
+        {
+            RegaliaUse.Damage => "Attack",
+            RegaliaUse.AttackSpeed => "Attack speed",
+            RegaliaUse.LifeSteal => "Life steal",
+            RegaliaUse.AntiHealing => "Anti-healing",
+            _ => use.ToString(),
+        };
+
+        /// <summary>Everything a piece is for: "Attack, Health, Life steal".</summary>
+        public static string Uses(RegaliaDefinition piece)
+        {
+            var text = new StringBuilder();
+            RegaliaUse uses = RegaliaUses.Of(piece);
+            for (int b = 0; b < RegaliaUses.Count; b++)
+                if ((uses & (RegaliaUse)(1 << b)) != 0) text.Append(text.Length > 0 ? ", " : "").Append(Use((RegaliaUse)(1 << b)));
+            return text.ToString();
         }
 
         /// <summary>How many of it the player holds.</summary>
@@ -65,6 +93,7 @@ namespace HollowCrown.Client
             if (hud == null) throw new ArgumentNullException(nameof(hud));
             if (piece == null) throw new ArgumentNullException(nameof(piece));
             var text = new StringBuilder();
+            Line(text, Uses(piece));
             Line(text, HudText.Growth(piece, slot < 0 ? -1 : hud.Grown(slot)));
             if (piece.LastsTicks > 0) Line(text, $"Works for {piece.LastsTicks / SimInfo.TicksPerSecond / 60f:0.#} minutes, even if you fall. One at a time.");
             if (piece.Device != null) Line(text, AbilityText.Set(piece.Device) + $"\nYou carry {hud.Carried(piece.Device)} of {piece.Device.Ability.MaxRank}.");
@@ -72,8 +101,9 @@ namespace HollowCrown.Client
             for (int i = 0; i < hud.Shop.Count; i++)
                 if (Array.IndexOf(hud.Shop[i].Definition.Components, piece) >= 0) into.Add(hud.Shop[i].Definition);
             if (into.Count > 0) Line(text, "Goes into " + Names(into) + ".");
-            int place = PlaceInBuild(hud, piece);
-            if (place >= 0) Line(text, $"Best for you, {Places[place]} to buy. {AdviceText.Why(hud, place)}");
+            int place = PlaceInBuild(hud, piece), choice = ChoiceOf(hud, piece);
+            if (place >= 0 && place == hud.Advice.Goal) Line(text, $"Best for you now. {AdviceText.Why(hud, place)}");
+            else if (choice >= 0) Line(text, $"{AdviceText.Way(hud, hud.Advice.Choices[choice].Way)}: {AdviceText.Why(hud, hud.Advice.Choices[choice])}");
             if (slot >= 0) return text.ToString();
             Line(text, Terms(hud, hud.Shop[piece.Index]));
             Line(text, Begin(hud, piece));

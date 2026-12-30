@@ -4,11 +4,11 @@ using HollowCrown.Sim.Units;
 namespace HollowCrown.Sim.Items
 {
     /// <summary>
-    /// Pieces that grow while they are held (docs/BLUEPRINT.md, Regalia): by blows, falls, camps or minutes, up to so many
+    /// Pieces that grow while they are held (docs/BLUEPRINT.md, Regalia): by blows, falls, camps, minutes or duels, up to so many
     /// times. How often is counted in the slot and goes with the piece when it is sold. Called by the economy system,
     /// which knows who felled whom.
     /// </summary>
-    internal static class RegaliaGrowth
+    public static class RegaliaGrowth
     {
         public const long MinuteTicks = 60 * SimInfo.TicksPerSecond;
 
@@ -37,6 +37,17 @@ namespace HollowCrown.Sim.Items
             for (int s = 0; s < Inventory.Slots; s++)
                 if (unit.Regalia[s] is RegaliaDefinition piece && piece.Grows == GrowsWith.Minutes &&
                     tick > unit.Regalia.HeldSince(s) && (tick - unit.Regalia.HeldSince(s)) % MinuteTicks == 0) Grow(unit, s, piece);
+        }
+
+        public const float DuelEverySeconds = 8f;
+        private static readonly long DuelEveryTicks = SimInfo.SecondsToTicks(DuelEverySeconds);
+
+        /// <summary>It has traded blows with an enemy Claimant: what grows with duels grows, once in a while.</summary>
+        public static void Duel(Unit unit, long tick)
+        {
+            if (tick < unit.Regalia.DuelReadyAt || !unit.Regalia.Duels) return;
+            unit.Regalia.DuelReadyAt = tick + DuelEveryTicks;
+            Count(unit, GrowsWith.Duels);
         }
 
         private static void Grow(Unit unit, int slot, RegaliaDefinition piece)

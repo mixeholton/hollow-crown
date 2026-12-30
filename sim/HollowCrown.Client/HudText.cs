@@ -43,7 +43,7 @@ namespace HollowCrown.Client
         };
         private static readonly string[] Small = { "of", "the", "and", "a", "to", "in", "on" };
         /// <summary>Whoever something in a name belongs to, as the ids write it.</summary>
-        private static readonly string[] Owners = { "kings", "queens", "gaolers", "headsmans", "riders", "servants", "potters", "travellers", "surgeons" };
+        private static readonly string[] Owners = { "kings", "queens", "gaolers", "headsmans", "riders", "servants", "potters", "travellers", "surgeons", "butchers", "hangmans", "bloodletters", "pilgrims" };
 
         /// <summary>A Claimant's name without the title: "Brakka, the Royal Mason" is "Brakka".</summary>
         public static string ShortName(string name)
@@ -93,6 +93,8 @@ namespace HollowCrown.Client
             if (regalia.MonsterBounty > 0f) text.Append("\nmonsters are worth ").Append(Number(regalia.MonsterBounty * 100f, "0.#")).Append("% more gold and experience to you");
             if (regalia.Rests > 0f) Say($"after {Healing.RestsAfterSeconds:0} s in which nobody strikes you, {Number(regalia.Rests * 100f, "0.#")}% of your max health comes back each second");
             if (regalia.Rallies > 0f) Say($"below {Healing.RalliesBelow * 100f:0}% health {Number(regalia.Rallies * 100f, "0.#")}% of your max health comes back over {Healing.RallySeconds:0} s, once in {Healing.RallyEverySeconds:0} s whatever you hold");
+            if (regalia.Festers > 0f) Say($"whoever you harm is healed {Number(regalia.Festers * 100f, "0.#")}% less for {Festering.Seconds:0} s");
+            if (regalia.FestersBack > 0f) Say($"whoever strikes you is healed {Number(regalia.FestersBack * 100f, "0.#")}% less for {Festering.Seconds:0} s");
             return text.ToString();
 
             void Say(string line) => text.Append(text.Length > 0 ? "\n" : "").Append(line);
@@ -104,6 +106,11 @@ namespace HollowCrown.Client
                     if (text.Length > 0) text.Append('\n');
                     string share = value.ToString("0.##", CultureInfo.InvariantCulture);
                     text.Append(stat == StatId.MonsterDamage ? $"+{share}% damage to monsters" : $"{share}% of it back as health");
+                    return;
+                }
+                if (stat == StatId.AttackSteal || stat == StatId.AbilitySteal)
+                {
+                    Say($"{Number(value, "0.##")}% of what your {(stat == StatId.AttackSteal ? "attacks" : "abilities")} take comes back as health");
                     return;
                 }
                 if (stat == StatId.ArmorPierce || stat == StatId.ResistPierce)
@@ -131,6 +138,7 @@ namespace HollowCrown.Client
                 GrowsWith.Blows => " with every Levy or monster you strike down",
                 GrowsWith.Camps => " with every camp you clear or help to clear",
                 GrowsWith.Falls => " with every enemy Claimant you fell or help to fell",
+                GrowsWith.Duels => $" each time you and an enemy Claimant trade blows, once in {RegaliaGrowth.DuelEverySeconds:0} s",
                 _ => " every minute you hold it",
             }).Append(", up to ").Append(regalia.GrowsMost).Append(" times.");
             if (grown < 0) return text.ToString();

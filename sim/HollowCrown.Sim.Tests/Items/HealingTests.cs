@@ -180,7 +180,7 @@ public class HealingTests
         string[] all = Assert.Throws<ContentException>(() => RegaliaCatalogue.Load(json))!.Errors.ToArray();
         Assert.That(all.Count(e => e.Contains("rests is a share")), Is.EqualTo(2));
         Assert.That(all.Count(e => e.Contains("rallies is a share")), Is.EqualTo(2));
-        Assert.That(all.Count(e => e.Contains("only what is held in a slot rests or rallies")), Is.EqualTo(1));
+        Assert.That(all.Count(e => e.Contains("only what is held in a slot rests, rallies or festers")), Is.EqualTo(1));
         Assert.That(all.Count(e => e.Contains("'g' saves nobody")), Is.EqualTo(1));
         Assert.That(all, Has.Some.Contain("savesCandle"), "it gives no ability power");
         Assert.That(string.Join(" ", all), Does.Not.Contain("'f' saves nobody"));

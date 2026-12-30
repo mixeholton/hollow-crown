@@ -445,6 +445,32 @@ public class SnapshotMarksTests
         Assert.That(Marks(Sent(TeamId.Team1)).Count(m => m.Kind == MarkKind.Rally), Is.EqualTo(1), "one mark for the two of them");
     }
 
+    [Test]
+    public void Whoever_heals_less_is_seen_to_and_not_told_anew_with_every_blow()
+    {
+        Stand("claimant.odo");
+        void Catch(long until) => typeof(FesterState).GetMethod("Catch", Any)!.Invoke(_me.Fester, new object[] { 0.4f, until });
+        Step(7);
+        long now = _world.Tick;
+        Catch(now + 90);
+        Assert.That(Marks(Sent(TeamId.Team2)).Count(m => m.Kind == MarkKind.Festering), Is.EqualTo(1), "one for all its bodies");
+        MarkView mark = Marks(Sent(TeamId.Team1)).Single(m => m.Kind == MarkKind.Festering);
+        Assert.That((mark.Of, mark.Until % 15, mark.Until >= now + 90, mark.Until < now + 105), Is.EqualTo((90, 0u, true, true)));
+        var told = new HashSet<uint>();
+        for (int t = 0; t < 15; t++)
+        {
+            Catch(_world.Tick + 90);
+            told.Add(Marks(Sent(TeamId.Team1)).Single(m => m.Kind == MarkKind.Festering).Until);
+            Step(1);
+        }
+        Assert.That(told, Has.Count.LessThanOrEqualTo(2), "struck every tick for half a second");
+        var scene = new MarksScene();
+        scene.Update(Sent(TeamId.Team2), _world.Tick);
+        Assert.That((scene[0].Picture, scene[0].Colour, scene[0].Share > 0.8f), Is.EqualTo(("regalia.rusty_nail", 0xA6BE4B, true)));
+        Step(90);
+        Assert.That(Marks(Sent(TeamId.Team2)).Any(m => m.Kind == MarkKind.Festering), Is.False);
+    }
+
     /// <summary>What Fitch has in his tubes, how Florian dances, what Capel bears, how long the coat holds and the bird sulks; each one's bot reads its own.</summary>
     [Test]
     public void Shots_steps_burdens_a_coat_and_a_sulking_bird_are_told()
@@ -686,7 +712,7 @@ public class SnapshotMarksTests
         }
     }
 
-    private const int Last = (int)MarkKind.Rally;
+    private const int Last = (int)MarkKind.Festering;
 
     private static bool Forged(int kind, uint amount, uint of, uint left, int count = 1)
     {

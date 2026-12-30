@@ -59,6 +59,38 @@ public class SidonyTests
         Assert.That((Views(_rig, TeamId.Team1).Count, Views(_rig, TeamId.Team2).Count), Is.EqualTo((2, 2)), "she and the foe");
     }
 
+    /// <summary>What she holds that steals or festers is hers: a likeness lives by nothing it takes, and to strike one is to strike nobody.</summary>
+    [Test]
+    public void A_likeness_steals_nothing_and_neither_festers_nor_is_festered_back()
+    {
+        const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+        Unit foe = _rig.Foe(3, sight: 20);
+        foe.Role = UnitRole.Claimant;
+        void Hold(Unit who, int slot, string id) => typeof(global::HollowCrown.Sim.Items.Inventory).GetMethod("Put", any)!.Invoke(who.Regalia, new object[] { slot, MatchFactoryTests.Content().Regalia.Get("regalia." + id), _rig.World.NewModifierSource(), _rig.World.Tick });
+        _rig.Cast(Likeness, V(0));
+        _rig.Run(2);
+        foreach (Unit body in new[] { _rig.Me, _one })
+        {
+            body.Stats.SetBase(global::HollowCrown.Sim.Stats.StatId.AttackSteal, 50f);
+            body.Stats.SetBase(global::HollowCrown.Sim.Stats.StatId.HealthRegen, 0f);
+        }
+        _rig.World.Combat.Deal(null, _rig.Me, DamageType.True, 200f);
+        _rig.World.Combat.Deal(null, _one, DamageType.True, 100f);
+        (float hers, float its) = (_rig.Me.Health, _one.Health);
+        _rig.World.Combat.Deal(_one, foe, DamageType.True, 40f);
+        Assert.That((_rig.Me.Health, _one.Health), Is.EqualTo((hers, its)));
+        _rig.World.Combat.Deal(_rig.Me, foe, DamageType.True, 40f);
+        Assert.That(_rig.Me.Health, Is.EqualTo(hers + 20f).Within(0.01f));
+        Hold(foe, 0, "briar_mail");
+        Hold(foe, 1, "rusty_nail");
+        _rig.World.Combat.Deal(_one, foe, DamageType.True, 1f);
+        Assert.That(_rig.Me.Fester.IsActive, Is.False, "thorns touch only her");
+        _rig.World.Combat.Deal(foe, _one, DamageType.True, 1f);
+        Assert.That(_rig.Me.Fester.IsActive, Is.False, "it was not she");
+        _rig.World.Combat.Deal(_rig.Me, foe, DamageType.True, 1f);
+        Assert.That(_rig.Me.Fester.IsActive, Is.True);
+    }
+
     [Test]
     public void One_steps_out_as_whole_as_she_is_and_is_gone_when_its_time_is_up()
     {

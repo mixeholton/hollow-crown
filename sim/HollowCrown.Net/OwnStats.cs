@@ -10,7 +10,7 @@ namespace HollowCrown.Net
     /// </summary>
     public static class OwnStats
     {
-        public const int Count = 13, Scale = 100, Min = -1_000 * Scale, Max = 100_000 * Scale;
+        public const int Count = 15, Scale = 100, Min = -1_000 * Scale, Max = 100_000 * Scale;
         private const int GroupBits = 6;
 
         private static readonly StatId[] Carried =
@@ -18,6 +18,7 @@ namespace HollowCrown.Net
             StatId.AttackDamage, StatId.AbilityPower, StatId.AttackSpeed, StatId.AttackRange, StatId.Armor,
             StatId.Resist, StatId.AbilityHaste, StatId.HealthRegen, StatId.ResourceRegen,
             StatId.ArmorPierce, StatId.ResistPierce, StatId.MonsterDamage, StatId.MonsterMending,
+            StatId.AttackSteal, StatId.AbilitySteal,
         };
 
         public static StatId Id(int index) => Carried[index];

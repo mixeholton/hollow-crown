@@ -14,12 +14,15 @@ namespace HollowCrown.View
         public readonly VisualElement Root = new VisualElement();
         public readonly PictureElement Picture = new PictureElement();
         public readonly Label Name = new Label(), Left = new Label();
+        /// <summary>Seen on what is held.</summary>
+        public readonly TickElement Tick = new TickElement(14f);
         internal int Piece = -1;
     }
 
     /// <summary>
-    /// The shop's right-hand window, drawn from <see cref="OwnAdvice"/>: what is best for the player to buy now and why,
-    /// with a line to click that buys it; the whole of the advice as a row of pictures, those held marked; and, for the
+    /// The shop's right-hand window, drawn from <see cref="OwnAdvice"/>: the one thing to buy next and why, bright
+    /// (<see cref="NextCard"/>); under it two other ways to go on, quieter, each with what speaks for it against these
+    /// enemies (<see cref="ChoiceCard"/>). No list of a whole build (the owner, 2026-12-30: advice, not a recipe). And, for the
     /// piece the pointer rested on last (the advised one until then), what it gives, all there is to say about it and
     /// the tree of what it is made of, with what is held and what is left to pay. Every picture here buys its piece.
     /// Part of <see cref="ShopView"/>, which shows it and hands it the pointer.
@@ -28,19 +31,15 @@ namespace HollowCrown.View
     {
         /// <summary>Under the kill feed, over the minimap.</summary>
         public const float Width = 540f, Top = 176f;
-        private const float Inner = Width - 28f, GoalSize = 64f, PlannedSize = 62f, WordsHeight = 126f, GivesWidth = 196f;
-        private const float CardWidth = 98f, CardHeight = 48f, RowStep = 64f, TreePicture = 34f;
+        private const float Inner = Width - 28f, WordsHeight = 126f, GivesWidth = 196f;
+        private const float CardWidth = 98f, CardHeight = 48f, RowStep = 56f, TreePicture = 34f;
 
-        private static readonly Color Quiet = new Color(0.68f, 0.65f, 0.60f), CandleLight = new Color(1f, 0.71f, 0.33f);
-
-        private readonly PictureElement[] _planned = new PictureElement[BuildAdvice.Most];
-        private readonly Label[] _marks = new Label[BuildAdvice.Most];
-        private readonly int[] _plannedPiece = new int[BuildAdvice.Most];
+        private readonly ChoiceCard[] _choices = new ChoiceCard[ChoiceAdvisor.Most];
         private readonly List<TreeCard> _cards = new List<TreeCard>();
         private readonly List<TreeNode> _nodes = new List<TreeNode>();
         private readonly VisualElement _tree = new VisualElement();
         private float _shift;
-        private int _next = -1, _goal = -1, _shownVersion = -1;
+        private int _shownVersion = -1;
         private RegaliaDefinition? _subject, _told, _writtenTold, _writtenTree;
         private int _slot = -1, _writtenWords, _writtenNodes;
 
@@ -55,58 +54,23 @@ namespace HollowCrown.View
             Window.style.display = DisplayStyle.None;
             screen.Add(Window);
 
-            var title = new Label("Best for you now");
-            Plain(title, 20, OwnHudView.Gold, bold: true);
-            Window.Add(title);
-            var goal = new VisualElement();
-            goal.style.height = 116;
-            goal.style.marginTop = 6;
-            Window.Add(goal);
-            OwnHudView.Box(Goal, OwnHudView.Slot, OwnHudView.Gold);
-            Goal.style.position = Position.Absolute;
-            Goal.style.width = Goal.style.height = GoalSize;
-            goal.Add(Goal);
-            const float left = GoalSize + 12f;
-            Put(goal, GoalName, 18, left, 0f, Inner - left, CandleLight, bold: true);
-            Put(goal, Why, 14, left, 24f, Inner - left, OwnHudView.Text);
-            Put(goal, Step, 15, left, 62f, Inner - left, OwnHudView.Text, bold: true);
-            OwnHudView.Box(Step, OwnHudView.Slot, OwnHudView.Trim);
-            Step.style.paddingLeft = 8;
-            Step.style.paddingTop = Step.style.paddingBottom = 2;
-            Progress = OwnHudView.Box(new VisualElement(), OwnHudView.Slot, OwnHudView.Trim);
-            Progress.style.position = Position.Absolute;
-            Progress.style.top = 94;
-            Progress.style.width = Inner;
-            Progress.style.height = 20;
-            ProgressGold = OwnHudView.Fill(Progress, new Color(0.62f, 0.44f, 0.18f));
-            ProgressParts = OwnHudView.Fill(Progress, new Color(0.36f, 0.27f, 0.11f));
-            ProgressText = OwnHudView.Over(Progress);
-            ProgressText.style.fontSize = 13;
-            goal.Add(Progress);
-
+            Best = new NextCard(Inner);
+            Window.Add(Best.Root);
+            Plain(Or, 13, ShopView.Begins, bold: true);
+            Or.text = "Or go another way:";
+            Or.style.marginTop = 5;
+            Or.style.marginBottom = 2;
+            Window.Add(Or);
             var row = new VisualElement();
             row.style.flexDirection = FlexDirection.Row;
-            row.style.marginTop = 6;
+            row.style.justifyContent = Justify.SpaceBetween;
+            row.style.width = Inner;
             Window.Add(row);
-            for (int i = 0; i < _planned.Length; i++)
-            {
-                PictureElement picture = _planned[i] = OwnHudView.Box(new PictureElement(), OwnHudView.Slot, OwnHudView.Trim);
-                picture.style.width = picture.style.height = PlannedSize;
-                picture.style.marginRight = 8;
-                Label mark = _marks[i] = new Label();
-                OwnHudView.Cover(mark);
-                OwnHudView.Shadowed(mark);
-                mark.style.fontSize = 13;
-                mark.style.unityFontStyleAndWeight = FontStyle.Bold;
-                mark.style.unityTextAlign = TextAnchor.LowerCenter;
-                picture.Add(mark);
-                row.Add(picture);
-                _plannedPiece[i] = -1;
-            }
+            for (int i = 0; i < _choices.Length; i++) row.Add((_choices[i] = new ChoiceCard((Inner - 8f) / 2f)).Root);
 
             var words = new VisualElement();
             words.style.height = WordsHeight + 26f;
-            words.style.marginTop = 10;
+            words.style.marginTop = 8;
             Window.Add(words);
             Put(words, Title, 18, 0f, 0f, Inner, OwnHudView.Gold, bold: true);
             Put(words, Gives, 14, 0f, 26f, GivesWidth, OwnHudView.Text);
@@ -120,18 +84,11 @@ namespace HollowCrown.View
         }
 
         public VisualElement Window { get; }
-        public PictureElement Goal { get; } = new PictureElement();
-        public Label GoalName { get; } = new Label();
-        public Label Why { get; } = new Label();
-        /// <summary>What to do now: a click on it buys what it names.</summary>
-        public Label Step { get; } = new Label();
-        /// <summary>How much of the piece is paid: in parts, and with the purse.</summary>
-        public VisualElement Progress { get; }
-        public VisualElement ProgressParts { get; }
-        public VisualElement ProgressGold { get; }
-        public Label ProgressText { get; }
-        public PictureElement Planned(int place) => _planned[place];
-        public Label Mark(int place) => _marks[place];
+        /// <summary>What to buy next.</summary>
+        public NextCard Best { get; }
+        /// <summary>The line over the other ways; seen only when there are any.</summary>
+        public Label Or { get; } = new Label();
+        public ChoiceCard Choice(int index) => _choices[index];
         /// <summary>About the piece pointed at: its name, what it gives, and the rest there is to say.</summary>
         public Label Title { get; } = new Label();
         public Label Gives { get; } = new Label();
@@ -152,11 +109,11 @@ namespace HollowCrown.View
         /// <summary>The piece a click at this place buys, or −1.</summary>
         internal int PieceAt(Vector2 place)
         {
-            if (Step.worldBound.Contains(place)) return _next;
-            if (Goal.worldBound.Contains(place)) return _goal;
+            int best = Best.PieceAt(place);
+            if (best >= 0) return best;
             int node = NodeAt(place);
             if (node >= 0) return _cards[node].Piece;
-            for (int i = 0; i < _planned.Length; i++) if (_planned[i].worldBound.Contains(place)) return _plannedPiece[i];
+            foreach (ChoiceCard choice in _choices) if (choice.Root.worldBound.Contains(place)) return choice.Piece;
             return -1;
         }
 
@@ -181,44 +138,11 @@ namespace HollowCrown.View
             if (advice.Version != _shownVersion)
             {
                 _shownVersion = advice.Version;
-                Plan(hud, advice);
+                Best.Write(hud);
+                Or.style.visibility = advice.Choices.Count > 0 ? Visibility.Visible : Visibility.Hidden;
+                for (int i = 0; i < _choices.Length; i++) _choices[i].Write(hud, i < advice.Choices.Count ? advice.Choices[i] : (AdviceChoice?)null);
             }
             Tell(hud);
-        }
-
-        private void Plan(OwnHud hud, OwnAdvice advice)
-        {
-            RegaliaDefinition? goal = advice.Goal < 0 ? null : advice.Build[advice.Goal];
-            _goal = goal == null ? -1 : goal.Index;
-            _next = advice.Next;
-            Goal.Picture = goal == null ? null : Picture.Of(goal.Id);
-            GoalName.text = goal == null ? "" : HudText.Name(goal.Id);
-            Why.text = AdviceText.Why(hud, advice.Goal);
-            Step.text = AdviceText.Step(hud);
-            OwnHudView.Border(Step, _next >= 0 ? OwnHudView.Gold : OwnHudView.Trim);
-            Step.style.color = _next >= 0 ? OwnHudView.Gold : Quiet;
-            NextPiece next = hud.Next;
-            Progress.style.visibility = next.Definition == null ? Visibility.Hidden : Visibility.Visible;
-            OwnHudView.Scale(ProgressParts, next.PartsShare);
-            OwnHudView.Scale(ProgressGold, next.Share);
-            ProgressText.text = next.Definition == null ? "" : next.IsReady ? "You can pay all of it" : string.Format(CultureInfo.InvariantCulture, "{0} of {1}: {2} more", next.InParts + next.InGold, next.Cost, next.Left);
-            for (int i = 0; i < _planned.Length; i++)
-            {
-                RegaliaDefinition? piece = i < advice.Build.Count ? advice.Build[i] : null;
-                bool held = piece != null && Holds(hud, piece);
-                _plannedPiece[i] = piece == null ? -1 : piece.Index;
-                _planned[i].Picture = piece == null ? null : Picture.Of(piece.Id);
-                _planned[i].style.opacity = held || i == advice.Goal ? 1f : 0.55f;
-                _planned[i].style.backgroundColor = held ? ShopView.Yours : i == advice.Goal ? ShopView.NextUp : OwnHudView.Slot;
-                OwnHudView.Border(_planned[i], held ? OwnHudView.Gold : i == advice.Goal ? CandleLight : OwnHudView.Trim);
-                _marks[i].text = held ? "yours" : i == advice.Goal ? "next" : "";
-            }
-        }
-
-        private static bool Holds(OwnHud hud, RegaliaDefinition piece)
-        {
-            for (int s = 0; s < Inventory.Slots; s++) if (hud.Regalia(s) == piece) return true;
-            return false;
         }
 
         // ---------------------------------------------------------------- the piece pointed at
@@ -263,10 +187,11 @@ namespace HollowCrown.View
                 card.Piece = node.Piece.Index;
                 card.Picture.Picture = Picture.Of(node.Piece.Id);
                 card.Name.text = HudText.Name(node.Piece.Id);
-                card.Left.text = held ? "yours" : done ? "" : node.Left.ToString(CultureInfo.InvariantCulture);
+                card.Left.text = held || done ? "" : node.Left.ToString(CultureInfo.InvariantCulture);
                 bool buys = !held && !done && hud.Shop[node.Piece.Index].CanBuy, begins = !held && !done && !buys && hud.Shop[node.Piece.Index].Sells;
-                card.Left.style.color = held || buys ? OwnHudView.Gold : begins ? ShopView.Begins : hud.Gold >= node.Left ? OwnHudView.Text : ShopView.TooDear;
-                OwnHudView.Border(card.Root, held || buys ? OwnHudView.Gold : begins ? ShopView.Begins : OwnHudView.Trim);
+                card.Tick.Shown = held;
+                card.Left.style.color = buys ? OwnHudView.Gold : begins ? ShopView.Begins : hud.Gold >= node.Left ? OwnHudView.Text : ShopView.TooDear;
+                OwnHudView.Border(card.Root, held ? TickElement.Ink : buys ? OwnHudView.Gold : begins ? ShopView.Begins : OwnHudView.Trim);
                 card.Root.style.opacity = done ? 0.45f : 1f;
                 card.Root.style.left = LeftOf(node);
                 card.Root.style.top = node.Row * RowStep;
@@ -288,7 +213,7 @@ namespace HollowCrown.View
                 if (node.Parent < 0) continue;
                 TreeNode parent = _nodes[node.Parent];
                 float x = LeftOf(node) + CardWidth / 2f, y = node.Row * RowStep, to = LeftOf(parent) + CardWidth / 2f, from = parent.Row * RowStep + CardHeight, middle = (y + from) / 2f;
-                painter.strokeColor = node.Held ? OwnHudView.Gold : OwnHudView.Trim;
+                painter.strokeColor = node.Held ? TickElement.Ink : OwnHudView.Trim;
                 painter.BeginPath();
                 painter.MoveTo(new Vector2(x, y));
                 painter.LineTo(new Vector2(x, middle));
@@ -315,11 +240,13 @@ namespace HollowCrown.View
             const float left = TreePicture + 3f;
             Put(card.Root, card.Name, 11, left, 0f, CardWidth - 4f - left, OwnHudView.Text);
             Put(card.Root, card.Left, 12, left, 28f, CardWidth - 4f - left, OwnHudView.Text, bold: true);
+            card.Tick.style.right = card.Tick.style.bottom = 4;
+            card.Root.Add(card.Tick);
             _cards.Add(card);
             return card;
         }
 
-        private static void Put(VisualElement parent, Label label, int size, float left, float top, float width, Color colour, bool bold = false)
+        internal static void Put(VisualElement parent, Label label, int size, float left, float top, float width, Color colour, bool bold = false)
         {
             Plain(label, size, colour, bold);
             label.style.position = Position.Absolute;

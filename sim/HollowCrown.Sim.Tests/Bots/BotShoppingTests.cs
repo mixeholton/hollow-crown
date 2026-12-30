@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HollowCrown.Sim.Bots;
@@ -138,7 +139,8 @@ public class BotShoppingTests
         foreach (var (unit, id) in s.Team1.Zip(config.Team1).Concat(s.Team2.Zip(config.Team2)))
         {
             RegaliaAnswers a = Regalia.Answers;
-            var parts = new HashSet<RegaliaDefinition>(Regalia.BuildFor(Content.Claimants.Get(id).Strengths)) { a.Armor!, a.Resist!, a.ArmorBoots!, a.ResistBoots!, a.ArmorPierce!, a.ResistPierce! };
+            var parts = new HashSet<RegaliaDefinition>(Regalia.BuildFor(Content.Claimants.Get(id).Strengths)) { a.Armor!, a.Resist!, a.ArmorBoots!, a.ResistBoots!, a.ArmorPierce!, a.ResistPierce!, a.SavesBlade!, a.SavesCandle! };
+            foreach (Buyer buyer in Enum.GetValues<Buyer>()) parts.UnionWith(Regalia.Ways.For(AdviceWay.Festers, buyer));
             if (unit.Calling == ClaimantRole.Jungle) parts.Add(Regalia.HuntFor(Content.Claimants.Get(id).Strengths)!);
             for (int i = 0; i < 3; i++) parts.UnionWith(parts.SelectMany(p => p.Components).ToArray());
             for (int slot = 0; slot < Inventory.Slots; slot++)

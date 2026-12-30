@@ -31,7 +31,7 @@ public class AbilityTextTests
         StatId.AttackSpeed => 0.75f,
         StatId.AbilityHaste => 25f,
         StatId.HealthRegen => 1.85f,
-        StatId.ArmorPierce or StatId.ResistPierce => 0f,
+        StatId.ArmorPierce or StatId.ResistPierce or StatId.AttackSteal or StatId.AbilitySteal => 0f,
         _ => 3f,
     };
 
@@ -324,6 +324,7 @@ public class AbilityTextTests
         Assert.That(StatsText.Meaning(_ => -5f), Does.EndWith("ready 0% sooner"));
         Assert.That(StatsText.Meaning(s => s == StatId.ArmorPierce ? 30f : s == StatId.ResistPierce ? 95f : 0f),
             Does.EndWith("sooner\nPiercing: ignores 30% of their armor\nPiercing: ignores 60% of their resist"), "no more than the most there is");
+        Assert.That(StatsText.Meaning(s => s == StatId.AttackSteal ? 12f : s == StatId.AbilitySteal ? 7.5f : 0f), Does.EndWith("sooner\nLife steal: 12% of what attacks take comes back, 7.5% of what abilities take"));
     }
 
     [TestCase("claimant.brakka", "Strengths: Tank, Control")]

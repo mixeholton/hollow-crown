@@ -14,7 +14,7 @@ namespace HollowCrown.Sim.Items
     /// (<see cref="Reckoning"/>). What it holds already it keeps to, so the advice does not turn as it follows it. The
     /// same for the player's shop and the bots. Shared and unchanging; advising allocates nothing.
     /// </summary>
-    public sealed class BuildAdvisor
+    public sealed partial class BuildAdvisor
     {
         /// <summary>With at least this share of one kind it is said to be most of what they deal.</summary>
         public const float Most = 0.55f;
@@ -57,23 +57,25 @@ namespace HollowCrown.Sim.Items
         /// <param name="held">Its six slots.</param>
         public void Advise(string claimant, ClaimantRole role, UnitId me, TeamId team, int level, ReadOnlySpan<RegaliaDefinition?> held, Muster muster, BuildAdvice into)
         {
-            into.Clear();
-            into.PhysicalShare = 0.5f;
-            into.Toughness = 0f;
-            into.Loudest = into.Toughest = -1;
+            into.Reset();
             if (!_natures.TryGetValue(claimant, out Nature own)) return;
             IReadOnlyList<RegaliaDefinition> build = _catalogue.BuildFor(own.Claimant.Strengths);
             for (int i = 0; i < build.Count; i++) into.Add(build[i]);
-            if (role == Hunting.Role) Hunt(own.Claimant, into);
+            if (role == Hunting.Role) Hunt(own.Claimant, held, into);
 
-            StatId harm = HarmOf(build);
+            StatId harm = into.Harm = HarmOf(build);
+            into.Buyer = BuyerOf(own.Claimant, harm);
             Judge(team, level, muster, harm == StatId.AttackDamage, into);
+            JudgeHealing(me, team, muster, into);
             Boots(held, into);
             Guard(held, into);
+            Keep(held, into, true);
             int seat = muster.SeatOf(me);
             bool falls = seat >= 0 && muster.Deaths(seat) >= FallsOften && muster.Deaths(seat) > muster.Kills(seat) + muster.Assists(seat);
             if (!Save(held, harm, falls, into) && falls) Sooner(into);
             Pierce(held, harm, in own, level, into);
+            Fester(held, into);
+            Keep(held, into, false);
         }
 
         private static Nature NatureOf(ClaimantDefinition claimant)
@@ -100,6 +102,14 @@ namespace HollowCrown.Sim.Items
                 if (Gives(build[i], StatId.AbilityPower)) blades--;
             }
             return blades >= 0 ? StatId.AttackDamage : StatId.AbilityPower;
+        }
+
+        private static Buyer BuyerOf(ClaimantDefinition claimant, StatId harm)
+        {
+            ClaimantStrength first = claimant.Strengths.Length > 0 ? claimant.Strengths[0] : ClaimantStrength.Control;
+            if (first == ClaimantStrength.Tank) return Buyer.Guard;
+            if (first == ClaimantStrength.Healer || first == ClaimantStrength.Protector || first == ClaimantStrength.Control) return Buyer.Aid;
+            return harm == StatId.AttackDamage ? Buyer.Blade : Buyer.Candle;
         }
 
         // ---------------------------------------------------------------- the enemies
@@ -134,6 +144,36 @@ namespace HollowCrown.Sim.Items
             into.Loudest = into.PhysicalShare >= 0.5f ? blade : candle;
         }
 
+        /// <summary>Who of them heals, and who already does something about it, on either side.</summary>
+        private void JudgeHealing(UnitId me, TeamId team, Muster muster, BuildAdvice into)
+        {
+            float most = 0f, second = 0f;
+            for (int s = 0; s < muster.Count; s++)
+            {
+                bool festers = false, own = muster.Team(s) == team;
+                float heals = _natures.TryGetValue(muster.Claimant(s), out Nature foe) && Heals(foe.Claimant) ? 1f : 0f;
+                for (int r = 0; r < Inventory.Slots; r++)
+                {
+                    if (!(muster.Regalia(s, r) is RegaliaDefinition piece)) continue;
+                    if (piece.Festers + piece.FestersBack > 0f) festers = true;
+                    if (RegaliaWays.Goes(piece, AdviceWay.Steals) || piece.Rests + piece.Rallies > 0f) heals += piece.Cost / GoldPerFoe;
+                }
+                if (own)
+                {
+                    if (festers && muster.Unit(s) != me) into.MateFesters = true;
+                    continue;
+                }
+                if (festers) into.FoeFesters = s;
+                if (!(heals > 0f)) continue;
+                heals *= Math.Min(MostFed, 1f + PerKill * muster.Kills(s));
+                into.Mending += heals;
+                if (heals > most) (most, second, into.Mender, into.SecondMender) = (heals, most, s, into.Mender);
+                else if (heals > second) (second, into.SecondMender) = (heals, s);
+            }
+        }
+
+        private static bool Heals(ClaimantDefinition claimant) => claimant.Leech > 0f || Array.IndexOf(claimant.Strengths, ClaimantStrength.Healer) >= 0;
+
         private static float Base(ClaimantDefinition claimant, StatId stat, int level)
         {
             for (int i = 0; i < claimant.Stats.Length; i++)
@@ -143,11 +183,14 @@ namespace HollowCrown.Sim.Items
 
         // ---------------------------------------------------------------- the answers
 
-        private void Hunt(ClaimantDefinition claimant, BuildAdvice into)
+        /// <summary>Its piece of the hunt, first; whichever it holds, for there is only one and none is taken back for another.</summary>
+        private void Hunt(ClaimantDefinition claimant, ReadOnlySpan<RegaliaDefinition?> held, BuildAdvice into)
         {
+            RegaliaDefinition? piece = _catalogue.HuntFor(claimant.Strengths);
+            for (int s = 0; s < held.Length; s++) if (held[s] is RegaliaDefinition own && own.Kind == RegaliaKind.Hunt && own.Components.Length > 0) piece = own;
             int last = into.Count - 1;
             while (last >= 0 && into[last].Kind == RegaliaKind.Draught) last--;
-            if (last < 0 || !(_catalogue.HuntFor(claimant.Strengths) is RegaliaDefinition piece)) return;
+            if (last < 0 || piece == null) return;
             into.Set(last, piece);
             into.Because(last, AdviceReason.Hunts);
             into.Forward(last, 0);
@@ -195,12 +238,14 @@ namespace HollowCrown.Sim.Items
 
         /// <summary>
         /// Whoever keeps falling and builds little guard (one piece at most) gets the piece that heals who is nearly down, in
-        /// the place of the last of its own, and next: false for those with guard enough. Held or not, one that has it keeps it.
+        /// the place of the last of its own, and next: false for those with guard enough.
         /// </summary>
         private bool Save(ReadOnlySpan<RegaliaDefinition?> held, StatId harm, bool falls, BuildAdvice into)
         {
             RegaliaDefinition? saves = harm == StatId.AttackDamage ? _catalogue.Answers.SavesBlade : _catalogue.Answers.SavesCandle;
-            if (saves == null || (!falls && !Holds(held, saves))) return false;
+            if (saves == null) return false;
+            if (into.PlaceOf(saves) >= 0) return true;
+            if (!falls) return false;
             int guards = 0, last = -1;
             for (int i = 0; i < into.Count; i++)
             {
@@ -232,7 +277,7 @@ namespace HollowCrown.Sim.Items
         private void Pierce(ReadOnlySpan<RegaliaDefinition?> held, StatId harm, in Nature own, int level, BuildAdvice into)
         {
             RegaliaDefinition? piercing = harm == StatId.AttackDamage ? _catalogue.Answers.ArmorPierce : _catalogue.Answers.ResistPierce;
-            if (piercing == null || (into.Toughness < ToughFrom && !Begun(held, piercing))) return;
+            if (piercing == null || into.PlaceOf(piercing) >= 0 || into.Toughness < ToughFrom) return;
             int first = -1, last = -1, count = 0;
             for (int i = 0; i < into.Count; i++)
             {
@@ -250,6 +295,38 @@ namespace HollowCrown.Sim.Items
             into.Because(last, harm == StatId.AttackDamage ? AdviceReason.Armored : AdviceReason.Warded);
             into.Forward(last, to);
         }
+
+        /// <summary>
+        /// Against enemies who heal the piece that makes it less, third, in the place of the last of its own: one of a side is
+        /// enough, so not if another has one. Whoever has begun it ends it.
+        /// </summary>
+        private void Fester(ReadOnlySpan<RegaliaDefinition?> held, BuildAdvice into)
+        {
+            RegaliaDefinition? against = _catalogue.Ways.Against(into);
+            if (against == null || HasIt(into) || (!BegunAgainst(held, against) && (into.Mending < MendingFrom || into.MateFesters))) return;
+            int last = LastToGive(held, into, true);
+            if (last < 0) return;
+            into.Set(last, against);
+            into.Because(last, AdviceReason.Heals);
+            into.Forward(last, Math.Min(last, AfterFalls));
+        }
+
+        /// <summary>It holds the piece, or the part of it that works against healing: the rest of it goes into other things too.</summary>
+        private static bool BegunAgainst(ReadOnlySpan<RegaliaDefinition?> held, RegaliaDefinition against)
+        {
+            for (int s = 0; s < held.Length; s++)
+                if (held[s] is RegaliaDefinition piece && RegaliaWays.Goes(piece, AdviceWay.Festers) && (piece == against || IsPartOf(piece, against))) return true;
+            return false;
+        }
+
+        private static bool HasIt(BuildAdvice into)
+        {
+            for (int i = 0; i < into.Count; i++) if (RegaliaWays.Goes(into[i], AdviceWay.Festers)) return true;
+            return false;
+        }
+
+        /// <summary>From here on their healing is worth a piece against it: one who lives by healing.</summary>
+        public const float MendingFrom = 1f;
 
         private static bool Holds(ReadOnlySpan<RegaliaDefinition?> held, RegaliaDefinition piece)
         {

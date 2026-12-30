@@ -43,7 +43,14 @@ namespace HollowCrown.Client
                    $"Resist: {Less(StatId.Resist)} magic damage\n" +
                    $"Haste: abilities are ready {N(100f - 10000f / (100f + haste), "0")}% sooner" +
                    Pierces(StatId.ArmorPierce, "armor") + Pierces(StatId.ResistPierce, "resist") +
+                   Steals() +
                    (stats(StatId.MonsterDamage) > 0f ? $"\nMonsters: {N(stats(StatId.MonsterDamage), "0.#")}% more damage, {N(stats(StatId.MonsterMending), "0.#")}% of it back as health" : "");
+
+            string Steals()
+            {
+                float attacks = stats(StatId.AttackSteal), abilities = stats(StatId.AbilitySteal);
+                return attacks + abilities > 0f ? $"\nLife steal: {N(attacks, "0.#")}% of what attacks take comes back, {N(abilities, "0.#")}% of what abilities take" : "";
+            }
 
             string Pierces(StatId stat, string what)
             {

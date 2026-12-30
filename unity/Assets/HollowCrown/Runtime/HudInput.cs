@@ -107,6 +107,7 @@ namespace HollowCrown.View
                 if (model.Shop.IsOpen && model.Shop.SellPrice(held) > 0) controls.Sell(held);
                 return;
             }
+            if (_shop.SortAt(at)) return;
             if (_shop.UndoAt(at))
             {
                 if (model.Shop.Undoes != null) controls.Undo();

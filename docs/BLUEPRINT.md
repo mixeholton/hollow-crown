@@ -1079,7 +1079,7 @@ needs a free slot only after they are gone. Selling pays back 70% of the full pr
 modifiers under one source per slot, so selling removes exactly that piece. A Claimant who loses max health by
 selling has health clamped to the new maximum. **[Guessing]** All prices and stats are starting points.
 
-**47 pieces of eight kinds, and the two devices (below)** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
+**62 pieces of eight kinds, and the two devices (below)** (32 of six at first, schema 2, 2026-12-23, after the owner ended a match with six Ashen
 Scepters and 3,508 gold): `draught` (below), `part` (ten, cheap, held as often as one likes), `blade`, `candle`, `guard`, `aid`, `boots`, `hunt` (for the hunter alone). Of a finished piece one
 holds one, and one pair of boots, whichever (`RegaliaDefinition.Excludes`; the shop says so). A test weighs every
 finished piece by what its stats cost as parts: from 1.04 to 1.5 times its price, growth counted in full.
@@ -1087,7 +1087,8 @@ finished piece by what its stats cost as parts: from 1.04 to 1.5 times its price
 **Pieces that grow** (`Items/RegaliaGrowth`, called by the economy system, which knows who felled whom): `grows` says
 with what, how often at most and by how much. `blows`: a Levy or monster its owner strikes down (Notched Axe, Hollow
 Heart, 60 times); `falls`: a kill or an assist (Black Ledger, 10 times); `minutes`: each whole minute held, dead or
-alive (Lasting Taper, 10 times). The count is kept in the slot, is part of the state hash and goes over the wire
+alive (Lasting Taper, Pilgrim's Almanac and Weathered Stone, 10 times); `duels`: a Claimant of the other side harmed, or harmed by one, at most once in
+8 s (Patchwork Hide, 40 times). Hangman's Tally grows with falls, 12 times. The count is kept in the slot, is part of the state hash and goes over the wire
 (protocol 15, a byte only for a piece that has grown); what it gains is full, as at a level-up; it is lost when sold.
 
 **Six slots full** (`Items/Deal`, the one place that says what buying would come to: the server buys by it, the shop
@@ -1108,6 +1109,19 @@ told which and how long yet (protocol 16).
 **Piercing** (`StatId.ArmorPierce`, `ResistPierce`): percent of a target's armor or resist that does not count against
 the source's hits, at most 60 (Gate Breaker and Silver Snuffer, 30 each). It never makes armor below nought worse.
 
+**Life steal** (`StatId.AttackSteal`, `AbilitySteal`; asked for by the owner on 2026-12-30): so many percent of the health an attack, or an ability,
+takes comes back to whoever dealt it. It is health lost that counts, not what a shield took or what was more than there was to take; nothing
+comes from a structure, and a likeness steals nothing. It adds to what Lenore takes by herself. Butcher's Cleaver 12 % of attacks, Crimson
+Chalice 12 % of abilities, Bloodletter's Basin 10 % of both, and the Leech Jar (900 gold, 5 % of attacks and abilities) they are made of.
+
+**Against healing** (`Items/Festering`, `Units/FesterState`; the same wish): whoever its owner harms, by attack or ability, heals 40 % less for 3 s, from
+whatever it is: spells, life steal, regeneration, rest and rally (`festers`: Rusty Nail, 800 gold; Rusted Saw, Wormwood Censer, Salt and
+Vinegar). With `festersBack` so does whoever strikes its owner with an attack (Thorn Collar, 800; Briar Mail). Only Claimants; of two the
+worse counts; all the bodies of one share it; it ends with a fall. A mark over the head tells both sides (protocol 40).
+
+**What a piece is for** (`Items/RegaliaUse`): fourteen uses, read from what the piece gives, so there is no second list to keep; most have
+two to four. The shop shows them as a row of buttons over the shelves: a click leaves only the pieces with that use bright, another brings all back.
+
 **Pieces that heal** (`Items/Healing`, called by the economy system; the owner's note of 2026-12-29). `rests`: once nobody has
 struck its owner for 6 s, a share of max health comes back each second (Traveller's Cloak, 900 gold, 2 %; Banked Hearth, 2,500,
 5 %). `rallies`: below 30 % health a share of max health comes back over 4 s, then not again for 75 s, whichever such piece one
@@ -1122,22 +1136,29 @@ seconds until it may again (protocol 39). A test weighs `rests` at 10,000 gold a
 names under `answers`: guard and boots against what the enemies deal most (each weighed by its abilities, its kills and
 what it bought); for one that has fallen four times and more often than it had a hand in a kill the piece that rallies, third, in the place of the last of its own (`savesBlade`, `savesCandle`), or, if its build has two pieces of guard, those sooner; and,
 from 60 armor or resist on average, a piercing piece for the last of its own, at the first place where a plain reckoning
-(`Items/Reckoning`) says it does more than what stands there. It keeps to what is begun, so it does not turn as it is
-followed. The same advice for the player's shop (`Client/OwnAdvice`, the reasons in `AdviceText`) and for bots
+(`Items/Reckoning`) says it does more than what stands there. Against enemies who heal, or hold what heals (1 from there on counts as one who lives by it), the third piece is one against it, unless a mate has one.
+It keeps to what is begun, so it does not turn as it is followed; and whoever buys something else is advised on that way (`BuildAdvisor.Held`): what they hold
+takes the place of the last piece they do not. The same advice for the player's shop (`Client/OwnAdvice`, the reasons in `AdviceText`) and for bots
 (`Bots/BotShopping`: the next whole if the purse reaches, else its dearest part that it does, else they save). Of an
 enemy's Regalia a team knows what it last saw (`MatchScore.Shown`), player and bots alike.
+
+**Other ways** (`Items/ChoiceAdvisor`, the player's shop alone; the owner, 2026-12-30: "you do not need to tell the whole build, just advice, which can be in different
+builds; look at the enemies and tell which one is best"): beside the best piece stand two that go another way. There are seven ways: hit harder, take
+less, against healing, life steal, stronger later, through their armor, stay alive. Each has a need, 0 to about 1, read from the match: how much of what they deal is of one kind, how
+much they heal, how tough they are, how early it is, how often one has fallen, whether one of them makes healing less. The two most needed that the best
+does not go are told, each with the first piece for this buyer (`ways` in the content) and one sentence why. **[Guessing]** the weights.
 
 **What the advice is worth, measured:** Hard bots that follow it against Hard bots that buy the fixed list: 75 matches to
 77. Without the rule about falling 71 to 89, so the rule stays. **[Certain]** The count; **[Likely]** it makes nobody
 stronger by more than a few points: the lists were good already and it changes one or two pieces of seven, late. A first
 version (piercing always second) had 67 to 68. Its worth to a player is that nothing has to be read.
 
-**The shop** (`ShopView`, left) has what one holds on top and under it a shelf for each kind. Three sorts of pieces stand out
-there (`ShopText.Badge`; the owner's note of 2026-12-29): one's own on a warm ground, "yours"; the piece to work towards on a brighter
-one, "next"; the part of it to buy now, "buy now". The others advised have their number. How far one is with the next piece
+**The shop** (`ShopView`, left) has what one holds on top and under it a shelf for each kind. One thing is bright: the piece to buy next (and the part of it to buy now),
+on a light ground with dark letters, the same as the card "BUY NEXT" (`NextCard`) in the advice. What one holds is quiet, with a tick; the other ways say "or". (Until 2026-12-30 "yours" and "next" were
+two warm grounds, and the owner could not tell them apart.) How far one is with the next piece
 (`Client/NextPiece`: paid in parts, in the purse, still wanting) is a bar in the advice, and stands on the panel at the foot beside the
 six slots, so that one knows without opening the shop when it is time to go home. `AdviceView` (right) says what is best now, why, and buys the
-next step in one click; under it the seven pieces planned, the words about the piece under the pointer, and its buying
+next step in one click; under it the two other ways, the words about the piece under the pointer, and its buying
 tree (`Client/RegaliaTree`): every part down to the cheapest, what is held, what is left to pay; a click on a part buys it.
 
 ### Devices: what is set down (sim: `Devices/`, content in `content/devices/devices.json`)

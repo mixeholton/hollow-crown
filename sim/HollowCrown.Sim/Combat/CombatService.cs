@@ -112,6 +112,12 @@ namespace HollowCrown.Sim.Combat
                 _score.Acted(source, target, Tick);
                 source.Debt.PayBack(target.Id, mitigated);
                 if (target.Peal.Ratio > 0f) target.Peal.Ring(mitigated, target.MaxHealth, Tick);
+                if (source.Role == UnitRole.Claimant && target.Role == UnitRole.Claimant)
+                {
+                    Items.Festering.Harm(source, target, ability.Length == 0, Tick);
+                    Items.RegaliaGrowth.Duel(source, Tick);
+                    Items.RegaliaGrowth.Duel(target, Tick);
+                }
             }
             float absorbed = target.Shields.Absorb(mitigated);
             float healthLost = Math.Min(target.Health, mitigated - absorbed);
@@ -128,7 +134,7 @@ namespace HollowCrown.Sim.Combat
 
             if (source != null && target.Brain.Kind == BrainKind.Monster) Heal(source, source, healthLost * source.Stats.Get(StatId.MonsterMending) / 100f);
 
-            if (source != null && source.Leech > 0f && source.Team != target.Team && target.Role != UnitRole.Structure) Heal(source, source, healthLost * source.Leech);
+            if (source != null && source.Team != target.Team && target.Role != UnitRole.Structure) Heal(source, source, healthLost * Stolen(source, ability.Length == 0));
 
             bool killed = healthLost > 0f && target.Health <= 0f;
             if (killed)
@@ -146,17 +152,21 @@ namespace HollowCrown.Sim.Combat
             return new DamageResult(mitigated, absorbed, healthLost, killed);
         }
 
+        /// <summary>The share of the health it takes that comes back to it: by what it is, and by what it holds. A likeness's stays away.</summary>
+        private static float Stolen(Unit source, bool attack) =>
+            source.IsLikeness ? 0f : source.Leech + Math.Max(0f, source.Stats.Get(attack ? StatId.AttackSteal : StatId.AbilitySteal)) / 100f;
+
         private bool IsSieging(TeamId team)
         {
             int t = (int)team;
             return t < _siegeUntilTick.Length && _siegeUntilTick[t] > 0 && Tick <= _siegeUntilTick[t];
         }
 
-        /// <summary>Restores health up to the most it can have. Dead units cannot be healed. Returns the amount restored.</summary>
+        /// <summary>Restores health up to the most it can have, less of it while its wounds fester. Dead units cannot be healed. Returns the amount restored.</summary>
         public float Heal(Unit? source, Unit target, float amount)
         {
             if (!target.IsAlive || target.Health <= 0f || !(amount > 0f) || float.IsInfinity(amount)) return 0f;
-            float healed = Math.Min(amount, Math.Max(0f, target.MaxHealth - target.Health));
+            float healed = Math.Min(amount * target.Fester.Left, Math.Max(0f, target.MaxHealth - target.Health));
             target.Health += healed;
             if (healed > 0f) _score.Acted(source, target, Tick);
             _tally.Healed(source, healed);

@@ -142,6 +142,7 @@ public class RegaliaTests
             [StatId.MaxHealth] = 2.67f, [StatId.MoveSpeed] = 750f, [StatId.MaxResource] = 2f, [StatId.ResourceRegen] = 250f, [StatId.HealthRegen] = 167f,
             [StatId.AbilityHaste] = 35f, [StatId.ArmorPierce] = 40f, [StatId.ResistPierce] = 40f,
             [StatId.MonsterDamage] = 8f, [StatId.MonsterMending] = 10f,
+            [StatId.AttackSteal] = 55f, [StatId.AbilitySteal] = 55f, // of some 250 a second in a fight: 2.5 back for each
         };
         for (int i = 0; i < _regalia.Count; i++)
         {
@@ -149,7 +150,8 @@ public class RegaliaTests
             if (d.Kind == RegaliaKind.Device) continue; // no stats to weigh
             float value = 0f, grown = 0f;
             for (int s = 0; s < d.FlatStats.Length; s++) value += d.FlatValues[s] * worth[d.FlatStats[s]];
-            for (int s = 0; s < d.PercentStats.Length; s++) value += d.PercentValues[s] * worth[d.PercentStats[s]];
+            for (int s = 0; s < d.PercentStats.Length; s++) value += d.PercentValues[s] * worth[d.PercentStats[s]] * (d.PercentStats[s] == StatId.AbilityPower ? 450f : 1f); // of all the power there is late
+            value += d.Festers * 1250f + d.FestersBack * 875f;
             value += d.Rests * 10000f + d.Rallies * 3200f; // of some 2400 health: 48 a second between fights; 600 once in nearly every fight, half of it in time
             for (int s = 0; s < d.GrowthStats.Length; s++) grown += d.GrowthValues[s] * d.GrowsMost * worth[d.GrowthStats[s]];
             if (d.Kind == RegaliaKind.Draught)

@@ -237,10 +237,28 @@ public class OwnShopTests
     public void How_a_piece_grows(string id, int grown, string text) =>
         Assert.That(HudText.Growth(Rich.Regalia.Get("regalia." + id), grown), Is.EqualTo(text));
 
+    [TestCase("butchers_cleaver", "12% of what your attacks take comes back as health")]
+    [TestCase("crimson_chalice", "12% of what your abilities take comes back as health")]
+    [TestCase("rusted_saw", "whoever you harm is healed 40% less for 3 s")]
+    [TestCase("briar_mail", "whoever strikes you is healed 40% less for 3 s")]
+    [TestCase("paschal_candle", "+15% ability power")]
     [TestCase("travellers_cloak", "after 6 s in which nobody strikes you, 2% of your max health comes back each second")]
     [TestCase("last_ember", "below 30% health 30% of your max health comes back over 4 s, once in 75 s whatever you hold")]
     public void What_heals_says_when_and_how_much(string id, string text) =>
         Assert.That(HudText.Stats(Rich.Regalia.Get("regalia." + id)).Split('\n')[^1], Is.EqualTo(text));
+
+    [TestCase("butchers_cleaver", "Attack, Life steal, Health")]
+    [TestCase("briar_mail", "Anti-healing, Health, Armor, Healing")]
+    [TestCase("twin_stilettos", "Attack, Attack speed, Speed")]
+    [TestCase("pilgrims_almanac", "Power, Grows, Health, Haste, Mana")]
+    [TestCase("silver_snuffer", "Power, Pierce, Haste")]
+    [TestCase("dungeon_plate", "Health, Armor, Healing")]
+    [TestCase("watch_candle", "")]
+    public void A_piece_says_all_it_is_for(string id, string text) => Assert.That(ShopText.Uses(Rich.Regalia.Get("regalia." + id)), Is.EqualTo(text));
+
+    [Test]
+    public void A_hide_says_how_it_grows() =>
+        Assert.That(HudText.Growth(Rich.Regalia.Get("regalia.patchwork_hide")), Is.EqualTo("Grows by 10 max health each time you and an enemy Claimant trade blows, once in 8 s, up to 40 times."));
 
     /// <summary>The owner's note of 2026-12-29: better visible in the shop what is yours and what is next.</summary>
     [Test]
@@ -257,17 +275,19 @@ public class OwnShopTests
         BuildAdvice build = rig.Hud.Advice.Build;
         RegaliaDefinition goal = build[0], part = goal.Components[0];
         Purse(0);
-        Assert.That((ShopText.Badge(rig.Hud, goal), ShopText.Badge(rig.Hud, build[1]), Badge("travellers_cloak"), rig.Hud.Advice.Next), Is.EqualTo(("next", "2", "", -1)), "nothing to be had yet");
+        Assert.That((ShopText.Badge(rig.Hud, goal), ShopText.Badge(rig.Hud, build[5]), Badge("travellers_cloak"), rig.Hud.Advice.Next), Is.EqualTo(("next", "", "", -1)), "nothing to be had yet");
         Purse(part.Cost);
         Assert.That((ShopText.Badge(rig.Hud, goal), ShopText.Badge(rig.Hud, part), rig.Hud.Advice.Next), Is.EqualTo(("next", "buy now", part.Index)));
         Assert.That(rig.Buy(part.Id), Is.True);
         rig.Show();
-        Assert.That((ShopText.Badge(rig.Hud, part), ShopText.Held(rig.Hud, part), ShopText.Held(rig.Hud, goal)), Is.EqualTo(("yours", 1, 0)));
+        Assert.That((ShopText.Badge(rig.Hud, part), ShopText.Held(rig.Hud, part), ShopText.Held(rig.Hud, goal)), Is.EqualTo(("", 1, 0)), "a tick says it");
+        Assert.That(rig.Hud.Advice.Choices.Count, Is.EqualTo(2));
+        for (int i = 0; i < 2; i++) Assert.That((ShopText.Badge(rig.Hud, rig.Hud.Advice.Choices[i].Piece), ShopText.ChoiceOf(rig.Hud, rig.Hud.Advice.Choices[i].Piece)), Is.EqualTo(("or", i)));
         Purse(goal.Cost);
         Assert.That(ShopText.Badge(rig.Hud, goal), Is.EqualTo("next"), "the whole of it is the next, bought or begun");
         Assert.That(rig.Buy(goal.Id), Is.True);
         rig.Show();
-        Assert.That(ShopText.Badge(rig.Hud, goal), Is.EqualTo("yours"));
+        Assert.That((ShopText.Badge(rig.Hud, goal), ShopText.Held(rig.Hud, goal)), Is.EqualTo(("", 1)));
 
         // A piece made of two of a kind: the second is said to be one.
         RegaliaDefinition? twice = null;
@@ -282,7 +302,7 @@ public class OwnShopTests
             Assert.That(ShopText.Badge(rig.Hud, piece), Is.EqualTo(piece == goal ? "next" : held == 0 ? "buy now" : held == 1 ? "buy 2nd" : "buy 3rd"));
             Assert.That(rig.Buy(piece.Id), Is.True);
             rig.Show();
-            if (held > 0) Assert.That(ShopText.Badge(rig.Hud, twice = piece), Does.Match("^(yours: [23]|buy 3rd)$"));
+            if (held > 0) Assert.That(ShopText.Badge(rig.Hud, twice = piece), Does.Match("^(x[23]|buy 3rd)$"));
         }
         Assert.That(twice, Is.Not.Null);
     }
@@ -356,11 +376,11 @@ public class OwnShopTests
         var rig = new Rig();
         rig.Step(100 * 30);
         string About(string id, int slot = -1) => ShopText.About(rig.Hud, Rich.Regalia.Get("regalia." + id), slot);
-        Assert.That(About("mended_band"), Is.EqualTo("Goes into Dungeon Plate, Royal Shroud, Hollow Heart, Abbey Chalice and Traveller's Cloak."));
-        Assert.That(About("kingsbane"), Is.EqualTo("Goes into Regicide."));
+        Assert.That(About("mended_band"), Is.EqualTo("Healing\nGoes into Dungeon Plate, Royal Shroud, Hollow Heart, Abbey Chalice and Traveller's Cloak."));
+        Assert.That(About("kingsbane"), Is.EqualTo("Attack, Attack speed\nGoes into Regicide."));
         RegaliaDefinition second = rig.Hud.Advice.Build[1];
-        Assert.That(ShopText.About(rig.Hud, second), Does.EndWith("Best for you, 2nd to buy. " + AdviceText.Why(rig.Hud, 1)));
-        Assert.That(ShopText.About(rig.Hud, rig.Hud.Advice.Build[0]), Does.Contain("Best for you, 1st to buy. " + AdviceText.Why(rig.Hud, 0)));
+        Assert.That(ShopText.About(rig.Hud, second), Does.Not.Contain("Best for you"), "one piece is the best now, not a list of them");
+        Assert.That(ShopText.About(rig.Hud, rig.Hud.Advice.Build[0]), Does.Contain("Best for you now. " + AdviceText.Why(rig.Hud, 0)));
         Assert.That(ShopText.PlaceInBuild(rig.Hud, second), Is.EqualTo(1));
         Assert.That(ShopText.PlaceInBuild(rig.Hud, Rich.Regalia.Get("regalia.iron_band")), Is.EqualTo(-1));
 
