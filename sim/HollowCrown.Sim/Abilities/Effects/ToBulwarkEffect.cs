@@ -1,5 +1,6 @@
 using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Data;
+using HollowCrown.Sim.Economy;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Abilities
@@ -15,15 +16,18 @@ namespace HollowCrown.Sim.Abilities
 
         public void Apply(in EffectContext ctx)
         {
-            Unit caster = ctx.Caster;
-            Unit? gate = Nearest(ctx.World, caster.Team, ctx.Point);
-            if (gate == null)
-            {
-                StepEffect.Put(ctx.World, caster, caster.RespawnPoint);
-                return;
-            }
+            Vec2 from = ctx.Caster.Position;
+            StepEffect.Put(ctx.World, ctx.Caster, Where(ctx.World, ctx.Caster, ctx.Point));
+            ctx.World.Journeys.Add(ctx.World, ctx.Caster, JourneyWay.Bulwark, from);
+        }
+
+        /// <summary>Where whoever aims there now comes out.</summary>
+        public static Vec2 Where(World world, Unit caster, Vec2 point)
+        {
+            Unit? gate = Nearest(world, caster.Team, point);
+            if (gate == null) return caster.RespawnPoint;
             Vec2 home = (caster.RespawnPoint - gate.Position).Normalized;
-            StepEffect.Put(ctx.World, caster, gate.Position + home * (gate.Radius + caster.Radius + Beside));
+            return gate.Position + home * (gate.Radius + caster.Radius + Beside);
         }
 
         public static Unit? Nearest(World world, TeamId team, Vec2 point)

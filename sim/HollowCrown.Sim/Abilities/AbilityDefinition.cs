@@ -22,6 +22,7 @@ namespace HollowCrown.Sim.Abilities
             {
                 NeedsFeet |= effects[i] is IFootEffect { MovesCaster: true };
                 Need ??= effects[i] as INeedEffect;
+                IsJourney |= effects[i] is ToBulwarkEffect;
             }
         }
 
@@ -39,6 +40,9 @@ namespace HollowCrown.Sim.Abilities
 
         /// <summary>It moves its caster, so it cannot be cast rooted: that would cost what it costs for nothing.</summary>
         public bool NeedsFeet { get; }
+
+        /// <summary>It takes its caster far away: it is seen where that one stands, not where it was aimed.</summary>
+        public bool IsJourney { get; }
 
         /// <summary>What has to be there for a cast to do anything, or null: without it the cast is dropped before it costs anything.</summary>
         public INeedEffect? Need { get; }

@@ -315,6 +315,11 @@ def _(rg): return mix((0, 1, hum(rg, D3, 2.4, 0.9, 1.2)), (0.4, 0.8, hum(rg, A3,
 def _(rg): return mix((0, 0.8, breath(rg, 0.5, True)), (0.35, 1, clunk(rg, 120)), (0.4, 0.4, hum(rg, D3, 1.0, 0.1, 0.8)))
 
 
+# Somebody is about to come out here: three slow knocks from behind the wainscot, and a latch.
+@sound("knock", 1, -16, 0.4, 1.6)
+def _(rg): return mix(*[(0.34 * i, 1 - 0.12 * i, mix((0, 1, wood(rg, 150, 0.09)), (0, 0.8, thud(rg, 74, 0.25, 0.2)))) for i in range(3)], (1.02, 0.35, wood(rg, 420, 0.04)))
+
+
 @sound("return", 1, -16, 0.4, 1.8)
 def _(rg): return mix((0, 0.9, flame(rg, 0.9, 700, curve(0.9, (0, 0), (0.5, 1), (0.9, 0)))), (0.3, 0.8, chord(rg, lambda r, f, s: hum(r, f, s, 0.3, 0.8, 5), (D3, A3, D4), 0.1, 1.5)))
 

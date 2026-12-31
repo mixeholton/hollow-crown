@@ -440,6 +440,7 @@ namespace HollowCrown.Net
             CaptureCasts(world, team, content, tick);
             CaptureFallen(world.Fallen, team, tick);
             CapturePings(world.Pings, team, tick);
+            CaptureJourneys(world, team, tick);
             _score.Capture(world, team, content);
             MatchNews source = t_source ??= new MatchNews();
             source.Update(world);
@@ -677,6 +678,7 @@ namespace HollowCrown.Net
             _news.Write(w);
             _score.Write(w);
             WritePings(w);
+            WriteJourneys(w);
             WriteFallen(w, 0);
             WriteLanterns(w);
             WriteWalls(w);
@@ -710,7 +712,7 @@ namespace HollowCrown.Net
             uint tick = r.ReadVarUInt();
             if (!ReadState(r, tick)) return false;
             _readNews.Read(r); // a bad read shows in the reader, checked as the message ends
-            if (!_readScore.Read(r, content) || !ReadPings(r, tick)) return false;
+            if (!_readScore.Read(r, content) || !ReadPings(r, tick) || !ReadJourneys(r, tick)) return false;
             _readFallenCount = 0;
             if (!ReadFallen(r, tick)) return false;
             if (!ReadLanterns(r) || !ReadWalls(r, tick) || !ReadMarks(r, tick)) return false;
@@ -755,7 +757,7 @@ namespace HollowCrown.Net
         private void Invalidate()
         {
             IsValid = false;
-            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = WallCount = StrikeCount = CastCount = FallenCount = MarkCount = PingCount = 0;
+            Count = ProjectileCount = AreaCount = PrivateCount = LanternCount = WallCount = StrikeCount = CastCount = FallenCount = MarkCount = PingCount = JourneyCount = 0;
         }
 
         // The fields read before the lists are kept here until the whole message has been read and checked.
@@ -829,6 +831,7 @@ namespace HollowCrown.Net
             CastCount = _readCastCount;
             FallenCount = _readFallenCount;
             PingCount = _readPingCount;
+            JourneyCount = _readJourneyCount;
             IsValid = true;
             return true;
         }

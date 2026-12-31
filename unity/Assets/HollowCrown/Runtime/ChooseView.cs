@@ -234,7 +234,7 @@ namespace HollowCrown.View
             ButtonText.style.color = may ? OwnHudView.Gold : Quiet;
             OwnHudView.Border(Button, may ? OwnHudView.Gold : OwnHudView.Trim);
             Surprise.style.opacity = _page.Ready ? 0.4f : 1f;
-            Note.text = _page.Note;
+            Note.text = _page.Bots.Length > 0 && _page.Note.Length > 0 ? _page.Bots + " " + _page.Note : _page.Bots + _page.Note;
         }
 
         private void Edge(int i)

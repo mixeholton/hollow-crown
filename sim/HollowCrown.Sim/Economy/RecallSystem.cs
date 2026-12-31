@@ -1,3 +1,4 @@
+using HollowCrown.Sim.Core;
 using HollowCrown.Sim.Units;
 
 namespace HollowCrown.Sim.Economy
@@ -40,8 +41,10 @@ namespace HollowCrown.Sim.Economy
                 if (tick - unit.RecallStartTick + 1 < _channelTicks) continue;
 
                 Stop(unit);
+                Vec2 from = unit.Position;
                 unit.Position = unit.RespawnPoint;
                 unit.Path.Clear();
+                world.Journeys.Add(world, unit, JourneyWay.Home, from);
             }
         }
 

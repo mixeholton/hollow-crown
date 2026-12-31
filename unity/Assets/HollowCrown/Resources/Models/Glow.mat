@@ -28,6 +28,7 @@ Material:
     - _Painted: 0
     m_Colors:
     - _BaseColor: {r: 0.35, g: 0.18, b: 0.05, a: 1}
+    - _Candle: {r: 1, g: 0.71, b: 0.33, a: 0.3}
     - _Glow: {r: 1, g: 0.71, b: 0.33, a: 1}
     - _Rim: {r: 0.79, g: 0.82, b: 0.95, a: 0.35}
   m_BuildTextureStacks: []

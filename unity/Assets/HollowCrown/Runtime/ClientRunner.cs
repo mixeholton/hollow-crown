@@ -44,6 +44,7 @@ namespace HollowCrown.View
         public UnitViews? Views { get; private set; }
         public FieldView? Field { get; private set; }
         public CastGroundView? Casts { get; private set; }
+        public JourneysView? Journeys { get; private set; }
         public HitNumbersView? Numbers { get; private set; }
         public MoteView? Motes { get; private set; }
         private MoteScene? _motes;
@@ -172,6 +173,7 @@ namespace HollowCrown.View
             Marks = new MarksView(Bars);
             Numbers = new HitNumbersView(Hud.Screen);
             Map = new MiniMapView(Hud.Screen, content.Map, connection.Link.Map, connection.Link.Fog);
+            Journeys = new JourneysView(transform, materials, Map);
             Timers = new TimersView(Hud.Screen, Map);
             Pings = new PingsView(Hud.Screen, Map);
             Danger = new DangerView(Hud.Screen);
@@ -244,8 +246,9 @@ namespace HollowCrown.View
             Structures?.Apply(Connection.Link.View, now, Connection.Hits);
             Field?.Apply(Connection.Field);
             Casts?.Apply(Connection.Casts);
+            Journeys?.Apply(Connection.Journeys);
             Costs?.Lap(FramePart.World);
-            _motes?.Update(Connection.Link.Interpolator, Connection.Scene, Connection.Field, Connection.Casts, Connection.Hits, View?.Rig.Focus ?? Vec2.Zero);
+            _motes?.Update(Connection.Link.Interpolator, Connection.Scene, Connection.Field, Connection.Casts, Connection.Hits, View?.Rig.Focus ?? Vec2.Zero, Connection.Journeys);
             if (_motes != null) Motes?.Apply(_motes);
             Costs?.Lap(FramePart.Motes);
             Towers?.Apply(Connection.Towers, now);
@@ -381,20 +384,17 @@ namespace HollowCrown.View
         /// <summary>Frees the rest of what <see cref="Build"/> made; the panel's document is a child of this object and goes with it.</summary>
         private void Clear()
         {
+            _hudInput?.Dispose();
             (View, _hudInput) = (null, null);
             ClosePage();
-            _heard?.Dispose();
-            _heard = null;
-            Map?.Dispose();
-            Map = null;
             (Hud, Size, Shop, Bars, Marks, Numbers, Pings, Timers) = (null, null, null, null, null, null, null, null);
             (Score, Events, Danger, Notice, Recap, Practice, Lessons) = (null, null, null, null, null, null, null);
-            foreach (System.IDisposable? made in new System.IDisposable?[] { Marker, Aim, Beat, Meant, Towers, Arcs, Grey, Dark, Crown, Motes, Casts, Field }) made?.Dispose();
+            foreach (System.IDisposable? made in new System.IDisposable?[] { _heard, Journeys, Map, Marker, Aim, Beat, Meant, Towers, Arcs, Grey, Dark, Crown, Motes, Casts, Field }) made?.Dispose();
             (Marker, Aim, Beat, Meant, Towers, Arcs, Grey, Dark, Crown) = (null, null, null, null, null, null, null, null, null);
             _map?.Disable();
             _map?.Dispose();
             _map = null;
-            (Motes, _motes, Casts, Field) = (null, null, null, null);
+            (Motes, _motes, Casts, Field, _heard, Journeys, Map) = (null, null, null, null, null, null, null);
         }
     }
 }

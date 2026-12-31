@@ -182,6 +182,7 @@ public class FallenTests
         SnapshotNewsTests.WriteEmptyNews(w);
         w.WriteRanged(0, 0, Sim.Scoring.MatchScore.MaxSeats);
         w.WriteRanged(0, 0, Snapshot.MaxPings);
+        w.WriteRanged(0, 0, Snapshot.MaxJourneys);
         w.WriteVarBits((uint)ages.Length, 4);
         foreach (int age in ages)
         {

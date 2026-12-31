@@ -88,7 +88,7 @@ namespace HollowCrown.Server
                 return 2;
             }
             using var transport = new LiteNetTransport(maxConnections: 2 * o.Size + 4);
-            var choosing = o.Choose < 0 ? null : new ChoosingServer(content, transport, new ChoosingOptions { TeamSize = o.Size, Seed = o.Seed, WaitForPlayers = Math.Max(1, o.Wait), Seconds = o.Choose });
+            var choosing = o.Choose < 0 ? null : new ChoosingServer(content, transport, new ChoosingOptions { TeamSize = o.Size, Seed = o.Seed, WaitForPlayers = Math.Max(1, o.Wait), Seconds = o.Choose, Bots = o.Bots ? o.Tier : null });
             MatchServer? server = choosing == null ? new MatchServer(content, config, transport, MatchOptions(o)) : null;
             // A bad link on purpose goes through a proxy in front of the server: clients connect to the proxy.
             transport.Start((IServerEvents?)choosing ?? server!, IsBad(o) ? 0 : o.Port);

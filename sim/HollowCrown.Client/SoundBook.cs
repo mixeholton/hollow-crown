@@ -32,11 +32,16 @@ namespace HollowCrown.Client
         Beat,
         /// <summary>A piece of Regalia heals somebody who was nearly down.</summary>
         Rally,
+        /// <summary>Somebody is about to come out here.</summary>
+        Knock,
     }
+
+    /// <summary>What a Claimant's throat does by itself: they have no words (docs/THEME.md §6).</summary>
+    public enum VoiceKind : byte { Effort, Hurt, Fall, Proud }
 
     /// <summary>
     /// Every sound of the game by number: the <see cref="Cue"/>s, one for each ability as it goes off, two for
-    /// each Claimant: as it winds up, and its own attack as the blow falls or the shot leaves. A sound's name is its file's (art/sound makes them), an ability's its own id. Read once.
+    /// each Claimant: as it winds up, and its own attack as the blow falls or the shot leaves; and four of its voice. A sound's name is its file's (art/sound makes them), an ability's its own id. Read once.
     /// </summary>
     public sealed class SoundBook
     {
@@ -51,16 +56,19 @@ namespace HollowCrown.Client
             ("recall", 0.3f, 0f), ("home", 0.3f, 0f), ("return", 0.3f, 0f), ("claim", 0.3f, 0f),
             ("kill.mine", 0.1f, 0f), ("kill.ours", 0.1f, 0f), ("kill.theirs", 0.1f, 0f), ("death", 0.3f, 0f), ("event", 0.3f, 0f), ("event.ours", 0.3f, 0f), ("event.theirs", 0.3f, 0f),
             ("ping", 0.1f, 0f), ("ping.danger", 0.1f, 0f),
-            ("beat", 0.3f, 0f), ("rally", 0.2f, 0.02f),
+            ("beat", 0.3f, 0f), ("rally", 0.2f, 0.02f), ("knock", 0.3f, 0.02f),
         };
 
-        private const float AbilityGap = 0.05f, AbilityStray = 0.02f, AttackGap = 0.06f, AttackStray = 0.05f;
+        private const float AbilityGap = 0.05f, AbilityStray = 0.02f, AttackGap = 0.06f, AttackStray = 0.05f, VoiceGap = 0.4f, VoiceStray = 0.04f;
         private readonly string[] _names;
         /// <summary>By archetype: the sound of its winding up, or −1.</summary>
         private readonly int[] _windups;
         /// <summary>By archetype: the sound of its own attack, or −1.</summary>
         private readonly int[] _attacks;
-        private readonly int _abilities, _firstAttack;
+        /// <summary>By archetype: the first of its voice's sounds, or −1.</summary>
+        private readonly int[] _voices;
+        private readonly int _abilities, _firstAttack, _firstVoice;
+        private static readonly string[] Kinds = { ".effort", ".hurt", ".fall", ".proud" };
 
         public SoundBook(GameContent content, WireContent wire)
         {
@@ -85,8 +93,16 @@ namespace HollowCrown.Client
                 _attacks[wire.ArchetypeIndex(content.Claimants[i].Id)] = names.Count;
                 names.Add("attack." + Short(content.Claimants[i]));
             }
-            for (int i = 1; i < wire.ArchetypeCount; i++) // another body strikes and winds up as the first does
-                if (wire.Body(i) > 0) (_windups[i], _attacks[i]) = (_windups[wire.FirstBody(i)], _attacks[wire.FirstBody(i)]);
+            _firstVoice = names.Count;
+            _voices = new int[wire.ArchetypeCount];
+            Array.Fill(_voices, -1);
+            for (int i = 0; i < content.Claimants.Count; i++)
+            {
+                _voices[wire.ArchetypeIndex(content.Claimants[i].Id)] = names.Count;
+                foreach (string kind in Kinds) names.Add("voice." + Short(content.Claimants[i]) + kind);
+            }
+            for (int i = 1; i < wire.ArchetypeCount; i++) // another body strikes, winds up and sounds as the first does
+                if (wire.Body(i) > 0) (_windups[i], _attacks[i], _voices[i]) = (_windups[wire.FirstBody(i)], _attacks[wire.FirstBody(i)], _voices[wire.FirstBody(i)]);
             _names = names.ToArray();
         }
 
@@ -100,7 +116,9 @@ namespace HollowCrown.Client
         public int OfWindup(int archetype) => (uint)archetype < (uint)_windups.Length ? _windups[archetype] : -1;
         /// <summary>The number of a Claimant's own attack, or −1.</summary>
         public int OfAttack(int archetype) => (uint)archetype < (uint)_attacks.Length ? _attacks[archetype] : -1;
-        public float Gap(int sound) => sound < Cues.Length ? Cues[sound].Gap : sound < _firstAttack ? AbilityGap : AttackGap;
-        public float Stray(int sound) => sound < Cues.Length ? Cues[sound].Stray : sound < _firstAttack ? AbilityStray : AttackStray;
+        /// <summary>The number of a Claimant's voice as it does that, or −1.</summary>
+        public int OfVoice(int archetype, VoiceKind kind) => (uint)archetype < (uint)_voices.Length && _voices[archetype] >= 0 ? _voices[archetype] + (int)kind : -1;
+        public float Gap(int sound) => sound < Cues.Length ? Cues[sound].Gap : sound < _firstAttack ? AbilityGap : sound < _firstVoice ? AttackGap : VoiceGap;
+        public float Stray(int sound) => sound < Cues.Length ? Cues[sound].Stray : sound < _firstAttack ? AbilityStray : sound < _firstVoice ? AttackStray : VoiceStray;
     }
 }

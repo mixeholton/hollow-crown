@@ -68,8 +68,8 @@ namespace HollowCrown.Client
                 ref readonly CastView v = ref newest.Cast(i);
                 double begun = now - v.Tick;
                 float age = (float)((begun - v.Windup) * SimInfo.SecondsPerTick);
-                if (begun < 0 || age >= BurstSeconds) continue;
                 EffectLook look = _looks[v.Ability];
+                if (begun < 0 || age >= BurstSeconds || look.IsJourney) continue;
                 ref SceneCast c = ref _casts[Count++];
                 c.Team = v.Team;
                 c.Ability = v.Ability;

@@ -41,67 +41,71 @@ def level(x, target):
     return np.tanh(x * 1.05) / 1.05
 
 
+def soft(rg, f, seconds, attack=4.0, release=5.0, voices=4):
+    """Gut strings bowed at the very edge of being heard: no buzz and no edge."""
+    return sung(rg, f, seconds, attack, release, lambda g: np.exp(-g / 420), voices, 0.002, 0.004)
+
+
 def drone(rg):
+    """Two long breaths in a minute, and nearly nothing between them."""
     parts = []
-    for i in range(4):  # each breath of the wheel overlaps the next
-        at = 16 * i
-        parts += [(at, 1, -0.25, gurdy(rg, D2, 19 * BEAT, 2.5, 3)), (at + 1, 0.55, 0.3, gurdy(rg, A2, 18 * BEAT, 3, 3))]
-    for at, f, side in ((8, D3, -0.5), (24, A2, 0.5), (40, D3, 0.4), (52, E3, -0.4)):
-        parts.append((at, 0.35, side, hum(rg, f, 9 * BEAT, 2.5, 3)))
-    return level(hall(loop(parts), 0.5), -25)
+    for i, (low, high) in enumerate(((D3, A3), (A2, D3))):
+        at = 32 * i
+        parts += [(at + 1, 1, -0.25, soft(rg, low, 20 * BEAT, 6, 8)), (at + 5, 0.5, 0.3, soft(rg, high, 15 * BEAT, 5, 7)),
+                  (at + 8, 0.35, 0.0, hum(rg, high, 12 * BEAT, 4, 5))]
+    return level(hall(loop(parts), 0.6, 3.0, 1600), -32)
 
 
-def plucks(rg):
-    """A lute that remembers half a song."""
-    phrases = [(0, (D4, 0), (A3, 1.5), (D4, 2), (E4, 3), (G4, 4)), (8, (A4, 0), (G4, 1.5), (E4, 2.5), (D4, 4)),
-               (18, (C5, 0), (A4, 1), (G4, 2), (A4, 3.5)), (26, (E4, 0), (D4, 1), (A3, 2.5)),
-               (34, (D4, 0), (E4, 1), (G4, 1.5), (A4, 2), (D5, 4)), (42, (C5, 0), (A4, 1.5), (E4, 2.5), (G4, 3.5)),
-               (50, (A4, 0), (G4, 1), (E4, 2), (D4, 3), (A3, 4.5)), (58, (D4, 0), (A3, 2))]
+# Three tunes, each heard about once in nine minutes: a song somebody half remembers. All begin at beat 6, once they are up.
+TUNES = (
+    ((6, (D4, 0), (A3, 3), (E4, 5), (D4, 7)), (20, (G3, 0), (A3, 2), (D4, 5)), (34, (E4, 0), (D4, 3), (A3, 5), (G3, 7)), (48, (A3, 0), (E3, 3), (D3, 6))),
+    ((6, (A3, 0), (C4, 3), (D4, 5)), (18, (E4, 0), (D4, 2), (A3, 5)), (32, (G4, 0), (E4, 3), (D4, 5), (C4, 8)), (48, (A3, 0), (G3, 3), (D3, 6))),
+    ((6, (D3, 0), (A3, 2), (D4, 5)), (20, (C4, 0), (G3, 3), (A3, 5)), (32, (D4, 0), (E4, 2), (A4, 5)), (46, (G4, 0), (D4, 3), (A3, 6))),
+)
+
+
+def plucks(rg, tune):
+    """A lute, one string at a time, with room for each to die away."""
     parts = []
-    for start, *notes in phrases:
+    for start, *notes in tune:
         for f, at in notes:
-            parts.append((start + at + rg.uniform(-0.03, 0.03), rg.uniform(0.6, 1), 0.25, string(rg, f, 3.2, 0.55)))
-        parts.append((start, 0.7, -0.35, string(rg, notes[0][0] / 2 if notes[0][0] < 400 else D3, 4.0, 0.4)))
-    return level(hall(loop(parts), 0.45), -25)
+            parts.append((start + at + rg.uniform(-0.05, 0.05), rg.uniform(0.6, 0.9), 0.2, string(rg, f, 5.0, 0.2, 0.32, 0.7)))
+        parts.append((start, 0.5, -0.3, string(rg, D3 if notes[0][0] != A3 else A2, 6.0, 0.1, 0.4, 0.6)))
+    return level(hall(loop(parts), 0.7, 3.0, 1900), -29)
 
 
 def fight(rg):
-    """The household's tools as drums, and viols that do not let go."""
+    """The household's tools as drums, one slow beat and a low note under it. No tune: it is heard oftenest of all."""
     parts = []
     for bar in range(BEATS // 4):
         b = 4 * bar
-        parts += [(b, 1.1, 0, drum(rg, 58, 0.8)), (b + 2.5, 0.7, 0, drum(rg, 66, 0.6)), (b + 3, 0.8, 0.1, drum(rg, 58, 0.6))]
-        parts += [(b + 1, 0.5, -0.5, stone(rg, 460)), (b + 3, 0.5, -0.5, stone(rg, 430)), (b + 1, 0.35, -0.5, steel(rg, 1500, 0.1))]
-        for k in range(8):  # a broom, and keys on the off beats
-            swish = noise(rg, 0.16, 1800, 7000) * curve(0.16, (0, 0), (0.05, 1), (0.16, 0))
-            parts.append((b + k / 2 + rg.uniform(-0.01, 0.01), 0.10 if k % 2 else 0.17, 0.5, swish))
-        if bar % 2:
-            parts.append((b + 3.5, 0.22, 0.6, rung(rg, 3200, 0.4, STEEL, 0.08)))
-        line = (D3, D3, A3, D3, G3, D3, A3, C4) if bar % 4 != 3 else (D3, D3, A3, C4, A3, G3, E3, C4)
-        for k, f in enumerate(line):
-            parts.append((b + k / 2, 0.42 if k % 2 else 0.6, -0.2, viol(rg, f, 0.40, 0.03, 0.15, 2)))
-        parts.append((b, 0.5, 0.2, viol(rg, D2 if bar % 4 != 3 else A2 / 2 * 1.0, 4.2 * BEAT, 0.3, 0.5, 2)))
-    return level(hall(loop(parts), 0.25, 1.4), -22)
+        parts += [(b, 1, 0, drum(rg, 56, 0.9)), (b + 2.5 + 0.5 * (bar % 2), 0.55, 0, drum(rg, 62, 0.7))]
+        parts.append((b + (1 if bar % 2 else 3), 0.22, -0.5, wood(rg, 210, 0.05)))
+        if bar % 4 == 3:
+            parts.append((b + 3.5, 0.3, 0.3, drum(rg, 66, 0.5)))
+        if bar % 2 == 0:
+            parts.append((b, 0.3, 0.15, soft(rg, D2 if bar % 8 != 6 else E3 / 2, 8.6 * BEAT, 1.2, 2.0, 3)))
+    return level(hall(loop(parts), 0.3, 1.6, 1800), -29)
 
 
 def late(rg):
-    """From minute 20: the bell."""
+    """From minute 20: the bell, twice in a minute and far away."""
     parts = []
-    for i in range(4):
-        parts += [(16 * i, 1, 0.0, bell(rg, D3, 9.0, 0.35)), (16 * i + 8, 0.45, 0.3, bell(rg, A2, 8.0, 0.3))]
-        parts.append((16 * i + 2, 0.45, -0.3, hum(rg, A2 if i % 2 else D3, 12 * BEAT, 3, 4, 8)))
-    return level(hall(loop(parts), 0.6, 3.0), -25)
+    for i in range(2):
+        parts += [(32 * i + 2, 0.6, 0.0, bell(rg, D3, 9.0, 0.1)), (32 * i + 6, 0.4, -0.3, hum(rg, A2 if i else D3, 14 * BEAT, 4, 5, 8))]
+    return level(hall(loop(parts), 1.0, 3.4, 1700), -31)
 
 
 def crown(rg, low, high, seventh):
-    """The third, at last."""
+    """The third, at last: a low held note, and voices over it that come and go."""
     parts = []
     for i in range(4):
         at = 16 * i
-        parts += [(at, 0.9, -0.3, viol(rg, low, 15.5 * BEAT, 2.0, 2.5, 3)), (at, 0.5, 0.3, viol(rg, D3, 15.5 * BEAT, 2.0, 2.5, 2))]
-        for f, start, long in ((D4, 0, 3), (high, 3, 5), (E4, 8, 2), (high, 10, 3), (A4 if i % 2 else seventh, 13, 3)):
-            parts.append((at + start, 0.8, 0.15, hum(rg, f, long * BEAT * 1.15, 0.4, 0.8, 7)))
-    return level(hall(loop(parts), 0.55, 2.8), -23)
+        parts += [(at, 0.8, -0.3, soft(rg, low, 16.5 * BEAT, 3, 4)), (at, 0.4, 0.3, soft(rg, D3, 16.5 * BEAT, 3, 4))]
+        if i % 2 == 0:
+            for f, start, long in ((D4, 2, 4), (high, 6, 6), (seventh / 2, 12, 5)):
+                parts.append((at + start, 0.45, 0.15, hum(rg, f, long * BEAT * 1.2, 1.0, 1.6, 7)))
+    return level(hall(loop(parts), 0.7, 3.0, 1900), -28)
 
 
 def wind(rg):
@@ -126,6 +130,6 @@ def wind(rg):
 
 
 LAYERS = {
-    "drone": drone, "plucks": plucks, "fight": fight, "late": late, "wind": wind,
+    "drone": drone, **{f"plucks.{i + 1}": lambda rg, tune=tune: plucks(rg, tune) for i, tune in enumerate(TUNES)}, "fight": fight, "late": late, "wind": wind,
     "crown.theirs": lambda rg: crown(rg, F3, F4, C4 * 2), "crown.ours": lambda rg: crown(rg, FS3, FS4, 554.37),
 }

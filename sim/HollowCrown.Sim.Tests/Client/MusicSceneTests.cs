@@ -42,13 +42,37 @@ public class MusicSceneTests
         m.Update(0.1f, true, false, 60, 1f, BarSide.Neutral);
         Assert.That(m.Gain(MusicLayer.Fight), Is.EqualTo(0.1f / MusicScene.QuickSeconds).Within(1e-4f));
         Assert.That(before - m.Gain(MusicLayer.Plucks), Is.EqualTo(0.1f / MusicScene.SlowSeconds).Within(1e-4f));
-        After(1, fight: 1, m: m);
+        After(3, fight: 1, m: m);
         Assert.That(m.Gain(MusicLayer.Fight), Is.EqualTo(1f));
         m.Update(0.1f, true, false, 60, 0f, BarSide.Neutral);
         Assert.That(m.Gain(MusicLayer.Fight), Is.EqualTo(1f - 0.1f / MusicScene.SlowSeconds).Within(1e-4f));
         m.Update(-5f, true, false, 60, 0f, BarSide.Neutral);
         Assert.That(m.Gain(MusicLayer.Fight), Is.EqualTo(1f - 0.1f / MusicScene.SlowSeconds).Within(1e-4f));
         Assert.That(After(8, crown: BarSide.Enemy, m: After(8, crown: BarSide.Ally)).Gain(MusicLayer.CrownOurs), Is.Zero, "never both thirds for long");
+    }
+
+    /// <summary>"The background music is a bit annoying": the same minute of it went round some twenty-five times a match.</summary>
+    [Test]
+    public void A_tune_is_heard_in_one_round_of_three_and_each_in_its_turn()
+    {
+        var m = new MusicScene();
+        var heard = new System.Collections.Generic.List<string>();
+        for (int round = 0; round < 10; round++)
+        {
+            for (float at = 0.02f; at < 58f; at += 0.5f)
+            {
+                m.Turn(at);
+                m.Update(0.5f, true, false, 60, 0f, BarSide.Neutral);
+                if (at > 6f) Assert.That(m.Round, Is.EqualTo(round));
+            }
+            heard.Add(Playing(m));
+        }
+        string[] first = heard.Take(9).ToArray();
+        Assert.That(first, Is.EqualTo(new[] { "Wind Drone Plucks", "Wind Drone", "Wind Drone", "Wind Drone SecondPlucks", "Wind Drone", "Wind Drone", "Wind Drone ThirdPlucks", "Wind Drone", "Wind Drone" }));
+        Assert.That(heard[9], Is.EqualTo(heard[0]));
+        m.Turn(57.6f);
+        m.Turn(57.6f);
+        Assert.That(m.Round, Is.EqualTo(9), "no time has passed");
     }
 
     [Test]

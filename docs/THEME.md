@@ -163,9 +163,12 @@ The forty who came after (`docs/BLUEPRINT.md` §13):
 game's music is built on D and A and leaves the third out. When someone wears the crown, it sounds at last: F, minor,
 if the enemy has it; F sharp, major, if your side does. The player hears who holds the crown without looking.
 
-- **Instruments:** hurdy-gurdy, viols, a cracked bell, a small choir on closed mouths, and the household's tools as
+- **Instruments:** a lute, softly bowed gut strings, a cracked bell, a small choir on closed mouths, and the household's tools as
   the drums: chisel, broom, shears, keys, a stamp on wax. No big brass, no electric sounds.
-- **By time:** laning is a drone and a few plucked notes; fights add the tools; from minute 20 the bell.
+- **By time:** laning is mostly quiet: a drone that breathes twice a minute, and one of three tunes on a lute in every third round
+  of 58 s, so that each comes back after nine minutes; a fight that goes on brings a slow drum and no tune; from minute
+  20 the bell, far off. Nothing buzzes and nothing is sharp: the first music, one tune round and round over a hurdy-gurdy
+  that never stopped, was "a bit annoying" (the owner, 2026-12-29).
 
 | Claimant | Material | Signature |
 |---|---|---|
@@ -180,6 +183,11 @@ if the enemy has it; F sharp, major, if your side does. The player hears who hol
 | Sorrel | Earth, leaves | A seed blooming is a held breath let go |
 | Wren | Bell, humming | A vow is two notes; if it holds, they meet |
 
+- **Voices (2026-12-30):** every Claimant has one and no words: an effort (three of them), a hurt (two), a fall, and one of being
+  pleased, which is a laugh, a hum, a roar or a short breath by their temper (`art/sound/voices.py`: folds that open and
+  shut at a pitch, and a mouth that is longer in a giant than in a goblin; beasts flutter, made ones ring like a case).
+  Seldom heard: with a blow at most every seven seconds, with every ultimate, when 15 % of the health one has goes at once
+  (at most every three seconds), at the fall, and 0.7 s after a kill or one's own level (`SoundVoices.cs`).
 - **What must be heard, first to last:** danger to me, my own actions, enemy ultimates, allies, Levies, ambience.
   The lower ones make room for the higher.
 - **Every ability:** cast, travel, impact, and a cue for enemies off screen. The same event never sounds exactly the

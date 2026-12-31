@@ -218,6 +218,90 @@ public class SoundSceneTests
         for (int i = 0; i < 60; i++) Assert.That(rig.Frame().Keys, Has.None.EqualTo("danger.heart"));
     }
 
+    private static bool Voice(Dictionary<string, SceneSound> heard) => heard.Keys.Any(k => k.StartsWith("voice."));
+
+    /// <summary>"More sounds from the characters", but not with every blow.</summary>
+    [Test]
+    public void A_Claimant_cries_out_when_it_is_hit_hard_and_not_again_at_once()
+    {
+        var rig = new Rig();
+        rig.Foe.Position = new Vec2(15f, 10f);
+        rig.Frame();
+        int me = Book.OfVoice(Wire.ArchetypeIndex("claimant.vesper"), VoiceKind.Hurt);
+        Assert.That(Voice(rig.Frame(() => rig.Hit(rig.Foe, rig.Me, 100f))), Is.False, "a scratch");
+        var heard = rig.Frame(() => { rig.Hit(rig.Foe, rig.Me, 200f); rig.Hit(rig.Me, rig.Foe, 200f); });
+        Assert.That((heard[Book[me]].Rank, heard["voice.grael.hurt"].Rank), Is.EqualTo((SoundRank.Mine, SoundRank.Ally)));
+        Assert.That(heard["voice.grael.hurt"].Pan, Is.GreaterThan(0f), "from where it stands");
+        for (int i = 0; i < SoundScene.HurtSeconds * 30 - 2; i++) Assert.That(Voice(rig.Frame()), Is.False);
+        Assert.That(Voice(rig.Frame(() => rig.Hit(rig.Foe, rig.Me, 200f))), Is.False, "too soon");
+        rig.Frame();
+        Assert.That(rig.Frame(() => rig.Hit(rig.Foe, rig.Me, 200f)).Keys, Does.Contain("voice.vesper.hurt"));
+        heard = rig.Frame(() => { rig.Hit(rig.Foe, rig.Me, 5000f); rig.Hit(rig.Foe, rig.Levy, 900f); });
+        Assert.That(heard.Keys.Where(k => k.StartsWith("voice.")), Is.EqualTo(new[] { "voice.vesper.fall" }), "one falls whenever it spoke last, and a Levy has no voice");
+        for (int i = 0; i < 5; i++) Assert.That(Voice(rig.Frame()), Is.False);
+    }
+
+    [Test]
+    public void Every_Claimant_has_a_voice_and_what_is_none_has_not()
+    {
+        foreach (ClaimantDefinition c in Enumerable.Range(0, Content.Claimants.Count).Select(i => Content.Claimants[i]))
+            Assert.That(Enum.GetValues<VoiceKind>().Select(k => Book[Book.OfVoice(Wire.ArchetypeIndex(c.Id), k)]),
+                Is.EqualTo(new[] { "effort", "hurt", "fall", "proud" }.Select(k => $"voice.{c.Id.Substring(9)}.{k}")));
+        Assert.That((Book.OfVoice(Wire.ArchetypeIndex("levy.footman"), VoiceKind.Proud), Book.OfVoice(-1, VoiceKind.Hurt), Book.OfVoice(9999, VoiceKind.Hurt)), Is.EqualTo((-1, -1, -1)));
+        int voice = Book.OfVoice(Wire.ArchetypeIndex("claimant.kesh"), VoiceKind.Effort);
+        Assert.That((Book.Gap(voice), Book.Stray(voice)), Is.EqualTo((0.4f, 0.04f)));
+        int second = Enumerable.Range(1, Wire.ArchetypeCount - 1).First(i => Wire.Body(i) > 0);
+        Assert.That(Book.OfVoice(second, VoiceKind.Fall), Is.EqualTo(Book.OfVoice(Wire.FirstBody(second), VoiceKind.Fall)).And.Positive);
+    }
+
+    [Test]
+    public void The_utmost_is_heard_from_the_throat_and_a_kill_pleases_a_little_after()
+    {
+        var foe = Cast("claimant.quill", 3, TeamId.Team1, (_, foe, _) => foe);
+        int edict = Array.FindIndex(foe, h => h.ContainsKey("quill.final_edict"));
+        Assert.That((foe[edict].ContainsKey("voice.quill.effort"), foe[edict]["voice.quill.effort"].Rank), Is.EqualTo((true, SoundRank.Ally)));
+        Assert.That(Cast("claimant.quill", 0, TeamId.Team1, (_, f, _) => f, foeAt: 7f, atFoe: false).Any(h => h.ContainsKey("voice.quill.effort")), Is.False, "a small one is done in silence");
+
+        MatchSession session = MatchFactory.Create(Content, MatchConfig.Standard(1, 3));
+        Unit me = session.Team1[0], other = session.Team2[0];
+        string mine = "voice." + me.Archetype.Substring(9) + ".proud";
+        var history = new SnapshotHistory();
+        var units = new UnitScene(new UnitLooks(Content, Wire));
+        var now = new SnapshotInterpolator();
+        var hud = new OwnHud(Content, Wire);
+        var sounds = new SoundScene(Book, new EffectLooks(Content, Wire));
+        var hits = new HitScene();
+        List<int> When(int ticks)
+        {
+            var at = new List<int>();
+            for (int t = 1; t <= ticks; t++)
+            {
+                session.Match.Step();
+                Snapshot s = history.Capture(session.World, TeamId.Team1, Wire);
+                hud.Update(s, me.Id);
+                now.Update(history, (uint)session.World.Tick, session.World.Tick);
+                units.Update(now);
+                hits.Update(now, units, s, me.Id);
+                sounds.Update(now, units, s, hits, hud, new EventsHud(Content, Wire), me.Position);
+                for (int i = 0; i < sounds.Count; i++) if (Book[sounds[i].Sound] == mine) at.Add(t);
+            }
+            return at;
+        }
+        Assert.That(When(10), Is.Empty);
+        global::HollowCrown.Sim.Economy.EconomySystem.GrantExperience(me, global::HollowCrown.Sim.Economy.Progression.TotalExperienceFor(me.Stats.Level + 1) - me.Experience);
+        Assert.That(When(90), Has.Count.EqualTo(1), "a level pleases too");
+        session.World.Combat.Deal(me, other, DamageType.True, 1e6f);
+        List<int> pleased = When(90);
+        Assert.That(pleased, Has.Count.EqualTo(1));
+        Assert.That(pleased[0], Is.InRange(21, 24), "0.7 s after the bell");
+        for (int i = 0; i < 40 * 30; i++) session.Match.Step();
+        When(2);
+        session.World.Combat.Deal(me, other, DamageType.True, 1e6f);
+        When(3);
+        session.World.Combat.Deal(other, me, DamageType.True, 1e6f);
+        Assert.That(When(90), Is.Empty, "the dead are not pleased");
+    }
+
     [Test]
     public void Far_away_is_faint_and_from_its_side()
     {
@@ -405,7 +489,7 @@ public class SoundSceneTests
         Do(Command.Recall(me.Id));
         Assert.That(Frame(30 * 9), Does.Contain("recall").And.Contain("home"));
         session.World.Combat.Deal(session.Team2[0], me, DamageType.True, 1e6f);
-        Assert.That(Frame(3), Is.EqualTo("death"), "and no kill feed's bell on top");
+        Assert.That(Frame(3), Is.EqualTo("voice." + me.Archetype.Substring(9) + ".fall death"), "and no kill feed's bell on top");
         Assert.That(Frame(30 * 12), Does.Contain("return"));
         session.World.Combat.Deal(me, session.Team2[0], DamageType.True, 1e6f);
         Assert.That(Frame(3), Does.Contain("kill.mine"));
@@ -454,6 +538,8 @@ public class SoundSceneTests
         Run(5);
         heard.Clear();
         Run(200);
+        long[] efforts = heard.Where(h => h.Rank == SoundRank.Mine && h.Name == "voice." + me.Archetype["claimant.".Length..] + ".effort").Select(h => (long)h.Tick).ToArray();
+        Assert.That(efforts, Has.Length.EqualTo(1), "not with every blow: once in seven seconds");
         var swings = heard.Where(h => h.Rank == SoundRank.Mine && h.Name == "attack." + me.Archetype["claimant.".Length..]).Select(h => h.Tick).ToArray();
         var blows = Enumerable.Range(0, world.Combat.Hits.Count).Select(i => world.Combat.Hits[i]).Where(h => h.Source == me.Id && h.Tick > swings[0] - 2 && h.Tick <= world.Tick - 20).Select(h => h.Tick).ToArray();
         TestContext.Out.WriteLine($"{me.Archetype}: swings {string.Join(" ", swings)}; blows {string.Join(" ", blows)}");

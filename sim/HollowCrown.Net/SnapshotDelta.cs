@@ -55,6 +55,9 @@ namespace HollowCrown.Net
             bool pings = !SamePings(baseline);
             w.WriteBool(pings);
             if (pings) WritePings(w);
+            bool journeys = !SameJourneys(baseline);
+            w.WriteBool(journeys);
+            if (journeys) WriteJourneys(w);
             WriteFallenChanges(w, baseline);
             bool lanterns = !SameLanterns(baseline); // nor do the lanterns: two or three at most, sent whole
             w.WriteBool(lanterns);
@@ -110,6 +113,8 @@ namespace HollowCrown.Net
             else if (!_readScore.Read(r, content)) return false;
             if (!r.ReadBool()) KeepPings(baseline);
             else if (!ReadPings(r, tick)) return false;
+            if (!r.ReadBool()) KeepJourneys(baseline);
+            else if (!ReadJourneys(r, tick)) return false;
             if (!ReadFallenChanges(r, baseline, tick)) return false;
             if (r.ReadBool())
             {
@@ -745,7 +750,7 @@ namespace HollowCrown.Net
                 CrownCarrier != other.CrownCarrier || Count != other.Count || ProjectileCount != other.ProjectileCount ||
                 AreaCount != other.AreaCount || PrivateCount != other.PrivateCount || LanternCount != other.LanternCount || WallCount != other.WallCount ||
                 StrikeCount != other.StrikeCount || CastCount != other.CastCount ||
-                !SameFallen(other) || !SameMarks(other) || !SamePings(other) || !_news.ContentEquals(other._news) || !_score.ContentEquals(other._score)) return false;
+                !SameFallen(other) || !SameMarks(other) || !SamePings(other) || !SameJourneys(other) || !_news.ContentEquals(other._news) || !_score.ContentEquals(other._score)) return false;
             for (int i = 0; i < Count; i++)
                 if (!UnitEquals(in _units[i], in other._units[i])) return false;
             for (int i = 0; i < ProjectileCount; i++)

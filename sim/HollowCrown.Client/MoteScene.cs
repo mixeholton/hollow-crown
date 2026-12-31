@@ -65,9 +65,9 @@ namespace HollowCrown.Client
         }
 
         /// <param name="interpolator">The moment drawn.</param>
-        /// <param name="units">The units, missiles, circles, casts and hits of the same frame.</param>
+        /// <param name="units">The units, missiles, circles, casts, hits and, last, journeys of the same frame.</param>
         /// <param name="eye">Where the camera looks.</param>
-        public void Update(SnapshotInterpolator interpolator, UnitScene units, FieldScene field, CastScene casts, HitScene hits, Vec2 eye)
+        public void Update(SnapshotInterpolator interpolator, UnitScene units, FieldScene field, CastScene casts, HitScene hits, Vec2 eye, JourneyScene? journeys = null)
         {
             if (interpolator == null) throw new ArgumentNullException(nameof(interpolator));
             if (units == null) throw new ArgumentNullException(nameof(units));
@@ -89,6 +89,7 @@ namespace HollowCrown.Client
             Casts(casts);
             Areas(field);
             Hits(hits);
+            if (journeys != null) Journeys(journeys);
         }
 
         /// <summary>What is in the air moves on; what has had its time is gone.</summary>

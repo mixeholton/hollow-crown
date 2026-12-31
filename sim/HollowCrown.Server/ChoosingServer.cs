@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
@@ -17,6 +18,8 @@ namespace HollowCrown.Server
         public int Seconds { get; set; }
         /// <summary>The private match this is, a <see cref="RoomCode"/>: whoever comes gets any free seat, theirs first. 0: none, and a seat is asked for by its place.</summary>
         public uint Room { get; set; }
+        /// <summary>Told to those who choose; the bots themselves are the match's (<see cref="ServerOptions.Bots"/>).</summary>
+        public BotTier? Bots { get; set; }
     }
 
     /// <summary>
@@ -62,6 +65,7 @@ namespace HollowCrown.Server
             _state.Reset(options.TeamSize);
             _names = new SeatNames(options.TeamSize);
             _state.Room = options.Room;
+            _state.Bots = options.Bots;
             _left = options.Seconds;
         }
 

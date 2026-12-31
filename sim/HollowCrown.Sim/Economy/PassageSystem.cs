@@ -41,6 +41,7 @@ namespace HollowCrown.Sim.Economy
                 unit.Order = UnitOrder.None;
                 unit.Path.Clear();
                 unit.Position = passage.Exit;
+                world.Journeys.Add(world, unit, JourneyWay.Passage, passage.Door);
             }
         }
 

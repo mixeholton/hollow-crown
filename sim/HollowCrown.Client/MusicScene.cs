@@ -6,10 +6,10 @@ namespace HollowCrown.Client
     public enum MusicLayer : byte
     {
         Wind,
-        /// <summary>The hurdy-gurdy, all the time.</summary>
+        /// <summary>Strings bowed so softly that they are hardly there: two breaths a round, all the time.</summary>
         Drone,
-        /// <summary>A lute, while nothing happens.</summary>
-        Plucks,
+        /// <summary>A lute, while nothing happens: three tunes, one in every third round.</summary>
+        Plucks, SecondPlucks, ThirdPlucks,
         /// <summary>The household's tools, while the player fights.</summary>
         Fight,
         /// <summary>The bell, from minute 20.</summary>
@@ -22,21 +22,35 @@ namespace HollowCrown.Client
 
     /// <summary>
     /// How loud each layer of the music is (docs/THEME.md §6), gliding to where the match wants it: what is heard tells
-    /// how late it is, whether the player is in a fight, and who wears the Hollow Crown.
+    /// how late it is, whether the player is in a fight, and who wears the Hollow Crown. A match lasts twenty-five rounds and
+    /// more ("the background music is a bit annoying", the owner, 2026-12-29), so most of them have no tune at all.
     /// </summary>
     public sealed class MusicScene
     {
-        public const int Layers = 7;
+        public const int Layers = 9;
+        /// <summary>A tune is heard in one round of so many, and there are so many tunes.</summary>
+        public const int RoundsToATune = 3, Tunes = 3;
         public const float LateSeconds = 1200f;
-        /// <summary>Seconds from silence to full: into a fight at once, out of it and everything else slowly.</summary>
-        public const float QuickSeconds = 0.8f, SlowSeconds = 4f;
+        /// <summary>Seconds from silence to full: into a fight soon, out of it and everything else slowly.</summary>
+        public const float QuickSeconds = 2.5f, SlowSeconds = 5f;
 
-        private static readonly string[] Names = { "music.wind", "music.drone", "music.plucks", "music.fight", "music.late", "music.crown.theirs", "music.crown.ours" };
+        private static readonly string[] Names = { "music.wind", "music.drone", "music.plucks.1", "music.plucks.2", "music.plucks.3", "music.fight", "music.late", "music.crown.theirs", "music.crown.ours" };
         private readonly float[] _gains = new float[Layers];
 
         public static string Name(MusicLayer layer) => Names[(int)layer];
         /// <summary>0 to 1.</summary>
         public float Gain(MusicLayer layer) => _gains[(int)layer];
+
+        /// <summary>Which round of the layers it is, 0 the first.</summary>
+        public int Round { get; private set; }
+        private float _at;
+
+        /// <summary>Where in their round the layers are, in seconds: once it is before where it was, the next has begun.</summary>
+        public void Turn(float at)
+        {
+            if (at < _at) Round++;
+            _at = at;
+        }
 
         /// <param name="seconds">Since the last frame.</param>
         /// <param name="fight"><see cref="SoundScene.Fight"/>.</param>
@@ -48,7 +62,8 @@ namespace HollowCrown.Client
             float rest = dead ? 0.45f : 1f;
             Glide(MusicLayer.Wind, 1f, seconds);
             Glide(MusicLayer.Drone, rest * (1f - 0.35f * heat), seconds);
-            Glide(MusicLayer.Plucks, dead ? 0f : 1f - 0.85f * heat, seconds);
+            for (int tune = 0; tune < Tunes; tune++)
+                Glide((MusicLayer)((int)MusicLayer.Plucks + tune), dead || Round % (RoundsToATune * Tunes) != RoundsToATune * tune ? 0f : 1f - heat, seconds);
             Glide(MusicLayer.Fight, heat, seconds);
             Glide(MusicLayer.Late, inMatch && matchSeconds >= LateSeconds ? rest : 0f, seconds);
             Glide(MusicLayer.CrownTheirs, theirs ? rest : 0f, seconds);

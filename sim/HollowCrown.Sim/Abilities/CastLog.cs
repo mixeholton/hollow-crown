@@ -18,7 +18,7 @@ namespace HollowCrown.Sim.Abilities
         public UnitId CasterGuise, TargetGuise;
         /// <summary>
         /// Where it lands: the ground aimed at, or the target's place; the caster's own for one cast on itself or in a
-        /// direction. As it went off, once it has.
+        /// direction, or for one that takes it away from there. As it went off, once it has.
         /// </summary>
         public Vec2 At;
         public bool WentOff;
@@ -86,6 +86,6 @@ namespace HollowCrown.Sim.Abilities
         }
 
         private static Vec2 Place(Unit caster, AbilityDefinition ability, Vec2 point) =>
-            ability.Targeting.Type == TargetingType.Direction ? caster.Position : point; // one on itself is aimed there
+            ability.Targeting.Type == TargetingType.Direction || ability.IsJourney ? caster.Position : point; // one on itself is aimed there
     }
 }

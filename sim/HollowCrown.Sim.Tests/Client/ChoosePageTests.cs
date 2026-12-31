@@ -4,6 +4,7 @@ using System.Linq;
 using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Server;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Setup;
@@ -149,6 +150,26 @@ public class ChoosePageTests
         r.Server.Step(24);
         r.Settle();
         Assert.That(r.Page.Note, Is.EqualTo("2 others are still choosing, 1 second left"));
+    }
+
+    /// <summary>"Ilse was a beast and I destroyed them": they were easy ones, and nothing had said so.</summary>
+    [Test]
+    public void The_page_says_how_strong_the_bots_are_while_a_seat_is_left_for_one()
+    {
+        Assert.That(new Rig().Page.Bots, Is.Empty, "nobody has said");
+        string Told(BotTier? tier, int held)
+        {
+            var loop = new Loopback();
+            var server = new ChoosingServer(Content, loop, new ChoosingOptions { TeamSize = 1, WaitForPlayers = 2, Seed = 9, Bots = tier });
+            loop.First = server;
+            ClientSession me = loop.Join(TeamId.Team1, 0, Wire);
+            if (held > 1) loop.Join(TeamId.Team2, 0, Wire);
+            for (int i = 0; i < 5; i++) loop.Pump();
+            var page = new ChoosePage(Content, Wire);
+            page.Update(me);
+            return page.Bots;
+        }
+        Assert.That((Told(BotTier.Hard, 1), Told(BotTier.Easy, 1), Told(null, 1), Told(BotTier.Hard, 2)), Is.EqualTo(("Hard bots take the other seat.", "Easy bots take the other seat.", "", "")));
     }
 
     [Test]

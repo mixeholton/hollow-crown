@@ -126,6 +126,7 @@ public class LobbyTests
         var inn = new Inn(size: 5, match: tier => new LobbyOptions().Match(tier));
         ClientSession me = inn.Come(practice: true), other = inn.Come();
         Assert.That((me.Choosing.TeamSize, other.Choosing.TeamSize), Is.EqualTo((PracticeGround.TeamSize, 5)), "the next is a match as ever");
+        Assert.That((me.Choosing.Bots, other.Choosing.Bots, inn.Come(bots: BotTier.Hard).Choosing.Bots), Is.EqualTo(((BotTier?)null, (BotTier?)BotTier.Medium, (BotTier?)BotTier.Hard)));
         MatchServer match = inn.Begin(me.Room, (me, "nell"))!;
         Assert.That((match.World.Practice != null, match.Driver, match.Recording, match.TeamSize), Is.EqualTo((true, (BotDriver?)null, (Replay?)null, 3)));
         Assert.That((Played(match, me), inn.Said[0]), Is.EqualTo(("claimant.nell", $"room {RoomCode.ToText(me.Room)}: opened for practice")));

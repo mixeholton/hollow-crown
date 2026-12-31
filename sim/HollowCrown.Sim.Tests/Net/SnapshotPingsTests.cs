@@ -120,6 +120,14 @@ public class SnapshotPingsTests
         w.WriteRanged(kind, 0, 1);
         w.WriteRanged(age, 0, Snapshot.PingTicks - 1);
         foreach (float metres in new[] { x, 40f }) w.WriteQuantized(metres, Quantize.CoordinateMin, Quantize.CoordinateMax, Quantize.CoordinateScale);
+        w.WriteRanged(0, 0, Snapshot.MaxJourneys);
+        WriteNothingMore(w);
+        return into.TryRead(new BitReader(buffer, w.ByteCount), Wire);
+    }
+
+    /// <summary>What comes after the journeys, with nothing in it.</summary>
+    internal static void WriteNothingMore(BitWriter w)
+    {
         w.WriteVarBits(0, 4); // nobody fell
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxWalls);
@@ -130,7 +138,6 @@ public class SnapshotPingsTests
         w.WriteRanged(0, 0, Snapshot.MaxProjectiles);
         w.WriteRanged(0, 0, Snapshot.MaxAreas);
         w.WriteRanged(0, 0, Snapshot.MaxClaimants);
-        return into.TryRead(new BitReader(buffer, w.ByteCount), Wire);
     }
 
     [Test]

@@ -26,6 +26,7 @@ public class SnapshotNewsTests
         WriteEmptyNews(w);
         w.WriteRanged(0, 0, MatchScore.MaxSeats);
         w.WriteRanged(0, 0, Snapshot.MaxPings);
+        w.WriteRanged(0, 0, Snapshot.MaxJourneys);
         w.WriteVarBits(0, 4); // nobody fell
     }
 
@@ -249,6 +250,7 @@ public class SnapshotNewsTests
         WriteNews(w, change);
         w.WriteRanged(0, 0, MatchScore.MaxSeats);
         w.WriteRanged(0, 0, Snapshot.MaxPings);
+        w.WriteRanged(0, 0, Snapshot.MaxJourneys);
         w.WriteVarBits(0, 4); // nobody fell
         w.WriteRanged(0, 0, Snapshot.MaxLanterns);
         w.WriteRanged(0, 0, Snapshot.MaxWalls);

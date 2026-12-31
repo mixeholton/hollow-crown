@@ -41,6 +41,7 @@ namespace HollowCrown.View
     public sealed class ShopView
     {
         public const int Columns = 5;
+        private const float SearchWidth = 270f, SearchHeight = 25f;
         private const float CardWidth = 154f, CardHeight = 37f, SlotWidth = 126f, Gap = 6f, CardPicture = 32f, HeldPicture = 38f;
 
         public static readonly Color TooDear = new Color(0.86f, 0.36f, 0.32f);
@@ -59,7 +60,9 @@ namespace HollowCrown.View
         private readonly Label[] _held = new Label[Inventory.Slots];
         private readonly PictureElement[] _heldPictures = new PictureElement[Inventory.Slots];
         private readonly RegaliaDefinition?[] _shownHeld = new RegaliaDefinition?[Inventory.Slots];
-        private int _shownAdvice = -1, _shownOpen = -1, _shownOnly, _handedIn = -1, _shownUndo = -1;
+        private int _shownAdvice = -1, _shownOpen = -1, _shownOnly, _handedIn = -1, _shownUndo = -1, _shownFind = -1;
+        private readonly SearchBar _bar;
+        private Vector2? _pointer;
 
         public ShopView(VisualElement screen, OwnHud hud, InputActionMap keys)
         {
@@ -77,7 +80,7 @@ namespace HollowCrown.View
             screen.Add(Window);
 
             VisualElement above = Row();
-            above.style.justifyContent = Justify.SpaceBetween;
+            above.style.flexWrap = Wrap.NoWrap;
             above.style.alignItems = Align.Center;
             above.style.marginRight = 24f + Gap;
             Window.Add(above);
@@ -87,11 +90,16 @@ namespace HollowCrown.View
             title.style.unityFontStyleAndWeight = FontStyle.Bold;
             title.style.marginTop = title.style.marginBottom = title.style.paddingTop = title.style.paddingBottom = 0;
             above.Add(title);
+            Find = new ShopSearch(shop);
+            _bar = new SearchBar(SearchWidth, SearchHeight, 13, "Search: a name, or what it does");
+            _bar.Root.style.marginLeft = 18;
+            above.Add(_bar.Root);
             Undo = OwnHudView.Box(new Label(), OwnHudView.Slot, OwnHudView.Gold);
             Undo.style.fontSize = 13;
             Undo.style.color = OwnHudView.Gold;
             Undo.style.marginTop = Undo.style.marginBottom = Undo.style.paddingTop = Undo.style.paddingBottom = 0;
             Undo.style.paddingLeft = Undo.style.paddingRight = 10;
+            Undo.style.marginLeft = StyleKeyword.Auto;
             Undo.style.unityTextAlign = TextAnchor.MiddleCenter;
             Undo.style.visibility = Visibility.Hidden; // its place is kept: what is below does not move
             above.Add(Undo);
@@ -168,6 +176,10 @@ namespace HollowCrown.View
         public Label Undo { get; }
         /// <summary>What the pieces are for, to sort by.</summary>
         public UsesView Uses { get; }
+        /// <summary>What is searched for, and the bar that shows it.</summary>
+        public ShopSearch Find { get; }
+        public VisualElement Search => _bar.Root;
+        public Label SearchText => _bar.Text;
         public ShopCard Card(int regalia) => _cards[regalia];
         public IReadOnlyList<Label> Shelves => _shelves;
         /// <summary>What is best to buy, and all about the piece the pointer rests on.</summary>
@@ -207,6 +219,8 @@ namespace HollowCrown.View
         /// <summary>Whether this place of the panel is on the undo button, seen or not.</summary>
         public bool UndoAt(Vector2 place) => Shown && Undo.worldBound.Contains(place);
 
+        public bool SearchAt(Vector2 place) => Shown && Search.worldBound.Contains(place);
+
         /// <summary>Sorts the shelves by the use at this place, or not any more; false where there is none.</summary>
         public bool SortAt(Vector2 place) => Shown && Uses.Click(place);
 
@@ -214,6 +228,7 @@ namespace HollowCrown.View
         public void Point(Vector2? place, OwnHud hud)
         {
             if (hud == null) throw new ArgumentNullException(nameof(hud));
+            _pointer = place;
             if (!Shown || !hud.IsShown || !(place is Vector2 at)) return;
             Spells.Point(at, hud);
             int piece = PieceAt(at), slot = piece >= 0 ? -1 : HeldAt(at);
@@ -237,10 +252,12 @@ namespace HollowCrown.View
             if (!Shown) return; // whatever changes meanwhile is written when it opens
             OwnShop shop = hud.Shop;
             int open = shop.IsOpen ? 1 : 0;
-            if (open != _shownOpen)
+            _bar.Apply(Find.Line.Text, Find.IsOpen, _pointer is Vector2 over && SearchAt(over));
+            bool sought = Find.Version != _shownFind;
+            if (open != _shownOpen || sought)
             {
-                _shownOpen = open;
-                Note.text = shop.IsOpen ? "Click a piece to buy it, or as much of it as you can pay; one of yours, above, to sell it." : "You can buy and sell at your fountain, or while fallen.";
+                (_shownOpen, _shownFind) = (open, Find.Version);
+                Note.text = Find.Says.Length > 0 ? Find.Says + ". Click the search again to begin anew." : shop.IsOpen ? "Click a piece to buy it, or as much of it as you can pay; one of yours, above, to sell it." : "You can buy and sell at your fountain, or while fallen.";
             }
             int undo = shop.Undoes == null ? 0 : (shop.Undoes.Index + 1) * 4 + (shop.UndoesSale ? 1 : 0) + (shop.UndoesParts ? 2 : 0);
             if (undo != _shownUndo)
@@ -249,11 +266,11 @@ namespace HollowCrown.View
                 Undo.text = ShopText.Undo(shop);
                 Undo.style.visibility = undo == 0 ? Visibility.Hidden : Visibility.Visible;
             }
-            if (hud.Advice.Version != _shownAdvice || (int)Uses.Only != _shownOnly)
+            if (hud.Advice.Version != _shownAdvice || sought || (int)Uses.Only != _shownOnly)
             {
                 _shownAdvice = hud.Advice.Version;
                 _shownOnly = (int)Uses.Only;
-                for (int i = 0; i < _cards.Length; i++) Mark(_cards[i], hud, shop[i].Definition, Uses.Shows(shop[i].Definition));
+                for (int i = 0; i < _cards.Length; i++) Mark(_cards[i], hud, shop[i].Definition, Uses.Shows(shop[i].Definition) && Find.Shows(i));
             }
             for (int i = 0; i < _cards.Length; i++) Write(_cards[i], in shop[i]);
             Advice.Apply(hud);

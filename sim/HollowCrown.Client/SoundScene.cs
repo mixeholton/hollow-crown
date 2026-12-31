@@ -51,6 +51,8 @@ namespace HollowCrown.Client
             public float Walked;
             public double BlowAt;
             public bool Struck;
+            /// <summary>When its voice was last heard, and when it will be pleased; both in ticks.</summary>
+            public double SpokeAt, PleasedAt;
             /// <summary>Of the last rally heard (<see cref="MarkKind.Rally"/>), when it ends.</summary>
             public long RallyUntil;
         }
@@ -98,7 +100,8 @@ namespace HollowCrown.Client
         /// <param name="hits">What the player hit, of the same frame.</param>
         /// <param name="ear">Where the camera looks.</param>
         /// <param name="pings">What the team points out, as of the newest snapshot.</param>
-        public void Update(SnapshotInterpolator interpolator, UnitScene units, Snapshot? newest, HitScene hits, OwnHud hud, EventsHud events, Vec2 ear, PingsHud? pings = null, BeatPulse? beat = null)
+        /// <param name="journeys">Who is about to be elsewhere, of the same frame.</param>
+        public void Update(SnapshotInterpolator interpolator, UnitScene units, Snapshot? newest, HitScene hits, OwnHud hud, EventsHud events, Vec2 ear, PingsHud? pings = null, BeatPulse? beat = null, JourneyScene? journeys = null)
         {
             if (interpolator == null) throw new ArgumentNullException(nameof(interpolator));
             if (units == null) throw new ArgumentNullException(nameof(units));
@@ -128,6 +131,7 @@ namespace HollowCrown.Client
                 if (_now > before) Hits(hits); // a frame in which no time passes shows the same blows again
             }
             News(newest, hud, events, quiet);
+            if (journeys != null) Journeys(journeys, newest, quiet);
             if (pings != null) Pointed(pings, quiet);
             if (beat != null) Beat(beat, !quiet && !hud.IsDead && FoeIsNear(units, units.Find(hud.Id)));
             Fight = (float)Math.Clamp(1 - (_now - _foughtAt) * SimInfo.SecondsPerTick / FightSeconds, 0, 1);
@@ -148,13 +152,14 @@ namespace HollowCrown.Client
             ref Known k = ref _known[u.Id.Index];
             bool mine = u.IsOf(own);
             if (k.Id != u.Id || quiet)
-                k = new Known { Id = u.Id, Health = health, Dead = u.Dead, Position = u.Position, BlowAt = BlowAt(in u), Struck = u.Act != ActKind.Attack || u.ActAge >= u.ActWindup };
+                k = new Known { Id = u.Id, Health = health, Dead = u.Dead, Position = u.Position, BlowAt = BlowAt(in u), SpokeAt = double.NegativeInfinity, PleasedAt = double.PositiveInfinity, Struck = u.Act != ActKind.Attack || u.ActAge >= u.ActWindup };
             else
             {
-                if (u.Dead && !k.Dead) Falls(in u, mine);
-                else if (health < k.Health && !u.Dead) Hurt(in u, mine, (k.Health - health) / Math.Max(1f, k.Health));
+                if (u.Dead && !k.Dead) Falls(in u, ref k, mine);
+                else if (health < k.Health && !u.Dead) Hurt(in u, ref k, mine, (k.Health - health) / Math.Max(1f, k.Health));
                 Strike(in u, ref k, mine);
                 Walk(in u, ref k, mine);
+                Pleased(in u, ref k, mine);
             }
             k.Kind = u.Kind;
             k.Team = u.Team;
@@ -163,15 +168,17 @@ namespace HollowCrown.Client
             k.Position = u.Position;
         }
 
-        private void Falls(in SceneUnit u, bool mine)
+        private void Falls(in SceneUnit u, ref Known k, bool mine)
         {
+            Speak(in u, ref k, VoiceKind.Fall, mine, 0f);
             if (mine) Flat(Cue.Death, SoundRank.Danger);
             else if (u.Kind == UnitKind.Structure) At(Cue.FallBulwark, SoundRank.EnemyUltimate, u.Position);
             else if (u.Kind == UnitKind.Claimant) At(Cue.FallClaimant, SoundRank.EnemyUltimate, u.Position);
         }
 
-        private void Hurt(in SceneUnit u, bool mine, float share)
+        private void Hurt(in SceneUnit u, ref Known k, bool mine, float share)
         {
+            if (share >= HurtShare) Speak(in u, ref k, VoiceKind.Hurt, mine, HurtSeconds);
             _hurt |= mine;
             if (mine) Flat(Cue.HurtMe, SoundRank.Danger, 0.45f + Math.Min(0.55f, 4f * share));
             else if (u.Kind == UnitKind.Claimant) At(Cue.HitClaimant, SoundRank.Ally, u.Position, 0.7f);
@@ -206,6 +213,7 @@ namespace HollowCrown.Client
             k.Struck = true;
             if (u.Kind == UnitKind.Structure) At(Cue.SwingBulwark, SoundRank.Ally, u.Position);
             else if (u.Kind == UnitKind.Claimant) At(_book.OfAttack(u.Archetype), mine ? SoundRank.Mine : SoundRank.Ally, u.Position, mine ? 1f : 0.7f);
+            Speak(in u, ref k, VoiceKind.Effort, mine, EffortSeconds);
         }
 
         private void Walk(in SceneUnit u, ref Known k, bool mine)
@@ -237,6 +245,7 @@ namespace HollowCrown.Client
                 if (off <= before || off > _now) continue;
                 SoundRank rank = mine ? SoundRank.Mine : atMe ? SoundRank.Danger : foe && _looks[c.Ability].IsUltimate ? SoundRank.EnemyUltimate : SoundRank.Ally;
                 At(_book.OfAbility(c.Ability), rank, mine && me >= 0 && _looks[c.Ability].OnSelf ? units[me].Position : c.At, rank == SoundRank.Ally ? 0.75f : 1f);
+                if (by >= 0 && _looks[c.Ability].IsUltimate) Speak(in units[by], ref _known[c.Source.Index], VoiceKind.Effort, mine, 0f);
                 if (atMe) _foughtAt = _now;
             }
         }

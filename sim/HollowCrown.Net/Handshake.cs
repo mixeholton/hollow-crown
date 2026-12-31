@@ -42,7 +42,7 @@ namespace HollowCrown.Net
         /// 40: life steal among the own stats, and the mark on whoever heals less.
         /// 41: a hello says what its player is called, and everybody hears it (<see cref="SeatNames"/>); the score tells every Claimant's level.
         /// </summary>
-        public const uint Version = 41;
+        public const uint Version = 42;
 
         /// <summary>What a connection request must carry before the transport lets it in: the game and the version.</summary>
         public static readonly string ConnectionKey = "hollow-crown/" + Version;

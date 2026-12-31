@@ -356,7 +356,7 @@ namespace HollowCrown.Tests
         [Test]
         public void What_is_typed_finds_them_and_the_surprise_is_one_of_those()
         {
-            Assert.That(_view.Asks.SearchText.text, Does.StartWith("Type a name"));
+            Assert.That(_view.Asks.SearchText.text, Does.StartWith("Type to search"));
             Type("giant");
             Assert.That((_view.Asks.SearchText.text, Shown("tobias"), Shown("nell")), Is.EqualTo(("giant_", true, false)));
             Assert.That(_view.Tiles[At("brakka")].worldBound.y, Is.LessThan(_view.Tiles.Window.worldBound.y + 30f), "from the top on");

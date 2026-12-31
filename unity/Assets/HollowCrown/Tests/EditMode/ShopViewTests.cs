@@ -487,6 +487,69 @@ namespace HollowCrown.Tests
             }
         }
 
+        /// <summary>The owner's wish of 2026-12-30: "make search bars". What is typed is no order, and Escape ends the search before the shop.</summary>
+        [Test]
+        public void A_click_on_the_search_hears_what_is_typed_and_no_spell_is_cast_meanwhile()
+        {
+            Open();
+            float Seen(string id) => _shop.Card(Piece(id)).Root.style.opacity.value;
+            void Letters(string typed)
+            {
+                foreach (char c in typed) InputSystem.QueueTextEvent(_keyboard, c);
+                InputSystem.Update();
+            }
+            void Tap(UnityEngine.InputSystem.Controls.KeyControl key)
+            {
+                Press(key);
+                Frame();
+                Release(key);
+                Frame();
+                Draw();
+            }
+            Letters("mana");
+            Assert.That((_shop.Find.Line.Text, _shop.SearchText.text), Is.EqualTo(("", "Search: a name, or what it does")), "not before the click");
+            Assert.That(Asked(_shop.Search), Is.Zero);
+            Assert.That((_shop.Find.IsOpen, _driver.Hushed), Is.EqualTo((true, true)));
+            Letters("flens");
+            int before = _controls.CommandCount;
+            Press(_keyboard.pKey);
+            Press(_keyboard.qKey);
+            Frame();
+            _driver.Apply(_controls);
+            Release(_keyboard.qKey);
+            Release(_keyboard.pKey);
+            Frame();
+            _driver.Apply(_controls);
+            Assert.That((_shop.Shown, _controls.CommandCount, _controls.IsAiming), Is.EqualTo((true, before, false)), "P and Q are letters now");
+            Draw();
+            Assert.That((_shop.SearchText.text, Seen("flensing_knife"), Seen("rusted_saw")), Is.EqualTo(("flens_", 1f, 0.12f)));
+            Assert.That(_shop.Note.text, Does.StartWith("1 of "));
+            Tap(_keyboard.backspaceKey);
+            Assert.That(_shop.SearchText.text, Is.EqualTo("flen_"));
+            Tap(_keyboard.enterKey);
+            Assert.That((_shop.SearchText.text, _shop.Find.IsOpen, _driver.Hushed, Seen("rusted_saw")), Is.EqualTo(("flen", false, false, 0.12f)), "what was found stands");
+            Assert.That(Asked(_shop.Search), Is.Zero);
+            Letters("boots");
+            Tap(_keyboard.escapeKey);
+            Assert.That((_shop.Shown, _shop.Find.Line.Text, _driver.Hushed, Seen("rusted_saw")), Is.EqualTo((true, "", false, 1f)), "Escape ends the search first");
+            Tap(_keyboard.escapeKey);
+            Assert.That(_shop.Shown, Is.False);
+        }
+
+        [Test]
+        public void The_search_stands_between_the_heading_and_the_undo_and_holds_its_words()
+        {
+            Open();
+            Rect bar = _shop.Search.worldBound, words = _shop.SearchText.worldBound;
+            Assert.That(words.xMin > bar.xMin + 20f && words.xMax < bar.xMax && words.height <= bar.height, Is.True, $"{bar} {words}");
+            Assert.That(bar.Overlaps(_shop.Undo.worldBound), Is.False);
+            Assert.That(bar.yMax, Is.LessThan(_shop.Held(0).worldBound.yMin));
+            _shop.Find.Open();
+            foreach (char c in "what steals much health ab") _shop.Find.Type(c);
+            Draw();
+            Assert.That(_shop.SearchText.worldBound.xMax, Is.LessThan(bar.xMax), "the longest there may be");
+        }
+
         /// <summary>The owner's wish of 2026-12-30: categories, a piece in each it belongs to.</summary>
         [Test]
         public void A_use_pressed_leaves_only_its_pieces_bright_and_pressed_again_all()

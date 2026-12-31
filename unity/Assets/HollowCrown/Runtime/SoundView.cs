@@ -19,7 +19,7 @@ namespace HollowCrown.View
         public const string Folder = "Sound";
         public const int Voices = 24;
         /// <summary>Of the whole: how loud the music is beside the rest.</summary>
-        public const float MusicShare = 0.8f;
+        public const float MusicShare = 0.65f;
 
         private struct Voice
         {
@@ -72,6 +72,8 @@ namespace HollowCrown.View
         /// <summary>The files of one sound; empty if there are none.</summary>
         public IReadOnlyList<AudioClip> Clips(int sound) => _clips[sound];
         public AudioClip? Layer(MusicLayer layer) => _layers[(int)layer].clip;
+        /// <summary>Where the music is in its round, in seconds (<see cref="MusicScene.Turn"/>).</summary>
+        public float MusicAt => _layers[0].time;
         public float LayerVolume(MusicLayer layer) => _layers[(int)layer].volume;
 
         private static AudioClip[] Variants(Dictionary<string, AudioClip> files, string name)

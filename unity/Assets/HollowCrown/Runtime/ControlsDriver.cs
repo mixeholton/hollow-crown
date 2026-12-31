@@ -43,6 +43,20 @@ namespace HollowCrown.View
 
         public InputActionMap Map { get; }
 
+        /// <summary>Something is being typed: no key but Escape is an order, and the mouse works on.</summary>
+        public bool Hushed { get; private set; }
+
+        public void Hush(bool hushed)
+        {
+            if (hushed == Hushed) return;
+            Hushed = hushed;
+            if (!Map.enabled) return; // the settings lie over it, and they give all keys back as they go
+            if (!hushed) Map.Enable();
+            else
+                foreach (InputAction action in Map)
+                    if (action != _point && action != _order && action != _confirm && action != _cancel) action.Disable();
+        }
+
         /// <summary>Where the pointer is on the screen, in pixels.</summary>
         public Vector2 Pointer => _point.ReadValue<Vector2>();
 

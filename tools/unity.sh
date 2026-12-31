@@ -72,8 +72,8 @@ case "${1:-test}" in
     ;;
   shot)
     # everything (ten minutes), or with "choose" the page to choose a Claimant on alone, with "walls" the raised walls,
-    # with "practice" a practice match, with "saw" the two Sawyers, with "likeness" the Court Painter
-    case "${2:-}" in choose) method=ShotChoosing ;; walls) method=ShotWalls ;; practice) method=ShotPractice ;; saw) method=ShotSaw ;; likeness) method=ShotLikeness ;; *) method=Shot ;; esac
+    # with "practice" a practice match, with "saw" the two Sawyers, with "journey" recalls and passages, with "likeness" the Court Painter
+    case "${2:-}" in choose) method=ShotChoosing ;; walls) method=ShotWalls ;; practice) method=ShotPractice ;; saw) method=ShotSaw ;; likeness) method=ShotLikeness ;; journey) method=ShotJourney ;; *) method=Shot ;; esac
     "$unity" -batchmode -projectPath "$root/unity" -executeMethod "HollowCrown.Editor.GreyboxScene.$method" -quit -logFile "$logs/shot.log"
     grep -h "Hollow Crown:" "$logs/shot.log"
     echo "UNITY SHOT: PASS"

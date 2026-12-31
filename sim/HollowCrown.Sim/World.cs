@@ -140,6 +140,9 @@ namespace HollowCrown.Sim
         /// <summary>The latest casts, for showing them.</summary>
         public Abilities.CastLog Casts { get; } = new Abilities.CastLog();
 
+        /// <summary>The latest journeys, home and out again, for showing them.</summary>
+        public Economy.JourneyLog Journeys { get; } = new Economy.JourneyLog();
+
         /// <summary>What the players have pointed out to their teams.</summary>
         public TeamPings Pings { get; } = new TeamPings();
 

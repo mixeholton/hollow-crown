@@ -178,6 +178,9 @@ namespace HollowCrown.Editor
         /// <summary>The Court Painter and her likenesses alone (tools/unity.sh shot likeness).</summary>
         public static void ShotLikeness() => Alone((content, camera, materials) => LikenessShot.Draw(content, camera, materials, (width, height, name, over) => Shot(camera, width, height, name, over)));
 
+        /// <summary>Those who are about to be elsewhere, alone (tools/unity.sh shot journey).</summary>
+        public static void ShotJourney() => Alone((content, camera, materials) => JourneyShot.Draw(content, camera, materials, (width, height, name) => Shot(camera, width, height, name)));
+
         /// <summary>A practice match alone (tools/unity.sh shot practice).</summary>
         public static void ShotPractice() => Alone((content, camera, materials) => PracticeShot.Draw(content, camera, materials, (name, over) => Shot(camera, 1920, 1080, name, over)));
 

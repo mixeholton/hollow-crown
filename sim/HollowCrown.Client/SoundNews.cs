@@ -42,7 +42,11 @@ namespace HollowCrown.Client
 
         private void Own(OwnHud hud)
         {
-            if (hud.Level > _level) Flat(Cue.Level, SoundRank.Mine);
+            if (hud.Level > _level)
+            {
+                Flat(Cue.Level, SoundRank.Mine);
+                Pleases(hud.Id);
+            }
             if (!hud.IsDead && _wasDead) Flat(Cue.Return, SoundRank.Mine);
             if (IsReady(hud) && !_wasReady) Flat(Cue.Ready, SoundRank.Mine);
             if (!hud.AimedAtBy.IsNone && !_wasAimedAt) Flat(Cue.DangerAimed, SoundRank.Danger);
@@ -92,6 +96,7 @@ namespace HollowCrown.Client
             {
                 ref readonly Fall f = ref score.Recent(i);
                 ref readonly SeatView victim = ref score.Seat(f.Victim);
+                if (f.Killer != MatchScore.NoSeat) Pleases(score.Seat(f.Killer).Unit);
                 if (victim.Unit == own) continue; // it hears its own death
                 bool mine = f.Killer != MatchScore.NoSeat && score.Seat(f.Killer).Unit == own;
                 Flat(mine ? Cue.KillMine : victim.Team == newest.Team ? Cue.KillTheirs : Cue.KillOurs, mine ? SoundRank.Mine : SoundRank.EnemyUltimate, mine ? 1f : 0.8f);

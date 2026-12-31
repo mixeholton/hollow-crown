@@ -1,4 +1,5 @@
 using System;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
 
@@ -32,6 +33,8 @@ namespace HollowCrown.Net
         public int Seconds { get; set; } = -1;
         /// <summary>The private match this is, a <see cref="RoomCode"/> to tell one's friends; 0: none.</summary>
         public uint Room { get; set; }
+        /// <summary>How strong the bots are that take the seats nobody holds; null where there are none, or nobody has said.</summary>
+        public BotTier? Bots { get; set; }
         /// <summary>The seat of whoever this is told: not always the one asked for.</summary>
         public TeamId Team { get; set; } = TeamId.Team1;
         public int Pick { get; set; }
@@ -60,6 +63,7 @@ namespace HollowCrown.Net
             w.WriteRanged(TeamSize, 1, MatchFactory.MaxTeamSize);
             w.WriteRanged(Seconds, -1, MostSeconds);
             w.WriteRanged((int)Room, 0, (int)RoomCode.Last);
+            w.WriteRanged(Bots is BotTier tier ? (int)tier : -1, -1, (int)BotTier.Hard);
             w.WriteRanged((int)Team, 1, 2);
             w.WriteRanged(Pick, 0, TeamSize - 1);
             for (int i = 0; i < 2 * TeamSize; i++)
@@ -78,7 +82,7 @@ namespace HollowCrown.Net
             int size = r.ReadRanged(1, MatchFactory.MaxTeamSize);
             int seconds = r.ReadRanged(-1, MostSeconds);
             int room = r.ReadRanged(0, (int)RoomCode.Last);
-            int team = r.ReadRanged(1, 2);
+            int bots = r.ReadRanged(-1, (int)BotTier.Hard), team = r.ReadRanged(1, 2);
             if (r.IsBad) return false;
             int pick = r.ReadRanged(0, size - 1);
             Span<ChoosingSeat> read = stackalloc ChoosingSeat[2 * MatchFactory.MaxTeamSize];
@@ -92,6 +96,7 @@ namespace HollowCrown.Net
             if (!Handshake.Ends(r)) return false;
             Reset(size);
             Seconds = seconds;
+            Bots = bots < 0 ? (BotTier?)null : (BotTier)bots;
             (Room, Team, Pick) = ((uint)room, (TeamId)team, pick);
             read.CopyTo(_seats);
             return true;

@@ -14,9 +14,10 @@ namespace HollowCrown.View
     {
         public const float Left = 44f, Top = 72f, Row = 34f, Width = 1002f;
         private const float Height = 28f, Between = 6f, Apart = 20f;
-        private const string Hint = "Type a name, a craft, a race";
+        private const string Hint = "Type to search: name, craft, race";
 
         private readonly ChooseList _list;
+        private readonly SearchBar _bar;
         private readonly VisualElement[] _sorts = new VisualElement[ChooseList.Sorts];
         private readonly VisualElement[] _filters;
         private VisualElement? _over, _drawnOver;
@@ -26,10 +27,8 @@ namespace HollowCrown.View
         {
             _list = list;
             VisualElement first = Line(page, 0), second = Line(page, 1), third = Line(page, 2);
-            Search = Chip(first, "", 0f);
-            Search.style.width = 300;
-            Search.style.alignItems = Align.FlexStart;
-            SearchText = Search.Q<Label>();
+            _bar = new SearchBar(300f, Height, 15, Hint);
+            first.Add(_bar.Root);
             Label by = PageParts.Line("Sort by", 15, Quiet);
             by.style.marginLeft = Apart;
             by.style.marginRight = 8;
@@ -48,8 +47,9 @@ namespace HollowCrown.View
             Clear = Chip(third, "Show everybody", Apart);
         }
 
-        public VisualElement Search { get; }
-        public Label SearchText { get; }
+        /// <summary>It hears whatever is typed on this page, without a click.</summary>
+        public VisualElement Search => _bar.Root;
+        public Label SearchText => _bar.Text;
         /// <summary>How many are shown.</summary>
         public Label Says { get; }
         /// <summary>There when somebody may be missing.</summary>
@@ -80,10 +80,7 @@ namespace HollowCrown.View
         {
             if (_version == _list.Version && _drawnOver == _over) return;
             (_version, _drawnOver) = (_list.Version, _over);
-            bool typed = _list.Search.Length > 0;
-            SearchText.text = typed ? _list.Search + "_" : Hint;
-            SearchText.style.color = typed ? OwnHudView.Gold : Quiet;
-            OwnHudView.Border(Search, typed ? OwnHudView.Gold : OwnHudView.Trim);
+            _bar.Apply(_list.Search, hears: true, over: false);
             for (int s = 0; s < _sorts.Length; s++) Show(_sorts[s], (int)_list.Sort == s);
             for (int f = 0; f < _filters.Length; f++) Show(_filters[f], _list.Filters[f].On);
             Says.text = _list.Says;

@@ -27,7 +27,7 @@ namespace HollowCrown.Server
             Code = code;
             Bots = bots;
             IsPractice = practice;
-            _choosing = new ChoosingServer(content, transport, new ChoosingOptions { TeamSize = practice ? PracticeGround.TeamSize : options.TeamSize, Seed = seed, Room = code });
+            _choosing = new ChoosingServer(content, transport, new ChoosingOptions { TeamSize = practice ? PracticeGround.TeamSize : options.TeamSize, Seed = seed, Room = code, Bots = practice ? null : bots });
         }
 
         public uint Code { get; }

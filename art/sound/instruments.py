@@ -259,11 +259,11 @@ def finish(x, target=-17.0, longest=None):
     return x
 
 
-def save(path, x):
+def save(path, x, rate=SR):
     """One channel, or two as rows of an array."""
     x = np.atleast_2d(x)
     with wave.open(str(path), "wb") as w:
         w.setnchannels(x.shape[0])
         w.setsampwidth(2)
-        w.setframerate(SR)
+        w.setframerate(rate)
         w.writeframes((np.clip(x.T, -1, 1) * 32767).astype("<i2").tobytes())

@@ -5,6 +5,7 @@ using System.Threading;
 using HollowCrown.Client;
 using HollowCrown.Net;
 using HollowCrown.Server;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Tests.Client;
 using HollowCrown.Sim.Tests.Setup;
@@ -297,7 +298,7 @@ public class ChoosingTests
         var sent = new Choosing();
         sent.Reset(5);
         sent.Seconds = Choosing.MostSeconds;
-        (sent.Room, sent.Team, sent.Pick) = (RoomCode.Last, TeamId.Team2, 4);
+        (sent.Room, sent.Team, sent.Pick, sent.Bots) = (RoomCode.Last, TeamId.Team2, 4, BotTier.Hard);
         for (int i = 0; i < 5; i++)
         {
             sent[TeamId.Team1, i] = new ChoosingSeat { Held = true, Claimant = Wire.ArchetypeCount - 1 - i, Ready = i % 2 == 0 };
@@ -308,7 +309,7 @@ public class ChoosingTests
         Assert.That(sent.Write(w), Is.True);
         var got = new Choosing();
         Assert.That(got.TryRead(new BitReader(bytes, w.ByteCount), Wire), Is.True);
-        Assert.That((got.TeamSize, got.Seconds, got.Room, got.Team, got.Pick), Is.EqualTo((5, Choosing.MostSeconds, RoomCode.Last, TeamId.Team2, 4)));
+        Assert.That((got.TeamSize, got.Seconds, got.Room, got.Team, got.Pick, got.Bots), Is.EqualTo((5, Choosing.MostSeconds, RoomCode.Last, TeamId.Team2, 4, BotTier.Hard)));
         foreach (TeamId team in new[] { TeamId.Team1, TeamId.Team2 })
             for (int i = 0; i < 5; i++) Assert.That(got[team, i], Is.EqualTo(sent[team, i]));
         for (int count = 0; count < w.ByteCount; count++) Assert.That(new Choosing().TryRead(new BitReader(bytes, count), Wire), Is.False, $"cut to {count}");

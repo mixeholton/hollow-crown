@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using HollowCrown.Net;
+using HollowCrown.Sim.Bots;
 using HollowCrown.Sim.Claimants;
 using HollowCrown.Sim.Setup;
 using HollowCrown.Sim.Units;
@@ -106,6 +107,8 @@ namespace HollowCrown.Client
         /// <summary>The great button's words, and under it what everybody waits for.</summary>
         public string Button { get; private set; } = "";
         public string Note { get; private set; } = "";
+        /// <summary>"Hard bots take the other seats."; "" where none do.</summary>
+        public string Bots { get; private set; } = "";
         public bool MayPress => Ready || _by[Looked] != Chooser.Ally && _by[Looked] != Chooser.Enemy;
 
         /// <summary>Takes in what the server said since; cheap when it said nothing.</summary>
@@ -120,7 +123,7 @@ namespace HollowCrown.Client
             (Chosen, Ready) = (-1, false);
             Code = choosing.Room == 0 ? "" : RoomCode.ToText(choosing.Room);
             _size = choosing.TeamSize;
-            int others = 0;
+            int others = 0, free = 0;
             for (int t = 0; t < 2; t++)
                 for (int pick = 0; pick < choosing.TeamSize; pick++)
                 {
@@ -128,6 +131,7 @@ namespace HollowCrown.Client
                     ChoosingSeat seat = choosing[team, pick];
                     bool own = team == session.Team && pick == session.Pick;
                     if (seat.Held && !own && !seat.Ready) others++;
+                    if (!seat.Held) free++;
                     int index = seat.Claimant == 0 ? -1 : Array.FindIndex(_entries, e => e.Archetype == seat.Claimant);
                     Chooser who = own ? Chooser.Own : team == session.Team ? Chooser.Ally : Chooser.Enemy;
                     _seats[(team == session.Team ? 0 : _size) + pick] = new ChooseSeat { Who = seat.Held ? who : Chooser.Nobody, Entry = index, Ready = seat.Ready, Player = session.Names[team, pick] };
@@ -137,6 +141,7 @@ namespace HollowCrown.Client
                 }
             if (Ready || first && Chosen >= 0) Looked = Chosen;
             Note = Waiting(others, choosing.Seconds);
+            Bots = free > 0 && choosing.Bots is BotTier tier ? $"{tier} bots take the other {(free == 1 ? "seat" : "seats")}." : "";
             Say();
         }
 

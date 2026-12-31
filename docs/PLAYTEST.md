@@ -3,10 +3,10 @@
 ## Start
 
 Double-click **`play.cmd`** in this folder's root. The first time, and after every change, it builds the game first (two to
-four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all sixty-three stand there by role. Type to search
-(a name, "healer", "giant"), or click what to sort and ask by over the pictures; one to three squares on a picture say how hard they are.
+four minutes; close Unity if this project is open in it). Then you **choose your Claimant**: all sixty-three stand there by role. Type and the bar at
+the top left searches (a name, "healer", "giant"), or click what to sort and ask by over the pictures; one to three squares on a picture say how hard they are.
 Click one to read what only they do, what an enemy does about it, and what their four abilities are; the large button
-starts the match with them, and easy bots, drawn from all of them, take the other nine seats.
+starts the match with them, and bots (easy ones; beside the button it says how strong they are, and **`play-hard.cmd`** has hard ones), drawn from all of them, take the other nine seats.
 
 | In a terminal in the root | What it does |
 |---|---|
@@ -15,6 +15,7 @@ starts the match with them, and easy bots, drawn from all of them, take the othe
 | `play.cmd vesper` | straight into the match as her, without choosing; the other nine are then always the same |
 | `play.cmd ilse` | another Claimant: brakka, mordaunt, vesper, ilse, sorrel (one side); grael, kesh, quill, rook, wren (the other). Your own side is always blue |
 | `play.cmd nell` | any of the sixty-three, by first name: the list is below. Who is not in the standard ten takes the seat of their role |
+| `play-hard.cmd` | the same as a double-click on `play.cmd`, but with hard bots on both sides |
 | `play.cmd --bots medium` | better bots: `easy`, `medium`, `hard` |
 | `play.cmd vesper quill` | two windows, one in each seat; you steer the one in front |
 | `play.cmd --practice` | alone against dummies, to try somebody: any level, gold and no cooldowns for the asking. `play.cmd --practice vesper` goes straight in |
@@ -152,6 +153,10 @@ larger; `+21` under one is the gold you got for a kill. A Levy or monster with a
 next blow: strike now and the gold is yours. Who is killed falls over and lies there a few seconds. Stone with a coloured top is a wall that Brakka raised: nobody walks
 or shoots through it, whoever raised it, for four seconds.
 
+A ring that fills **round like a clock**, with a stand of candlelight on it, is somebody about to be elsewhere: going home, taking
+a stair or a Servant's Door. When it is full he is gone; one blow breaks it off. Where the ring is **broken** and the light
+sinks, and something knocks three times, somebody is about to **come out**: of your side, or of theirs.
+
 ## The palace
 
 The middle road is the King's, of worn slabs; the northern one is the Moat, planks over mud; the southern one the Orchard,
@@ -252,4 +257,5 @@ again exactly.
 ## Known, no need to write down
 
 A bush or a tower can hide the
-ground behind it. A wrong click in the shop can be undone by the button at the top of the shop, until you cast, fight or walk out.
+ground behind it. **Click the search bar** at the top of the shop and type a name or what a piece does ("life steal", "anti-healing",
+"cooldown"): the rest goes dark; no key casts anything meanwhile, Enter goes back to playing, Escape clears it. A wrong click in the shop can be undone by the button at the top of the shop, until you cast, fight or walk out.

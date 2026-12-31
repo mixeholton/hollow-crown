@@ -45,13 +45,14 @@ namespace HollowCrown.Client
     {
         public const int Sorts = (int)ChooseSort.Difficulty + 1;
         /// <summary>Longer than any name.</summary>
-        public const int LongestSearch = 24;
+        public const int LongestSearch = SearchLine.Longest;
 
         private readonly ChooseEntry[] _entries;
         private readonly List<ChooseFilter> _filters = new List<ChooseFilter>();
         private readonly List<int> _shown = new List<int>();
         private readonly List<ChooseGroup> _groups = new List<ChooseGroup>();
         private readonly Comparison<int> _order;
+        private readonly SearchLine _search = new SearchLine();
 
         internal ChooseList(ChooseEntry[] entries)
         {
@@ -71,7 +72,7 @@ namespace HollowCrown.Client
         public IReadOnlyList<ChooseFilter> Filters => _filters;
         public ChooseSort Sort { get; private set; }
         /// <summary>What was typed.</summary>
-        public string Search { get; private set; } = "";
+        public string Search => _search.Text;
         /// <summary>Something is asked for: some may be missing.</summary>
         public bool IsNarrowed { get; private set; }
         /// <summary>"12 of 50", or that nobody is like that.</summary>
@@ -98,24 +99,19 @@ namespace HollowCrown.Client
         /// <summary>One more letter to search by; whatever else a keyboard sends is let go.</summary>
         public void Type(char letter)
         {
-            bool gap = letter == ' ' && Search.Length > 0 && Search[Search.Length - 1] != ' ';
-            if (Search.Length >= LongestSearch || !gap && !char.IsLetter(letter)) return;
-            Search += char.ToLowerInvariant(letter);
-            Refresh();
+            if (_search.Type(letter)) Refresh();
         }
 
         public void Erase()
         {
-            if (Search.Length == 0) return;
-            Search = Search.Substring(0, Search.Length - 1);
-            Refresh();
+            if (_search.Erase()) Refresh();
         }
 
         /// <summary>Everybody again; the order stays.</summary>
         public void Clear()
         {
             if (!IsNarrowed) return;
-            Search = "";
+            _search.Clear();
             foreach (ChooseFilter filter in _filters) filter.On = false;
             Refresh();
         }
@@ -136,10 +132,9 @@ namespace HollowCrown.Client
 
         private void Refresh()
         {
-            string[] words = Search.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             IsNarrowed = Search.Length > 0 || _filters.Exists(f => f.On);
             _shown.Clear();
-            for (int i = 0; i < _entries.Length; i++) if (Asked(_entries[i]) && Searched(_entries[i], words)) _shown.Add(i);
+            for (int i = 0; i < _entries.Length; i++) if (Asked(_entries[i]) && _search.Finds(_entries[i].Words)) _shown.Add(i);
             _shown.Sort(_order);
             _groups.Clear();
             for (int start = 0, end; start < _shown.Count; start = end)
@@ -167,13 +162,6 @@ namespace HollowCrown.Client
                 }
                 if (asked && !met) return false;
             }
-            return true;
-        }
-
-        /// <summary>Every word typed begins a word that is said of them.</summary>
-        private static bool Searched(ChooseEntry e, string[] words)
-        {
-            foreach (string word in words) if (e.Words.IndexOf(" " + word, StringComparison.Ordinal) < 0) return false;
             return true;
         }
 
